@@ -103,10 +103,22 @@ namespace Uniwill_Control_Utility.Models
         public Dictionary<int, int> VfCurveOffsets { get; set; } = new();
 
         /// <summary>
-        /// The mVolt+ profile (by id) that sets the GPU clocks when "Control GPU with mVolt+"
-        /// is on; null leaves the clocks as they are. Ignored while that option is off.
+        /// The external GPU tuner's profile (by id) this half applies while GPU tuning is
+        /// External; null leaves the GPU as it is. Ignored while tuning is App-based.
         /// </summary>
-        public string? MVoltProfileId { get; set; }
+        public string? GpuTunerProfileId { get; set; }
+
+        /// <summary>
+        /// Reads the field's earlier name, so profiles saved before GPU tuners keep their
+        /// mVolt+ choice. Never written: the getter is null and nulls are skipped.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("MVoltProfileId")]
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? LegacyMVoltProfileId
+        {
+            get => null;
+            set => GpuTunerProfileId ??= value;
+        }
 
         #region Fan Control Settings
         /// <summary> Whether Unified Fan Curve mode is enabled (stored per-preset). </summary>
@@ -230,7 +242,7 @@ namespace Uniwill_Control_Utility.Models
             Differs(IntelPl1, 45) || Differs(IntelPl2, 60) || Differs(IntelVolt, 0) ||
             Differs(GpuTgp, 150) || GpuDynamicBoost || Differs(GpuDbOffset, 0) ||
             Differs(GpuCoreOffset, 0) || Differs(GpuMemOffset, 0) ||
-            VfCurveOffsets.Any(p => p.Value != 0) || !string.IsNullOrEmpty(MVoltProfileId);
+            VfCurveOffsets.Any(p => p.Value != 0) || !string.IsNullOrEmpty(GpuTunerProfileId);
 
         public bool HasChanges => HasTuningChanges || HasFanChanges;
     }

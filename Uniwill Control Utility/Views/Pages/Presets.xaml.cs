@@ -16,7 +16,6 @@ using Uniwill_Control_Utility.Scripts.GPUs.NVIDIA;
 using Uniwill_Control_Utility.Scripts.Intel_Backend;
 using Uniwill_Control_Utility.Scripts.Misc;
 using Uniwill_Control_Utility.Services;
-using Uniwill_Control_Utility.Services.MVolt;
 using UCU.Core.Supervision;
 using Wpf.Ui.Abstractions.Controls;
 namespace Uniwill_Control_Utility.Views.Pages
@@ -104,7 +103,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             {
                 // Subscribe to DiagnosticLogger events so deep code (EC, NVML) posts to our UI log
                 DiagnosticLogger.OnMessage += DiagnosticLogger_OnMessage;
-                MVoltGpuControl.Changed += OnMVoltChanged;
+                GpuTuner.Changed += OnMVoltChanged;
 
                 await applyPlatformVisibilityAsync().ConfigureAwait(true);
                 applyPowerLimits();
@@ -188,7 +187,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         public Task OnNavigatedFromAsync()
         {
             DiagnosticLogger.OnMessage -= DiagnosticLogger_OnMessage;
-            MVoltGpuControl.Changed -= OnMVoltChanged;
+            GpuTuner.Changed -= OnMVoltChanged;
             return Task.CompletedTask;
         }
 
@@ -545,9 +544,9 @@ namespace Uniwill_Control_Utility.Views.Pages
         /// </summary>
         private void applyMVoltState()
         {
-            bool mvolt = MVoltGpuControl.IsActive;
+            bool mvolt = GpuTuner.IsExternal;
 
-            MVoltToggleRow.Visibility = MVoltGpuControl.IsInstalled ? Visibility.Visible : Visibility.Collapsed;
+            MVoltToggleRow.Visibility = GpuTuner.ExternalAvailable ? Visibility.Visible : Visibility.Collapsed;
             _syncingMVoltToggle = true;
             try { togMVolt.IsChecked = mvolt; }
             finally { _syncingMVoltToggle = false; }
@@ -556,7 +555,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             GpuPowerControlsPanel.Opacity = mvolt ? 0.55 : 1.0;
             MVoltPanel.Visibility = mvolt ? Visibility.Visible : Visibility.Collapsed;
             if (mvolt)
-                ShowMVoltProfile(EditedSettings?.MVoltProfileId);
+                ShowMVoltProfile(EditedSettings?.GpuTunerProfileId);
 
             bool gpuClockEnabled = Settings.Default.EnableGpuClockControl && !mvolt;
             GpuClockControlsPanel.Visibility = gpuClockEnabled ? Visibility.Visible : Visibility.Collapsed;
@@ -569,13 +568,13 @@ namespace Uniwill_Control_Utility.Views.Pages
         private void togMVolt_Checked(object sender, RoutedEventArgs e)
         {
             if (!_syncingMVoltToggle)
-                MVoltGpuControl.SetEnabled(true);
+                GpuTuner.UseExternal(true);
         }
 
         private void togMVolt_Unchecked(object sender, RoutedEventArgs e)
         {
             if (!_syncingMVoltToggle)
-                MVoltGpuControl.SetEnabled(false);
+                GpuTuner.UseExternal(false);
         }
 
         /// <summary>
@@ -1002,7 +1001,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             showDefaultValues(_selected.Category);
             if (EditedSettings is { } settings)
                 LoadEditor(settings);
-            ShowMVoltProfile(EditedSettings?.MVoltProfileId);
+            ShowMVoltProfile(EditedSettings?.GpuTunerProfileId);
 
             updateAllLabels();
             updateStatus();
@@ -1210,7 +1209,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 return;
 
             // Update GPU clock offset display from slider values
-            if (sdNvidia.Visibility == Visibility.Visible && Settings.Default.EnableGpuClockControl && !MVoltGpuControl.IsActive)
+            if (sdNvidia.Visibility == Visibility.Visible && Settings.Default.EnableGpuClockControl && !GpuTuner.IsExternal)
             {
                 string coreText;
                 if (VfCurveActive && !_userTouchedCoreSlider)
@@ -1267,9 +1266,9 @@ namespace Uniwill_Control_Utility.Views.Pages
             ShowEffectiveBatteryLimits();
 
             // mVolt+ sets the GPU's power: UCU's TGP and boost numbers would not be what runs.
-            if (MVoltGpuControl.IsActive)
+            if (GpuTuner.IsExternal)
             {
-                tbGpuTgp.Text = LocalizationService.Get("mVolt+");
+                tbGpuTgp.Text = GpuTuner.External!.DisplayName;
                 tbGpuDb.Text = "--";
             }
         }
@@ -1434,8 +1433,8 @@ namespace Uniwill_Control_Utility.Views.Pages
                 preset.VfCurveOffsets = new Dictionary<int, int>();
 
             // The picker is only shown, and so only meaningful, while mVolt+ controls the GPU.
-            if (MVoltGpuControl.IsActive)
-                preset.MVoltProfileId = SelectedMVoltProfileId();
+            if (GpuTuner.IsExternal)
+                preset.GpuTunerProfileId = SelectedGpuTunerProfileId();
 
             if (preset.HasTuningChanges)
             {
@@ -1508,12 +1507,12 @@ namespace Uniwill_Control_Utility.Views.Pages
         /// </summary>
         private void ShowMVoltProfile(string? profileId)
         {
-            if (!MVoltGpuControl.IsActive)
+            if (!GpuTuner.IsExternal)
                 return;
 
             cbMVoltProfile.Items.Clear();
             cbMVoltProfile.Items.Add(new ComboBoxItem { Content = LocalizationService.Get("None"), Tag = null });
-            foreach (var profile in MVoltGpuControl.Profiles())
+            foreach (var profile in (GpuTuner.External?.Profiles() ?? Array.Empty<UCU.GpuTuners.GpuTunerProfile>()))
                 cbMVoltProfile.Items.Add(new ComboBoxItem { Content = profile.Name, Tag = profile.Id });
 
             var match = cbMVoltProfile.Items.OfType<ComboBoxItem>()
@@ -1527,7 +1526,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             cbMVoltProfile.SelectedItem = match;
         }
 
-        private string? SelectedMVoltProfileId() => (cbMVoltProfile.SelectedItem as ComboBoxItem)?.Tag as string;
+        private string? SelectedGpuTunerProfileId() => (cbMVoltProfile.SelectedItem as ComboBoxItem)?.Tag as string;
 
         private void btnSave_Click(object sender, RoutedEventArgs e)
         {
@@ -1837,7 +1836,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             spRailSection.Visibility = appliedWhileOff ? Visibility.Collapsed : Visibility.Visible;
 
             // While mVolt+ owns the GPU, UCU raises no ceiling of its own; removing one stays possible.
-            bool unlockEnabled = !busy && canUnlock && powerBoost && consent && !MVoltGpuControl.IsActive;
+            bool unlockEnabled = !busy && canUnlock && powerBoost && consent && !GpuTuner.IsExternal;
             bool restoreEnabled = !busy && (unlocked || uncertain || appliedWhileOff);
 
             btnRomUnlock.IsEnabled = unlockEnabled;

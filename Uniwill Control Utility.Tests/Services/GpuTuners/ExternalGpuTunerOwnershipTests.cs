@@ -1,19 +1,19 @@
 using System.Text.RegularExpressions;
 
-namespace Uniwill_Control_Utility.Tests.Services.MVolt;
+namespace Uniwill_Control_Utility.Tests.Services.GpuTuners;
 
 /// <summary>
-/// While mVolt+ controls the GPU, UCU must write nothing to it, from any page. Every GPU
+/// While GPU tuning is External, UCU must write nothing to the GPU, from any page. Every GPU
 /// write ends in an NvTuning Set/Apply/Reset method, so each one checks the gate first.
 /// </summary>
-public sealed class MVoltGpuOwnershipTests
+public sealed class ExternalGpuTunerOwnershipTests
 {
     // These only call a gated writer: ResetMaxGPUClock -> SetMaxGPUClock,
     // ResetPowerLimitToDefault -> SetPowerLimit.
     private static readonly string[] Delegating = { "ResetMaxGPUClock", "ResetPowerLimitToDefault" };
 
     [Fact]
-    public void EveryNvTuningWriter_StepsAsideForMVolt()
+    public void EveryNvTuningWriter_StepsAsideForAnExternalTuner()
     {
         string source = File.ReadAllText(Path.Combine(RepositoryRoot(),
             "Uniwill Control Utility", "Scripts", "GPUs", "NVIDIA", "NvTuning.cs"));
@@ -24,8 +24,8 @@ public sealed class MVoltGpuOwnershipTests
 
         Assert.NotEmpty(writers);
         Assert.All(writers, m => Assert.True(
-            m.Groups[2].Value.StartsWith($"if (HandedToMVolt(nameof({m.Groups[1].Value})))", StringComparison.Ordinal),
-            $"{m.Groups[1].Value} writes to the GPU without checking HandedToMVolt first"));
+            m.Groups[2].Value.StartsWith($"if (HandedToExternalTuner(nameof({m.Groups[1].Value})))", StringComparison.Ordinal),
+            $"{m.Groups[1].Value} writes to the GPU without checking HandedToExternalTuner first"));
     }
 
     private static string RepositoryRoot()

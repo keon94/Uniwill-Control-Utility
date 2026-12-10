@@ -96,6 +96,7 @@
          only to order the build; the staging targets below drive the engine's
          own Build/Publish with their output redirected into Service\. -->
     <ProjectReference Include="..\UCU.Engine\UCU.Engine.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\UCU.GpuTuners\UCU.GpuTuners.csproj" />
   </ItemGroup>
 
   <!-- Engine service: staged into Service\ by running the engine project's own

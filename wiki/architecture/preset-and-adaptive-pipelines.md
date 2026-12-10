@@ -72,15 +72,15 @@ For NVIDIA custom profiles with curve offsets:
 
 The ordinary NVIDIA power command is omitted from the translated command when a V-F curve is active, preventing two competing application paths.
 
-### GPU through mVolt+
+### GPU through an external tuner
 
-With **Control GPU with mVolt+** on (Settings → Feature control, or the top of the Presets page's GPU card; it only takes effect when `MVoltLocator` finds an install), mVolt+ owns the GPU:
+While GPU tuning is External ([GPU tuners](gpu-tuners.md)), the external tool owns the GPU:
 
-- Each cooling half of a profile names an mVolt+ profile (`CustomPreset.MVoltProfileId`), picked on the Presets page in place of the curve editor and the clock sliders. TGP and Dynamic Boost are disabled on the page.
-- The command string carries no GPU token at all, and every `NvTuning` writer refuses while the option is on, so no page can set GPU clocks or power behind mVolt+ (see [mVolt+ integration](../protocols/mvolt-integration.md#who-owns-the-gpu-mvoltgpucontrol)).
-- After the CPU part, `MVoltGpuControl.ApplyAsync` runs `mVolt+ --profile <id>` as administrator and waits for it. A half with no mVolt+ profile, or one mVolt+ no longer has, leaves the GPU as it is and logs it.
-- A category's Default has no profile, so it leaves the clocks as mVolt+ last set them.
-- "Apply GPU clock offsets at startup" off skips the mVolt+ apply at startup too.
+- Each cooling half of a profile names one of the tool's profiles (`CustomPreset.GpuTunerProfileId`).
+- The command string carries no GPU token at all, and every `NvTuning` writer refuses, so no page can set GPU clocks or power behind the tool.
+- After the CPU part, `GpuTuner.ApplyAsync` applies the half's profile and waits for the tool. A half with no profile, or one the tool no longer has, leaves the GPU as it is and logs it.
+- A category's Default has no profile, so it leaves the GPU as the tool last set it.
+- "Apply GPU clock offsets at startup" off skips the tool's apply at startup too.
 
 ### Fan ownership at startup
 
@@ -193,7 +193,7 @@ Manual pages subscribe to these events so their controls reflect the active prof
 `PresetReapplier` re-applies the saved selection through the arbiter in two more cases. Both yield to Adaptive Mode, are never grace-suppressed and never change the saved selection.
 
 - **Cooler attached or detached** (`CoolerChanged`). Coolers are seen only through `Services/Cooling/ILiquidCooler`: a name, `IsAttached` and an `AttachedChanged` event. `HydroUIService` (the LCT coolers over BLE) is the one implementation today; another vendor's cooler registers its own `ILiquidCooler` singleton and needs nothing else. `PresetProfiles.CurrentVariant` is Water while any registered cooler is attached. Each change restarts a 5 s settle wait; when it ends, the preset is re-applied only if the half now called for differs from `PresetProfileApplier.LastAppliedVariant`. A link that drops and comes back applies nothing.
-- **GPU driver reset** (`GpuDriverReset`). An `EventLogWatcher` on the System log reports nvlddmkm 13, 14 and 153 and Display 4101. The reset drops the GPU's clock and V-F tuning, whether UCU or mVolt+ set it; the preset is re-applied 20 s after the last reset event. Nothing is polled.
+- **GPU driver reset** (`GpuDriverReset`). An `EventLogWatcher` on the System log reports nvlddmkm 13, 14 and 153 and Display 4101. The reset drops the GPU's clock and V-F tuning, whether UCU or an external GPU tuner set it; the preset is re-applied 20 s after the last reset event. Nothing is polled.
 - Device pages and tray menu read active override state to avoid presenting stale ownership.
 
 ## Data migration

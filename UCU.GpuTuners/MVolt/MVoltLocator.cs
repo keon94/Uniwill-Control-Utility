@@ -1,19 +1,14 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-
-namespace Uniwill_Control_Utility.Services.MVolt
+namespace UCU.GpuTuners.MVolt
 {
     /// <summary>Where mVolt+ is installed and where it keeps its saved profiles.</summary>
-    public sealed record MVoltInstallation(string ExePath, string ProfilesDirectory);
+    internal sealed record MVoltInstallation(string ExePath, string ProfilesDirectory);
 
     /// <summary>
     /// Finds an mVolt+ install: on PATH (directly or through a scoop shim) or in scoop's
     /// default location. Profiles live in <c>Data\profiles</c> beside a portable install,
     /// otherwise in the user's application data.
     /// </summary>
-    public static class MVoltLocator
+    internal static class MVoltLocator
     {
         public const string ExeName = "mVolt+.exe";
 

@@ -1,0 +1,112 @@
+using System;
+using System.Threading.Tasks;
+using UCU.GpuTuners;
+using Uniwill_Control_Utility.Properties;
+using Uniwill_Control_Utility.Scripts.Misc;
+
+namespace Uniwill_Control_Utility.Services
+{
+    /// <summary>
+    /// Who tunes the GPU. Settings names the external GPU tuner, or None; the Presets page
+    /// switches between App-based (UCU's own clocks, curve, TGP and Dynamic Boost) and
+    /// External. While an installed external tuner is in use, a preset applies the tuner
+    /// profile its cooling half names and UCU writes nothing to the GPU itself (every
+    /// <c>NvTuning</c> writer checks <see cref="IsExternal"/>). Nothing here knows which tool
+    /// is behind <see cref="IExternalGpuTuner"/>.
+    /// </summary>
+    public static class GpuTuner
+    {
+        /// <summary>The tuner the earlier "Control GPU with mVolt+" switch stood for.</summary>
+        private const string LegacyMVoltId = "mvolt";
+
+        /// <summary>The external tuner chosen in Settings, installed or not; null for None.</summary>
+        public static IExternalGpuTuner? ExternalChoice => ExternalGpuTuners.Find(ChosenId);
+
+        /// <summary>Whether External can be switched on: a tuner is chosen and installed.</summary>
+        public static bool ExternalAvailable => ExternalChoice is { IsInstalled: true };
+
+        /// <summary>The external tuner that owns the GPU now; null when App-based.</summary>
+        public static IExternalGpuTuner? External => UsesExternal && ExternalAvailable ? ExternalChoice : null;
+
+        public static bool IsExternal => External is not null;
+
+        /// <summary>Raised after either choice changes, so every page showing GPU controls can follow.</summary>
+        public static event EventHandler? Changed;
+
+        /// <summary>Settings' "External GPU Tuner": the tool External means, or null for None.</summary>
+        public static void ChooseExternal(IExternalGpuTuner? tuner)
+        {
+            FoldLegacySwitch();
+            string id = tuner?.Id ?? "";
+            if (string.Equals(ChosenId, id, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            Settings.Default.ExternalGpuTuner = id;
+            if (tuner is null)
+                Settings.Default.UseExternalGpuTuner = false; // nothing left to be External
+            Save($"external GPU tuner: {tuner?.DisplayName ?? "None"}");
+        }
+
+        /// <summary>The Presets page's switch: App-based (false) or External (true).</summary>
+        public static void UseExternal(bool external)
+        {
+            FoldLegacySwitch();
+            if (UsesExternal == external)
+                return;
+
+            Settings.Default.UseExternalGpuTuner = external;
+            Save($"GPU tuning: {(external ? $"External ({ExternalChoice?.DisplayName})" : "App-based")}");
+        }
+
+        /// <summary>
+        /// Applies the profile <paramref name="profileId"/> names through the external tuner.
+        /// A tuner with profiles given none leaves the GPU as it is; every outcome is logged.
+        /// </summary>
+        public static async Task ApplyAsync(string? profileId, string presetName)
+        {
+            if (External is not { } tuner)
+                return;
+
+            string tag = $"[{tuner.DisplayName}]";
+            if (tuner.SupportsProfiles && string.IsNullOrEmpty(profileId))
+            {
+                DiagnosticLogger.LogInfo($"{tag} {presetName} names no profile; the GPU is left as it is");
+                return;
+            }
+
+            GpuTunerApplyResult result =
+                await tuner.ApplyAsync(tuner.SupportsProfiles ? profileId : null).ConfigureAwait(false);
+
+            if (result.Succeeded)
+                DiagnosticLogger.LogInfo($"{tag} {presetName}: applied '{result.Detail}'");
+            else
+                DiagnosticLogger.LogWarning($"{tag} {presetName}: not applied ({result.Detail}); the GPU is left as it is");
+        }
+
+        // A settings file from before these two settings existed has only the mVolt+ switch:
+        // it reads as "mVolt+, External", and is rewritten that way on the first change.
+        private static bool UsesExternal => Settings.Default.UseExternalGpuTuner || Settings.Default.ControlGpuWithMVolt;
+
+        private static string ChosenId =>
+            Settings.Default.ExternalGpuTuner is { Length: > 0 } id ? id
+            : Settings.Default.ControlGpuWithMVolt ? LegacyMVoltId
+            : "";
+
+        private static void FoldLegacySwitch()
+        {
+            if (!Settings.Default.ControlGpuWithMVolt)
+                return;
+
+            Settings.Default.ExternalGpuTuner = ChosenId;
+            Settings.Default.UseExternalGpuTuner = true;
+            Settings.Default.ControlGpuWithMVolt = false;
+        }
+
+        private static void Save(string what)
+        {
+            Settings.Default.Save();
+            DiagnosticLogger.LogInfo($"[GpuTuner] {what}");
+            Changed?.Invoke(null, EventArgs.Empty);
+        }
+    }
+}
