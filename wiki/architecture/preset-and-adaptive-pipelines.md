@@ -18,7 +18,7 @@ A preset is a **category** (Office, Gaming, Turbo) and, inside it, either the ca
 
 A category is a firmware base mode: applying any of its presets first selects that OEM mode, and a profile then applies its own values on top of it. A Default applies nothing more, so CPU limits, GPU TGP and fans stay with the firmware's per-mode table.
 
-Each profile holds two complete sets of values, **Air** and **Water**. The Water set applies while the liquid cooler is connected (`HydroUIService.IsConnected`), the Air set otherwise (`PresetProfiles.CurrentVariant`). A profile keeps one TGP and one Dynamic Boost offset for both power modes; with Power boost mode on there is no Dynamic Boost, so its offset folds into the TGP at apply time (`PresetProfileApplier.GpuPowerFor`).
+Each profile holds two complete sets of values, **Air** and **Water**. The Water set applies while a liquid cooler is attached (any registered `ILiquidCooler`), the Air set otherwise (`PresetProfiles.CurrentVariant`); attaching or detaching one re-applies the preset (see [Cooler and GPU-reset re-applies](#cooler-and-gpu-reset-re-applies)). A profile keeps one TGP and one Dynamic Boost offset for both power modes; with Power boost mode on there is no Dynamic Boost, so its offset folds into the TGP at apply time (`PresetProfileApplier.GpuPowerFor`).
 
 On the Presets page the category buttons show a category's Default, and the profile picker beside Apply lists the category's presets, Default first. **New** adds a profile as a copy of what is shown, **Delete** removes the shown one, and the name field above the editor renames it. A Default has no editor. The **Air | Water** tabs choose which set the editor shows; it opens on the set that would apply now. Showing a preset never applies it: the **Apply** button does, through the arbiter, and that also makes it the preset startup restores. Leaving a profile, switching tabs, Save and Apply each store the editor into the profile. The tray lists each category as a submenu of its presets, and choosing one applies it at once.
 
@@ -100,7 +100,7 @@ Every preset-power-mode **intent** — startup restore, sleep-resume re-apply, t
 
 ```mermaid
 flowchart TD
-    UI[Tray / Q-key / automation / boot / resume] -->|RequestAsync source+profile| Gate[Serialized gate]
+    UI[Tray / Q-key / automation / boot / resume / cooler / GPU reset] -->|RequestAsync source+profile| Gate[Serialized gate]
     Gate --> Eval[Evaluate against live state]
     Eval -->|Boot grace: automation edge within 10 s| Drop1[Suppress]
     Eval -->|Adaptive running: edges + button yield| Drop2[Suppress]
@@ -113,7 +113,7 @@ flowchart TD
 Rules, in evaluation order at the moment the gate is taken (a queued intent re-checks live uptime, the Adaptive flag, and last-applied state, so late-arriving startup noise is judged against the current clock):
 
 1. **Boot grace (10 s):** AC/battery automation edges are dropped during the first seconds after app start — Windows emits uncalibrated power-status events while the WMI battery probe settles, and those used to race the startup restore. UI clicks, the Q-key button, boot restore, resume, and Adaptive are never grace-suppressed.
-2. **Adaptive ownership:** while `isAdaptiveModeRunning`, the AC/DC edges and the physical button yield to Adaptive (the rule `QKeyButtonService` enforced locally, centralized so no writer can forget it). A UI click passes: it is the documented way to take control back.
+2. **Adaptive ownership:** while `isAdaptiveModeRunning`, the AC/DC edges, the physical button and the cooler and GPU-reset re-applies yield to Adaptive (the rule `QKeyButtonService` enforced locally, centralized so no writer can forget it). A UI click passes: it is the documented way to take control back.
 3. **Duplicate debounce (600 ms):** the same profile applied twice within the window applies once; a **failed** apply does not poison the state, so a retry of the same profile stays open.
 4. **Persistence:** UI, Q-key, and automation intents persist the selection to `presetProfile`; boot-restore and resume intents re-apply without overwriting the saved choice, and the Adaptive engine never writes it.
 
@@ -187,6 +187,13 @@ Manual pages subscribe to these events so their controls reflect the active prof
 - AC/DC automation edges within the 10 s startup grace window are dropped by the arbiter; the startup restore itself is a `BootRestore` intent and always applies.
 - Resume re-applies the current profile through the arbiter (serialized against racing applies) and invalidates Adaptive diff tracking.
 - Adaptive device domains then reapply on their next cycle.
+
+## Cooler and GPU-reset re-applies
+
+`PresetReapplier` re-applies the saved selection through the arbiter in two more cases. Both yield to Adaptive Mode, are never grace-suppressed and never change the saved selection.
+
+- **Cooler attached or detached** (`CoolerChanged`). Coolers are seen only through `Services/Cooling/ILiquidCooler`: a name, `IsAttached` and an `AttachedChanged` event. `HydroUIService` (the LCT coolers over BLE) is the one implementation today; another vendor's cooler registers its own `ILiquidCooler` singleton and needs nothing else. `PresetProfiles.CurrentVariant` is Water while any registered cooler is attached. Each change restarts a 5 s settle wait; when it ends, the preset is re-applied only if the half now called for differs from `PresetProfileApplier.LastAppliedVariant`. A link that drops and comes back applies nothing.
+- **GPU driver reset** (`GpuDriverReset`). An `EventLogWatcher` on the System log reports nvlddmkm 13, 14 and 153 and Display 4101. The reset drops the GPU's clock and V-F tuning, whether UCU or mVolt+ set it; the preset is re-applied 20 s after the last reset event. Nothing is polled.
 - Device pages and tray menu read active override state to avoid presenting stale ownership.
 
 ## Data migration

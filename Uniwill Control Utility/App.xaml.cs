@@ -524,6 +524,13 @@ namespace Uniwill_Control_Utility
                         // Q-key service that consumes it.
                         services.AddSingleton<PresetArbiter>();
 
+                        // Liquid coolers, by interface: presets apply their Water half while
+                        // any is attached. The reapplier re-applies the selected preset when one
+                        // is attached or detached, and after a GPU driver reset.
+                        services.AddSingleton<Services.Cooling.ILiquidCooler>(provider => provider.GetRequiredService<HydroUIService>());
+                        services.AddSingleton<PresetReapplier>();
+                        services.AddHostedService(provider => provider.GetRequiredService<PresetReapplier>());
+
                         // The watcher/trigger hub (U-201, open-revo watcher_hub.rs
                         // port): user automation rules (watchers.json) evaluated on
                         // a 1 s tick — telemetry thresholds, foreground edges, OS
