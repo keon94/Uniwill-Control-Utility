@@ -53,8 +53,9 @@ Most of these stores return defaults when files are absent or unreadable. Writes
 
 | File | Owner | Content |
 | --- | --- | --- |
-| `custom_presets_normal.json` | `CustomPresetStore` | Five custom Normal-mode CPU/GPU profile slots. |
-| `custom_presets_boost.json` | `CustomPresetStore` | Five custom Boost-mode CPU/GPU profile slots. |
+| `power_profiles.json` | `PowerProfileStore` | Custom power profiles: id, category (Office, Gaming, Turbo), name, `Air` and `Water` settings, and the old Custom keys a migrated profile still answers to (`LegacyKeys`). The read-only Default profiles are not stored. |
+| `custom_presets_normal.json` | `CustomPresetStore` | Five custom Normal-mode CPU/GPU profile slots (pre-category; read once by the migration). |
+| `custom_presets_boost.json` | `CustomPresetStore` | Five custom Boost-mode CPU/GPU profile slots (pre-category; read once by the migration). |
 | `vf_presets.json` | `VfCurvePresetStore` | V-F curve preset slots. |
 | `vf_stock.json` | `VfStockCurveStore` | Captured stock V-F points. |
 | `overlay.json` | `OverlaySettingsStore` | Overlay visibility, metrics, refresh, scale, opacity, placement and hotkeys. |
@@ -64,6 +65,8 @@ Most of these stores return defaults when files are absent or unreadable. Writes
 | `logs/ucu_log<yyyyMMdd>.txt` | `App` (Serilog file sink) | Structured diagnostic log; daily rolling, 8 MiB per file. Written per user because a per-machine install cannot write its own directory; an unwritable folder degrades logging to the console rather than failing startup. |
 
 `CustomPresetStore.MigrateLegacyFile` copies the earlier `custom_presets.json` representation into the Normal-mode store when needed.
+
+The first load without `power_profiles.json` builds it from both slot files (`LegacyCustomPresetMigration`). Each saved slot becomes a Gaming profile named "Custom N", or "Custom N Boost" for the Boost pool, with Air and Water both set to the slot's values. Slots holding identical settings become one profile. The slot files are left as they are, so an older build still finds them.
 
 ## `%ProgramData%/UCU` (engine service)
 
