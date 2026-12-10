@@ -788,7 +788,31 @@
                                     </Grid>
                                 </StackPanel>
                                 </StackPanel>
-                                <!-- GPU Clock Controls (hidden when EnableGpuClockControl is OFF) -->
+                                <!-- mVolt+ profile (in place of the clock controls while mVolt+ controls the GPU) -->
+                                <StackPanel x:Name="MVoltPanel" Visibility="Collapsed">
+                                    <!-- Divider -->
+                                    <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <ui:TextBlock FontTypography="Body" Text="mVolt+ profile" />
+                                            <ui:TextBlock Margin="0,2,0,0"
+                                                           FontTypography="Caption"
+                                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                           Text="Sets the GPU clocks when this preset applies"
+                                                           TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <ComboBox x:Name="cbMVoltProfile"
+                                                  Grid.Column="1"
+                                                  MinWidth="180"
+                                                  Margin="4,0,0,0"
+                                                  VerticalAlignment="Center" />
+                                    </Grid>
+                                </StackPanel>
+                                <!-- GPU Clock Controls (hidden when EnableGpuClockControl is OFF or mVolt+ controls the GPU) -->
                                 <StackPanel x:Name="GpuClockControlsPanel">
                                     <!-- Divider -->
                                     <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />

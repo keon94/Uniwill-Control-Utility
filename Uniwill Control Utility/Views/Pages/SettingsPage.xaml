@@ -532,6 +532,39 @@
                             <Border Height="1" Margin="-58,12,-46,12"
                                     Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
 
+                            <!-- Row: Control GPU with mVolt+ (disabled when mVolt+ is not installed) -->
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <ui:TextBlock FontTypography="Body" Text="Control GPU with mVolt+" />
+                                    <ui:TextBlock Margin="0,2,0,0"
+                                                   FontTypography="Caption"
+                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                   Text="Presets apply an mVolt+ profile for the GPU clocks instead of UCU's offsets. UCU still sets TGP and Dynamic Boost."
+                                                   TextWrapping="Wrap" />
+                                    <ui:TextBlock x:Name="tbMVoltMissing"
+                                                   Margin="0,2,0,0"
+                                                   FontTypography="Caption"
+                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                   Text="mVolt+ was not found on this PC."
+                                                   Visibility="Collapsed" />
+                                </StackPanel>
+                                <ui:ToggleSwitch x:Name="cbControlGpuWithMVolt"
+                                                 Grid.Column="1"
+                                                 LabelPosition="Left"
+                                                 OnContent="On"
+                                                 OffContent="Off"
+                                                 Checked="cbControlGpuWithMVolt_Checked"
+                                                 Unchecked="cbControlGpuWithMVolt_Unchecked" />
+                            </Grid>
+
+                            <!-- Divider -->
+                            <Border Height="1" Margin="-58,12,-46,12"
+                                    Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+
                             <!-- Row: Disable Flydigi cooler functionality -->
                             <Grid>
                                 <Grid.ColumnDefinitions>
