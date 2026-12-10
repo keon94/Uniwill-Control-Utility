@@ -44,6 +44,19 @@ public sealed class PresetReapplierTests
         Assert.Empty(requests);
     }
 
+    /// <summary>The cooler connected during startup, before this service listened, after the restore applied Air.</summary>
+    [Fact]
+    public async Task ACoolerAttachedBeforeStart_StillReappliesOnce()
+    {
+        var cooler = new FakeCooler { IsAttached = true };
+        var requests = new List<PresetIntentSource>();
+        using var reapplier = Start(cooler, requests, lastApplied: CoolingVariant.Air);
+
+        await Task.Delay(WellAfterSettle);
+
+        Assert.Equal(new[] { PresetIntentSource.CoolerChanged }, requests);
+    }
+
     private static PresetReapplier Start(FakeCooler cooler, List<PresetIntentSource> requests, CoolingVariant lastApplied)
     {
         var reapplier = new PresetReapplier(

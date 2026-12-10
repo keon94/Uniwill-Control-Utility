@@ -73,6 +73,11 @@ namespace Uniwill_Control_Utility.Services
             foreach (ILiquidCooler cooler in _coolers)
                 cooler.AttachedChanged += OnCoolerAttachedChanged;
 
+            // The coolers auto-connect during startup, before the host starts this service,
+            // so a link that came up already raised its event unheard. Compare once now, as
+            // if it had just changed: the startup restore may have applied the other half.
+            OnCoolerAttachedChanged(this, EventArgs.Empty);
+
             WatchGpuResets();
             return Task.CompletedTask;
         }
