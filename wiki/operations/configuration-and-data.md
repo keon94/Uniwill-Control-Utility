@@ -45,7 +45,7 @@ At startup, `Settings.Default.Upgrade()` migrates compatible settings from the p
 | `keyboard_saved_settings.json` | `KeyboardSettingsService` | Pre-Adaptive keyboard state used to restore an override across restart. |
 | `bs2pro_settings.json` | `FlydigiCoolerHidService` | HID cooler fan/RGB/device/curve settings. |
 | `bs1_settings.json` | `FlydigiCoolerBleService` | BLE cooler settings. |
-| `watercooler_settings.json` | `WaterCoolerService` | Hydro UI connection, pump/fan/RGB/smart-mode state. |
+| `watercooler_settings.json` | `WaterCoolerService` | Hydro UI connection, pump/fan/RGB/smart-mode state, including the Smart Mode curve (`smartModeCurve`: fan % and pump voltage every 5 °C from 30 to 100 °C), `smartModeHysteresis` (°C) and `smartModeDwellSeconds`. |
 
 Most of these stores return defaults when files are absent or unreadable. Writes are not uniformly atomic: the central backup importer and overlay store use temporary-file replacement, while several individual settings services write directly.
 
@@ -116,6 +116,7 @@ Import validates the top-level shape, accepts legacy version `1`, prepares data 
 | Custom presets | Legacy single file becomes Normal-mode file if Normal is absent. |
 | Adaptive GPU | Flat GPU fields become `GpuNormal` and `GpuBoost`; old V-F name is not converted into offsets. |
 | Watercooler | Legacy Smart Pump fields migrate only when current Smart Mode fields remain defaults. |
+| Watercooler curve | A file without `smartModeCurve` gets one built from the low/high thresholds and idle/boost speeds (an even ramp through the intermediate fan/pump values), and `smartModeHysteresis` resets to 5 °C because the stored value was never applied before. The threshold fields stay in the file so older builds still read it. |
 | Backup | Version 1 merges legacy custom/adaptive objects; version 2 restores the broader state set. |
 
 ## Configuration change checklist

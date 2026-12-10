@@ -108,6 +108,8 @@ FE 1B 01 [duty_cycle%] 00 00 00 EF
 
 Byte 3 is the duty cycle percentage (0–100). Common values: 25, 50, 75, 90, 95, 100.
 
+Smart Mode sends any whole percentage from its curve. Field check (LCT22002, firmware 2.0.0.4, 2026-12-10): every value from 25 to 75 % was acknowledged. The cooler does not answer the `0x1A` status query with fan RPM, so whether each 1 % step changes the fan speed was not measured.
+
 **Fan off:**
 ```
 FE 1B 00 00 00 00 00 EF
