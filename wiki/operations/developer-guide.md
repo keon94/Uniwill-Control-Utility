@@ -16,7 +16,22 @@
 
 The application manifest requests administrator elevation. A normal debugger launch therefore prompts for elevation or requires an elevated IDE/terminal.
 
-## Clone and restore
+## Build, test and package
+
+The whole path, from a fresh clone to an installer, in the order you need it.
+Run everything from the repository root in PowerShell 7.
+
+### What you need
+
+| For | Install |
+| --- | --- |
+| Building and testing | Windows 11 x64, Git, and the .NET 10 SDK (the tree is built with `10.0.405`; check with `dotnet --version`) |
+| Running the app or deploying a build | A terminal run as administrator: the app's manifest asks for elevation, and the deploy script stops a service |
+| Packaging | `vpk` (Velopack), pinned in `dotnet-tools.json`; `dotnet tool restore` installs it. The .NET Framework `csc.exe` that ships with Windows, which `pack.ps1` uses to compile the uninstall shim and its MSI editor. The **.NET Framework 4.8 SDK** for `TlbImp.exe` (a Windows SDK feature, also the ".NET Framework 4.8 SDK" component in the Visual Studio Installer): the script looks under `C:\Program Files (x86)\Microsoft SDKs\Windows\*\bin\NETFX*\x64\` and on `PATH`, needs it once, and caches its output in `build\msi-edit\obj` |
+
+The repository pins no SDK with `global.json`. Record the exact SDK version when diagnosing a build difference.
+
+### 1. Clone and restore
 
 ```powershell
 git clone https://github.com/Uniwill-Control-Utility/Uniwill-Control-Utility.git
@@ -24,39 +39,72 @@ Set-Location 'Uniwill-Control-Utility'
 dotnet restore '.\Uniwill Control Utility.sln'
 ```
 
-The repository does not pin an SDK with `global.json`. Use a compatible .NET 10 SDK and record the exact SDK version when diagnosing build differences.
-
-## Build
+### 2. Build
 
 ```powershell
-dotnet build '.\Uniwill Control Utility.sln' -c Debug -p:Platform=x64
-dotnet build '.\Uniwill Control Utility.sln' -c Release -p:Platform=x64
+dotnet build '.\Uniwill Control Utility.sln' -c Release
 ```
 
-The project declares `AnyCPU` and `x64`, but its native DLLs, PawnIO modules, Windows API bindings, and device drivers make x64 the useful validation target.
+This builds the app, the engine service (`UCU.Engine`), the shared libraries (`UCU.Client`, `UCU.Contracts`, `UCU.Core`, `UCU.Hardware`) and the test projects. The tree builds with 0 errors and about 125 existing warnings; a change should not add warnings.
 
-### Current validation note
-
-The documentation baseline machine had .NET 10 runtime `10.0.12` and Windows Desktop runtime `10.0.12`, but no .NET SDK. Static project analysis was completed; a local restore/build was attempted and correctly stopped with `No .NET SDKs were found`. Install the SDK before treating the branch as build-validated.
-
-## Publish
-
-The project file defines conditional self-contained, compressed, single-file settings. The documented command is:
+### 3. Test
 
 ```powershell
-dotnet publish '.\Uniwill Control Utility\Uniwill Control Utility.csproj' `
-  -c Release `
-  -r win-x64 `
-  -p:SelfContained=true
+dotnet test '.\Uniwill Control Utility.sln' -c Release
 ```
 
-Expected output is under the project `bin/Release/net10.0-windows10.0.22621.0/win-x64/publish/` hierarchy unless an explicit output directory is supplied.
+| Suite | Covers | Time |
+| --- | --- | --- |
+| `Uniwill Control Utility.Tests` | The app: presets, pages' logic, localization parity | seconds |
+| `UCU.Core.Tests` | Pure logic: power policy, EC codecs, supervision | seconds |
+| `UCU.Contracts.Tests` | The app–engine pipe contract | seconds |
+| `UCU.Hardware.Tests` | Hardware layer against fakes | about 2 min |
+| `UCU.Engine.Tests` | The engine host end to end over a real pipe | about 2.5 min |
 
-Do not assume the single executable is the complete distributable. Verify that copied native libraries, PawnIO modules, `SkuData/skus.json`, RTSS helpers, stress-test files, and other project content are present in publish output.
+To run one suite while working, pass its project, and `--filter "FullyQualifiedName~Presets"` to narrow it further. `TelemetryDumpVerbTests.DumpState_IsReadOnly` in the engine suite is timing-sensitive under a loaded machine; if it alone fails, run it again on its own before treating it as a regression.
+
+`LocalizationParityTests` fails the app suite when visible text is not a localization key: see [Localization workflow](#localization-workflow).
+
+### 4. Try a build on the laptop
+
+Hardware paths need the installed layout: the `UCUEngine` service is registered against the install folder, so test a change by deploying it over an installed copy rather than running it from `bin`.
+
+```powershell
+.\build\deploy-local.ps1             # publish, replace the installed copy, restart, launch
+.\build\deploy-local.ps1 -NoLaunch   # same, without starting the app
+```
+
+The script publishes into `artifacts\publish`, stops the app and the `UCUEngine` service, copies the build over `C:\Program Files\Uniwill-Control-Utility\current`, then starts the service and the app. It keeps the version number and never touches settings, presets or logs (`%LOCALAPPDATA%\UCU`, `%APPDATA%\UCU`). It needs one install from an MSI of the same version first (step 5), so the service exists.
+
+To edit UCU's settings files by hand, stop the service first (`sc.exe stop UCUEngine`), then the app. The engine's guardian relaunches a killed app within seconds, and the relaunched app writes what it loaded back over your edits.
+
+### 5. Package a release
+
+```powershell
+dotnet tool restore
+.\build\pack.ps1
+```
+
+Bump `<Version>` in `Directory.Build.props` first: it is the one version for every project, and must be three parts (`0.9.17`). `pack.ps1`:
+
+1. publishes the app framework-dependent for `win-x64` into an emptied `artifacts\publish`. Not single-file: the native DLLs are loaded from the exe's folder. Do not use the csproj's `SelfContained=true` single-file publish for anything you ship.
+2. checks the payload and stops on: a missing native file, an engine older than the app or with another version, or an assembly from a retired project.
+3. compiles `Uninstall.exe` into the layout and runs `vpk pack` for a per-machine MSI.
+4. edits the MSI so its Add/Remove Programs entry runs `Uninstall.exe`. Without `TlbImp.exe` the script stops here, after `vpk` has already written `Releases\`: that MSI is unfinished, so delete `Releases\` and do not ship it.
+
+The output lands in `Releases\`:
+
+| File | What it is |
+| --- | --- |
+| `Uniwill-Control-Utility-win.msi` | The installer. Double-click it, or `msiexec /i Uniwill-Control-Utility-win.msi`; add `VELOPACK_INSTALLDIR="D:\UCU"` for another folder |
+| `Uniwill-Control-Utility-win-Setup.exe` | A small web installer that adds the .NET 10 Desktop Runtime when missing, then installs from the package below |
+| `*-full.nupkg`, `releases.win.json` | `Setup.exe`'s payload; ship them with it |
+
+Installing the MSI over an older version upgrades it in place and keeps settings. To publish a release, follow the checklist in [Release Process](release-process.md): the GitHub tag must equal the version.
 
 ## Solution and project conventions
 
-- There is one application project and no test project.
+- The app, its engine service and their shared libraries are separate projects, each library with an xunit test project.
 - Nullable reference types are enabled.
 - Unsafe blocks are enabled for native/system interaction.
 - Debug configurations explicitly enable optimization.
@@ -87,14 +135,14 @@ Do not assume the single executable is the complete distributable. Verify that c
 | Flydigi | HID/BLE services, protocol models, `FlydigiCooler.xaml.cs` |
 | Hydro UI | `WaterCoolerService.cs`, `Watercooler.xaml.cs`, protocol models |
 | Monitoring/overlay | `HardwareMonitoringService.cs`, `Performance/*`, overlay view model/window |
-| Localization | `LocalizationService.cs`, all 22 localization JSON files |
+| Localization | `LocalizationService.cs`, all 26 localization JSON files |
 
 ## Localization workflow
 
-The English resource acts as the practical key catalog. When adding visible text:
+The English text is the key. When adding visible text:
 
-1. Add or reuse a stable key in `en-GB.json`.
-2. Add the same key to every other locale or confirm fallback behavior.
+1. Add or reuse the key in `en-US.json` (and `en-GB.json`).
+2. Add the same key to all 26 catalogs: `LocalizationParityTests` fails the build's tests when a catalog lacks one, or when XAML text or a `LocalizationService.Get`/`Format` literal is not a key.
 3. Use `LocalizationService.Get`/`Format` rather than hard-coded visible text.
 4. Exercise right-to-left and longer-string layouts where applicable.
 5. Verify JSON parsing and embedded-resource names during build.
