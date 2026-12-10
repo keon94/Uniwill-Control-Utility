@@ -490,6 +490,14 @@ Field context for story U-203 (Settings → "OEM Control Center" card). The OEM 
 
 UCU deliberately disconnects a session it considers connected, waits, and reconnects because BLE links can become stale after sleep. If it remains offline, capture the GATT state log, Windows Bluetooth device state, and watercooler firmware string.
 
+### Hydro UI: Windows shows the cooler connected but UCU does not
+
+UCU attaches to a link Windows holds on its own (see [Hardware integration](../architecture/hardware-integration.md#hydro-ui--lct-ble-app-side)). The log shows it at Warning level, so it is visible at the default log level:
+
+- `Windows holds the cooler's link but UCU has no session; attaching (try n/3)`: an attach started.
+- `Connect attempt n/2 failed: <step> did not finish within <s> s`: a GATT step hit its deadline; the attempt released the link.
+- `... 3 attach tries failed; waiting for the link to drop ...`: something outside UCU holds the link. Close other Bluetooth tools that talk to the cooler. If nothing else does, restart the Bluetooth service (`Restart-Service bthserv`, elevated); the MediaTek adapter can report "pending reboot" to `pnputil /restart-device`, and the service restart works then. The cooler then advertises and UCU connects.
+
 ### Settings revert after restart
 
 Identify the owning store in [Configuration and data](configuration-and-data.md). Check both roaming and local `UCU` directories plus `.NET user.config`. For Adaptive-controlled domains, stop Adaptive Mode first so restored manual state is not immediately overridden.

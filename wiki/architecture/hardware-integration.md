@@ -91,7 +91,24 @@ Per-operation admin flows (dGPU PnP hotswap, webcam PnP) elevate through `Script
 
 ## Hydro UI / LCT BLE (app-side)
 
-`WaterCoolerService` uses the Nordic UART GATT service: scanning, connection, pump/fan/RGB commands, smart-mode scheduling, standby/resume, reconnection. Settings: `%APPDATA%/UCU/watercooler_settings.json`.
+`HydroUIService` uses the Nordic UART GATT service: scanning, connection, pump/fan/RGB commands, smart-mode scheduling, standby/resume, reconnection. Settings: `%APPDATA%/UCU/watercooler_settings.json`.
+
+**How UCU gets the cooler link back.** A connected BLE peripheral stops advertising, so waiting for advertisements alone misses a cooler whose link Windows already holds. Three paths, all event-driven:
+
+| Cooler state | Seen by | Action |
+| --- | --- | --- |
+| Advertising (link down) | Pending-device watcher (`BluetoothLEAdvertisementWatcher`) | Connect, with a 30 s cooldown after a failed try. |
+| Link up in Windows, no UCU session | `CoolerLinkWatch` (`BluetoothLEDevice.ConnectionStatusChanged` for the saved address) | Attach to the held link: up to 3 tries per link-up episode, the next one 5 s after a failed connect; the count resets when the link drops. |
+| Session dropped (`GattSession` Closed) | `OnGattSessionStatusChanged` | `DisconnectAsync`, then the bounded reconnect loop plus both watchers. |
+
+Rules that keep a connect from stranding the link (field case 2026-12-10, below):
+
+- **Every GATT step has a deadline** (`BleStep`): 10 s per step, 20 s for service discovery, 3 s per teardown write. A result that arrives after its deadline is disposed.
+- **A failed connect releases everything it opened**, the last retry included: the GATT service handles it opened (an open handle keeps the radio link up), `MaintainConnection` set back to false, then the session and the device.
+- **One connect at a time** (`_connectGate`). A caller that waited and finds the same cooler connected returns true without reconnecting.
+- **`DisconnectAsync` always re-arms**: its in-progress flag is cleared in a `finally`, and a throwing `ConnectionStateChanged` subscriber cannot skip the reconnect start.
+
+Field case (2026-12-10, before this fix): six times in two days, after a UCU relaunch, Windows reported the cooler's link up while UCU held no session (EC flag 0x07C7 bit 1 clear for more than 120 s), and UCU logged no connect failure at all. Killing that UCU dropped the link at once, so the stuck process itself held it: a connect step that never returned kept the session open, and the cooler, being connected, never advertised for the watcher. The retired `uniwill-lpp-listener` worked around it by closing UCU and restarting Bluetooth; UCU now recovers by itself.
 
 ## Hardware monitoring (app-side)
 
