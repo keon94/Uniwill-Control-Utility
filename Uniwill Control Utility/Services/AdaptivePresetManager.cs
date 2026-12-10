@@ -115,6 +115,15 @@ namespace Uniwill_Control_Utility.Services
         public AdaptiveGpuSettings GpuNormal { get; set; } = new();
         public AdaptiveGpuSettings GpuBoost { get; set; } = new(boostDefaults: true);
 
+        // While GPU tuning is External, the game's GPU is the external tuner's profile for
+        // the cooling half that applies, in place of GpuNormal/GpuBoost. Null follows the
+        // running preset's own profile for that half.
+        public string? GpuTunerAirProfileId { get; set; }
+        public string? GpuTunerWaterProfileId { get; set; }
+
+        public string? GpuTunerProfileFor(Models.CoolingVariant variant) =>
+            variant == Models.CoolingVariant.Water ? GpuTunerWaterProfileId : GpuTunerAirProfileId;
+
 
         // Light Bar per-game settings
         public bool LbEnabled { get; set; } = false;

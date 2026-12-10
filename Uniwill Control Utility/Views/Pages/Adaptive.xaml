@@ -487,6 +487,39 @@
                             </Grid>
                         </ui:CardExpander.Header>
                         <StackPanel>
+                            <!-- External GPU tuning: this game's tuner profile per cooling half,
+                                 in place of TGP, Dynamic Boost and clocks (filled in code). -->
+                            <StackPanel x:Name="AdpGpuTunerPanel" Visibility="Collapsed">
+                                <ui:TextBlock x:Name="AdpTbTunerCaption"
+                                               Margin="0,0,0,8"
+                                               FontTypography="Caption"
+                                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                               TextWrapping="Wrap" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE9CA;" FontSize="16" Margin="0,0,8,0" />
+                                        <ui:TextBlock FontTypography="Body" Text="Air" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <ComboBox x:Name="AdpCbTunerAir" Grid.Column="1" MinWidth="180" VerticalAlignment="Center" />
+                                </Grid>
+                                <!-- Divider -->
+                                <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xEB42;" FontSize="16" Margin="0,0,8,0" />
+                                        <ui:TextBlock FontTypography="Body" Text="Water" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <ComboBox x:Name="AdpCbTunerWater" Grid.Column="1" MinWidth="180" VerticalAlignment="Center" />
+                                </Grid>
+                            </StackPanel>
                             <!-- GPU power controls (TGP + Dynamic Boost). Wrapped so the
                                  page can disable them as a unit while the EC manual-control
                                  gate is locked by a stock preset. -->

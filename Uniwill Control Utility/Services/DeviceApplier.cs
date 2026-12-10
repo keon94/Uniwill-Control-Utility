@@ -723,6 +723,9 @@ namespace Uniwill_Control_Utility.Services
                 // 1. RyzenAdj / SMU commands
                 await Scripts.RyzenAdj_To_UCU.TranslateAsync(command);
 
+                // The external GPU tuner, when it owns the GPU: back to the preset's own profile.
+                if (GpuTuner.IsExternal)
+                    await GpuTuner.ApplyAsync(PresetProfileApplier.GpuTunerProfileOf(profile), PresetProfileApplier.DisplayName(profile)).ConfigureAwait(false);
                 // 2. EC CPU power limits (AMD APU only)
                 if (Scripts.Family.TYPE == Scripts.Family.ProcessorType.Amd_Apu)
                 {
