@@ -18,13 +18,25 @@ namespace Uniwill_Control_Utility.Services
     {
         private const uint MsgFltAllow = 1;
 
+        // A plain overlapped window without WS_VISIBLE, and a tool window: never shown, never
+        // on the taskbar or in Alt+Tab, and not the process's main window. HwndSourceParameters
+        // defaults to a visible captioned window, which Process.MainWindowHandle then picks.
+        private const int WsOverlapped = 0;
+        private const int WsExToolWindow = 0x80;
+
         private static readonly uint TaskbarCreatedMessage = RegisterWindowMessage("TaskbarCreated");
 
         private readonly HwndSource _window;
 
         public TaskbarRestartWatcher()
         {
-            _window = new HwndSource(new HwndSourceParameters("UCU taskbar watcher") { Width = 0, Height = 0 });
+            _window = new HwndSource(new HwndSourceParameters("UCU taskbar watcher")
+            {
+                Width = 0,
+                Height = 0,
+                WindowStyle = WsOverlapped,
+                ExtendedWindowStyle = WsExToolWindow,
+            });
             _window.AddHook(WndProc);
             ChangeWindowMessageFilterEx(_window.Handle, TaskbarCreatedMessage, MsgFltAllow, IntPtr.Zero);
         }

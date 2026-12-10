@@ -121,7 +121,8 @@ namespace Uniwill_Control_Utility.Views.Windows
                 if (niTray.IsRegistered)
                     niTray.Unregister();
                 niTray.Register();
-                Scripts.Misc.DiagnosticLogger.LogInfo($"[Tray] Explorer restarted: tray icon added again (registered={niTray.IsRegistered})");
+                // A warning on purpose: an Explorer restart is rare, and the default log level drops Info.
+                Scripts.Misc.DiagnosticLogger.LogWarning($"[Tray] Explorer restarted: tray icon added again (registered={niTray.IsRegistered})");
             }
             catch (Exception ex)
             {
