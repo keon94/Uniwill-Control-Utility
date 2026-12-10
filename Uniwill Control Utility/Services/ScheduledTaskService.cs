@@ -185,10 +185,7 @@ namespace Uniwill_Control_Utility.Services
                 while (DateTime.Now < deadline)
                 {
                     var task = ts.RootFolder.AllTasks.FirstOrDefault(t => t.Name == name);
-                    if (task == null)
-                        break;
-
-                    if (task.State != TaskState.Running && task.State != TaskState.Queued)
+                    if (task == null || HasFinished(task.State, task.LastTaskResult))
                         break;
 
                     System.Threading.Thread.Sleep(250);
@@ -218,6 +215,18 @@ namespace Uniwill_Control_Utility.Services
                 }
             }
         }
+
+        // SCHED_S_TASK_HAS_NOT_RUN: the result a task reports until its first run ends.
+        private const int TaskHasNotRun = 0x41303;
+
+        /// <summary>
+        /// True once a one-shot task has run to completion. Until its trigger fires the
+        /// task is Ready, not Running or Queued, so the state alone would end the wait
+        /// before the run and report "has not run" (0x41303) as the action's exit code -
+        /// which is how a successful mVolt+ apply was logged as failed (2026-12-10).
+        /// </summary>
+        internal static bool HasFinished(TaskState state, int lastResult) =>
+            state is not (TaskState.Running or TaskState.Queued) && lastResult != TaskHasNotRun;
 
         /// <summary>
         /// The executable path the task's action points at, or null when the
