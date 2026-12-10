@@ -285,11 +285,11 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
         /// <summary>
         /// The memory offset the active profile wants in force: the legacy Custom sliders (what
         /// every apply copies its slot's values into), 0 under a stock preset - which yields the
-        /// GPU clocks to the firmware - and 0 when the user disabled GPU clock control. One
+        /// GPU clocks to the firmware - and 0 while an external tuner owns the GPU. One
         /// source for the curve and reset paths, which have no slider of their own.
         /// </summary>
         public static int ActiveMemoryOffsetMhz =>
-            !Properties.Settings.Default.EnableGpuClockControl ||
+            !Services.GpuTuner.OwnsClocks ||
             Services.PresetProfileApplier.IsBuiltInProfile(Properties.Settings.Default.presetProfile)
                 ? 0
                 : (int)Properties.Settings.Default.customNvMem;

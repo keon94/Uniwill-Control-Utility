@@ -382,10 +382,9 @@ namespace Uniwill_Control_Utility.Scripts
                 string[] variables = ParseNvidiaClocks(value);
                 DiagnosticLogger.LogInfo($"NVIDIA: parsed {variables.Length} tokens: [{string.Join(", ", variables)}]");
 
-                // When GPU clock control is disabled in Settings, skip all clock-related
-                // NvAPI calls (SetMaxGPUClock, SetClocks) so that third-party tools like
-                // MSI Afterburner keep their offsets. Power limit changes still apply.
-                bool gpuClockEnabled = Settings.Default.EnableGpuClockControl;
+                // While an external tuner owns the GPU, skip every clock-related NvAPI call
+                // (SetMaxGPUClock, SetClocks) so the tool keeps its offsets.
+                bool gpuClockEnabled = Services.GpuTuner.OwnsClocks;
 
                 if (command == "NVIDIA-Power" && variables.Length == 2)
                 {

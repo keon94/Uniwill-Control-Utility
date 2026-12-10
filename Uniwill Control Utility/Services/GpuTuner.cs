@@ -30,6 +30,12 @@ namespace Uniwill_Control_Utility.Services
 
         public static bool IsExternal => External is not null;
 
+        /// <summary>
+        /// Whether UCU writes the GPU clocks (core and memory offsets, the V-F curve): always
+        /// while App-based. External hands them, with the power, to the tool.
+        /// </summary>
+        public static bool OwnsClocks => !IsExternal;
+
         /// <summary>Raised after either choice changes, so every page showing GPU controls can follow.</summary>
         public static event EventHandler? Changed;
 

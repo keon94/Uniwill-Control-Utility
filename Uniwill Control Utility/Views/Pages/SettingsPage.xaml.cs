@@ -174,7 +174,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             CpuVoltageControlRow.Visibility = cpuVoltageRowVisible ? Visibility.Visible : Visibility.Collapsed;
             CpuCurveOptimizerDivider.Visibility = cpuVoltageRowVisible ? Visibility.Visible : Visibility.Collapsed;
             CpuCurveOptimizerRow.Visibility = cpuVoltageRowVisible ? Visibility.Visible : Visibility.Collapsed;
-            cbDisableGpuClockControl.IsChecked = Settings.Default.EnableGpuClockControl;
+
             reflectExternalGpuTuner();
             cbShowAdaptiveNavigation.IsChecked = Settings.Default.EnableAdaptiveNavigation;
             cbShowHydroUiNavigation.IsChecked = Settings.Default.EnableHydroUiNavigation;
@@ -1318,17 +1318,6 @@ namespace Uniwill_Control_Utility.Views.Pages
             Settings.Default.Save();
         }
 
-        private void cbDisableGpuClockControl_Checked(object sender, RoutedEventArgs e)
-        {
-            Settings.Default.EnableGpuClockControl = true;
-            Settings.Default.Save();
-        }
-
-        private void cbDisableGpuClockControl_Unchecked(object sender, RoutedEventArgs e)
-        {
-            Settings.Default.EnableGpuClockControl = false;
-            Settings.Default.Save();
-        }
 
         private bool _showingExternalGpuTuner;
 

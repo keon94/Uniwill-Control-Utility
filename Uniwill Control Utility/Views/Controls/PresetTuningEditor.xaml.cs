@@ -827,8 +827,8 @@ namespace Uniwill_Control_Utility.Views.Controls
         }
 
         /// <summary>
-        /// Who tunes the GPU, on the card. App-based shows UCU's power controls, and its clock
-        /// controls when EnableGpuClockControl is on. External collapses them to the tool's
+        /// Who tunes the GPU, on the card. App-based shows all of UCU's controls: power,
+        /// Dynamic Boost, the clock offsets and the V-F curve. External collapses them to the tool's
         /// profile picker: nothing UCU would write reaches the GPU. The App-based | External
         /// switch shows only when Settings names an external tuner.
         /// </summary>
@@ -851,8 +851,7 @@ namespace Uniwill_Control_Utility.Views.Controls
             if (external)
                 ShowTunerProfile(ShownHalf?.GpuTunerProfileId);
 
-            bool gpuClockEnabled = Settings.Default.EnableGpuClockControl && !external;
-            GpuClockControlsPanel.Visibility = gpuClockEnabled ? Visibility.Visible : Visibility.Collapsed;
+            GpuClockControlsPanel.Visibility = external ? Visibility.Collapsed : Visibility.Visible;
         }
 
         private void rbGpuTuning_Checked(object sender, RoutedEventArgs e)

@@ -505,33 +505,6 @@
                             </StackPanel>
                         </ui:CardExpander.Header>
                         <StackPanel>
-                            <!-- Row: Disable GPU clock control -->
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0">
-                                    <ui:TextBlock FontTypography="Body" Text="GPU clock control" />
-                                    <ui:TextBlock Margin="0,2,0,0"
-                                                   FontTypography="Caption"
-                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                   Text="Controls GPU curve/core clock offset and memory clock offset in Presets and Adaptive pages"
-                                                   TextWrapping="Wrap" />
-                                </StackPanel>
-                                <ui:ToggleSwitch x:Name="cbDisableGpuClockControl"
-                                                 Grid.Column="1"
-                                                 LabelPosition="Left"
-                                                 OnContent="On"
-                                                 OffContent="Off"
-                                                 Checked="cbDisableGpuClockControl_Checked"
-                                                 Unchecked="cbDisableGpuClockControl_Unchecked" />
-                            </Grid>
-
-                            <!-- Divider -->
-                            <Border Height="1" Margin="-58,12,-46,12"
-                                    Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
-
                             <!-- Row: External GPU Tuner (None, or one of UCU.GpuTuners' tools; filled in code) -->
                             <Grid>
                                 <Grid.ColumnDefinitions>

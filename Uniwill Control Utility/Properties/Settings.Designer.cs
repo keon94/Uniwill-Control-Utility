@@ -866,13 +866,6 @@ namespace Uniwill_Control_Utility.Properties {
             set { this["EnablePowerBoostMode"] = value; }
         }
 
-        [global::System.Configuration.UserScopedSettingAttribute()]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("True")]
-        public bool EnableGpuClockControl {
-            get { return ((bool)(this["EnableGpuClockControl"])); }
-            set { this["EnableGpuClockControl"] = value; }
-        }
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]

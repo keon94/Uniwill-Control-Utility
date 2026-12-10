@@ -575,7 +575,7 @@
                                   SelectionChanged="cbTunerProfile_SelectionChanged" />
                     </Grid>
                 </StackPanel>
-                <!-- GPU Clock Controls (App-based tuning with EnableGpuClockControl on) -->
+                <!-- GPU Clock Controls (App-based tuning) -->
                 <StackPanel x:Name="GpuClockControlsPanel">
                     <!-- Divider -->
                     <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />

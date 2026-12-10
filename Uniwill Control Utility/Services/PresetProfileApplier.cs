@@ -333,7 +333,7 @@ namespace Uniwill_Control_Utility.Services
             NvTuning.SetPowerLimit(totalWatts, dbOffset);
 
             int result = NvTuning.ApplyVfCurveOffsets_ClockBoostTable(
-                offsets, Settings.Default.EnableGpuClockControl ? (int)preset.GpuMemOffset : 0);
+                offsets, GpuTuner.OwnsClocks ? (int)preset.GpuMemOffset : 0);
             Debug.WriteLine($"[PresetProfileApplier] V-F curve applied from preset: {(result > 0 ? "OK" : "failed")}");
 
             NvTuning.SetPowerLimit(totalWatts, dbOffset);
@@ -389,7 +389,7 @@ namespace Uniwill_Control_Utility.Services
             if (!skipGpuPower && !string.IsNullOrEmpty(NvTuning.GetGpuName()))
             {
                 (int totalWatts, int dbOffset) = GpuPowerFor(preset);
-                bool clocks = Settings.Default.EnableGpuClockControl;
+                bool clocks = GpuTuner.OwnsClocks;
                 int core = clocks ? (int)preset.GpuCoreOffset : 0;
                 int mem = clocks ? (int)preset.GpuMemOffset : 0;
                 parts.Add(skipClocks

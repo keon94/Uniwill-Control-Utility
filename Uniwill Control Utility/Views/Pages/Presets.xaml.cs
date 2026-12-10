@@ -273,11 +273,11 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         /// <summary>
         /// The status card's GPU rows: the clock offsets only while UCU tunes the clocks
-        /// (EnableGpuClockControl, App-based), Dynamic Boost only with Power boost mode off.
+        /// (App-based), Dynamic Boost only with Power boost mode off.
         /// </summary>
         private void applyStatusGpuRows()
         {
-            bool gpuClockEnabled = Settings.Default.EnableGpuClockControl && !GpuTuner.IsExternal;
+            bool gpuClockEnabled = GpuTuner.OwnsClocks;
             tbCoreLabel.Visibility = gpuClockEnabled ? Visibility.Visible : Visibility.Collapsed;
             tbCoreClock.Visibility = gpuClockEnabled ? Visibility.Visible : Visibility.Collapsed;
             tbMemLabel.Visibility = gpuClockEnabled ? Visibility.Visible : Visibility.Collapsed;
@@ -544,7 +544,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             PresetTuningSummary shown = tuningEditor.Summarize();
 
             // Update GPU clock offset display from slider values
-            if (tuningEditor.HasNvidia && Settings.Default.EnableGpuClockControl && !GpuTuner.IsExternal)
+            if (tuningEditor.HasNvidia && GpuTuner.OwnsClocks)
             {
                 tbCoreClock.Text = shown.GpuCoreClock;
                 tbMemClock.Text = shown.GpuMemClock;
