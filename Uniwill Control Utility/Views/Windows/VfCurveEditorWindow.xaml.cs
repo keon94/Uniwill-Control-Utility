@@ -24,14 +24,13 @@ namespace Uniwill_Control_Utility.Views.Windows
         /// <summary> Returns the current V-F curve offsets from the editor. </summary>
         public Dictionary<int, int> GetOffsets() => _editor.GetOffsets();
 
-        private readonly int _activePresetSlot;
-        private readonly Models.PresetMode _presetMode;
+        // Stores the curve in the profile being edited: the owner knows which one.
+        private readonly Action<Dictionary<int, int>> _saveOffsets;
 
-        public VfCurveEditorWindow(Dictionary<int, int>? initialOffsets = null, int activePresetSlot = 0, Models.PresetMode presetMode = Models.PresetMode.Normal)
+        public VfCurveEditorWindow(Dictionary<int, int>? initialOffsets, Action<Dictionary<int, int>> saveOffsets)
         {
             InitializeComponent();
-            _activePresetSlot = activePresetSlot;
-            _presetMode = presetMode;
+            _saveOffsets = saveOffsets;
             _editor.CurveChanged += Editor_CurveChanged;
             _editor.LoadCurve(initialOffsets);
 
@@ -56,14 +55,7 @@ namespace Uniwill_Control_Utility.Views.Windows
 
         private void Editor_CurveChanged(object? sender, EventArgs e)
         {
-            // Auto-save V-F curve offsets to the active preset slot in CustomPresetStore.
-            var customPresets = Models.CustomPresetStore.Load(_presetMode);
-            if (_activePresetSlot < customPresets.Length)
-            {
-                customPresets[_activePresetSlot].VfCurveOffsets = _editor.GetOffsets();
-                Models.CustomPresetStore.Save(customPresets, _presetMode);
-            }
-
+            _saveOffsets(_editor.GetOffsets());
             CurveChanged?.Invoke(this, e);
         }
 
@@ -72,14 +64,9 @@ namespace Uniwill_Control_Utility.Views.Windows
             // Reset the live GPU curve to stock (zero offsets on all points).
             NvTuning.ResetVfCurveOffsets();
 
-            // Clear UI offsets and save empty curve to active slot.
+            // Clear UI offsets and save the empty curve to the profile.
             _editor.ResetOffsets();
-            var customPresets = Models.CustomPresetStore.Load(_presetMode);
-            if (_activePresetSlot < customPresets.Length)
-            {
-                customPresets[_activePresetSlot].VfCurveOffsets = new Dictionary<int, int>();
-                Models.CustomPresetStore.Save(customPresets, _presetMode);
-            }
+            _saveOffsets(new Dictionary<int, int>());
 
             // Notify parent page so labels refresh and slider flag resets.
             CurveChanged?.Invoke(this, EventArgs.Empty);
@@ -141,13 +128,8 @@ namespace Uniwill_Control_Utility.Views.Windows
 
                 _editor.LoadCurve(offsets);
 
-                // Save imported curve to the active preset slot.
-                var customPresets = Models.CustomPresetStore.Load(_presetMode);
-                if (_activePresetSlot < customPresets.Length)
-                {
-                    customPresets[_activePresetSlot].VfCurveOffsets = _editor.GetOffsets();
-                    Models.CustomPresetStore.Save(customPresets, _presetMode);
-                }
+                // Save the imported curve to the profile.
+                _saveOffsets(_editor.GetOffsets());
 
                 CurveChanged?.Invoke(this, EventArgs.Empty);
             }

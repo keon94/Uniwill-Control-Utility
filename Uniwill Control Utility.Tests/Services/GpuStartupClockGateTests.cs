@@ -67,37 +67,25 @@ public sealed class GpuStartupClockGateTests
         // The power limit survives as a clock-free token; no clock field is written.
         Assert.Contains("? $\"--NVIDIA-Power={totalWatts}-{dbOffset}\"", applier, StringComparison.Ordinal);
         Assert.DoesNotContain("--NVIDIA-Clocks=0-0-0-", applier, StringComparison.Ordinal);
-        // Step 2 of the apply (the V-F curve, which also carries the memory offset)
-        // must not run on a startup apply that skipped the clocks.
-        int skip = applier.IndexOf("if (skipClocks)", StringComparison.Ordinal);
-        int curve = applier.IndexOf("ApplyVfCurveFromPreset(presets[customSlot]);", StringComparison.Ordinal);
-        Assert.True(skip >= 0, "The V-F curve branch must be gated on skipClocks.");
-        Assert.True(curve > skip, "The V-F curve apply must sit behind the skipClocks gate.");
+        // The V-F curve, which also carries the memory offset, must not run on a
+        // startup apply that skipped the clocks; the fans still apply after it.
+        string apply = MethodBody(applier, "public static async Task ApplyProfileAsync");
+        int skip = apply.IndexOf("if (SkipsGpuClocks(startup))", StringComparison.Ordinal);
+        int curve = apply.IndexOf("ApplyVfCurveFromPreset(preset);", StringComparison.Ordinal);
+        Assert.True(skip >= 0, "The V-F curve branch must be gated on the startup clock option.");
+        Assert.True(curve > skip, "The V-F curve apply must sit behind the startup clock gate.");
+        Assert.Contains("ApplyFanSettingsFromPreset(preset);", apply, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void StartupCommandBuilder_EmitsAPowerOnlyToken_WhenClocksAreOff()
+    public void StartupRestore_IsTheArbitersBootRestore()
     {
+        // The restore has no command builder of its own any more: it asks the arbiter
+        // as BootRestore, the one source the shared apply treats as the startup apply.
         string source = ReadAppFile("Views", "Windows", "MainWindow.xaml.cs");
-        string body = MethodBody(source, "private static string BuildCustomCommandString");
 
-        Assert.Contains("if (!Settings.Default.ApplyGpuClocksOnStartup)", body, StringComparison.Ordinal);
-        Assert.Contains("parts.Add($\"--NVIDIA-Power={totalWatts}-{dbOffset}\");", body, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void BootCustomApply_SkipsTheVfCurve_ButKeepsThePowerLimit()
-    {
-        string source = ReadAppFile("Views", "Windows", "MainWindow.xaml.cs");
-        string body = MethodBody(source, "private static async Task ApplyCustomOnStart");
-
-        // The curve block (its SetPowerLimit writes included) is gated; the power
-        // limit arrives through the --NVIDIA-Power token in the command string.
-        Assert.Contains(
-            "if (p.VfCurveOffsets.Count > 0 && Settings.Default.ApplyGpuClocksOnStartup)",
-            body,
-            StringComparison.Ordinal);
-        Assert.Contains("ApplyFanSettingsFromPreset(p);", body, StringComparison.Ordinal);
+        Assert.Contains("RequestAsync(PresetIntentSource.BootRestore,", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("BuildCustomCommandString", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -127,11 +115,10 @@ public sealed class GpuStartupClockGateTests
     }
 
     [Fact]
-    public void BothStartupPaths_LeaveABreadcrumbNamingWhatWasSkipped()
+    public void TheStartupApply_LeavesABreadcrumbNamingWhatWasSkipped()
     {
         const string line = "'Apply GPU clock offsets at startup': core clock offset, V-F curve and memory offset not applied";
 
-        Assert.Contains(line, ReadAppFile("Views", "Windows", "MainWindow.xaml.cs"), StringComparison.Ordinal);
         Assert.Contains(line, ReadAppFile("Services", "PresetProfileApplier.cs"), StringComparison.Ordinal);
     }
 

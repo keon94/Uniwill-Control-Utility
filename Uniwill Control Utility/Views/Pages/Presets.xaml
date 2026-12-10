@@ -1,4 +1,4 @@
-﻿<Page x:Class="Uniwill_Control_Utility.Views.Pages.Presets"
+<Page x:Class="Uniwill_Control_Utility.Views.Pages.Presets"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -91,7 +91,7 @@
                     <ui:Card Margin="0,0,0,8"
                              Padding="8"
                              SnapsToDevicePixels="True">
-                        <UniformGrid Columns="4" Rows="1">
+                        <UniformGrid Columns="3" Rows="1">
                             <Button x:Name="btnOffice" Style="{StaticResource ProfileButtonStyle}" Click="btnOffice_Click">
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8BE;" FontSize="20" Margin="0,0,8,0" />
@@ -110,12 +110,7 @@
                                     <TextBlock VerticalAlignment="Center" Text="Turbo" />
                                 </StackPanel>
                             </Button>
-                            <Button x:Name="btnCustom" Style="{StaticResource ProfileButtonStyle}" Click="btnCustom_Click">
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE713;" FontSize="20" Margin="0,0,8,0" />
-                                    <TextBlock VerticalAlignment="Center" Text="Custom" />
-                                </StackPanel>
-                            </Button>
+
                         </UniformGrid>
                     </ui:Card>
 
@@ -255,8 +250,46 @@
                         </StackPanel>
                     </ui:Card>
 
-                    <!-- ===== CUSTOM PANEL (hidden by default) ===== -->
+                    <!-- ===== PROFILE EDITOR (a custom profile only; a Default is read-only) ===== -->
                     <StackPanel x:Name="customScroll" Visibility="Collapsed">
+
+                        <!-- The profile's name, and the cooling half the controls below edit -->
+                        <ui:Card Margin="0,0,0,8" Padding="12,8">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="16" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ui:TextBox x:Name="tbProfileName"
+                                                Grid.Column="0"
+                                                VerticalAlignment="Center"
+                                                PlaceholderText="Profile name"
+                                                LostFocus="tbProfileName_LostFocus"
+                                                KeyDown="tbProfileName_KeyDown" />
+                                    <UniformGrid Grid.Column="2" Columns="2" Rows="1">
+                                        <Button x:Name="btnAirVariant" Style="{StaticResource ProfileButtonStyle}" Click="btnAirVariant_Click">
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE9CA;" FontSize="18" Margin="0,0,8,0" />
+                                                <TextBlock VerticalAlignment="Center" Text="Air" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button x:Name="btnWaterVariant" Style="{StaticResource ProfileButtonStyle}" Click="btnWaterVariant_Click">
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xEB42;" FontSize="18" Margin="0,0,8,0" />
+                                                <TextBlock VerticalAlignment="Center" Text="Water" />
+                                            </StackPanel>
+                                        </Button>
+                                    </UniformGrid>
+                                </Grid>
+                                <TextBlock Margin="4,6,4,0"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Text="Water applies while the liquid cooler is connected, Air otherwise."
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </ui:Card>
 
                         <!-- CPU Power Tuning (SMU) -->
                         <ui:CardExpander x:Name="sdCpuPower"
@@ -1123,7 +1156,7 @@
             </Grid>
         </ScrollViewer>
 
-        <!-- Row 1: Bottom bar: Custom preset slots (left, Custom only), the applied preset and Apply (right) -->
+        <!-- Row 1: Bottom bar: the category's profiles (left), the applied preset, Save and Apply (right) -->
         <ui:Card Grid.Row="1"
               x:Name="bottomBar"
               Margin="12,8,16,12"
@@ -1137,58 +1170,36 @@
                     <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <!-- Left: 5 Custom preset RadioButtons -->
-            <StackPanel x:Name="spCustomSlots" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+            <!-- Left: the shown category's presets (Default first), and New / Delete -->
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                 <ui:TextBlock Text="Profile: "
                               VerticalAlignment="Center"
                               FontSize="13"
                               Margin="0,0,8,0"
                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                <RadioButton x:Name="rbProfile1"
-                             GroupName="CustomProfile"
-                             Content="1"
-                             IsChecked="True"
-                             MinWidth="50"
-                             Width="36"
-                             Margin="0,0,12,0"
-                             HorizontalContentAlignment="Center"
-                             FontSize="13"
-                             Click="rbProfile_Click" />
-                <RadioButton x:Name="rbProfile2"
-                             GroupName="CustomProfile"
-                             Content="2"
-                             MinWidth="50"
-                             Width="36"
-                             Margin="0,0,12,0"
-                             HorizontalContentAlignment="Center"
-                             FontSize="13"
-                             Click="rbProfile_Click" />
-                <RadioButton x:Name="rbProfile3"
-                             GroupName="CustomProfile"
-                             Content="3"
-                             MinWidth="50"
-                             Margin="0,0,12,0"
-                             HorizontalContentAlignment="Center"
-                             FontSize="13"
-                             Click="rbProfile_Click" />
-                <RadioButton x:Name="rbProfile4"
-                             GroupName="CustomProfile"
-                             Content="4"
-                             MinWidth="50"
-                             Margin="0,0,12,0"
-                             HorizontalContentAlignment="Center"
-                             FontSize="13"
-                             Click="rbProfile_Click" />
-                <RadioButton x:Name="rbProfile5"
-                             GroupName="CustomProfile"
-                             Content="5"
-                             MinWidth="60"
-                             Margin="0,0,12,0"
-                             HorizontalContentAlignment="Center"
-                             FontSize="13"
-                             Click="rbProfile_Click" />
+                <ComboBox x:Name="cbProfile"
+                          MinWidth="180"
+                          VerticalAlignment="Center"
+                          SelectionChanged="cbProfile_SelectionChanged" />
+                <ui:Button x:Name="btnNewProfile"
+                           Appearance="Secondary"
+                           Click="btnNewProfile_Click"
+                           ToolTip="New profile"
+                           Margin="8,0,0,0"
+                           Height="36"
+                           Padding="10,0">
+                    <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE710;" FontSize="16" />
+                </ui:Button>
+                <ui:Button x:Name="btnDeleteProfile"
+                           Appearance="Secondary"
+                           Click="btnDeleteProfile_Click"
+                           ToolTip="Delete"
+                           Margin="8,0,0,0"
+                           Height="36"
+                           Padding="10,0">
+                    <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE74D;" FontSize="16" />
+                </ui:Button>
             </StackPanel>
-
             <!-- Center: Boost mode label (hidden by default) -->
             <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <ui:TextBlock x:Name="lblPresetMode"
@@ -1199,24 +1210,14 @@
                                Visibility="Collapsed" />
             </StackPanel>
 
-            <!-- Right: the running preset, then Clear, Save + Apply buttons -->
+            <!-- Right: the running preset, then Save (a custom profile only) and Apply -->
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                 <ui:TextBlock x:Name="tbAppliedProfile"
                               VerticalAlignment="Center"
                               Margin="0,0,16,0"
                               FontSize="13"
                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                <ui:Button x:Name="btnClear"
-                           Appearance="Secondary"
-                           Click="btnClear_Click"
-                           Margin="0,0,8,0"
-                           Height="36"
-                           Padding="16,0">
-                    <StackPanel Orientation="Horizontal">
-                            <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE74D;" FontSize="16" Margin="0,0,12,0" />
-                        <TextBlock Text="Clear" />
-                    </StackPanel>
-                </ui:Button>
+
                 <ui:Button x:Name="btnSave"
                            Appearance="Secondary"
                            Click="btnSave_Click"

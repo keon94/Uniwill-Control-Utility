@@ -256,34 +256,13 @@ namespace Uniwill_Control_Utility.Services
                     return;
                 }
 
+                // Every preset, category by category, wrapping: the press comes from the
+                // EC event rather than a firmware latch, so a profile never takes the
+                // button dead and can sit in the cycle. The running preset is resolved,
+                // so an older build's key still finds its place.
                 string[] names = PresetProfileApplier.GetCycleProfileNames();
-
-                string? current = Settings.Default.presetProfile;
-
-                // The Presets page and the tray persist the bare "Custom" instead of the
-                // slot-qualified cycle key, so a Custom preset would otherwise restart
-                // the walk at Office. Resolve it from the active mode's saved slot.
-                if (string.Equals(current, "Custom", StringComparison.OrdinalIgnoreCase))
-                {
-                    bool boostMode = Settings.Default.EnablePowerBoostMode;
-                    current = PresetProfileApplier.CustomProfileKey(
-                        boostMode ? Settings.Default.customPresetSlotBoost : Settings.Default.customPresetSlot,
-                        boostMode ? Models.PresetMode.Boost : Models.PresetMode.Normal);
-                }
-
-                int idx = -1;
-                for (int i = 0; i < names.Length; i++)
-                {
-                    if (string.Equals(names[i], current, StringComparison.OrdinalIgnoreCase))
-                    {
-                        idx = i;
-                        break;
-                    }
-                }
-
-                // Built-ins plus the saved Custom slots of the active pool, wrapping: the
-                // press comes from the EC event rather than a firmware latch, so a Custom
-                // preset never takes the button dead and can sit in the cycle.
+                string? current = PresetProfiles.Resolve(Settings.Default.presetProfile)?.Key;
+                int idx = Array.FindIndex(names, name => string.Equals(name, current, StringComparison.OrdinalIgnoreCase));
                 string next = names[(idx + 1) % names.Length];
 
                 string displayName = PresetProfileApplier.DisplayName(next);
@@ -302,16 +281,7 @@ namespace Uniwill_Control_Utility.Services
                 // loadSavedProfile directly faults at the first Style assignment in
                 // selectProfile, because this handler runs on the WMI callback thread.
                 _presetsPage?.Dispatcher.BeginInvoke(
-                    () =>
-                    {
-                        _presetsPage?.loadSavedProfile();
-
-                        // selectProfile persists the page's own profile name, which is
-                        // the bare "Custom" for a custom slot; the cycle needs the
-                        // slot-qualified key to keep walking.
-                        Settings.Default.presetProfile = next;
-                        Settings.Default.Save();
-                    },
+                    () => _presetsPage?.loadSavedProfile(),
                     DispatcherPriority.Normal);
 
                 ToastNotification.ShowToastNotification(LocalizationService.Format("{0} Applied", displayName), accent: displayName);

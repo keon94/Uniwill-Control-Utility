@@ -205,8 +205,7 @@ namespace Uniwill_Control_Utility.Views.Windows
             LocalizationService.RefreshElement(cmTrayMenu);
 
             // Sync all tray sections with current page state
-            RefreshTrayStockPresetChecks();
-            PopulateTrayCustomPresets();
+            PopulateTrayPresets();
             SyncTrayHydroChecks();
             SyncTrayFlydigiChecks();
             SyncTrayFanControlChecks();
@@ -472,86 +471,25 @@ namespace Uniwill_Control_Utility.Views.Windows
         {
             try
             {
-                // Stock presets (Office/Gaming/Turbo) always apply on startup regardless of the checkbox.
-                if (PresetProfileApplier.IsBuiltInProfile(Settings.Default.presetProfile))
+                // Every preset re-applies at startup (the "Apply on startup" option is gone):
+                // a relaunch must never leave the EC running the previous session's values
+                // while the UI claims the saved preset. Defaults, profiles and an older
+                // build's Custom keys all resolve through the one pipeline.
+                if (PresetProfiles.Resolve(Settings.Default.presetProfile) is { } savedPreset)
                 {
                     await Task.Run(() => GetBatteryStatus());
 
                     // Route through the arbiter as BootRestore: the startup restore is
                     // never suppressed, and taking the arbiter's gate here marks the
                     // pipeline busy so a startup automation edge queues behind it
-                    // instead of racing it.
-                    string profileName = Settings.Default.presetProfile;
+                    // instead of racing it. The arbiter persists the resolved key, so
+                    // an older build's key is stored as the profile's own from now on.
                     var bootArbiter = App.GetService<PresetArbiter>();
                     if (bootArbiter is not null)
-                        await bootArbiter.RequestAsync(PresetIntentSource.BootRestore, profileName);
+                        await bootArbiter.RequestAsync(PresetIntentSource.BootRestore, savedPreset.Key);
                     else
-                        await PresetProfileApplier.ApplyProfileAsync(profileName, PresetProfileApplier.DisplayName(profileName), startup: true);
-                    ToastNotification.ShowToastNotification(LocalizationService.Format("{0} Applied", profileName), accent: profileName);
-                    return;
-                }
-
-                // Every preset re-applies at startup now (the "Apply on startup"
-                // option is gone): a relaunch must never leave the EC running the
-                // previous session's values while the UI claims the saved preset.
-                //
-                // Custom presets arrive in two key shapes: the legacy "Custom"
-                // (meaning "the saved slot") and the keyed "Custom 3" the slot
-                // radio buttons write. Only the legacy key used to be handled, so
-                // a saved keyed preset was never re-applied at all - the EC kept
-                // the previous session's values while the UI showed the preset.
-                (int keyedSlot, Models.PresetMode keyedMode) =
-                    PresetProfileApplier.TryParseCustomSlotExtended(Settings.Default.presetProfile);
-                if (keyedSlot >= 0 || Settings.Default.presetProfile == "Custom")
-                {
-                    await Task.Run(() => GetBatteryStatus());
-
-                    // Keyed presets name their slot and mode; the legacy key falls
-                    // back to the saved slot and the power-boost mode setting.
-                    Models.PresetMode mode = keyedSlot >= 0
-                        ? keyedMode
-                        : (Settings.Default.EnablePowerBoostMode ? Models.PresetMode.Boost : Models.PresetMode.Normal);
-                    var presets = Models.CustomPresetStore.Load(mode);
-                    int slot = keyedSlot >= 0
-                        ? keyedSlot
-                        : (mode == Models.PresetMode.Boost
-                            ? Settings.Default.customPresetSlotBoost
-                            : Settings.Default.customPresetSlot);
-                    if (slot < 0 || slot >= presets.Length || !presets[slot].HasChanges)
-                    {
-                        // Fallback: find first slot with saved data.
-                        slot = 0;
-                        for (int i = 0; i < presets.Length; i++)
-                        {
-                            if (presets[i].HasChanges)
-                            {
-                                slot = i;
-                                break;
-                            }
-                        }
-                    }
-
-                    var p = presets[slot];
-                    if (p.HasChanges)
-                    {
-                        // Build command string from the preset values
-                        string command = BuildCustomCommandString(p);
-                        if (!string.IsNullOrWhiteSpace(command))
-                        {
-                            await ApplyCustomOnStart(command, p);
-                            // Direct apply outside the pipeline: keep the arbiter's
-                            // debounce state honest so a startup automation edge for
-                            // the same selection is recognized as a duplicate.
-                            App.GetService<PresetArbiter>()?.RecordApply(
-                                PresetIntentSource.BootRestore,
-                                PresetProfileApplier.CustomProfileKey(slot, mode));
-                            string customTemplate = mode == Models.PresetMode.Boost
-                                ? "Custom {0} (Boost) Applied"
-                                : "Custom {0} Applied";
-                            ToastNotification.ShowToastNotification(LocalizationService.Format(customTemplate, slot + 1),
-                                accent: ToastNotification.AccentFor(customTemplate, (slot + 1).ToString()));
-                        }
-                    }
+                        await PresetProfileApplier.ApplyProfileAsync(savedPreset.Key, savedPreset.DisplayName, startup: true);
+                    ToastNotification.ShowToastNotification(LocalizationService.Format("{0} Applied", savedPreset.DisplayName), accent: savedPreset.DisplayName);
                     return;
                 }
 
@@ -567,7 +505,7 @@ namespace Uniwill_Control_Utility.Views.Windows
                             Settings.Default.acPreset != "None" && !string.IsNullOrEmpty(Settings.Default.acPreset))
                         {
                             Settings.Default.acCommandString = PresetProfileApplier.BuildCommandString(
-                                ResolveAutomationProfile(Settings.Default.acPreset));
+                                Views.Pages.Automations.ResolveProfileName(Settings.Default.acPreset));
                             Settings.Default.CommandString = Settings.Default.acCommandString;
                             Settings.Default.Save();
                             // Startup restore of the AC selection: BootRestore, not an
@@ -588,7 +526,7 @@ namespace Uniwill_Control_Utility.Views.Windows
                             Settings.Default.dcPreset != "None" && !string.IsNullOrEmpty(Settings.Default.dcPreset))
                         {
                             Settings.Default.dcCommandString = PresetProfileApplier.BuildCommandString(
-                                ResolveAutomationProfile(Settings.Default.dcPreset));
+                                Views.Pages.Automations.ResolveProfileName(Settings.Default.dcPreset));
                             Settings.Default.CommandString = Settings.Default.dcCommandString;
                             Settings.Default.Save();
                             // Startup restore of the DC selection â€” BootRestore (see AC branch).
@@ -1357,7 +1295,7 @@ namespace Uniwill_Control_Utility.Views.Windows
                             Settings.Default.acPreset != "None" && !string.IsNullOrEmpty(Settings.Default.acPreset))
                         {
                             Settings.Default.acCommandString = PresetProfileApplier.BuildCommandString(
-                                ResolveAutomationProfile(Settings.Default.acPreset));
+                                Views.Pages.Automations.ResolveProfileName(Settings.Default.acPreset));
                             Settings.Default.CommandString = Settings.Default.acCommandString;
                             Settings.Default.Save();
                             var acResult = await TranslatePresetAsync(Settings.Default.acCommandString, Settings.Default.acPreset,
@@ -1375,7 +1313,7 @@ namespace Uniwill_Control_Utility.Views.Windows
                             Settings.Default.dcPreset != "None" && !string.IsNullOrEmpty(Settings.Default.dcPreset))
                         {
                             Settings.Default.dcCommandString = PresetProfileApplier.BuildCommandString(
-                                ResolveAutomationProfile(Settings.Default.dcPreset));
+                                Views.Pages.Automations.ResolveProfileName(Settings.Default.dcPreset));
                             Settings.Default.CommandString = Settings.Default.dcCommandString;
                             Settings.Default.Save();
                             var dcResult = await TranslatePresetAsync(Settings.Default.dcCommandString, Settings.Default.dcPreset,
@@ -2076,177 +2014,84 @@ namespace Uniwill_Control_Utility.Views.Windows
         [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
         private static extern bool SetProcessWorkingSetSize(IntPtr hProcess, IntPtr min, IntPtr max);
 
-        private async void TrayStockPreset_Click(object? sender, RoutedEventArgs e)
+        /// <summary>
+        /// Fills each category submenu with its presets, Default first, and marks the
+        /// running one (and its category). Rebuilt on every open: profiles are created,
+        /// renamed and deleted on the Presets page.
+        /// </summary>
+        private void PopulateTrayPresets()
         {
-            if (_isTrayPresetApplying || sender is not MenuItem menuItem)
-                return;
+            string? running = PresetProfiles.Resolve(Settings.Default.presetProfile)?.Key;
 
-            string? profileName = menuItem.Tag?.ToString();
-            if (string.IsNullOrEmpty(profileName))
+            foreach (MenuItem categoryMenu in new[] { miTrayOfficePresets, miTrayGamingPresets, miTrayTurboPresets })
+            {
+                var category = Enum.Parse<PresetCategory>((string)categoryMenu.Tag);
+                categoryMenu.Items.Clear();
+                categoryMenu.FontWeight = FontWeights.Normal;
+
+                foreach (PresetSelection preset in PresetProfiles.Catalog.In(category))
+                {
+                    bool isRunning = preset.Key == running;
+                    var item = new MenuItem
+                    {
+                        Header = preset.Profile?.Name ?? LocalizationService.Get(PowerProfile.DefaultName),
+                        Tag = preset.Key,
+                        IsCheckable = true,
+                        IsChecked = isRunning,
+                    };
+                    item.Click += TrayPreset_Click;
+                    categoryMenu.Items.Add(item);
+
+                    if (isRunning)
+                        categoryMenu.FontWeight = FontWeights.SemiBold;
+                }
+            }
+        }
+
+        /// <summary>A tray pick applies at once, through the arbiter like every other trigger.</summary>
+        private async void TrayPreset_Click(object? sender, RoutedEventArgs e)
+        {
+            if (_isTrayPresetApplying || sender is not MenuItem { Tag: string key } || PresetProfiles.Resolve(key) is not { } preset)
                 return;
 
             _isTrayPresetApplying = true;
             try
             {
-                string command = PresetProfileApplier.BuildCommandString(profileName);
-                string displayName = PresetProfileApplier.DisplayName(profileName);
-
                 // A tray click is an explicit user intent: the arbiter never suppresses
                 // it; it serializes it (gate) and persists the selection (policy rule).
                 var trayArbiter = App.GetService<PresetArbiter>();
-                bool trayApplied;
+                bool trayApplied = true;
                 if (trayArbiter is not null)
                 {
-                    var r = await trayArbiter.RequestAsync(PresetIntentSource.UserInterface, profileName);
-                    trayApplied = r.Applied;
+                    trayApplied = (await trayArbiter.RequestAsync(PresetIntentSource.UserInterface, preset.Key)).Applied;
                 }
                 else
                 {
-                    await PresetProfileApplier.ApplyProfileAsync(profileName, displayName);
-                    Settings.Default.presetProfile = profileName;
-                    trayApplied = true;
+                    await PresetProfileApplier.ApplyProfileAsync(preset.Key, preset.DisplayName);
+                    Settings.Default.presetProfile = preset.Key;
                 }
 
                 if (trayApplied)
                 {
-                    Settings.Default.CommandString = command;
+                    Settings.Default.CommandString = PresetProfileApplier.BuildCommandString(preset.Key);
                     Settings.Default.Save();
 
-                    ToastNotification.ShowToastNotification(LocalizationService.Format("{0} Applied", displayName), accent: displayName);
+                    ToastNotification.ShowToastNotification(LocalizationService.Format("{0} Applied", preset.DisplayName), accent: preset.DisplayName);
                 }
             }
             catch (Exception ex)
             {
-                DiagnosticLogger.LogError(ex, "Failed to apply a stock preset from the tray menu");
+                DiagnosticLogger.LogError(ex, "Failed to apply a preset from the tray menu");
             }
             finally
             {
-                RefreshTrayStockPresetChecks();
-                _isTrayPresetApplying = false;
-            }
-        }
-
-        private void PopulateTrayCustomPresets()
-        {
-            // Remove any existing custom preset items from miSectionPresets
-            // (items after the Separator, which is at index 3)
-            while (miSectionPresets.Items.Count > 4)
-            {
-                miSectionPresets.Items.RemoveAt(miSectionPresets.Items.Count - 1);
-            }
-            try
-            {
-                // Determine active preset mode for the "checked" indicator
-                Models.PresetMode activeMode = Settings.Default.EnablePowerBoostMode
-                    ? Models.PresetMode.Boost
-                    : Models.PresetMode.Normal;
-                int activeSlot = activeMode == Models.PresetMode.Boost
-                    ? Settings.Default.customPresetSlotBoost
-                    : Settings.Default.customPresetSlot;
-                bool isCustomActive = string.Equals(Settings.Default.presetProfile, "Custom", StringComparison.OrdinalIgnoreCase);
-
-                int count = 0;
-
-                // Only show presets from the currently active mode
-                var presets = Models.CustomPresetStore.Load(activeMode);
-                for (int i = 0; i < presets.Length; i++)
-                {
-                    if (presets[i].HasChanges)
-                    {
-                        string modeSuffix = activeMode == Models.PresetMode.Boost ? " (Boost)" : "";
-                        var item = new MenuItem
-                        {
-                            Header = $"Custom {i + 1}{modeSuffix}",
-                            Tag = (i, activeMode),
-                            IsCheckable = true,
-                            IsChecked = isCustomActive && i == activeSlot
-                        };
-                        item.Click += TrayCustomPreset_ClickExtended;
-                        miSectionPresets.Items.Add(item);
-                        count++;
-                    }
-                }
-
-                if (count == 0)
-                {
-                    miSectionPresets.Items.Add(new MenuItem
-                    {
-                        Header = "No saved custom profiles",
-                        IsEnabled = false
-                    });
-                }
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.LogError(ex, "Failed to populate custom presets in the tray menu");
-                miSectionPresets.Items.Add(new MenuItem
-                {
-                    Header = "No saved custom profiles",
-                    IsEnabled = false
-                });
-            }
-        }
-
-        private async void TrayCustomPreset_ClickExtended(object? sender, RoutedEventArgs e)
-        {
-            if (_isTrayPresetApplying || sender is not MenuItem menuItem || menuItem.Tag is not ValueTuple<int, Models.PresetMode> tuple)
-                return;
-            await TrayCustomPresetApplyAsync(tuple.Item1, tuple.Item2);
-        }
-
-        private async Task TrayCustomPresetApplyAsync(int slot, Models.PresetMode mode)
-        {
-            if (_isTrayPresetApplying)
-                return;
-            _isTrayPresetApplying = true;
-            try
-            {
-                var presets = Models.CustomPresetStore.Load(mode);
-                if (slot >= presets.Length)
-                    return;
-
-                var p = presets[slot];
-                string command = BuildCustomCommandString(p);
-                if (string.IsNullOrWhiteSpace(command))
-                    return;
-
-                await ApplyCustomOnStart(command, p);
-                // Direct apply outside the pipeline (slot-aware legacy path): keep the
-                // arbiter's debounce/priority bookkeeping honest. The slot-qualified key
-                // matches the Q-key cycle vocabulary so a press-cycle back to this slot
-                // within the debounce window is seen as the same target.
-                App.GetService<PresetArbiter>()?.RecordApply(
-                    PresetIntentSource.UserInterface,
-                    PresetProfileApplier.CustomProfileKey(slot, mode));
-                string titleTemplate = mode == Models.PresetMode.Boost
-                    ? "Custom {0} (Boost) Applied"
-                    : "Custom {0} Applied";
-                ToastNotification.ShowToastNotification(LocalizationService.Format(titleTemplate, slot + 1),
-                    accent: ToastNotification.AccentFor(titleTemplate, (slot + 1).ToString()));
-
-                Settings.Default.presetProfile = "Custom";
-                if (mode == Models.PresetMode.Boost)
-                    Settings.Default.customPresetSlotBoost = slot;
-                else
-                    Settings.Default.customPresetSlot = slot;
-                Settings.Default.CommandString = command;
-                Settings.Default.Save();
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.LogError(ex, "Failed to apply a custom preset from the tray menu");
-            }
-            finally
-            {
-                RefreshTrayStockPresetChecks();
-                PopulateTrayCustomPresets();
                 _isTrayPresetApplying = false;
             }
         }
 
         private static async Task<PresetArbiterResult> TranslatePresetAsync(string commands, string? configuredName, PresetIntentSource source)
         {
-            string profileName = ResolveAutomationProfile(configuredName);
+            string profileName = Views.Pages.Automations.ResolveProfileName(configuredName);
             if (string.IsNullOrEmpty(profileName))
             {
                 // Unknown profile ? fall back to raw command execution
@@ -2264,42 +2109,6 @@ namespace Uniwill_Control_Utility.Views.Windows
                 profileName, PresetProfileApplier.DisplayName(profileName),
                 startup: source == PresetIntentSource.BootRestore);
             return new PresetArbiterResult(true, PresetArbiterAction.Apply, "applied (no arbiter)");
-        }
-
-        /// <summary>
-        /// Maps a saved preset display name (e.g. "Office Preset") back to the profile key ("Office").
-        /// </summary>
-        private static string ResolveAutomationProfile(string? presetName)
-        {
-            if (string.IsNullOrEmpty(presetName))
-                return string.Empty;
-
-            return presetName switch
-            {
-                string s when s.Contains("Office", StringComparison.OrdinalIgnoreCase) => "Office",
-                string s when s.Contains("Gaming", StringComparison.OrdinalIgnoreCase) => "Gaming",
-                string s when s.Contains("Turbo", StringComparison.OrdinalIgnoreCase) => "Turbo",
-                string s when s.Contains("Custom", StringComparison.OrdinalIgnoreCase) => "Custom",
-                _ => string.Empty
-            };
-        }
-
-        private void RefreshTrayStockPresetChecks()
-        {
-            string? profile = Settings.Default.presetProfile;
-            miTrayOfficePreset.IsChecked = string.Equals(profile, "Office", StringComparison.OrdinalIgnoreCase);
-            miTrayGamingPreset.IsChecked = string.Equals(profile, "Gaming", StringComparison.OrdinalIgnoreCase);
-            miTrayTurboPreset.IsChecked = string.Equals(profile, "Turbo", StringComparison.OrdinalIgnoreCase);
-
-            // Clear custom preset checkmarks when a stock preset is active
-            if (!string.Equals(profile, "Custom", StringComparison.OrdinalIgnoreCase))
-            {
-                for (int i = 4; i < miSectionPresets.Items.Count; i++)
-                {
-                    if (miSectionPresets.Items[i] is MenuItem item && item.IsCheckable)
-                        item.IsChecked = false;
-                }
-            }
         }
 
         private void miClose_Click(object? sender, RoutedEventArgs e)
@@ -3419,121 +3228,6 @@ namespace Uniwill_Control_Utility.Views.Windows
             }
 
             return stripped;
-        }
-
-        /// <summary>
-        /// Builds a RyzenAdj command string from a CustomPreset, mirroring Presets.buildCommandString().
-        /// </summary>
-        private static string BuildCustomCommandString(Models.CustomPreset p)
-        {
-            var parts = new List<string>();
-
-            if (Family.TYPE == Family.ProcessorType.Amd_Apu)
-            {
-                int slowLimit = (int)p.CpuSustained * 1000;
-                int fastLimit = (int)p.CpuBoost * 1000;
-                parts.Add($"--slow-limit={slowLimit}");
-                parts.Add($"--fast-limit={fastLimit}");
-                parts.Add($"--tctl-temp={p.CpuTjMax}");
-                parts.Add($"--cHTC-temp={p.CpuTjMax}");
-
-                // "Apply CPU Curve Optimizer at startup" off: no CO token at all (a 0
-                // offset is a real write that resets the curve, not "leave it alone").
-                if (Settings.Default.ApplyCpuCurveOptimizerOnStartup)
-                    PresetProfileApplier.AppendCoCommands(parts, p, CpuTopologyReader.Read());
-            }
-            else if (Family.TYPE == Family.ProcessorType.Intel)
-            {
-                // No voltage control on Intel â€” undervolt removed
-                parts.Add($"--intel-pl={p.IntelPl1:F0},{p.IntelPl2:F0}");
-            }
-            else
-            {
-                // No CPU family detected, so nothing above was emitted: the preset's power limits
-                // and Curve Optimizer are dropped while the UI still reports the preset as
-                // applied. A tester reported exactly that (50 W preset, CPU drawing 70 W+), so
-                // make the gap visible instead of silent.
-                DiagnosticLogger.LogWarning(
-                    $"[Startup] CPU part skipped: processor family is {Family.TYPE}, so the preset's power limits and Curve Optimizer were not sent");
-            }
-
-            // NVIDIA GPU clocks
-            int core = (int)p.GpuCoreOffset;
-            int mem = (int)p.GpuMemOffset;
-            int tgp = (int)p.GpuTgp;
-            int dbOffset = p.GpuDynamicBoost ? (int)p.GpuDbOffset : 0;
-            int totalWatts = tgp + dbOffset;
-
-            // When a V-F curve is active, ApplyCustomOnStart handles the power limit
-            // around the curve write. Emit only the clock tokens here to avoid a
-            // redundant SetPowerLimit call from the translator.
-            //
-            // "Apply GPU clock offsets at startup" off: no clock token at all (writing
-            // core/memory 0 would reset the offsets to stock instead of leaving them
-            // alone), just the power limit.
-            if (!Settings.Default.ApplyGpuClocksOnStartup)
-            {
-                parts.Add($"--NVIDIA-Power={totalWatts}-{dbOffset}");
-            }
-            else if (p.VfCurveOffsets.Count > 0)
-            {
-                parts.Add($"--NVIDIA-Clocks=0-{core}-{mem}");
-            }
-            else
-            {
-                parts.Add($"--NVIDIA-Clocks=0-{core}-{mem}-{totalWatts}-{dbOffset}");
-            }
-
-            return string.Join(" ", parts) + " ";
-        }
-
-        /// <summary>
-        /// Applies a Custom preset on startup: SMU commands, V-F curve, and EC writes.
-        /// </summary>
-        private static async Task ApplyCustomOnStart(string command, Models.CustomPreset p)
-        {
-            await Scripts.RyzenAdj_To_UCU.TranslateAsync(command, appliedName: "Custom Preset", localizeAppliedName: false);
-
-            // Apply V-F curve offsets if the preset has them. Skipped when the user
-            // unchecked "Apply GPU clock offsets at startup": the curve carries the core
-            // offsets and the memory offset, and its power-limit writes ride the
-            // --NVIDIA-Power token instead.
-            if (p.VfCurveOffsets.Count > 0 && Settings.Default.ApplyGpuClocksOnStartup)
-            {
-                int tgp = (int)p.GpuTgp;
-                int dbOffset = p.GpuDynamicBoost ? (int)p.GpuDbOffset : 0;
-                Scripts.GPUs.NVIDIA.NvTuning.SetPowerLimit(tgp + dbOffset, dbOffset);
-                Scripts.GPUs.NVIDIA.NvTuning.ApplyVfCurveOffsets_ClockBoostTable(
-                    p.VfCurveOffsets,
-                    Settings.Default.EnableGpuClockControl ? (int)p.GpuMemOffset : 0);
-                Scripts.GPUs.NVIDIA.NvTuning.SetPowerLimit(tgp + dbOffset, dbOffset);
-            }
-            else if (!Settings.Default.ApplyGpuClocksOnStartup)
-            {
-                Log.Information(
-                    "[Startup] GPU clocks skipped by 'Apply GPU clock offsets at startup': core clock offset, V-F curve and memory offset not applied (power limits and fans still applied)");
-            }
-
-            // Apply EC CPU power limits (AMD)
-            if (Family.TYPE == Family.ProcessorType.Amd_Apu)
-            {
-                var ec = Scripts.RyzenAdj_To_UCU.EcService;
-                if (ec is not null) await ec.ApplyCpuPowerLimitsAsync((int)p.CpuSustained, (int)p.CpuBoost);
-
-                // The contract note (U-107): boot/tray custom-slot applies
-                // establish the guardian's contract too.
-                if (ec is not null)
-                    Services.PowerContractStore.NoteCpuApplied((int)p.CpuSustained, (int)p.CpuBoost);
-            }
-
-            // The preset's own fan block, at startup. The parallel fan-page task
-            // stands down for it (PresetProfileApplier.ActiveCustomPresetHasFanChanges),
-            // because the boot path used to skip the preset's fans entirely: the EC
-            // ran whatever the Fan Control page held while the toast said "Custom N
-            // Applied" (field, 2026-11-10, PCSpecialist Recoil 3 16). The apply also
-            // writes the values into the page's store, so the page and the next
-            // boot agree with the preset instead of drifting from it.
-            PresetProfileApplier.ApplyFanSettingsFromPreset(p);
         }
 
         #endregion

@@ -63,23 +63,23 @@ public sealed class PresetsUnlockCardTests
         Assert.Contains("if (!restore && targetTgp is int target", unlock, StringComparison.Ordinal);
         Assert.Contains("ShowUnlockTarget(target);", unlock, StringComparison.Ordinal);
 
-        // The target is the preset's own TGP, and only a Custom preset carries one.
-        Assert.Contains("_currentProfile == \"Custom\"", unlock, StringComparison.Ordinal);
+        // The target is the preset's own TGP, and only a custom profile carries one.
+        Assert.Contains("int? targetTgp = IsEditingProfile", unlock, StringComparison.Ordinal);
         Assert.Contains("GpuUnlockVerdict.UnlockTarget((int)Math.Round(sdNvPower.Value * 1000))", unlock, StringComparison.Ordinal);
 
-        // The sync touches the slider only. The slot is written by SaveCustomPreset (Save, Clear
-        // and the slot switch), which this never calls, and the applied-profile readout keeps the
-        // preset's TGP instead of being restamped.
+        // The sync touches the slider only. A profile is written by SaveEditedProfile (Save,
+        // Apply and leaving it), which this never calls, and the applied-profile readout keeps
+        // the preset's TGP instead of being restamped.
         string sync = MethodBody(ReadPresetsPage(), "private void ShowUnlockTarget(int milliwatts)");
         Assert.Contains("sdNvPower.Value = target;", sync, StringComparison.Ordinal);
-        Assert.DoesNotContain("SaveCustomPreset", sync, StringComparison.Ordinal);
-        Assert.DoesNotContain("CustomPresetStore", sync, StringComparison.Ordinal);
+        Assert.DoesNotContain("SaveEditedProfile", sync, StringComparison.Ordinal);
+        Assert.DoesNotContain("PresetProfiles.Save", sync, StringComparison.Ordinal);
         Assert.DoesNotContain("Settings.Default.Save", sync, StringComparison.Ordinal);
         Assert.DoesNotContain("_profileGpuTgp", sync, StringComparison.Ordinal);
 
         // And the decoupling holds the other way: a preset apply never moves the slider onto the
         // unlock's target, and never retargets the unlock.
-        string preset = MethodBody(ReadPresetsPage(), "private async Task applyProfileAsync()");
+        string preset = MethodBody(ReadPresetsPage(), "private async Task ApplySelectedProfileAsync()");
         Assert.DoesNotContain("ShowUnlockTarget", preset, StringComparison.Ordinal);
         Assert.DoesNotContain("SetRomOverrideAsync", preset, StringComparison.Ordinal);
     }

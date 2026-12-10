@@ -19,7 +19,7 @@ public sealed class PresetsRailWriteTests
     [Fact]
     public void APresetApplyLeavesTheUnlockTargetAndTheRailsAlone()
     {
-        string body = MethodBody(ReadPresetsPage(), "private async Task applyProfileAsync()");
+        string body = MethodBody(ReadPresetsPage(), "private async Task ApplySelectedProfileAsync()");
 
         Assert.DoesNotContain("WriteRailLimitsAsync", body, StringComparison.Ordinal);
         Assert.DoesNotContain("SetRailLimitsAsync", body, StringComparison.Ordinal);
@@ -51,8 +51,8 @@ public sealed class PresetsRailWriteTests
 
         // No preset is read and none is saved: the currents are not part of one.
         Assert.DoesNotContain("CustomPreset", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("SaveCustomPreset", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("_currentProfile", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("SaveEditedProfile", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("_selected", body, StringComparison.Ordinal);
 
         // Scoped to the unlock, and never silent: a refusal and a transport failure both land on
         // the row's reason line.

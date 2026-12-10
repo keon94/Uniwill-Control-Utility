@@ -33,9 +33,9 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             _mux = App.GetService<IGpuMuxCapability>();
 
-            PopulateComboBox(cbxCharge, ActivePresetMode, KeepCurrentLabel);
-            PopulateComboBox(cbxDischarge, ActivePresetMode, KeepCurrentLabel);
-            PopulateComboBox(cbxResume, ActivePresetMode);
+            PopulateComboBox(cbxCharge, KeepCurrentLabel);
+            PopulateComboBox(cbxDischarge, KeepCurrentLabel);
+            PopulateComboBox(cbxResume);
 
             // Restore saved selections — resets to None if the saved preset is from the wrong mode pool.
             getAcPreset(Settings.Default.acPreset);
@@ -67,14 +67,6 @@ namespace Uniwill_Control_Utility.Views.Pages
             setup = true;
         }
 
-        /// <summary>
-        /// Returns the active preset mode based on the Power boost mode setting.
-        /// </summary>
-        private static PresetMode ActivePresetMode =>
-            Settings.Default.EnablePowerBoostMode
-                ? PresetMode.Boost
-                : PresetMode.Normal;
-
         #region ComboBox Population
 
         /// <summary>Persisted value of the leading item on the power-edge rows.
@@ -87,30 +79,15 @@ namespace Uniwill_Control_Utility.Views.Pages
         internal const string KeepCurrentLabel = "Keep current preset";
 
         /// <summary>
-        /// Populates a ComboBox with the "keep current" item plus all available preset
-        /// display names, filtered to only include custom presets from the currently
-        /// active preset mode. Built-in profiles (Office, Gaming, Turbo) are always
-        /// included.
+        /// Populates a ComboBox with the "keep current" item plus every preset, shown as
+        /// "Category (Profile)" and persisted by its key.
         /// </summary>
-        private static void PopulateComboBox(ComboBox comboBox, PresetMode mode, string noneLabel = "None")
+        private static void PopulateComboBox(ComboBox comboBox, string noneLabel = "None")
         {
             comboBox.Items.Add(new ComboBoxItem { Content = noneLabel, Tag = NoPresetValue });
 
-            // Always show built-in profiles
-            foreach (string name in PresetProfileApplier.BuiltInProfileNames)
-            {
-                comboBox.Items.Add(PresetProfileApplier.DisplayName(name));
-            }
-
-            // Only show custom presets from the active mode pool
-            var presets = CustomPresetStore.Load(mode);
-            for (int i = 0; i < presets.Length; i++)
-            {
-                if (presets[i].HasChanges)
-                {
-                    comboBox.Items.Add(PresetProfileApplier.CustomProfileKey(i, mode));
-                }
-            }
+            foreach (PresetSelection preset in PresetProfiles.Catalog.All())
+                comboBox.Items.Add(new ComboBoxItem { Content = preset.DisplayName, Tag = preset.Key });
         }
 
         #endregion
@@ -122,7 +99,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             setup = false;
             string oldPreset = Settings.Default.acPreset;
             cbxCharge.Items.Clear();
-            PopulateComboBox(cbxCharge, ActivePresetMode, KeepCurrentLabel);
+            PopulateComboBox(cbxCharge, KeepCurrentLabel);
             getAcPreset(oldPreset);
             setup = true;
         }
@@ -132,7 +109,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             setup = false;
             string oldPreset = Settings.Default.dcPreset;
             cbxDischarge.Items.Clear();
-            PopulateComboBox(cbxDischarge, ActivePresetMode, KeepCurrentLabel);
+            PopulateComboBox(cbxDischarge, KeepCurrentLabel);
             getDcPreset(oldPreset);
             setup = true;
         }
@@ -142,7 +119,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             setup = false;
             string oldPreset = Settings.Default.resumePreset;
             cbxResume.Items.Clear();
-            PopulateComboBox(cbxResume, ActivePresetMode);
+            PopulateComboBox(cbxResume);
             getResumePreset(oldPreset);
             setup = true;
         }
@@ -210,28 +187,28 @@ namespace Uniwill_Control_Utility.Views.Pages
         #region Helpers
 
         /// <summary>
-        /// Maps a display name ("Office", "Custom 3") back to the profile key ("Office", "Custom 3").
-        /// Returns empty string for "None" or unrecognized values. Internal: the watcher rule
-        /// dialog resolves its preset selection through the same mapping.
+        /// Maps a stored or shown preset name to its key: a key as-is, a display name
+        /// ("Gaming (Quiet)"), an older build's name ("Custom 3", "Office Preset"). Returns
+        /// empty string for "None" or a name that matches no preset. Internal: the watcher
+        /// rule dialog and the automation edges resolve their presets through the same mapping.
         /// </summary>
-        internal static string ResolveProfileName(string? displayName)
+        internal static string ResolveProfileName(string? name)
         {
-            if (string.IsNullOrEmpty(displayName) || displayName == "None")
+            if (string.IsNullOrEmpty(name) || name == NoPresetValue)
                 return string.Empty;
 
-            // Check for custom preset display names first (e.g. "Custom 3") -- display name equals profile key.
-            if (PresetProfileApplier.TryParseCustomSlot(displayName) >= 0)
-            {
-                return displayName;
-            }
+            if (PresetProfiles.Resolve(name) is { } byKey)
+                return byKey.Key;
 
-            return displayName switch
-            {
-                string s when s.Equals("Office", StringComparison.OrdinalIgnoreCase) => "Office",
-                string s when s.Equals("Gaming", StringComparison.OrdinalIgnoreCase) => "Gaming",
-                string s when s.Equals("Turbo", StringComparison.OrdinalIgnoreCase) => "Turbo",
-                _ => string.Empty
-            };
+            PresetSelection? byDisplayName = PresetProfiles.Catalog.All()
+                .FirstOrDefault(s => string.Equals(s.DisplayName, name, StringComparison.OrdinalIgnoreCase));
+            if (byDisplayName is not null)
+                return byDisplayName.Key;
+
+            // Very old builds stored "Office Preset" and the like.
+            return Enum.GetNames<PresetCategory>()
+                .FirstOrDefault(category => name.Contains(category, StringComparison.OrdinalIgnoreCase))
+                ?? string.Empty;
         }
 
         /// <summary>
@@ -282,24 +259,24 @@ namespace Uniwill_Control_Utility.Views.Pages
                 }
             }
 
-            // Fallback: resolve old display name to profile key, then find new display name
+            // Fallback: an older build's name ("Custom 3", "Office Preset") resolves to a
+            // key; select that and store the key from now on.
             string profileKey = ResolveProfileName(searchName);
             if (!string.IsNullOrEmpty(profileKey))
             {
-                string newDisplayName = PresetProfileApplier.DisplayName(profileKey);
                 foreach (var item in comboBox.Items)
                 {
-                    if (PresetItemValue(item) == newDisplayName)
+                    if (PresetItemValue(item) == profileKey)
                     {
                         comboBox.SelectedItem = item;
-                        saveCallback(newDisplayName);
+                        saveCallback(profileKey);
                         Settings.Default.Save();
                         return;
                     }
                 }
             }
 
-            // Preset not found — likely from a different power mode pool. Reset to None.
+            // Preset not found — e.g. a deleted profile. Reset to None.
             comboBox.SelectedIndex = 0;
             saveCallback(null);
             Settings.Default.Save();
@@ -674,25 +651,10 @@ namespace Uniwill_Control_Utility.Views.Pages
         }
 
         /// <summary>The preset display names for the dialog's combo — the
-        /// same pool the AC/DC/resume rows offer (built-ins + the changed
-        /// custom slots of the active mode), minus "None": a watcher rule's
-        /// apply-preset action requires a profile.</summary>
-        private static List<string> WatcherPresetDisplayNames()
-        {
-            List<string> names = new();
-            foreach (string name in PresetProfileApplier.BuiltInProfileNames)
-                names.Add(PresetProfileApplier.DisplayName(name));
-
-            PresetMode mode = ActivePresetMode;
-            var presets = CustomPresetStore.Load(mode);
-            for (int i = 0; i < presets.Length; i++)
-            {
-                if (presets[i].HasChanges)
-                    names.Add(PresetProfileApplier.CustomProfileKey(i, mode));
-            }
-
-            return names;
-        }
+        /// same presets the AC/DC/resume rows offer, minus "None": a watcher
+        /// rule's apply-preset action requires a profile.</summary>
+        private static List<string> WatcherPresetDisplayNames() =>
+            PresetProfiles.Catalog.All().Select(s => s.DisplayName).ToList();
 
         private void btnAddWatcherRule_Click(object sender, RoutedEventArgs e)
         {

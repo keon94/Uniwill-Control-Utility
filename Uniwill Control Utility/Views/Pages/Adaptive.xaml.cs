@@ -4146,8 +4146,9 @@ namespace Uniwill_Control_Utility.Views.Pages
             // Load per-game curve offsets
             var offsets = _adpVfCurveOffsets.Count > 0 ? new Dictionary<int, int>(_adpVfCurveOffsets) : null;
 
-            // Open non-modal curve editor window
-            _vfEditorWindow = new Views.Windows.VfCurveEditorWindow(offsets);
+            // Open non-modal curve editor window; its edits belong to this game's profile.
+            _vfEditorWindow = new Views.Windows.VfCurveEditorWindow(offsets,
+                saved => _adpVfCurveOffsets = new Dictionary<int, int>(saved));
             _vfEditorWindow.Owner = Application.Current.MainWindow;
             _vfEditorWindow.Closed += (_, _) =>
             {
