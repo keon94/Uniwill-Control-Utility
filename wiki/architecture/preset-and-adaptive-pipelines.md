@@ -72,6 +72,16 @@ For NVIDIA custom profiles with curve offsets:
 
 The ordinary NVIDIA power command is omitted from the translated command when a V-F curve is active, preventing two competing application paths.
 
+### GPU clocks through mVolt+
+
+With **Settings → Feature control → Control GPU with mVolt+** on (it can only be turned on when `MVoltLocator` finds an install), presets hand the GPU clocks to mVolt+:
+
+- Each cooling half of a profile names an mVolt+ profile (`CustomPreset.MVoltProfileId`), picked on the Presets page in place of the curve editor and the clock sliders.
+- The command string carries the power limit alone (`--NVIDIA-Power`), so UCU still sets TGP and Dynamic Boost through the EC. No core, memory or V-F write is sent.
+- After that, `MVoltGpuControl.ApplyAsync` runs `mVolt+ --profile <id>` through the one-shot scheduled task (no UAC prompt). A half with no mVolt+ profile, or one mVolt+ no longer has, leaves the clocks as they are and logs it.
+- A category's Default has no profile, so it leaves the clocks as mVolt+ last set them.
+- "Apply GPU clock offsets at startup" off skips the mVolt+ apply at startup too.
+
 ### Fan ownership at startup
 
 One writer owns the fans, and the active profile decides which:

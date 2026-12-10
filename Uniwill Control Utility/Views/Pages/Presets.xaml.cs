@@ -16,6 +16,7 @@ using Uniwill_Control_Utility.Scripts.GPUs.NVIDIA;
 using Uniwill_Control_Utility.Scripts.Intel_Backend;
 using Uniwill_Control_Utility.Scripts.Misc;
 using Uniwill_Control_Utility.Services;
+using Uniwill_Control_Utility.Services.MVolt;
 using UCU.Core.Supervision;
 using Wpf.Ui.Abstractions.Controls;
 namespace Uniwill_Control_Utility.Views.Pages
@@ -528,8 +529,11 @@ namespace Uniwill_Control_Utility.Views.Pages
             // the owner can switch it in Settings while this page lives on.
             _hasNvidia = hasNvidia;
 
-            // Hide GPU clock controls when EnableGpuClockControl is OFF
-            bool gpuClockEnabled = Settings.Default.EnableGpuClockControl;
+            // While mVolt+ controls the GPU, the profile picker replaces UCU's clock controls;
+            // they are also hidden when EnableGpuClockControl is OFF.
+            bool mvolt = MVoltGpuControl.IsActive;
+            MVoltPanel.Visibility = mvolt ? Visibility.Visible : Visibility.Collapsed;
+            bool gpuClockEnabled = Settings.Default.EnableGpuClockControl && !mvolt;
             GpuClockControlsPanel.Visibility = gpuClockEnabled ? Visibility.Visible : Visibility.Collapsed;
             tbCoreLabel.Visibility = gpuClockEnabled ? Visibility.Visible : Visibility.Collapsed;
             tbCoreClock.Visibility = gpuClockEnabled ? Visibility.Visible : Visibility.Collapsed;
@@ -949,6 +953,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             showDefaultValues(_selected.Category);
             if (EditedSettings is { } settings)
                 LoadEditor(settings);
+            ShowMVoltProfile(EditedSettings?.MVoltProfileId);
 
             updateAllLabels();
             updateStatus();
@@ -1156,7 +1161,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 return;
 
             // Update GPU clock offset display from slider values
-            if (sdNvidia.Visibility == Visibility.Visible && Settings.Default.EnableGpuClockControl)
+            if (sdNvidia.Visibility == Visibility.Visible && Settings.Default.EnableGpuClockControl && !MVoltGpuControl.IsActive)
             {
                 string coreText;
                 if (VfCurveActive && !_userTouchedCoreSlider)
@@ -1372,6 +1377,10 @@ namespace Uniwill_Control_Utility.Views.Pages
             if (_userTouchedCoreSlider)
                 preset.VfCurveOffsets = new Dictionary<int, int>();
 
+            // The picker is only shown, and so only meaningful, while mVolt+ controls the GPU.
+            if (MVoltGpuControl.IsActive)
+                preset.MVoltProfileId = SelectedMVoltProfileId();
+
             if (preset.HasTuningChanges)
             {
                 var fanSettings = FanControlSettingsService.Load();
@@ -1436,6 +1445,33 @@ namespace Uniwill_Control_Utility.Views.Pages
             // The slider values just set are the profile's, not a touch of the core offset.
             _userTouchedCoreSlider = false;
         }
+
+        /// <summary>
+        /// Lists mVolt+'s saved profiles, "None" first, and selects <paramref name="profileId"/>.
+        /// An id mVolt+ no longer has stays listed by its id, so a save does not quietly drop it.
+        /// </summary>
+        private void ShowMVoltProfile(string? profileId)
+        {
+            if (!MVoltGpuControl.IsActive)
+                return;
+
+            cbMVoltProfile.Items.Clear();
+            cbMVoltProfile.Items.Add(new ComboBoxItem { Content = LocalizationService.Get("None"), Tag = null });
+            foreach (var profile in MVoltGpuControl.Profiles())
+                cbMVoltProfile.Items.Add(new ComboBoxItem { Content = profile.Name, Tag = profile.Id });
+
+            var match = cbMVoltProfile.Items.OfType<ComboBoxItem>()
+                .FirstOrDefault(item => string.Equals(item.Tag as string, profileId, StringComparison.OrdinalIgnoreCase));
+            if (match is null)
+            {
+                match = new ComboBoxItem { Content = profileId, Tag = profileId };
+                cbMVoltProfile.Items.Add(match);
+            }
+
+            cbMVoltProfile.SelectedItem = match;
+        }
+
+        private string? SelectedMVoltProfileId() => (cbMVoltProfile.SelectedItem as ComboBoxItem)?.Tag as string;
 
         private void btnSave_Click(object sender, RoutedEventArgs e)
         {

@@ -102,6 +102,12 @@ namespace Uniwill_Control_Utility.Models
         /// <summary> V-F curve offsets: pointIndex → frequencyOffsetMHz </summary>
         public Dictionary<int, int> VfCurveOffsets { get; set; } = new();
 
+        /// <summary>
+        /// The mVolt+ profile (by id) that sets the GPU clocks when "Control GPU with mVolt+"
+        /// is on; null leaves the clocks as they are. Ignored while that option is off.
+        /// </summary>
+        public string? MVoltProfileId { get; set; }
+
         #region Fan Control Settings
         /// <summary> Whether Unified Fan Curve mode is enabled (stored per-preset). </summary>
         public bool FanUnifiedMode { get; set; }
@@ -224,7 +230,7 @@ namespace Uniwill_Control_Utility.Models
             Differs(IntelPl1, 45) || Differs(IntelPl2, 60) || Differs(IntelVolt, 0) ||
             Differs(GpuTgp, 150) || GpuDynamicBoost || Differs(GpuDbOffset, 0) ||
             Differs(GpuCoreOffset, 0) || Differs(GpuMemOffset, 0) ||
-            VfCurveOffsets.Any(p => p.Value != 0);
+            VfCurveOffsets.Any(p => p.Value != 0) || !string.IsNullOrEmpty(MVoltProfileId);
 
         public bool HasChanges => HasTuningChanges || HasFanChanges;
     }

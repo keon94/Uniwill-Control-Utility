@@ -175,6 +175,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             CpuCurveOptimizerDivider.Visibility = cpuVoltageRowVisible ? Visibility.Visible : Visibility.Collapsed;
             CpuCurveOptimizerRow.Visibility = cpuVoltageRowVisible ? Visibility.Visible : Visibility.Collapsed;
             cbDisableGpuClockControl.IsChecked = Settings.Default.EnableGpuClockControl;
+            reflectMVoltOption();
             cbShowAdaptiveNavigation.IsChecked = Settings.Default.EnableAdaptiveNavigation;
             cbShowHydroUiNavigation.IsChecked = Settings.Default.EnableHydroUiNavigation;
             cbShowLightBarNavigation.IsChecked = Settings.Default.EnableLightBarNavigation;
@@ -1326,6 +1327,30 @@ namespace Uniwill_Control_Utility.Views.Pages
         private void cbDisableGpuClockControl_Unchecked(object sender, RoutedEventArgs e)
         {
             Settings.Default.EnableGpuClockControl = false;
+            Settings.Default.Save();
+        }
+
+        /// <summary>
+        /// The mVolt+ row shows the saved choice, and can only be turned on when mVolt+ is
+        /// installed; a saved "on" without it reads as off, which is what the applier does.
+        /// </summary>
+        private void reflectMVoltOption()
+        {
+            bool installed = Services.MVolt.MVoltGpuControl.IsInstalled;
+            cbControlGpuWithMVolt.IsEnabled = installed;
+            cbControlGpuWithMVolt.IsChecked = Services.MVolt.MVoltGpuControl.IsActive;
+            tbMVoltMissing.Visibility = installed ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        private void cbControlGpuWithMVolt_Checked(object sender, RoutedEventArgs e)
+        {
+            Settings.Default.ControlGpuWithMVolt = true;
+            Settings.Default.Save();
+        }
+
+        private void cbControlGpuWithMVolt_Unchecked(object sender, RoutedEventArgs e)
+        {
+            Settings.Default.ControlGpuWithMVolt = false;
             Settings.Default.Save();
         }
 

@@ -877,6 +877,14 @@ namespace Uniwill_Control_Utility.Properties {
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool ControlGpuWithMVolt {
+            get { return ((bool)(this["ControlGpuWithMVolt"])); }
+            set { this["ControlGpuWithMVolt"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
         public bool GpuUnlockConsentGiven {
             get { return ((bool)(this["GpuUnlockConsentGiven"])); }
             set { this["GpuUnlockConsentGiven"] = value; }
