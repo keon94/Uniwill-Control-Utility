@@ -27,6 +27,15 @@ mVolt+'s backups (`*.json.bak`, `*.json.before-….json`) are skipped. The profi
 | `--status` | none | The active profile name and adapter id, as JSON. |
 | `--profile <id>` | administrator | Applying a saved profile. It cannot be combined with direct tuning flags. |
 
-UCU runs as the standard user and never asks for a UAC prompt. To apply a profile it uses `ScheduledTaskService.RunOneShotHighestPrivileges`: a one-shot task registered for the current user at Highest privileges. The Task Scheduler runs it with the user's full token, and the task is deleted afterwards. This is the same route UCU uses for the touchpad's admin flow. For an administrator account it crosses no boundary that user-level code couldn't already cross. The task runs whatever file is at the located path, so mVolt+ should be installed where only trusted software can write.
+To apply a profile, UCU starts `mVolt+ --profile <id>` "as administrator" (shell `runas`, no window) and waits up to 60 s for it to exit. When UCU itself runs elevated, which is how it normally runs, that starts mVolt+ directly with no prompt. An unelevated UCU gets Windows' own consent prompt, and declining it is logged as a declined apply. It runs whatever file is at the located path, so mVolt+ should be installed where only trusted software can write.
 
-Applies are serialized, because they share one task name. Success is mVolt+'s exit code 0.
+Applies are serialized, so two presets never race on the GPU. Success is mVolt+'s exit code 0; any other code, or no exit within 60 s, is logged as a failed apply.
+
+## Who owns the GPU (`MVoltGpuControl`)
+
+"Control GPU with mVolt+" is one setting (`ControlGpuWithMVolt`), switched from Settings → Feature control or from the top of the Presets page's GPU card. It only takes effect when mVolt+ is installed. While it is on, mVolt+ owns the GPU and UCU writes nothing to it:
+
+- Every GPU writer in `NvTuning` (clocks, maximum clock, power limit, V-F curve writes and resets, undervolt curve) returns without writing and logs `skipped, mVolt+ controls the GPU`. That covers the Presets page, Adaptive Mode, automations and the startup restore, whichever of them asks. `MVoltGpuOwnershipTests` keeps every writer gated.
+- The Presets page disables TGP and Dynamic Boost, replaces the curve editor and clock sliders with an mVolt+ profile picker per cooling half, and shows "mVolt+" for the GPU power on the status card. The Extra GPU power card's Unlock is disabled; Restore stock stays available, so an override applied earlier can still be removed.
+- A preset apply runs the cooling half's mVolt+ profile after the CPU and fan parts. The firmware mode a category selects still sets the EC's own GPU table.
+- The thermal failsafe's emergency GPU power reset talks to the EC directly and is not gated: it is a safety path.

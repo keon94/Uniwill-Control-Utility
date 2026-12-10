@@ -89,7 +89,7 @@ namespace Uniwill_Control_Utility.Services
         /// any clock write, so core/memory/V-F stay as the user left them; with
         /// "Apply CPU Curve Optimizer at startup" off it emits no Curve Optimizer
         /// token at all, so the CPU keeps the curve the user left it with. While mVolt+
-        /// controls the GPU it emits the power limit alone: the clocks are mVolt+'s.
+        /// controls the GPU it emits no GPU token at all: power and clocks are mVolt+'s.
         /// Returns empty string for "None" or a key that names nothing.
         /// </summary>
         public static string BuildCommandString(string profileName, bool startup = false)
@@ -99,12 +99,13 @@ namespace Uniwill_Control_Utility.Services
                 return string.Empty;
 
             var parts = new List<string>();
-            bool skipClocks = SkipsGpuClocks(startup) || MVoltGpuControl.IsActive;
+            bool mvolt = MVoltGpuControl.IsActive;
+            bool skipClocks = SkipsGpuClocks(startup) || mvolt;
 
             if (PresetProfiles.SettingsFor(selection) is { } preset)
             {
                 bool vfCurveActive = preset.VfCurveOffsets.Count > 0;
-                BuildCustomCommandFromPreset(parts, preset, skipGpuPower: vfCurveActive && !skipClocks,
+                BuildCustomCommandFromPreset(parts, preset, skipGpuPower: mvolt || (vfCurveActive && !skipClocks),
                     skipClocks: skipClocks, skipCo: SkipsCurveOptimizer(startup));
             }
             else

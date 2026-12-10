@@ -708,6 +708,28 @@
                                 </StackPanel>
                             </ui:CardExpander.Header>
                             <StackPanel x:Name="sdNvidiaBody">
+                                <!-- Control GPU with mVolt+ (shown only when mVolt+ is installed) -->
+                                <StackPanel x:Name="MVoltToggleRow" Visibility="Collapsed">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <ui:TextBlock FontTypography="Body" Text="Control GPU with mVolt+" />
+                                            <ui:TextBlock Margin="0,2,0,0"
+                                                           FontTypography="Caption"
+                                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                           Text="mVolt+ sets the GPU's clocks and power. Presets apply an mVolt+ profile, and UCU's own GPU controls are turned off."
+                                                           TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <ui:ToggleSwitch x:Name="togMVolt" Grid.Column="1" Margin="4,0,0,0" LabelPosition="Left" OnContent="On" OffContent="Off" Checked="togMVolt_Checked" Unchecked="togMVolt_Unchecked" />
+                                    </Grid>
+                                    <!-- Divider -->
+                                    <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                                </StackPanel>
+                                <!-- UCU's GPU power controls (disabled while mVolt+ controls the GPU) -->
+                                <StackPanel x:Name="GpuPowerControlsPanel">
                                 <!-- GPU Power Limit (TGP base) -->
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -786,6 +808,7 @@
                                             <Slider x:Name="sdNvDbOffset" Width="140" Maximum="25" Minimum="0" TickFrequency="5" IsSnapToTickEnabled="True" TickPlacement="Both" VerticalAlignment="Center" TouchDown="SizeSlider_TouchDown" ValueChanged="Slider_ValueChanged" />
                                         </StackPanel>
                                     </Grid>
+                                </StackPanel>
                                 </StackPanel>
                                 </StackPanel>
                                 <!-- mVolt+ profile (in place of the clock controls while mVolt+ controls the GPU) -->

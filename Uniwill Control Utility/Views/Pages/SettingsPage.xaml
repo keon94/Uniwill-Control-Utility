@@ -543,7 +543,7 @@
                                     <ui:TextBlock Margin="0,2,0,0"
                                                    FontTypography="Caption"
                                                    Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                   Text="Presets apply an mVolt+ profile for the GPU clocks instead of UCU's offsets. UCU still sets TGP and Dynamic Boost."
+                                                   Text="mVolt+ sets the GPU's clocks and power. Presets apply an mVolt+ profile, and UCU's own GPU controls are turned off."
                                                    TextWrapping="Wrap" />
                                     <ui:TextBlock x:Name="tbMVoltMissing"
                                                    Margin="0,2,0,0"

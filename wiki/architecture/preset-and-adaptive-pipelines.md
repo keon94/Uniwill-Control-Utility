@@ -72,13 +72,13 @@ For NVIDIA custom profiles with curve offsets:
 
 The ordinary NVIDIA power command is omitted from the translated command when a V-F curve is active, preventing two competing application paths.
 
-### GPU clocks through mVolt+
+### GPU through mVolt+
 
-With **Settings → Feature control → Control GPU with mVolt+** on (it can only be turned on when `MVoltLocator` finds an install), presets hand the GPU clocks to mVolt+:
+With **Control GPU with mVolt+** on (Settings → Feature control, or the top of the Presets page's GPU card; it only takes effect when `MVoltLocator` finds an install), mVolt+ owns the GPU:
 
-- Each cooling half of a profile names an mVolt+ profile (`CustomPreset.MVoltProfileId`), picked on the Presets page in place of the curve editor and the clock sliders.
-- The command string carries the power limit alone (`--NVIDIA-Power`), so UCU still sets TGP and Dynamic Boost through the EC. No core, memory or V-F write is sent.
-- After that, `MVoltGpuControl.ApplyAsync` runs `mVolt+ --profile <id>` through the one-shot scheduled task (no UAC prompt). A half with no mVolt+ profile, or one mVolt+ no longer has, leaves the clocks as they are and logs it.
+- Each cooling half of a profile names an mVolt+ profile (`CustomPreset.MVoltProfileId`), picked on the Presets page in place of the curve editor and the clock sliders. TGP and Dynamic Boost are disabled on the page.
+- The command string carries no GPU token at all, and every `NvTuning` writer refuses while the option is on, so no page can set GPU clocks or power behind mVolt+ (see [mVolt+ integration](../protocols/mvolt-integration.md#who-owns-the-gpu-mvoltgpucontrol)).
+- After the CPU part, `MVoltGpuControl.ApplyAsync` runs `mVolt+ --profile <id>` as administrator and waits for it. A half with no mVolt+ profile, or one mVolt+ no longer has, leaves the GPU as it is and logs it.
 - A category's Default has no profile, so it leaves the clocks as mVolt+ last set them.
 - "Apply GPU clock offsets at startup" off skips the mVolt+ apply at startup too.
 

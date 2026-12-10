@@ -13,14 +13,15 @@ namespace Uniwill_Control_Utility.Services.MVolt
 
     /// <summary>
     /// Talks to the mVolt+ command line. Reading status needs no elevation. Applying a
-    /// profile does, and goes through <see cref="ScheduledTaskService.RunOneShotHighestPrivileges"/>:
-    /// a one-shot task the Task Scheduler runs with the user's full token, so no UAC prompt
-    /// appears (the same route UCU uses for the touchpad's admin flow). For a user who is an
-    /// administrator this crosses no boundary that user-level code couldn't cross already.
+    /// profile does: mVolt+ is started "as administrator" and awaited. UCU normally runs
+    /// elevated, so that starts it directly; an unelevated UCU gets Windows' own
+    /// consent prompt, and a declined prompt is a failed apply.
     /// </summary>
     public sealed class MVoltClient
     {
         private static readonly TimeSpan StatusTimeout = TimeSpan.FromSeconds(15);
+        private static readonly TimeSpan ApplyTimeout = TimeSpan.FromSeconds(60);
+        private const int ConsentDeclined = 1223; // ERROR_CANCELLED from the UAC prompt
         private static readonly SemaphoreSlim ApplyGate = new(1, 1);
 
         public MVoltClient(MVoltInstallation installation) => Installation = installation;
@@ -42,30 +43,71 @@ namespace Uniwill_Control_Utility.Services.MVolt
         }
 
         /// <summary>
-        /// Applies <paramref name="profile"/> through mVolt+ (<c>--profile &lt;id&gt;</c>).
-        /// Returns whether mVolt+ exited successfully. Applies are serialized: they share
-        /// one task name.
+        /// Applies <paramref name="profile"/> by running <c>mVolt+ --profile &lt;id&gt;</c> as
+        /// administrator and waiting for it to exit. Returns whether it exited successfully.
+        /// Applies are serialized, so two presets never race on the GPU.
         /// </summary>
         public async Task<bool> ApplyProfileAsync(MVoltProfile profile, CancellationToken ct = default)
         {
             await ApplyGate.WaitAsync(ct).ConfigureAwait(false);
             try
             {
-                int? exitCode = await Task.Run(() => ScheduledTaskService.RunOneShotHighestPrivileges(
-                    "UCU mVolt+ apply",
-                    "Applies an mVolt+ GPU profile for Uniwill Control Utility",
-                    Installation.ExePath,
-                    $"--profile {profile.Id}"), ct).ConfigureAwait(false);
+                using Process? process = StartElevated($"--profile {profile.Id}", profile.Name);
+                if (process == null)
+                    return false;
 
+                int? exitCode = await WaitForExitAsync(process, ct).ConfigureAwait(false);
                 if (exitCode == 0)
                     return true;
 
-                Log.Warning("[mVolt+] applying profile {Profile} failed (exit code {ExitCode})", profile.Name, exitCode);
+                Log.Warning("[mVolt+] applying profile {Profile} failed ({Outcome})", profile.Name,
+                    exitCode is { } code ? $"exit code {code}" : $"no exit within {ApplyTimeout.TotalSeconds:F0} s");
                 return false;
             }
             finally
             {
                 ApplyGate.Release();
+            }
+        }
+
+        /// <summary>Starts mVolt+ "as administrator" with no window; null when it could not start or the prompt was declined.</summary>
+        private Process? StartElevated(string arguments, string profileName)
+        {
+            var start = new ProcessStartInfo(Installation.ExePath, arguments)
+            {
+                UseShellExecute = true,
+                Verb = "runas",
+                WindowStyle = ProcessWindowStyle.Hidden,
+            };
+
+            try
+            {
+                return Process.Start(start);
+            }
+            catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == ConsentDeclined)
+            {
+                Log.Warning("[mVolt+] applying profile {Profile} was declined at the administrator prompt", profileName);
+                return null;
+            }
+            catch (System.ComponentModel.Win32Exception ex)
+            {
+                Log.Warning("[mVolt+] could not start {Exe}: {Message}", Installation.ExePath, ex.Message);
+                return null;
+            }
+        }
+
+        private static async Task<int?> WaitForExitAsync(Process process, CancellationToken ct)
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(ApplyTimeout);
+            try
+            {
+                await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+                return process.ExitCode;
+            }
+            catch (OperationCanceledException)
+            {
+                return null;
             }
         }
 

@@ -176,6 +176,8 @@ namespace Uniwill_Control_Utility.Views.Pages
             CpuCurveOptimizerRow.Visibility = cpuVoltageRowVisible ? Visibility.Visible : Visibility.Collapsed;
             cbDisableGpuClockControl.IsChecked = Settings.Default.EnableGpuClockControl;
             reflectMVoltOption();
+            // The Presets page has the same switch; this row follows it.
+            Services.MVolt.MVoltGpuControl.Changed += (_, _) => Dispatcher.Invoke(reflectMVoltOption);
             cbShowAdaptiveNavigation.IsChecked = Settings.Default.EnableAdaptiveNavigation;
             cbShowHydroUiNavigation.IsChecked = Settings.Default.EnableHydroUiNavigation;
             cbShowLightBarNavigation.IsChecked = Settings.Default.EnableLightBarNavigation;
@@ -1342,17 +1344,11 @@ namespace Uniwill_Control_Utility.Views.Pages
             tbMVoltMissing.Visibility = installed ? Visibility.Collapsed : Visibility.Visible;
         }
 
-        private void cbControlGpuWithMVolt_Checked(object sender, RoutedEventArgs e)
-        {
-            Settings.Default.ControlGpuWithMVolt = true;
-            Settings.Default.Save();
-        }
+        private void cbControlGpuWithMVolt_Checked(object sender, RoutedEventArgs e) =>
+            Services.MVolt.MVoltGpuControl.SetEnabled(true);
 
-        private void cbControlGpuWithMVolt_Unchecked(object sender, RoutedEventArgs e)
-        {
-            Settings.Default.ControlGpuWithMVolt = false;
-            Settings.Default.Save();
-        }
+        private void cbControlGpuWithMVolt_Unchecked(object sender, RoutedEventArgs e) =>
+            Services.MVolt.MVoltGpuControl.SetEnabled(false);
 
         private void cbShowAdaptiveNavigation_Checked(object sender, RoutedEventArgs e) =>
             SetFeatureNavigationVisibility(
