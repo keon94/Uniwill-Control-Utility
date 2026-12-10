@@ -135,9 +135,9 @@ Adaptive Mode associates discovered games/applications with `AdaptivePreset` rec
 
 The picker lists what the launcher scan finds (`Game_Manager.syncGame_Library`: Steam, Epic Games, Battle.net, GOG Galaxy, the Microsoft Store and a few emulators), plus the apps added with **Browse**.
 
-- **Browse** adds any `.exe` (`AdaptiveCustomApps`, stored in `%APPDATA%\UCU\adaptive_custom_apps.json`). It is named by the file's description, else its file name, and starts with the same preset a discovered game gets.
+- **Browse** adds any `.exe`, and the folder button adds a folder (`AdaptiveCustomApps`, stored in `%APPDATA%\UCU\adaptive_custom_apps.json`). An `.exe` is named by the file's description, else its file name; a folder by its name. Either starts with the same preset a discovered game gets.
 - An added app is merged into every scan (`Game_Manager.WithCustomApps`) and wins over a scanned game of the same name, because presets are keyed by name.
-- Detection matches an added app by its exact `.exe`: the file name, and the full path wherever Windows lets it be read. It is never matched by a window title.
+- Detection matches an added `.exe` by its full path, and an added folder by any process whose `.exe` sits in it or a subfolder. Paths are read with `QueryFullProcessImageName` (`ProcessImage`), which also works for most elevated processes. When Windows hides a path, an `.exe` falls back to its file name and a folder does not match. Added apps are never matched by a window title.
 - Discovered games keep the looser match: an install-folder or executable-name match, then a window-title fallback.
 - The remove button takes an added app off the list. Its preset stays, so adding the same `.exe` again brings its settings back.
 

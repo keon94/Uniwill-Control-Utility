@@ -28,6 +28,28 @@ public sealed class AdaptiveCustomAppsTests
     }
 
     [Fact]
+    public void AFolderMatchesAnyExeBelowItAndNothingBesideIt()
+    {
+        var folder = new Game_Manager.GameLauncherItem { appType = AdaptiveCustomApps.FolderType, path = @"D:\Games\Emu" };
+
+        Assert.True(AdaptiveCustomApps.Matches(folder, @"D:\Games\Emu\emu.exe", "emu"));
+        Assert.True(AdaptiveCustomApps.Matches(folder, @"d:\games\emu\bin\x64\Helper.exe", "Helper"));
+        Assert.False(AdaptiveCustomApps.Matches(folder, @"D:\Games\EmuTools\emu.exe", "emu"));
+        Assert.False(AdaptiveCustomApps.Matches(folder, null, "emu"));
+        Assert.Equal("Emu", AdaptiveCustomApps.NameFor(folder.path, null, new string[0]));
+    }
+
+    [Fact]
+    public void AnExeMatchesItsOwnPathOrItsNameWhenThePathIsHidden()
+    {
+        var exe = new Game_Manager.GameLauncherItem { appType = AdaptiveCustomApps.AppType, path = @"C:\Bench\bench.exe", exe = "bench" };
+
+        Assert.True(AdaptiveCustomApps.Matches(exe, @"C:\Bench\bench.exe", "bench"));
+        Assert.False(AdaptiveCustomApps.Matches(exe, @"C:\Other\bench.exe", "bench"));
+        Assert.True(AdaptiveCustomApps.Matches(exe, null, "bench"));
+    }
+
+    [Fact]
     public void AnAddedAppReplacesAScannedGameOfTheSameName()
     {
         var scanned = new List<Game_Manager.GameLauncherItem>

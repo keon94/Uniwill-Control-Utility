@@ -1350,8 +1350,9 @@ namespace Uniwill_Control_Utility.Views.Pages
             };
 
         /// <summary>
-        /// Adds a game or app no launcher scan finds: the owner picks its .exe, it joins the
-        /// list with a starting preset, and it is shown for editing.
+        /// Adds a game or app no launcher scan finds: the owner picks its .exe (or, with the
+        /// folder button, its folder), it joins the list with a starting preset, and it is
+        /// shown for editing.
         /// </summary>
         private void btnBrowseApp_Click(object sender, RoutedEventArgs e)
         {
@@ -1360,10 +1361,21 @@ namespace Uniwill_Control_Utility.Views.Pages
                 CheckFileExists = true,
                 Filter = LocalizationService.Get("Programs (*.exe)|*.exe"),
             };
-            if (dialog.ShowDialog() != true)
-                return;
+            if (dialog.ShowDialog() == true)
+                AddApp(dialog.FileName, isFolder: false);
+        }
 
-            string name = Game_Manager.AddCustomApp(dialog.FileName);
+        /// <summary>Adds a folder: any .exe running from it or a subfolder is the app.</summary>
+        private void btnBrowseFolder_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new Microsoft.Win32.OpenFolderDialog();
+            if (dialog.ShowDialog() == true)
+                AddApp(dialog.FolderName, isFolder: true);
+        }
+
+        private void AddApp(string path, bool isFolder)
+        {
+            string name = Game_Manager.AddCustomApp(path, isFolder);
             if (adaptivePresetManager.GetPreset(name) is null)
                 adaptivePresetManager.SavePreset(name, NewGamePreset());
 
@@ -2508,24 +2520,9 @@ namespace Uniwill_Control_Utility.Views.Pages
             return null;
         }
 
-        /// <summary>
-        /// An app added with Browse is its exact .exe: the file name must match, and so must
-        /// the full path wherever Windows lets it be read (an elevated process hides it).
-        /// </summary>
-        private static bool MatchesAddedApp(Process process, GameLauncherItem app)
-        {
-            if (!string.Equals(process.ProcessName, app.exe, StringComparison.OrdinalIgnoreCase))
-                return false;
-
-            try
-            {
-                return string.Equals(process.MainModule?.FileName, app.path, StringComparison.OrdinalIgnoreCase);
-            }
-            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
-            {
-                return true;
-            }
-        }
+        /// <summary>An app added with Browse: its exact .exe, or any .exe under its folder.</summary>
+        private static bool MatchesAddedApp(Process process, GameLauncherItem app) =>
+            AdaptiveCustomApps.Matches(app, ProcessImage.PathOf(process.Id), process.ProcessName);
 
         /// <summary>
         /// Pass 2: EnumWindows fallback for fullscreen/elevated/minimized games. Added apps
