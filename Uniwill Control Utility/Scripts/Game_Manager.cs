@@ -125,13 +125,13 @@ namespace Uniwill_Control_Utility.Scripts
         }
 
         /// <summary>
-        /// Adds an .exe chosen with Browse and publishes it at once, without a rescan.
-        /// Returns its picker name.
+        /// Adds an .exe, or a folder, chosen with Browse and publishes it at once, without a
+        /// rescan. Returns its picker name.
         /// </summary>
-        internal static string AddCustomApp(string exePath)
+        internal static string AddCustomApp(string path, bool isFolder)
         {
             List<GameLauncherItem> current = _installedGames ?? new List<GameLauncherItem>();
-            GameLauncherItem app = Services.AdaptiveCustomApps.Add(exePath, current.Select(g => g.gameName));
+            GameLauncherItem app = Services.AdaptiveCustomApps.Add(path, isFolder, current.Select(g => g.gameName));
             _installedGames = WithCustomApps(current.Where(g => !Services.AdaptiveCustomApps.IsCustom(g)),
                 Services.AdaptiveCustomApps.All());
             return app.gameName;

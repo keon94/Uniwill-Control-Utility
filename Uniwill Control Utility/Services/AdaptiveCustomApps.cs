@@ -10,17 +10,20 @@ using static Uniwill_Control_Utility.Scripts.Game_Manager;
 namespace Uniwill_Control_Utility.Services
 {
     /// <summary>
-    /// Games and apps the owner added to Adaptive Mode with Browse: an .exe no launcher scan
-    /// finds. Kept in %APPDATA%\UCU\adaptive_custom_apps.json and merged into every library
-    /// scan, so the picker and detection treat them like discovered games. Each is matched
-    /// by its exact path.
+    /// Games and apps the owner added to Adaptive Mode with Browse, which no launcher scan
+    /// finds: an .exe, or a folder whose every .exe (subfolders included) counts as the app.
+    /// Kept in %APPDATA%\UCU\adaptive_custom_apps.json and merged into every library scan,
+    /// so the picker and detection treat them like discovered games.
     /// </summary>
     internal static class AdaptiveCustomApps
     {
-        /// <summary>The app type <see cref="Scripts.Game_Manager.LaunchApp"/> starts by path.</summary>
+        /// <summary>The app type of an added .exe; <see cref="Scripts.Game_Manager.LaunchApp"/> starts it by path.</summary>
         internal const string AppType = "Exe";
 
-        private sealed record Entry(string Name, string Path);
+        /// <summary>The app type of an added folder.</summary>
+        internal const string FolderType = "Folder";
+
+        private sealed record Entry(string Name, string Path, bool IsFolder = false);
 
         private static readonly object Gate = new();
 
@@ -34,24 +37,27 @@ namespace Uniwill_Control_Utility.Services
                 return Read().Select(ToItem).ToList();
         }
 
-        public static bool IsCustom(GameLauncherItem? item) => item?.appType == AppType;
+        public static bool IsCustom(GameLauncherItem? item) => item?.appType is AppType or FolderType;
 
         /// <summary>
-        /// Adds <paramref name="exePath"/> under a name none of <paramref name="takenNames"/>
-        /// uses, and returns it. The same .exe added twice returns the existing entry.
+        /// Adds an .exe, or a folder when <paramref name="isFolder"/>, under a name none of
+        /// <paramref name="takenNames"/> uses, and returns it. The same one added twice
+        /// returns the existing entry.
         /// </summary>
-        public static GameLauncherItem Add(string exePath, IEnumerable<string> takenNames)
+        public static GameLauncherItem Add(string path, bool isFolder, IEnumerable<string> takenNames)
         {
+            string fullPath = System.IO.Path.GetFullPath(path).TrimEnd(System.IO.Path.DirectorySeparatorChar);
             lock (Gate)
             {
                 List<Entry> entries = Read();
-                if (entries.FirstOrDefault(e => SamePath(e.Path, exePath)) is { } existing)
+                if (entries.FirstOrDefault(e => e.IsFolder == isFolder && SamePath(e.Path, fullPath)) is { } existing)
                     return ToItem(existing);
 
-                var entry = new Entry(NameFor(exePath, DescriptionOf(exePath), takenNames), exePath);
+                string? description = isFolder ? null : DescriptionOf(fullPath);
+                var entry = new Entry(NameFor(fullPath, description, takenNames), fullPath, isFolder);
                 entries.Add(entry);
                 Write(entries);
-                DiagnosticLogger.LogInfo($"[Adaptive] added '{entry.Name}' ({exePath})");
+                DiagnosticLogger.LogInfo($"[Adaptive] added '{entry.Name}' ({fullPath})");
                 return ToItem(entry);
             }
         }
@@ -67,13 +73,30 @@ namespace Uniwill_Control_Utility.Services
         }
 
         /// <summary>
-        /// The picker name for an .exe: its file description, else the file name. One that is
-        /// taken gets the file name added, then a number, so every game keeps its own preset.
+        /// True when a process belongs to the added <paramref name="app"/>: an .exe is that exact
+        /// file, a folder holds the process's image anywhere below it. When Windows hides the
+        /// image path (<paramref name="imagePath"/> null), an .exe falls back to its file name
+        /// and a folder cannot match.
         /// </summary>
-        internal static string NameFor(string exePath, string? description, IEnumerable<string> takenNames)
+        internal static bool Matches(GameLauncherItem app, string? imagePath, string processName)
+        {
+            if (string.IsNullOrEmpty(imagePath))
+                return app.appType == AppType && string.Equals(processName, app.exe, StringComparison.OrdinalIgnoreCase);
+
+            return app.appType == FolderType
+                ? imagePath.StartsWith(app.path + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+                : string.Equals(imagePath, app.path, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// The picker name: an .exe's file description, else the file or folder name. One that
+        /// is taken gets that file or folder name added, then a number, so every app keeps its
+        /// own preset.
+        /// </summary>
+        internal static string NameFor(string path, string? description, IEnumerable<string> takenNames)
         {
             var taken = new HashSet<string>(takenNames, StringComparer.OrdinalIgnoreCase);
-            string fileName = System.IO.Path.GetFileNameWithoutExtension(exePath);
+            string fileName = System.IO.Path.GetFileNameWithoutExtension(path.TrimEnd(System.IO.Path.DirectorySeparatorChar));
             string name = string.IsNullOrWhiteSpace(description) ? fileName : description.Trim();
 
             if (!taken.Contains(name))
@@ -89,9 +112,9 @@ namespace Uniwill_Control_Utility.Services
         private static GameLauncherItem ToItem(Entry entry) => new()
         {
             gameName = entry.Name,
-            appType = AppType,
+            appType = entry.IsFolder ? FolderType : AppType,
             path = entry.Path,
-            exe = System.IO.Path.GetFileNameWithoutExtension(entry.Path),
+            exe = entry.IsFolder ? string.Empty : System.IO.Path.GetFileNameWithoutExtension(entry.Path),
         };
 
         private static string? DescriptionOf(string exePath)
@@ -107,8 +130,7 @@ namespace Uniwill_Control_Utility.Services
             }
         }
 
-        private static bool SamePath(string a, string b) =>
-            string.Equals(System.IO.Path.GetFullPath(a), System.IO.Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
+        private static bool SamePath(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
         private static List<Entry> Read()
         {
