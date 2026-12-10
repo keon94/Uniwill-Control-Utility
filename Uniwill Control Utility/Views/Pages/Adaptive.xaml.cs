@@ -35,7 +35,7 @@ namespace Uniwill_Control_Utility.Views.Pages
     public partial class Adaptive : Page
     {
         private readonly System.Windows.Threading.DispatcherTimer adaptiveMode = new System.Windows.Threading.DispatcherTimer();
-        private readonly System.Windows.Threading.DispatcherTimer sensors = new System.Windows.Threading.DispatcherTimer();
+        private readonly GameWindowWatcher _gameWatcher;
         private readonly GpuInventoryService gpuInventory;
 
         // HydroUI connection tracking
@@ -54,14 +54,14 @@ namespace Uniwill_Control_Utility.Views.Pages
             adaptiveMode.Interval = TimeSpan.FromSeconds(5);
             adaptiveMode.Tick += new EventHandler(adaptive_Tick);
 
-            sensors.Interval = TimeSpan.FromSeconds(5);
-            sensors.Tick += new EventHandler(sensors_Tick);
+            _gameWatcher = new GameWindowWatcher(IsGameWindow, TimeSpan.FromMilliseconds(500));
+            _gameWatcher.Changed += OnGameWindowsChanged;
 
             // Started in Page_Loaded, not here. The page is cached, but
             // PageService.InvalidateBoostDependentPages drops it on every Power Boost
             // toggle and a new instance is built: without a Stop in Page_Unloaded each
-            // discarded page kept two 5 s hardware timers running for the rest of the
-            // session, plus the DeviceApplier reference that kept it alive.
+            // discarded page kept its 5 s hardware timer and game watcher running for the
+            // rest of the session, plus the DeviceApplier reference that kept it alive.
 
             nudPolling.Value = 5;
 
@@ -396,30 +396,6 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
         }
 
-        [DllImport("user32.dll", SetLastError = true)]
-        static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
-
-        [DllImport("user32.dll", SetLastError = true)]
-        static extern int GetWindowTextLength(IntPtr hWnd);
-
-        [DllImport("user32.dll")]
-        static extern bool IsWindowVisible(IntPtr hWnd);
-
-        [DllImport("user32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        static extern bool EnumWindows(WndEnumProc lpEnumFunc, IntPtr lParam);
-
-        [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
-        static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
-
-        [DllImport("user32.dll")]
-        static extern IntPtr GetWindowLong(IntPtr hWnd, int nIndex);
-
-        delegate bool WndEnumProc(IntPtr hWnd, IntPtr lParam);
-
-        private const int GWL_STYLE = -16;
-        private const int WS_VISIBLE = 0x10000000;
-
         private const string DefaultProfileName = "Default";
 
         // Guard flag to prevent cbxPowerPreset_SelectionChanged from calling loadPreset
@@ -428,54 +404,6 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         // Voltage control (Curve Optimizer) is AMD-only and gated by the EnableCpuVoltageControl setting.
         private bool AdpCpuVoltageEnabled => Settings.Default.EnableCpuVoltageControl;
-
-        // Window classes that are NOT games (browsers, notifications, taskbar, etc.)
-        private static readonly HashSet<string> _excludedWindowClasses = new(StringComparer.OrdinalIgnoreCase)
-        {
-            // Browsers
-            "Chrome_WidgetWin_1",      // Chrome/Edge/Electron windows
-            "MozillaWindowClass",       // Firefox
-            "IEFrame",                   // Internet Explorer
-            // Editors
-            "Notepad",                   // Notepad
-            "Notepad++",                 // Notepad++
-            "OpusApp",                   // Notepad++ (older)
-            // Shell / Explorer
-            "Shell_TrayWnd",             // Taskbar
-            "Shell_SecondaryTrayWnd",    // Secondary taskbar
-            "Shell_HostWindow",          // System tray host
-            "Shell_Dialog",              // Shell dialogs
-            "Shell_RenderedToolsWindow", // Shell tools
-            "Shell_ScopeHost",           // Scope host
-            "Shell_SideStrip",           // Explorer sidebar
-            "Explorer_ImmersiveModeWindow", // File Explorer
-            "CabinetWClass",             // File Explorer (older)
-            "Progman",                   // Desktop
-            "WorkerW",                   // Desktop worker windows
-            // Notifications
-            "NotifyIconOverflowWindow",  // System tray overflow
-            "ToastContainerWindow",      // Notification toasts
-            "WindowsToastContainerWindow", // Windows 11 toasts
-            "AmoHost",                   // Action Center host
-            // UWP / Modern UI
-            "Windows.UI.Core.CoreWindow", // UWP popup windows
-            "XamlExplorerHostIslandWindow", // UWP windows
-            "ApplicationFrameWindow",    // UWP host window
-            // Search / Start
-            "SearchUI",                  // Windows Search
-            "Start",                     // Start menu
-            "ServiceHubStartMenuRoot",   // Start menu root
-            // Input
-            "MSCTF_UIElementCandidateWindowClassName", // Input method
-            "IME",                       // Input method editor
-            // Misc system
-            "TaskListThumbnailWnd",      // Task view thumbnails
-            "DVDDetectionDialog",        // DVD detection dialog
-            "DVDDetectionDialogParent",  // DVD detection dialog parent
-            "MessageWindow",             // Hidden message windows
-            "MS_CursorWindow",           // Cursor windows
-            "ForegroundStaging"          // Foreground staging
-        };
 
         private bool start = false;
         private void btnStart_Click(object sender, RoutedEventArgs e)
@@ -537,6 +465,9 @@ namespace Uniwill_Control_Utility.Views.Pages
                     cbAutoSwitch.IsChecked = true;
                     Settings.Default.autoSwitch = true;
                     Settings.Default.Save();
+
+                    // Look for a game that is already running.
+                    _gameWatcher.Rescan();
 
                     // Sync DeviceApplier override state to the current checkbox values
                     // when Adaptive Mode starts. This ensures the override state matches
@@ -1435,6 +1366,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             foreach (string item in items)
                 cbxPowerPreset.Items.Add(item);
             cbxPowerPreset.SelectedIndex = selectedIndex;
+            _gameWatcher.Rescan();
         }
 
         /// <summary>
@@ -1572,41 +1504,6 @@ namespace Uniwill_Control_Utility.Views.Pages
             spEcFanSplit.Visibility = unified ? Visibility.Collapsed : Visibility.Visible;
         }
 
-        private async void sensors_Tick(object? sender, EventArgs e)
-        {
-            try
-            {
-                if (start)
-                {
-                    await Task.Run(() =>
-                    {
-                        isGameRunning();
-                    });
-
-                    if (cbxPowerPreset.Items.Count > 0 && cbAutoSwitch.IsChecked == true)
-                    {
-                        // Only auto-switch when the detected game changed from the previous tick.
-                        // Compare against _lastDetectedGame instead of the combobox selection so that
-                        // manual combobox changes don't get overwritten by stale detection results.
-                        if (_lastDetectedGame != runningGameName)
-                        {
-                            _lastDetectedGame = runningGameName;
-
-                            await Dispatcher.InvokeAsync(() =>
-                            {
-                                getRunningGame(runningGameName);
-                            });
-                        }
-                    }
-
-                }
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.LogError(ex, "Failed during sensor tick");
-            }
-        }
-
         private PumpVoltage lastWcPump = PumpVoltage.Off;
         private FanSpeed lastWcFan = FanSpeed.Off;
         private RgbState lastWcRgbMode = RgbState.Off;
@@ -1701,7 +1598,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         private SemaphoreSlim _updateSemaphore = new(1, 1);
         private async void update()
         {
-            // Prevent concurrent executions from adaptive_Tick and sensors_Tick
+            // Prevent concurrent executions of adaptive_Tick
             if (!await _updateSemaphore.WaitAsync(TimeSpan.Zero))
                 return;
 
@@ -2323,11 +2220,11 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void Page_Loaded(object sender, RoutedEventArgs e)
         {
-            // Restart this instance's polling and re-take the DeviceApplier reference
+            // Restart this instance's timer and game watcher, and re-take the DeviceApplier reference
             // (Page_Unloaded released both). Start() on a running timer is a no-op, and
             // the -= before += keeps a re-enter from stacking handlers.
             adaptiveMode.Start();
-            sensors.Start();
+            _gameWatcher.Start();
             GpuTuner.Changed -= OnGpuTunerChanged;
             GpuTuner.Changed += OnGpuTunerChanged;
 
@@ -2382,7 +2279,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             if (cbxPowerPreset.SelectedItem is string presetName)
             {
                 // Sync _lastDetectedGame with the current combobox selection so that
-                // sensors_Tick doesn't trigger a spurious switch on first navigation.
+                // the first detection doesn't trigger a spurious switch on navigation.
                 _lastDetectedGame = presetName;
 
                 Dispatcher.InvokeAsync(() =>
@@ -2440,11 +2337,11 @@ namespace Uniwill_Control_Utility.Views.Pages
                 _hydroUIService.SmartModeStateChanged -= OnSmartModeStateChanged;
             }
 
-            // Stop this instance's polling and release the singleton's reference to it:
-            // a discarded page (a Power Boost toggle rebuilds it) must not keep two 5 s
-            // hardware timers and a Process.GetProcesses scan alive behind the live page.
+            // Stop this instance's timer and game watcher, and release the singleton's
+            // reference to it: a discarded page (a Power Boost toggle rebuilds it) must not
+            // keep a 5 s hardware timer and window hooks alive behind the live page.
             adaptiveMode.Stop();
-            sensors.Stop();
+            _gameWatcher.Stop();
             GpuTuner.Changed -= OnGpuTunerChanged;
 
             if (_deviceApplier is not null)
@@ -2452,11 +2349,14 @@ namespace Uniwill_Control_Utility.Views.Pages
         }
 
 
+        private static readonly TimeSpan GameExitGrace = TimeSpan.FromSeconds(10);
+
         private string runningGameName = DefaultProfileName;
         private string lastConfirmedGame = DefaultProfileName;
         private string _lastDetectedGame = DefaultProfileName;
-        private int gameMissingCount = 0;
-        private const int maxGameMisses = 2;
+        private DateTime? _gameMissingSince;
+        private bool _detecting;
+        private bool _detectAgain;
 
         private bool AutoSwitchEnabled(GameLauncherItem item)
         {
@@ -2464,147 +2364,97 @@ namespace Uniwill_Control_Utility.Views.Pages
             return preset?.isAutoSwitch ?? true;
         }
 
-        /// <summary>Pass 1: iterate games and processes to match executable paths (same structure as UXTU original).</summary>
-        private string? DetectGameByProcess()
-        {
-            var games = installedGames ?? Enumerable.Empty<GameLauncherItem>();
-
-            foreach (GameLauncherItem item in games)
-            {
-                if (string.IsNullOrEmpty(item.path))
-                    continue;
-
-                for (int attempt = 0; attempt < 2; attempt++)
-                {
-                    foreach (Process process in Process.GetProcesses())
-                    {
-                        // Process objects hold a handle until finalization, and this scan
-                        // runs on the sensor tick; release each one with its iteration.
-                        using var processLease = process;
-
-                        if (AdaptiveCustomApps.IsCustom(item))
-                        {
-                            if (MatchesAddedApp(process, item) && AutoSwitchEnabled(item))
-                                return item.gameName;
-                            continue;
-                        }
-
-                        try
-                        {
-                            var mainModule = process.MainModule;
-                            if (mainModule == null)
-                                continue;
-
-                            string fileName = mainModule.FileName;
-
-                            if (fileName.Contains(item.path, StringComparison.OrdinalIgnoreCase)
-                                && AutoSwitchEnabled(item))
-                            {
-                                return item.gameName;
-                            }
-
-                            if (!string.IsNullOrEmpty(item.exe) &&
-                                process.ProcessName.Contains(item.exe, StringComparison.OrdinalIgnoreCase)
-                                && AutoSwitchEnabled(item))
-                            {
-                                return item.gameName;
-                            }
-                        }
-                        catch (Exception)
-                        {
-                            // Process.MainModule throws for elevated/protected processes - skip silently
-                        }
-                    }
-                }
-            }
-            return null;
-        }
-
-        /// <summary>An app added with Browse: its exact .exe, or any .exe under its folder.</summary>
-        private static bool MatchesAddedApp(Process process, GameLauncherItem app) =>
-            AdaptiveCustomApps.Matches(app, ProcessImage.PathOf(process.Id), process.ProcessName);
+        private static bool IsGameWindow(WindowFacts window) =>
+            AdaptiveGameDetector.IsGameWindow(installedGames ?? new List<GameLauncherItem>(), window);
 
         /// <summary>
-        /// Pass 2: EnumWindows fallback for fullscreen/elevated/minimized games. Added apps
-        /// are matched by their .exe only, never by a window title.
+        /// A game window opened, closed or took a game's title: look for the running game.
+        /// Events arriving mid-detection run one more pass afterwards.
         /// </summary>
-        private string? DetectGameByWindowTitle()
+        private async void OnGameWindowsChanged(object? sender, EventArgs e)
         {
-            var matchedGameNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var classNameSb = new StringBuilder(256);
-            var titleSb = new StringBuilder(256);
-
-            EnumWindows((hWnd, lParam) =>
+            if (_detecting)
             {
-                // IsWindowVisible returns false for minimized windows, but we still want
-                // to detect games that are minimized. A minimized window is still "visible"
-                // in the sense that it's not destroyed or hidden (WS_VISIBLE is still set).
-                // Check WS_VISIBLE flag directly instead of IsWindowVisible.
-                IntPtr style = GetWindowLong(hWnd, GWL_STYLE);
-                if ((style & (IntPtr)WS_VISIBLE) == IntPtr.Zero)
-                    return true;
+                _detectAgain = true;
+                return;
+            }
 
-                classNameSb.Clear();
-                _ = GetClassName(hWnd, classNameSb, classNameSb.Capacity);
-                if (_excludedWindowClasses.Contains(classNameSb.ToString()))
-                    return true;
-
-                int length = GetWindowTextLength(hWnd);
-                if (length == 0)
-                    return true;
-
-                if (length + 1 > titleSb.Capacity)
-                    titleSb.Capacity = length + 1;
-
-                titleSb.Clear();
-                _ = GetWindowText(hWnd, titleSb, titleSb.Capacity);
-                string windowTitle = titleSb.ToString().Trim();
-
-                foreach (var gameName in (installedGames ?? Enumerable.Empty<GameLauncherItem>())
-                    .Where(item => !AdaptiveCustomApps.IsCustom(item)
-                        && windowTitle.Contains(item.gameName, StringComparison.OrdinalIgnoreCase)
-                        && AutoSwitchEnabled(item))
-                    .Select(item => item.gameName))
+            _detecting = true;
+            try
+            {
+                do
                 {
-                    matchedGameNames.Add(gameName);
+                    _detectAgain = false;
+                    await DetectRunningGameAsync();
                 }
-
-                return true;
-            }, IntPtr.Zero);
-
-            if (matchedGameNames.Count > 0)
-                return matchedGameNames.OrderByDescending(n => n.Length).First();
-
-            return null;
+                while (_detectAgain);
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.LogError(ex, "Failed to detect the running game");
+            }
+            finally
+            {
+                _detecting = false;
+            }
         }
 
-        /// <summary>Commit detection: apply game preset or revert to default with delay.</summary>
-        private void CommitGameDetection(string? detected)
+        private async Task DetectRunningGameAsync()
+        {
+            if (!start)
+                return;
+
+            IReadOnlyList<GameLauncherItem> games = installedGames ?? new List<GameLauncherItem>();
+            string? detected = await Task.Run(() => AdaptiveGameDetector.Detect(games, AutoSwitchEnabled));
+
+            if (CommitGameDetection(detected) is TimeSpan checkAgain)
+                _gameWatcher.CheckAgainIn(checkAgain);
+
+            SwitchToRunningGame();
+        }
+
+        /// <summary>
+        /// Takes a detection. A game that is gone keeps its preset for <see cref="GameExitGrace"/>
+        /// (a launcher restarting its game) before Default returns; while that grace runs, this
+        /// returns when to look again.
+        /// </summary>
+        private TimeSpan? CommitGameDetection(string? detected)
         {
             if (detected != null)
             {
                 lastConfirmedGame = detected;
                 runningGameName = detected;
-                gameMissingCount = 0;
+                _gameMissingSince = null;
+                return null;
             }
-            else if (lastConfirmedGame != DefaultProfileName)
-            {
-                gameMissingCount++;
-                if (gameMissingCount >= maxGameMisses)
-                {
-                    runningGameName = DefaultProfileName;
-                    lastConfirmedGame = DefaultProfileName;
-                    gameMissingCount = 0;
-                }
-            }
+
+            if (lastConfirmedGame == DefaultProfileName)
+                return null;
+
+            DateTime now = DateTime.UtcNow;
+            _gameMissingSince ??= now;
+            TimeSpan left = GameExitGrace - (now - _gameMissingSince.Value);
+            if (left > TimeSpan.Zero)
+                return left;
+
+            runningGameName = DefaultProfileName;
+            lastConfirmedGame = DefaultProfileName;
+            _gameMissingSince = null;
+            return null;
         }
 
-        private void isGameRunning()
+        /// <summary>
+        /// Switches the page to the detected game when it changed. Compared against the last
+        /// detection, not the picker, so a game picked by hand is not overwritten by a stale one.
+        /// </summary>
+        private void SwitchToRunningGame()
         {
-            string? detected = DetectGameByProcess() ?? DetectGameByWindowTitle();
-            CommitGameDetection(detected);
-        }
+            if (cbxPowerPreset.Items.Count == 0 || cbAutoSwitch.IsChecked != true || _lastDetectedGame == runningGameName)
+                return;
 
+            _lastDetectedGame = runningGameName;
+            getRunningGame(runningGameName);
+        }
 
         private void getRunningGame(string presetName)
         {
