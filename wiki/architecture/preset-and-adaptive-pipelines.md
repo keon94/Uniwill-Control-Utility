@@ -143,13 +143,28 @@ The picker lists what the launcher scan finds (`Game_Manager.syncGame_Library`: 
 - Discovered games keep the looser match: an install-folder or executable-name match, then a window-title fallback.
 - The remove button takes an added app off the list. Its preset stays, so adding the same `.exe` again brings its settings back.
 
+### Detecting the running game
+
+Detection runs on window events, not on a timer. `GameWindowWatcher` hooks top-level window show, hide, destroy and title changes with `SetWinEventHook` (no elevation needed). Every game shows a window, so its start and its exit both arrive this way.
+
+- **Filtering:** an event counts only when the window's process or title belongs to a configured game (`AdaptiveGameDetector.IsGameWindow`), or when it closes or hides a game window already seen. Any other window costs one process lookup and is dropped, so a terminal or a media player changing its title triggers nothing.
+- **Detection:** a counted event, after 500 ms of quiet, runs `AdaptiveGameDetector.Detect` once, with the same rules as the old 5 s scan:
+  - a process match wins: the first game in list order with a running process;
+  - only when no process matched, window titles count, and the longest matching game name wins;
+  - games marked "Exclude from switching" are passed over.
+
+  Each pass reads the process list once, instead of once per game.
+- **Game exit:** a game that is gone keeps its preset for 10 s (a launcher restarting its game) before Default returns. The watcher checks again when that grace ends.
+- **Rescans:** the watcher re-reads the open windows when Adaptive Mode starts and when the game list changes.
+- **Known gap:** a game that never shows a window is not detected.
+
 ### Runtime loop
 
 ```mermaid
 stateDiagram-v2
     [*] --> Stopped
     Stopped --> Running: User starts Adaptive Mode
-    Running --> Scan: Timer tick
+    Running --> Scan: A game window opened, closed or took a game's title
     Scan --> Match: Enumerate processes and match configured executable
     Scan --> Idle: No configured game found
     Match --> Apply: Profile differs or tracked values invalidated
@@ -162,7 +177,7 @@ stateDiagram-v2
     Restore --> [*]: Reapply captured user state
 ```
 
-Adaptive code uses last-applied values to avoid writing unchanged state on every timer tick. Resume invalidates the cache so every enabled domain is applied again after firmware/driver state may have reset.
+The apply loop still runs on its own 5 s timer, and it uses last-applied values to avoid writing unchanged state on every tick. Resume invalidates the cache so every enabled domain is applied again after firmware/driver state may have reset.
 
 ### Override ownership
 
