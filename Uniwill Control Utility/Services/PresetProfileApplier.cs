@@ -119,6 +119,12 @@ namespace Uniwill_Control_Utility.Services
         public static CoolingVariant? LastAppliedVariant { get; private set; }
 
         /// <summary>
+        /// Raised after every preset apply, whoever asked for it (on the applying thread), so
+        /// pages showing what runs can follow without polling.
+        /// </summary>
+        public static event EventHandler? Applied;
+
+        /// <summary>
         /// Fully applies a preset: the category's firmware mode, then (for a profile) the
         /// RyzenAdj commands, V-F curve or external GPU tuner profile, EC CPU power limits (AMD APU) and fans of the
         /// current cooling half. Every preset apply ends here: the Presets page, the tray,
@@ -133,8 +139,20 @@ namespace Uniwill_Control_Utility.Services
             }
 
             LastAppliedVariant = PresetProfiles.CurrentVariant;
-            CustomPreset? preset = PresetProfiles.SettingsFor(selection);
             string display = string.IsNullOrEmpty(displayName) ? selection.DisplayName : displayName;
+            try
+            {
+                await ApplySelectionAsync(selection, display, startup).ConfigureAwait(false);
+            }
+            finally
+            {
+                Applied?.Invoke(null, EventArgs.Empty);
+            }
+        }
+
+        private static async Task ApplySelectionAsync(PresetSelection selection, string display, bool startup)
+        {
+            CustomPreset? preset = PresetProfiles.SettingsFor(selection);
 
             // 1. The category's firmware mode: all of a Default, the base a profile overrides.
             await ApplyFirmwareModeAsync(selection.Category).ConfigureAwait(false);
