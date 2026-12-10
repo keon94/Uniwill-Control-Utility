@@ -80,7 +80,7 @@ public sealed class FanStartupOwnershipTests
         // the EC limits, and left the fans to the parallel fan-page task. Every
         // restore now runs the shared apply, which ends in the profile's fans.
         string source = ReadAppFile("Services", "PresetProfileApplier.cs");
-        string body = MethodBody(source, "public static async Task ApplyProfileAsync");
+        string body = MethodBody(source, "private static async Task ApplySelectionAsync");
 
         Assert.Contains("if (preset.HasFanChanges)", body, StringComparison.Ordinal);
         Assert.Contains("ApplyFanSettingsFromPreset(preset);", body, StringComparison.Ordinal);
@@ -99,9 +99,8 @@ public sealed class FanStartupOwnershipTests
         Assert.Contains("PresetProfiles.SettingsFor(selection)", body, StringComparison.Ordinal);
         Assert.Contains("HasFanChanges", body, StringComparison.Ordinal);
 
-        string apply = MethodBody(source, "public static async Task ApplyProfileAsync");
-        Assert.Contains("PresetProfiles.Resolve(", apply, StringComparison.Ordinal);
-        Assert.Contains("PresetProfiles.SettingsFor(", apply, StringComparison.Ordinal);
+        Assert.Contains("PresetProfiles.Resolve(", MethodBody(source, "public static async Task ApplyProfileAsync"), StringComparison.Ordinal);
+        Assert.Contains("PresetProfiles.SettingsFor(", MethodBody(source, "private static async Task ApplySelectionAsync"), StringComparison.Ordinal);
     }
 
     // From the signature to the method's closing brace at class-member indentation.

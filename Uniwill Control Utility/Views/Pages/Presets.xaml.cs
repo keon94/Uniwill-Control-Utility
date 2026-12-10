@@ -104,6 +104,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 // Subscribe to DiagnosticLogger events so deep code (EC, NVML) posts to our UI log
                 DiagnosticLogger.OnMessage += DiagnosticLogger_OnMessage;
                 GpuTuner.Changed += OnGpuTunerChanged;
+                PresetProfileApplier.Applied += OnPresetApplied;
 
                 await applyPlatformVisibilityAsync().ConfigureAwait(true);
                 applyPowerLimits();
@@ -188,6 +189,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         {
             DiagnosticLogger.OnMessage -= DiagnosticLogger_OnMessage;
             GpuTuner.Changed -= OnGpuTunerChanged;
+            PresetProfileApplier.Applied -= OnPresetApplied;
             return Task.CompletedTask;
         }
 
@@ -1151,12 +1153,31 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
         }
 
-        /// <summary>Names the preset that is running, which may differ from the one shown.</summary>
+        /// <summary>
+        /// Names the preset that is running, which may differ from the one shown, after the
+        /// Air or Water icon of the cooling half it was applied with.
+        /// </summary>
         private void updateAppliedLabel()
         {
             string applied = PresetProfileApplier.DisplayName(Settings.Default.presetProfile);
             tbAppliedProfile.Text = LocalizationService.Format("{0} Applied", applied);
+
+            CoolingVariant? variant = PresetProfileApplier.LastAppliedVariant;
+            fiAppliedVariant.Visibility = variant is null ? Visibility.Collapsed : Visibility.Visible;
+            fiAppliedVariant.Glyph = variant == CoolingVariant.Water ? WaterGlyph : AirGlyph;
+            fiAppliedVariant.ToolTip = LocalizationService.Get(variant == CoolingVariant.Water ? "Water" : "Air");
         }
+
+        // The Air and Water buttons' glyphs (Presets.xaml).
+        private const string AirGlyph = "\uE9CA";
+        private const string WaterGlyph = "\uEB42";
+
+        /// <summary>
+        /// A preset was applied from anywhere (tray, automation, a cooler change): the label
+        /// follows. Queued behind the apply's own bookkeeping, which saves the selection.
+        /// </summary>
+        private void OnPresetApplied(object? sender, EventArgs e) =>
+            Dispatcher.BeginInvoke(updateAppliedLabel, DispatcherPriority.Background);
 
         private void setProfileValues(int sustained, int boost, int tjMax, int gpuTgp,
             bool gpuDb, int gpuDbOffset, int coCcd0 = 0, int coCcd1 = 0)
