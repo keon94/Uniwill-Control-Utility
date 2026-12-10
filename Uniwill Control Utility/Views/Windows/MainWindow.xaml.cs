@@ -87,6 +87,9 @@ namespace Uniwill_Control_Utility.Views.Windows
             _oemTakeover = App.GetService<Services.OemTakeoverService>();
             _ = RefreshOemWarningAsync();
 
+            // Title-bar Active Preset box, redrawn on apply / selection / game events.
+            SetupActivePresetBox();
+
             SystemEvents.PowerModeChanged += HandlePowerModeChange;
 
             // Subscribe to window messages for display change detection.
@@ -1939,6 +1942,7 @@ namespace Uniwill_Control_Utility.Views.Windows
             SystemEvents.PowerModeChanged -= HandlePowerModeChange;
 
             UnwireDeviceConnectionWatcher();
+            TearDownActivePresetBox();
 
             base.OnClosed(e);
             Application.Current.Shutdown();

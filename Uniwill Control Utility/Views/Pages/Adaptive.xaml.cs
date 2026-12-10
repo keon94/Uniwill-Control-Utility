@@ -544,6 +544,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 if (start)
                 {
                     start = false;
+                    AdaptiveGame.Set(null);
                     btnStart.Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary;
                     btnStart.Icon = new Wpf.Ui.Controls.FontIcon { FontFamily = new FontFamily("Segoe Fluent Icons"), Glyph = "\uE768", FontSize = 16 }; // Play icon
                     btnStart.ToolTip = LocalizationService.Get("Start Adaptive Mode");
@@ -2550,6 +2551,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                     // Use resetTracking: true so the next update() tick applies the
                     // new preset's settings to the device and CPU/GPU controls.
                     loadPreset(presetName, resetTracking: true);
+                    AdaptiveGame.Set(presetName == DefaultProfileName ? null : presetName);
                     return;
                 }
             }
@@ -2561,6 +2563,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
              // Use resetTracking: true so the next update() tick applies the Default preset.
             loadPreset(DefaultProfileName, resetTracking: true);
+            AdaptiveGame.Set(null);
         }
 
         #region Watercooler Helpers

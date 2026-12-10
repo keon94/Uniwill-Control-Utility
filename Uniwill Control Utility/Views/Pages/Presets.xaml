@@ -1258,22 +1258,8 @@
                                Visibility="Collapsed" />
             </StackPanel>
 
-            <!-- Right: the running preset, then Save (a custom profile only) and Apply -->
+            <!-- Right: Save (a custom profile only) and Apply. The running preset is in the title bar. -->
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                <!-- The cooling half the running preset was applied with: Air or Water -->
-                <ui:FontIcon x:Name="fiAppliedVariant"
-                             FontFamily="Segoe Fluent Icons"
-                             FontSize="14"
-                             VerticalAlignment="Center"
-                             Margin="0,0,6,0"
-                             Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                             Visibility="Collapsed" />
-                <ui:TextBlock x:Name="tbAppliedProfile"
-                              VerticalAlignment="Center"
-                              Margin="0,0,16,0"
-                              FontSize="13"
-                              Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-
                 <ui:Button x:Name="btnSave"
                            Appearance="Secondary"
                            Click="btnSave_Click"
