@@ -532,33 +532,26 @@
                             <Border Height="1" Margin="-58,12,-46,12"
                                     Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
 
-                            <!-- Row: Control GPU with mVolt+ (disabled when mVolt+ is not installed) -->
+                            <!-- Row: External GPU Tuner (None, or one of UCU.GpuTuners' tools; filled in code) -->
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
-                                    <ui:TextBlock FontTypography="Body" Text="Control GPU with mVolt+" />
+                                    <ui:TextBlock FontTypography="Body" Text="External GPU Tuner" />
                                     <ui:TextBlock Margin="0,2,0,0"
                                                    FontTypography="Caption"
                                                    Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                   Text="mVolt+ sets the GPU's clocks and power. Presets apply an mVolt+ profile, and UCU's own GPU controls are turned off."
+                                                   Text="The tool that sets the GPU's clocks and power when GPU tuning on the Presets page is External."
                                                    TextWrapping="Wrap" />
-                                    <ui:TextBlock x:Name="tbMVoltMissing"
-                                                   Margin="0,2,0,0"
-                                                   FontTypography="Caption"
-                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                   Text="mVolt+ was not found on this PC."
-                                                   Visibility="Collapsed" />
                                 </StackPanel>
-                                <ui:ToggleSwitch x:Name="cbControlGpuWithMVolt"
-                                                 Grid.Column="1"
-                                                 LabelPosition="Left"
-                                                 OnContent="On"
-                                                 OffContent="Off"
-                                                 Checked="cbControlGpuWithMVolt_Checked"
-                                                 Unchecked="cbControlGpuWithMVolt_Unchecked" />
+                                <ComboBox x:Name="cbxExternalGpuTuner"
+                                          Grid.Column="1"
+                                          Width="220"
+                                          HorizontalAlignment="Right"
+                                          VerticalAlignment="Center"
+                                          SelectionChanged="cbxExternalGpuTuner_SelectionChanged" />
                             </Grid>
 
                             <!-- Divider -->
