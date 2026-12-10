@@ -34,6 +34,8 @@ namespace Uniwill_Control_Utility.Models
 
         public Guid Id { get; set; } = Guid.NewGuid();
 
+        // Written by name so the file reads "Gaming"; a number from an earlier build still loads.
+        [JsonConverter(typeof(JsonStringEnumConverter<PresetCategory>))]
         public PresetCategory Category { get; set; }
 
         public string Name { get; set; } = "";
