@@ -28,6 +28,12 @@ namespace UCU.Core.Supervision
         ResumeFromSleep,
         /// <summary>The Adaptive engine's game-driven target profile.</summary>
         AdaptiveMode,
+        /// <summary>Re-application of the active preset because a liquid cooler was attached
+        /// or detached, so its other cooling half applies.</summary>
+        CoolerChanged,
+        /// <summary>Re-application of the active preset after a GPU driver reset, which drops
+        /// the GPU's clock and V-F tuning.</summary>
+        GpuDriverReset,
     }
 
     public enum PresetArbiterAction
@@ -110,11 +116,15 @@ namespace UCU.Core.Supervision
 
             // The edges and the button yield to Adaptive; the user acting through the UI
             // is the documented way to take control back, so UserInterface passes, and
-            // restores do not fight ownership they do not challenge.
+            // restores do not fight ownership they do not challenge. The cooler and
+            // GPU-reset re-applies re-apply the saved selection, which is not what
+            // Adaptive is running, so they yield too.
             return source == PresetIntentSource.AutomationAc
                 || source == PresetIntentSource.AutomationBattery
                 || source == PresetIntentSource.AutomationRule
-                || source == PresetIntentSource.HardwarePhysicalButton;
+                || source == PresetIntentSource.HardwarePhysicalButton
+                || source == PresetIntentSource.CoolerChanged
+                || source == PresetIntentSource.GpuDriverReset;
         }
 
         public static bool ShouldSuppressDuplicate(

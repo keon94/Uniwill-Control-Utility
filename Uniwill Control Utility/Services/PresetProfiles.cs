@@ -47,9 +47,9 @@ namespace Uniwill_Control_Utility.Services
             Changed?.Invoke(null, EventArgs.Empty);
         }
 
-        /// <summary>Water while the liquid cooler is connected, Air otherwise.</summary>
+        /// <summary>Water while any liquid cooler is attached, Air otherwise.</summary>
         public static CoolingVariant CurrentVariant =>
-            App.GetService<HydroUIService>()?.IsConnected == true ? CoolingVariant.Water : CoolingVariant.Air;
+            Cooling.LiquidCoolers.VariantFor(App.GetService<IEnumerable<Cooling.ILiquidCooler>>() ?? Array.Empty<Cooling.ILiquidCooler>());
 
         /// <summary>
         /// Resolves a stored key. The bare "Custom" of older builds means the Custom slot

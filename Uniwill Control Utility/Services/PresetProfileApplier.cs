@@ -116,6 +116,9 @@ namespace Uniwill_Control_Utility.Services
             return string.Join(" ", parts) + " ";
         }
 
+        /// <summary>The cooling half the last apply used; null before the first apply.</summary>
+        public static CoolingVariant? LastAppliedVariant { get; private set; }
+
         /// <summary>
         /// Fully applies a preset: the category's firmware mode, then (for a profile) the
         /// RyzenAdj commands, V-F curve or mVolt+ profile, EC CPU power limits (AMD APU) and fans of the
@@ -130,6 +133,7 @@ namespace Uniwill_Control_Utility.Services
                 return;
             }
 
+            LastAppliedVariant = PresetProfiles.CurrentVariant;
             CustomPreset? preset = PresetProfiles.SettingsFor(selection);
             string display = string.IsNullOrEmpty(displayName) ? selection.DisplayName : displayName;
 

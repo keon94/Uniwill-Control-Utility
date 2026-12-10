@@ -22,7 +22,7 @@ namespace Uniwill_Control_Utility.Services
     /// BLE communication layer for LCT laptop water coolers (LCT21001/LCT22002).
     /// Uses Nordic nRF52 UART GATT profile.
     /// </summary>
-    public sealed class HydroUIService : IDisposable
+    public sealed class HydroUIService : IDisposable, Cooling.ILiquidCooler
     {
         private BluetoothLEDevice? _device;
         private GattSession? _gattSession;
@@ -129,7 +129,20 @@ namespace Uniwill_Control_Utility.Services
         public HydroUIService()
         {
             LoadSettings();
+            ConnectionStateChanged += (_, state) =>
+            {
+                if (state != WatercoolerConnectionState.Scanning)
+                    AttachedChanged?.Invoke(this, EventArgs.Empty);
+            };
         }
+
+        string Cooling.ILiquidCooler.Name =>
+            string.IsNullOrEmpty(ConnectedDeviceName) ? "LCT liquid cooler" : ConnectedDeviceName;
+
+        bool Cooling.ILiquidCooler.IsAttached => IsConnected;
+
+        /// <summary>Connected or Disconnected was raised (Scanning is not a change of link).</summary>
+        public event EventHandler? AttachedChanged;
 
         #region Settings Persistence
 

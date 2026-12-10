@@ -54,6 +54,8 @@ public sealed class PresetArbiterPolicyTests
     [InlineData(PresetIntentSource.BootRestore)]
     [InlineData(PresetIntentSource.ResumeFromSleep)]
     [InlineData(PresetIntentSource.AdaptiveMode)]
+    [InlineData(PresetIntentSource.CoolerChanged)]
+    [InlineData(PresetIntentSource.GpuDriverReset)]
     public void NonAutomationIntents_AreNeverSuppressedByBootGrace(PresetIntentSource source)
     {
         Assert.Equal(PresetArbiterAction.Apply,
@@ -66,6 +68,8 @@ public sealed class PresetArbiterPolicyTests
     [InlineData(PresetIntentSource.AutomationAc)]
     [InlineData(PresetIntentSource.AutomationBattery)]
     [InlineData(PresetIntentSource.HardwarePhysicalButton)]
+    [InlineData(PresetIntentSource.CoolerChanged)]
+    [InlineData(PresetIntentSource.GpuDriverReset)]
     public void AdaptiveRunning_YieldsEdgesAndButtonToIt(PresetIntentSource source)
     {
         Assert.Equal(PresetArbiterAction.SuppressAdaptiveRunning,
