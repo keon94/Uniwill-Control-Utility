@@ -158,6 +158,7 @@ The engine service survives sleep itself; after resume, the gate's driver handle
 ## Minimize, close and shutdown
 
 - The tray icon persists while the window is hidden; `MinimizeClose` decides whether close hides or exits; tray exit terminates.
+- The tray icon survives an Explorer restart. A new Explorer starts with an empty notification area and broadcasts `TaskbarCreated`; WPF-UI's icon ignores it, so `TaskbarRestartWatcher` (a hidden top-level window of UCU's own, with the message let through the filter for an elevated UCU) has `MainWindow` register the icon again. Without it, a UCU running tray-only after a guardian relaunch had no icon and no window (2026-12-10).
 - `App.OnExit` reports the intentional exit to the engine first — `engine.notify_app_exit`, best-effort with a 2 s budget so a wedged engine cannot wedge the exit — then deinitializes SMU/Intel backends, disposes peripheral services, and stops the Generic Host on a background task (dispatcher-deadlock avoidance).
 - Stopping the app never stops the engine; the service remains for the next launch and supervises this one's death as intentional.
 
