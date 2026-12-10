@@ -407,7 +407,7 @@ This is the same allowlist commercial control centers rely on — theirs ride on
 
 ## Building & packaging (maintainers)
 
-You need Windows 11 x64, the .NET 10 SDK and an administrator terminal; packaging also needs the .NET Framework 4.8 SDK (for `TlbImp.exe`, part of the Windows SDK). From the repository root:
+You need Windows 11 x64, the .NET 10 SDK and an administrator terminal; packaging also needs `TlbImp.exe` from the .NET Framework 4.8 SDK, which is not the .NET SDK (see the [developer guide](wiki/operations/developer-guide.md#build-test-and-package) for how to install it). From the repository root:
 
 ```powershell
 dotnet build '.\Uniwill Control Utility.sln' -c Release   # build everything
