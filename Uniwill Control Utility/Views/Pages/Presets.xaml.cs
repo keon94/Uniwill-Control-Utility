@@ -16,6 +16,7 @@ using Uniwill_Control_Utility.Scripts.GPUs.NVIDIA;
 using Uniwill_Control_Utility.Scripts.Intel_Backend;
 using Uniwill_Control_Utility.Scripts.Misc;
 using Uniwill_Control_Utility.Services;
+using Uniwill_Control_Utility.Views.Controls;
 using UCU.Core.Supervision;
 using Wpf.Ui.Abstractions.Controls;
 namespace Uniwill_Control_Utility.Views.Pages
@@ -23,27 +24,14 @@ namespace Uniwill_Control_Utility.Views.Pages
     public partial class Presets : INavigationAware
     {
         private readonly ILogger<Presets> _logger;
-        private readonly GpuInventoryService? _gpuInventory;
-        private readonly HydroUIService? _waterCooler;
         private readonly DeviceApplier? _deviceApplier;
         private readonly PresetsNavigationRequest _navigationRequest;
         // The preset shown on the page (a category's Default or one of its profiles; it differs
-        // from the running one until Apply), and which cooling half of a profile is edited.
+        // from the running one until Apply). Which cooling half of a profile is edited is the
+        // tuning editor's ShownVariant.
         private PresetSelection _selected = new(PresetCategory.Gaming, null);
-        private CoolingVariant _editedVariant = CoolingVariant.Air;
 
         private bool IsEditingProfile => _selected.Profile is not null;
-
-        /// <summary>The half of the shown profile the editor writes to; null for a Default.</summary>
-        private Models.CustomPreset? EditedSettings => _selected.Profile?.For(_editedVariant);
-
-        // The engine's GPU power-control answer (the EC published its power table). An
-        // unsupported card is inert: its controls would edit an offset from a guessed base.
-        private bool _gpuPowerSupported;
-
-        // The V-F curve editor window, when open; the curve itself lives in the edited profile.
-        private Views.Windows.VfCurveEditorWindow? _vfEditorWindow;
-        private bool _userTouchedCoreSlider; // true when user manually changes the core clock slider
 
         // Diagnostic logging (visible in Serilog log file)
         private static void DebugLog(string message)
@@ -54,26 +42,6 @@ namespace Uniwill_Control_Utility.Views.Pages
         // Adaptive Mode override snackbar
         private Wpf.Ui.Controls.Snackbar? _adaptiveSnackbar;
 
-        // Stored profile values for status card (independent of slider UI state).
-        private double _profileSustained = 75;
-        private double _profileBoost = 85;
-        private int _profileTjMax = 95;
-        private int _profileCoCcd0 = 0;
-        private int _profileCoCcd1 = 0;
-
-        // Per-core CO state: the map the user configured, the mode to go back to if the
-        // per-core dialog is cancelled, and the topology read once for this page.
-        private int[] _coPerCore = Array.Empty<int>();
-        private Models.CpuCoMode _coModeBeforePerCore = Models.CpuCoMode.Unified;
-        private CpuTopology? _coTopology;
-
-        private CpuTopology CoTopology => _coTopology ??= CpuTopologyReader.Read();
-        private double _profileGpuTgp = 150;
-        private bool _profileGpuDb = false;
-        private double _profileGpuDbOffset = 0;
-        private double _profileIntelPl1 = 45;
-        private double _profileIntelPl2 = 60;
-
         // Voltage control (Curve Optimizer) is AMD-only and gated by the EnableCpuVoltageControl setting.
         // Intel scenarios have no voltage control at all — the undervolt UI and MSR commands are removed.
         private bool CpuVoltageEnabled => Settings.Default.EnableCpuVoltageControl;
@@ -81,15 +49,11 @@ namespace Uniwill_Control_Utility.Views.Pages
         public Presets(
             ILogger<Presets> logger,
             PresetsNavigationRequest navigationRequest,
-            GpuInventoryService? gpuInventory = null,
-            HydroUIService? waterCooler = null,
             DeviceApplier? deviceApplier = null,
             QKeyButtonService? qKeyButton = null)
         {
             _logger = logger;
             _navigationRequest = navigationRequest;
-            _gpuInventory = gpuInventory;
-            _waterCooler = waterCooler;
             _deviceApplier = deviceApplier;
             // Lets a preset applied by the physical button drive this page's selection state.
             qKeyButton?.RegisterPresetsPage(this);
@@ -105,18 +69,21 @@ namespace Uniwill_Control_Utility.Views.Pages
                 DiagnosticLogger.OnMessage += DiagnosticLogger_OnMessage;
                 GpuTuner.Changed += OnGpuTunerChanged;
 
-                await applyPlatformVisibilityAsync().ConfigureAwait(true);
-                applyPowerLimits();
+                // The tuning cards: which ones this machine shows, the GPU power gate, and the
+                // sliders' limits. The status card's rows follow the same platform.
+                await tuningEditor.RefreshAsync().ConfigureAwait(true);
+                _hasNvidia = tuningEditor.HasNvidia;
+                applyStatusPlatform();
+                applyStatusGpuRows();
                 setProfileTooltips();
                 loadSavedProfile();
 
                 // A shown profile's values were loaded by loadSavedProfile above; refresh
-                // the labels here because Page_Loaded only fires once for scoped pages
+                // the status here because Page_Loaded only fires once for scoped pages
                 // that stay in the visual tree.
                 if (IsEditingProfile)
                 {
                     updateStatus();
-                    updateAllLabels();
 
                     // Force a visual refresh on cached pages. WPF doesn't re-render
                     // TextBlock elements when .Text is set programmatically on a
@@ -126,14 +93,9 @@ namespace Uniwill_Control_Utility.Views.Pages
                     _ = this.Dispatcher.InvokeAsync(() =>
                     {
                         updateStatus();
-                        updateAllLabels();
                         this.UpdateLayout();
                     }, DispatcherPriority.Background);
                 }
-
-                // After ALL slider value assignments, clamp to current limits so Power
-                // Boost mode changes are respected.
-                clampSlidersToLimits();
 
                 // Refresh preset mode label and bottom bar stroke on every navigation
                 // (handles settings changes from the Settings page).
@@ -168,20 +130,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             if (!IsEditingProfile && PresetProfiles.Catalog.In(_selected.Category).Skip(1).FirstOrDefault() is { } firstProfile)
                 ShowPreset(firstProfile);
 
-            Wpf.Ui.Controls.CardExpander target = section switch
-            {
-                PresetsTuningSection.Cpu when Family.TYPE == Family.ProcessorType.Intel => sdIntelTuning,
-                PresetsTuningSection.Cpu => sdCpuPower,
-                _ => sdNvidia
-            };
-
-            if (target.Visibility != Visibility.Visible)
-                return;
-
-            target.IsExpanded = true;
-            Dispatcher.BeginInvoke(
-                () => target.BringIntoView(),
-                DispatcherPriority.Loaded);
+            tuningEditor.Reveal(section);
         }
 
         public Task OnNavigatedFromAsync()
@@ -211,60 +160,11 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void Page_Loaded(object sender, RoutedEventArgs e)
         {
-            // Initialize slider defaults from stored profile values so the status card
-            // shows correct values even when the editor is collapsed. A shown profile's
-            // values are already on the sliders.
-            if (!IsEditingProfile)
-            {
-                sdSustained.Value = _profileSustained;
-                sdBoost.Value = _profileBoost;
-                sdTjMax.Value = _profileTjMax;
-
-                sdNvPower.Value = _profileGpuTgp;
-                togDynamicBoost.IsChecked = _profileGpuDb;
-                sdNvDbOffset.Value = _profileGpuDbOffset;
-                spNvDbOffset.Visibility = _profileGpuDb ? Visibility.Visible : Visibility.Collapsed;
-            }
-
             // Read back GPU clock offsets from hardware (Afterburner, NVCP, etc.)
             // A shown profile keeps its saved offsets unless both are zero.
-            if (sdNvidia.Visibility == Visibility.Visible)
-            {
-                if (NvTuning.TryGetClockOffsets(out int coreOff, out int memOff))
-                {
-                    if (EditedSettings is not { } edited ||
-                        (edited.GpuCoreOffset == 0 && edited.GpuMemOffset == 0))
-                    {
-                        sdNvCore.Value = coreOff;
-                        sdNvMem.Value = memOff;
+            tuningEditor.ReadBackGpuClockOffsets();
 
-                        // A readback is not a touch: it must not drop the profile's V-F curve.
-                        _userTouchedCoreSlider = false;
-                    }
-                    DebugLog($"GPU clock offsets read: core={coreOff:+0;-0;0} MHz, mem={memOff:+0;-0;0} MHz");
-                }
-                else
-                {
-                    // Fallback: only set 0 when no profile's values are shown
-                    if (!IsEditingProfile)
-                    {
-                        sdNvCore.Value = 0;
-                        sdNvMem.Value = 0;
-                    }
-                }
-            }
-
-            // Update status from stored values (sliders may be in collapsed panel)
             updateStatus();
-
-            // Update labels — always refresh so the TGP label matches the slider value
-            // even when the custom panel is collapsed (pre-made profiles).
-            updateAllLabels();
-
-            // Clamp slider values to current limits after Page_Loaded overwrites them.
-            // (OnNavigatedToAsync clamps too, but Page_Loaded fires after and resets values.)
-            clampSlidersToLimits();
-            updateAllLabels();
 
             // Update overlay based on Adaptive Mode override state
             UpdateAdaptiveOverlay();
@@ -301,7 +201,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 Title = "Adaptive Mode Override",
                 Content = "Adaptive Mode is currently controlling CPU/GPU tuning. Controls on this page are currently disabled.",
                 Appearance = Wpf.Ui.Controls.ControlAppearance.Info,
-                Icon = new Wpf.Ui.Controls.FontIcon { FontFamily = new System.Windows.Media.FontFamily("Segoe Fluent Icons"), Glyph = "\uF167", FontSize = 16, Margin = new System.Windows.Thickness(0, 0, 10, 0) },
+                Icon = new Wpf.Ui.Controls.FontIcon { FontFamily = new System.Windows.Media.FontFamily("Segoe Fluent Icons"), Glyph = "", FontSize = 16, Margin = new System.Windows.Thickness(0, 0, 10, 0) },
                 IsCloseButtonEnabled = false,
                 Timeout = TimeSpan.FromHours(1),
             };
@@ -341,472 +241,63 @@ namespace Uniwill_Control_Utility.Views.Pages
                 SnackbarPresenter.Loaded += (s, e) => snackbar.Show(true);
         }
 
-        private void Slider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-        {
-            if (sender == sdNvCore)
-                _userTouchedCoreSlider = true;
-            updateAllLabels();
-        }
-
-        private void rbCoMode_Click(object sender, RoutedEventArgs e)
-        {
-            // Remembered so a cancelled per-core dialog can put the selection back.
-            if (rbCoUnified.IsChecked == true)
-                _coModeBeforePerCore = Models.CpuCoMode.Unified;
-            else if (rbCoPerCcd.IsChecked == true)
-                _coModeBeforePerCore = Models.CpuCoMode.PerCcd;
-
-            updateCoVisibility();
-        }
-
-        private void updateCoVisibility()
-        {
-            bool unified = rbCoUnified.IsChecked == true;
-            bool perCore = rbCoPerCore.IsChecked == true;
-            bool perCcd = !unified && !perCore;
-
-            gridCustomCoUnifiedSlider.Visibility = unified ? Visibility.Visible : Visibility.Collapsed;
-            gridCustomCoCcd0.Visibility = perCcd ? Visibility.Visible : Visibility.Collapsed;
-            gridCustomCoCcd1.Visibility = perCcd ? Visibility.Visible : Visibility.Collapsed;
-            dividerCoPerCcd.Visibility = perCcd ? Visibility.Visible : Visibility.Collapsed;
-            gridCustomCoPerCore.Visibility = perCore ? Visibility.Visible : Visibility.Collapsed;
-
-            // No topology, no per-core map to edit.
-            rbCoPerCore.IsEnabled = CoTopology.CoreCount > 0;
-
-            if (perCore)
-                updateCoPerCoreSummary();
-        }
-
-        private void btnCoPerCore_Click(object sender, RoutedEventArgs e)
-        {
-            var topology = CoTopology;
-            if (topology.CoreCount == 0)
-                return;
-
-            var dialog = new Views.Windows.PerCoreCurveOptimizerWindow(topology, CurrentCoMap())
-            {
-                Owner = Application.Current.MainWindow
-            };
-
-            if (dialog.ShowDialog() == true && dialog.Result is not null)
-            {
-                _coPerCore = dialog.Result.ToArray();
-                rbCoPerCore.IsChecked = true;
-                updateCoVisibility();
-                updateStatus();
-                return;
-            }
-
-            // Cancelled: nothing was tuned, so a mode picked only for the dialog goes back.
-            if (_coPerCore.Length == 0)
-            {
-                rbCoUnified.IsChecked = _coModeBeforePerCore == Models.CpuCoMode.Unified;
-                rbCoPerCcd.IsChecked = _coModeBeforePerCore == Models.CpuCoMode.PerCcd;
-                updateCoVisibility();
-            }
-        }
+        /// <summary>The user edited a value in the tuning cards: the status card follows.</summary>
+        private void tuningEditor_Edited(object? sender, EventArgs e) => updateStatus();
 
         /// <summary>
-        /// The per-core map as the user sees it: stored cores win, the rest fall back to
-        /// their CCD offset so the dialog never opens on stale zeros.
+        /// The V-F curve editor stored a curve in the profile half it was opened on (even if the
+        /// page has moved on since): store the profiles.
         /// </summary>
-        private int[] CurrentCoMap()
+        private void tuningEditor_VfCurveSaved(object? sender, EventArgs e) =>
+            PresetProfiles.Save(PresetProfiles.Catalog.Profiles);
+
+        /// <summary>
+        /// The status card's rows for this machine: Intel names its limits PL1/PL2 and has no
+        /// TjMax, and the CO row exists only where voltage control does (AMD, setting on).
+        /// </summary>
+        private void applyStatusPlatform()
         {
-            var topology = CoTopology;
-            if (topology.CoreCount == 0)
-                return _coPerCore;
-
-            return new Models.CustomPreset
-            {
-                CpuCoCcd0 = sdCoCcd0.Value,
-                CpuCoCcd1 = sdCoCcd1.Value,
-                CpuCoPerCore = _coPerCore
-            }.BuildPerCoreMap(topology);
-        }
-
-        private void updateCoPerCoreSummary()
-        {
-            var map = CurrentCoMap();
-            lblCoPerCore.Text = LocalizationService.Format(
-                "{0} cores · {1} set",
-                map.Length,
-                map.Count(value => value != 0));
-        }
-
-        private void togDynamicBoost_Checked(object sender, RoutedEventArgs e)
-        {
-            spNvDbOffset.Visibility = Visibility.Visible;
-        }
-
-        private void togDynamicBoost_Unchecked(object sender, RoutedEventArgs e)
-        {
-            spNvDbOffset.Visibility = Visibility.Collapsed;
-            sdNvDbOffset.Value = 0;
-            updateAllLabels();
-        }
-
-        private void updateAllLabels()
-        {
-            // Labels live inside customScroll which may be collapsed (controls not yet realized).
-            if (customScroll.Visibility != Visibility.Visible)
-                return;
-
-            lblSustained.Text = $"{sdSustained.Value:F0} W";
-            lblBoost.Text = $"{sdBoost.Value:F0} W";
-            lblTjMax.Text = $"{sdTjMax.Value:F0} °C";
-
-            lblIntelPl1.Text = $"{sdIntelPl1.Value:F0} W";
-            lblIntelPl2.Text = $"{sdIntelPl2.Value:F0} W";
-            lblIntelVolt.Text = $"{sdIntelVolt.Value:F0} mV";
-
-            lblCoCcd0.Text = $"{sdCoCcd0.Value:+0;-0;0}";
-            lblCoCcd1.Text = $"{sdCoCcd1.Value:+0;-0;0}";
-            lblCoUnified.Text = $"{sdCoUnified.Value:+0;-0;0}";
-
-            lblNvPower.Text = $"{sdNvPower.Value:F0} W";
-            lblNvDbOffset.Text = $"{sdNvDbOffset.Value:F0} W";
-            // Show "Curve" only if curve is active AND user hasn't touched the slider.
-            // If the user manually changes the slider, the curve is ignored for Apply.
-            lblNvCore.Text = (VfCurveActive && !_userTouchedCoreSlider) ? "Curve" : $"{sdNvCore.Value:F0} MHz";
-            lblNvMem.Text = $"{sdNvMem.Value:F0} MHz";
-        }
-
-        private async Task applyPlatformVisibilityAsync()
-        {
-            // Hide AMD-specific controls on Intel
             if (Family.TYPE == Family.ProcessorType.Intel)
             {
-                sdCpuPower.Visibility = Visibility.Collapsed;
-
                 // Status card: switch labels to Intel-appropriate names
                 tbPl1Label.Text = "PL1";
                 tbPl2Label.Text = "PL2";
                 tbTjMaxLabel.Visibility = Visibility.Collapsed;
                 tbTjMax.Visibility = Visibility.Collapsed;
             }
-            // Hide Intel-specific controls on AMD
-            else
-            {
-                sdIntelTuning.Visibility = Visibility.Collapsed;
-            }
 
-            // Voltage control is AMD-only (Curve Optimizer): hide the CO row in the status card and the
-            // CO slider controls when EnableCpuVoltageControl is OFF. Intel has no voltage control at all.
             bool voltageEnabled = CpuVoltageEnabled && Family.TYPE != Family.ProcessorType.Intel;
             tbCoLabel.Visibility = voltageEnabled ? Visibility.Visible : Visibility.Collapsed;
             tbCoOffset.Visibility = voltageEnabled ? Visibility.Visible : Visibility.Collapsed;
-            coControlsPanel?.SetValue(VisibilityProperty, voltageEnabled ? Visibility.Visible : Visibility.Collapsed);
-
-            // NVIDIA visibility — check GPU inventory or fall back to NvTuning probe
-            bool hasNvidia = false;
-            if (_gpuInventory != null)
-            {
-                try
-                {
-                    var snapshot = await _gpuInventory.GetSnapshotAsync().ConfigureAwait(true);
-                    hasNvidia = snapshot.NvidiaCount > 0;
-                }
-                catch
-                {
-                    // Intentional broad catch: GPU inventory may fail for any reason
-                    // (driver not loaded, permissions, hardware absent). Fall through
-                    // to the NvTuning probe as a secondary detection path.
-                }
-            }
-            if (!hasNvidia)
-            {
-                hasNvidia = !string.IsNullOrEmpty(NvTuning.GetGpuName());
-            }
-            sdNvidia.Visibility = hasNvidia ? Visibility.Visible : Visibility.Collapsed;
-
-            // The card is only as live as the EC's own power table: the cTGP offset is
-            // measured from the board base TGP it publishes.
-            if (hasNvidia)
-                await applyGpuPowerGateAsync().ConfigureAwait(true);
-
-            // The power-ceiling override is an NVIDIA driver key: no card without one.
-            // The rest of the gate (Power boost mode) is applied on every render, because
-            // the owner can switch it in Settings while this page lives on.
-            _hasNvidia = hasNvidia;
-
-            applyGpuTuningState();
         }
 
-        // Set while the switch is moved to match the setting, so that is not taken for a click.
-        private bool _syncingGpuTuning;
-
         /// <summary>
-        /// Who tunes the GPU, on the card. App-based shows UCU's power controls, and its clock
-        /// controls when EnableGpuClockControl is on. External collapses them to the tool's
-        /// profile picker: nothing UCU would write reaches the GPU. The App-based | External
-        /// switch shows only when Settings names an external tuner.
+        /// The status card's GPU rows: the clock offsets only while UCU tunes the clocks
+        /// (EnableGpuClockControl, App-based), Dynamic Boost only with Power boost mode off.
         /// </summary>
-        private void applyGpuTuningState()
+        private void applyStatusGpuRows()
         {
-            var choice = GpuTuner.ExternalChoice;
-            bool external = GpuTuner.IsExternal;
-
-            GpuTuningRow.Visibility = choice is null ? Visibility.Collapsed : Visibility.Visible;
-            rbGpuExternal.IsEnabled = GpuTuner.ExternalAvailable;
-            tbGpuTuningCaption.Text = choice is null ? ""
-                : GpuTuner.ExternalAvailable ? LocalizationService.Format("External hands the GPU's clocks and power to {0}.", choice.DisplayName)
-                : LocalizationService.Format("{0} was not found on this PC.", choice.DisplayName);
-            _syncingGpuTuning = true;
-            try { (external ? rbGpuExternal : rbGpuAppBased).IsChecked = true; }
-            finally { _syncingGpuTuning = false; }
-
-            GpuPowerControlsPanel.Visibility = external ? Visibility.Collapsed : Visibility.Visible;
-            ExternalTunerPanel.Visibility = external ? Visibility.Visible : Visibility.Collapsed;
-            if (external)
-                ShowTunerProfile(EditedSettings?.GpuTunerProfileId);
-
-            bool gpuClockEnabled = Settings.Default.EnableGpuClockControl && !external;
-            GpuClockControlsPanel.Visibility = gpuClockEnabled ? Visibility.Visible : Visibility.Collapsed;
+            bool gpuClockEnabled = Settings.Default.EnableGpuClockControl && !GpuTuner.IsExternal;
             tbCoreLabel.Visibility = gpuClockEnabled ? Visibility.Visible : Visibility.Collapsed;
             tbCoreClock.Visibility = gpuClockEnabled ? Visibility.Visible : Visibility.Collapsed;
             tbMemLabel.Visibility = gpuClockEnabled ? Visibility.Visible : Visibility.Collapsed;
             tbMemClock.Visibility = gpuClockEnabled ? Visibility.Visible : Visibility.Collapsed;
+
+            bool dbVisible = !Settings.Default.EnablePowerBoostMode;
+            tbDbLabel.Visibility = dbVisible ? Visibility.Visible : Visibility.Collapsed;
+            tbGpuDb.Visibility = dbVisible ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        private void rbGpuTuning_Checked(object sender, RoutedEventArgs e)
-        {
-            if (!_syncingGpuTuning)
-                GpuTuner.UseExternal(sender == rbGpuExternal);
-        }
         /// <summary>
-        /// The option moved (here or in Settings): the card, the status and the unlock follow.
-        /// Nothing is saved here - the picker is refilled from the saved profile, so saving
-        /// first would write an unfilled picker over the profile's tuner choice.
+        /// The option moved (here or in Settings): the status and the unlock follow; the
+        /// tuning card follows on its own.
         /// </summary>
         private void OnGpuTunerChanged(object? sender, EventArgs e) => Dispatcher.Invoke(() =>
         {
-            applyGpuTuningState();
+            applyStatusGpuRows();
             updateStatus();
             _ = RefreshRomOverrideAsync();
         });
-
-        /// <summary>
-        /// Gates the GPU tuning card on the engine's answer: a cTGP offset is measured against
-        /// the board's own base TGP (ECSpec), so without that table a request would be written
-        /// from a guess. The card stays visible and readable with the reason either way - a
-        /// control that disappears cannot explain itself. An unanswered read is unsupported.
-        /// </summary>
-        private async Task applyGpuPowerGateAsync()
-        {
-            UCU.Contracts.GpuPowerInfoDto? info = null;
-            try
-            {
-                if (RyzenAdj_To_UCU.EcService is { } ec)
-                {
-                    info = await ec.GetGpuPowerInfoAsync().ConfigureAwait(true);
-                }
-            }
-            catch (Exception ex)
-            {
-                DebugLog($"GPU power info unavailable: {ex.Message}");
-            }
-
-            _gpuPowerSupported = info?.Supported == true;
-            sdNvidiaBody.IsEnabled = _gpuPowerSupported;
-            sdNvidiaBody.Opacity = _gpuPowerSupported ? 1.0 : 0.55;
-            tbGpuPowerReason.Visibility = _gpuPowerSupported ? Visibility.Collapsed : Visibility.Visible;
-
-            if (_gpuPowerSupported)
-            {
-                return;
-            }
-
-            // Expanded as well as visible: the inert sliders and the reason are read together.
-            sdNvidia.IsExpanded = true;
-            tbGpuPowerReason.Text = LocalizationService.Get("GPU power control is not available on this machine.")
-                + " " + RomReasonLine(string.IsNullOrWhiteSpace(info?.Reason)
-                    ? LocalizationService.Get("The engine service is not available, so the current state could not be read.")
-                    : info!.Reason);
-        }
-
-        /// <summary>
-        /// Whether the shown values are for liquid cooling: the edited half of a profile,
-        /// otherwise the cooler's connection. Picks the slider and status limits.
-        /// </summary>
-        private bool IsHydroConnected => IsEditingProfile
-            ? _editedVariant == CoolingVariant.Water
-            : _waterCooler?.IsConnected == true;
-
-      /// <summary>
-        /// Returns the resolved SKU power limits for the current cooling state, or null if no SKU matched.
-        /// Falls back to hardcoded limits if SKU resolution failed.
-        /// </summary>
-        private Models.SkuPowerLimitsCooling? GetPowerLimits()
-        {
-            var limits = Services.SkuResolver.GetPowerLimits(IsHydroConnected);
-            if (limits != null)
-                return limits;
-
-            // Fallback: hardcoded limits for known hardware
-            bool hydro = IsHydroConnected;
-            if (Family.TYPE == Family.ProcessorType.Amd_Apu)
-            {
-                // AMD Ryzen 9 9955HX/3D
-                return new Models.SkuPowerLimitsCooling
-                {
-                    CpuPl1Sustained = hydro ? 160 : 130,
-                    CpuPl2Boost = hydro ? 160 : 135,
-                    GpuTgpBaseline = 150,
-                    GpuTgpWithDb = 175,
-                    CombinedCpuGpu = hydro ? 280 : 240,
-                    DynamicBoostMax = 25
-                };
-            }
-            else if (Family.TYPE == Family.ProcessorType.Intel)
-            {
-                // Intel Core Ultra 9 275HX
-                return new Models.SkuPowerLimitsCooling
-                {
-                    CpuPl1Sustained = hydro ? 200 : 160,
-                    CpuPl2Boost = hydro ? 200 : 200,
-                    GpuTgpBaseline = 150,
-                    GpuTgpWithDb = 175,
-                    CombinedCpuGpu = hydro ? 280 : 240,
-                    DynamicBoostMax = 25
-                };
-            }
-
-            return null;
-        }
-
-        /// <summary>
-        /// Updates a slider Maximum and adjusts the value if the range changed.
-        /// If the max shrinks and the value exceeds it, clamps down.
-        /// If the max grows and the value was at the old max, bumps to the new max.
-        /// </summary>
-        private static void applySliderMaxChange(Slider slider, double newMax)
-        {
-            double oldMax = slider.Maximum;
-            double value = slider.Value;
-
-            slider.Maximum = newMax;
-
-            if (value > newMax)
-            {
-                slider.Value = newMax;
-            }
-            else if (newMax > oldMax && value >= oldMax)
-            {
-                slider.Value = newMax;
-            }
-        }
-
-        private void applyPowerLimits()
-        {
-            var limits = GetPowerLimits();
-            if (limits == null)
-                return;
-
-            var pl = limits;
-            bool powerBoostMode = Settings.Default.EnablePowerBoostMode;
-
-            // When Power boost mode is ON, raise the slider cap to the water-cooling limits
-            // (same limits that Hydro UI connection would unlock), instead of the EC maximum.
-            // AMD: 160W/160W, Intel: 255W/255W.
-            int boostPl1 = Family.TYPE == Family.ProcessorType.Amd_Apu ? 160 : 255;
-            int boostPl2 = Family.TYPE == Family.ProcessorType.Amd_Apu ? 160 : 255;
-
-            if (Family.TYPE == Family.ProcessorType.Amd_Apu)
-            {
-                applySliderMaxChange(sdSustained, powerBoostMode ? boostPl1 : pl.CpuPl1Sustained);
-                applySliderMaxChange(sdBoost, powerBoostMode ? boostPl2 : pl.CpuPl2Boost);
-            }
-            else if (Family.TYPE == Family.ProcessorType.Intel)
-            {
-                applySliderMaxChange(sdIntelPl1, powerBoostMode ? boostPl1 : pl.CpuPl1Sustained);
-                applySliderMaxChange(sdIntelPl2, powerBoostMode ? boostPl2 : pl.CpuPl2Boost);
-            }
-
-            SetGpuSliderLimits(pl.GpuTgpBaseline);
-
-            // Dynamic Boost offset — max is the DB max from SKU config
-            sdNvDbOffset.Maximum = pl.DynamicBoostMax;
-        }
-
-        /// <summary>
-        /// Clamps slider values to current limits after profile loading.
-        /// If the slider max grew (Power Boost enabled) and the value was at the old max,
-        /// bumps it to the new max so the label and thumb stay in sync.
-        /// </summary>
-        private void clampSlidersToLimits()
-        {
-            var limits = GetPowerLimits();
-            if (limits == null)
-                return;
-
-            var pl = limits;
-            bool powerBoostMode = Settings.Default.EnablePowerBoostMode;
-
-            // CPU sliders
-            int boostPl1 = Family.TYPE == Family.ProcessorType.Amd_Apu ? 160 : 255;
-            int boostPl2 = Family.TYPE == Family.ProcessorType.Amd_Apu ? 160 : 255;
-
-            if (Family.TYPE == Family.ProcessorType.Amd_Apu)
-            {
-                int effectiveMax = powerBoostMode ? boostPl1 : pl.CpuPl1Sustained;
-                if (sdSustained.Value > effectiveMax) sdSustained.Value = effectiveMax;
-                if (powerBoostMode && sdSustained.Value == pl.CpuPl1Sustained) sdSustained.Value = boostPl1;
-
-                effectiveMax = powerBoostMode ? boostPl2 : pl.CpuPl2Boost;
-                if (sdBoost.Value > effectiveMax) sdBoost.Value = effectiveMax;
-                if (powerBoostMode && sdBoost.Value == pl.CpuPl2Boost) sdBoost.Value = boostPl2;
-            }
-            else if (Family.TYPE == Family.ProcessorType.Intel)
-            {
-                int effectiveMax = powerBoostMode ? boostPl1 : pl.CpuPl1Sustained;
-                if (sdIntelPl1.Value > effectiveMax) sdIntelPl1.Value = effectiveMax;
-                if (powerBoostMode && sdIntelPl1.Value == pl.CpuPl1Sustained) sdIntelPl1.Value = boostPl1;
-
-                effectiveMax = powerBoostMode ? boostPl2 : pl.CpuPl2Boost;
-                if (sdIntelPl2.Value > effectiveMax) sdIntelPl2.Value = effectiveMax;
-                if (powerBoostMode && sdIntelPl2.Value == pl.CpuPl2Boost) sdIntelPl2.Value = boostPl2;
-            }
-
-            // GPU TGP slider — clamp to current max.
-            if (sdNvPower.Value > sdNvPower.Maximum)
-            {
-                sdNvPower.Value = sdNvPower.Maximum;
-            }
-        }
-
-        private void SetGpuSliderLimits(int fallbackMax)
-        {
-            string gpuName = NvTuning.GetGpuName() ?? string.Empty;
-            bool boostEnabled = Settings.Default.EnablePowerBoostMode;
-            (int min, int max) = gpuName.ToLowerInvariant() switch
-            {
-                var n when n.Contains("rtx 5090") => (95, boostEnabled ? 250 : 150),
-                var n when n.Contains("rtx 5080") => (80, boostEnabled ? 250 : 150),
-                var n when n.Contains("rtx 5070") => (60, boostEnabled ? 250 : 115),
-                _ => (50, fallbackMax)
-            };
-
-            // The ceiling the boost path writes is 225 W (250 W minus Dynamic Boost's 25 W):
-            // a slider that offers more writes an offset the EC ignores.
-            sdNvPower.Minimum = min;
-            sdNvPower.Maximum = Math.Min(max, NvTuning.MaxPowerLimitWatts);
-            max = (int)sdNvPower.Maximum;
-
-            // Clamp current value to new range if above max.
-            // The upward bump (max grows, value was at old max) is handled
-            // separately in clampSlidersToLimits() which runs after profile loading.
-            if (sdNvPower.Value > max) sdNvPower.Value = max;
-            if (sdNvPower.Value < min) sdNvPower.Value = min;
-
-            // Hide Dynamic Boost controls when Power boost mode is ON
-            bool dbVisible = !boostEnabled;
-            DynamicBoostPanel.Visibility = dbVisible ? Visibility.Visible : Visibility.Collapsed;
-            tbDbLabel.Visibility = dbVisible ? Visibility.Visible : Visibility.Collapsed;
-            tbGpuDb.Visibility = dbVisible ? Visibility.Visible : Visibility.Collapsed;
-
-            UpdatePresetModeLabel(boostEnabled);
-        }
 
         /// <summary>
         /// Updates the preset mode label in the bottom bar and the boost accent stroke.
@@ -839,9 +330,9 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void setProfileTooltips()
         {
-            bool hydro = IsHydroConnected;
+            bool hydro = tuningEditor.ShowsWaterCooling;
             string coolingLabel = hydro ? " (water)" : " (air)";
-            var limits = GetPowerLimits();
+            var limits = tuningEditor.GetPowerLimits();
             bool gpuBoostEnabled = Settings.Default.EnablePowerBoostMode;
 
             // Try to get SKU-specific profile data for tooltips
@@ -972,40 +463,25 @@ namespace Uniwill_Control_Utility.Views.Pages
         {
             SaveEditedProfile();
             _selected = selection;
-            _editedVariant = PresetProfiles.CurrentVariant;
+            if (selection.Profile is { } profile)
+                tuningEditor.Load(profile.Air, profile.Water, PresetProfiles.CurrentVariant, selection.Category);
+            else
+                tuningEditor.ShowDefaults(selection.Category);
+
             RefreshPresetChrome();
-            LoadShownValues();
+            updateStatus();
         }
 
         /// <summary>Switches the editor to the other cooling half of the shown profile.</summary>
         private void ShowVariant(CoolingVariant variant)
         {
-            if (variant == _editedVariant)
+            if (variant == tuningEditor.ShownVariant)
                 return;
 
             SaveEditedProfile();
-            _editedVariant = variant;
+            tuningEditor.ShowVariant(variant);
             RefreshPresetChrome();
-            LoadShownValues();
-        }
-
-        /// <summary>Puts the shown preset's values on the sliders and the status card.</summary>
-        private void LoadShownValues()
-        {
-            // The slider limits follow the shown cooling (IsHydroConnected), so they come first.
-            applyPowerLimits();
-            showDefaultValues(_selected.Category);
-            if (EditedSettings is { } settings)
-                LoadEditor(settings);
-            ShowTunerProfile(EditedSettings?.GpuTunerProfileId);
-
-            updateAllLabels();
             updateStatus();
-
-            // Clamp slider values to current limits after profile values are set.
-            // Handles Power Boost mode changes: if boost is ON and a profile value
-            // equals the non-boost max, bump to the boost max.
-            clampSlidersToLimits();
         }
 
         /// <summary>
@@ -1019,8 +495,8 @@ namespace Uniwill_Control_Utility.Views.Pages
             btnOffice.Style = _selected.Category == PresetCategory.Office ? active : normal;
             btnGaming.Style = _selected.Category == PresetCategory.Gaming ? active : normal;
             btnTurbo.Style = _selected.Category == PresetCategory.Turbo ? active : normal;
-            btnAirVariant.Style = _editedVariant == CoolingVariant.Air ? active : normal;
-            btnWaterVariant.Style = _editedVariant == CoolingVariant.Water ? active : normal;
+            btnAirVariant.Style = tuningEditor.ShownVariant == CoolingVariant.Air ? active : normal;
+            btnWaterVariant.Style = tuningEditor.ShownVariant == CoolingVariant.Water ? active : normal;
 
             FillProfilePicker();
 
@@ -1059,158 +535,19 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
         }
 
-        /// <summary>
-        /// Shows a category's Default values: the SKU table's numbers for the shown cooling
-        /// (hardcoded fallbacks when no SKU matched). A profile's editor starts from these.
-        /// </summary>
-        private void showDefaultValues(PresetCategory category)
-        {
-            var limits = GetPowerLimits();
-            int cpuMax = limits?.CpuPl1Sustained ?? 135;
-            var skuProfile = Services.SkuResolver.GetProfile(category.ToString().ToLowerInvariant());
-
-            // When Power boost mode is ON, merge TGP + DB offset into a single TGP value
-            // and disable Dynamic Boost (the DB UI controls are hidden in boost mode).
-            bool gpuBoostEnabled = Settings.Default.EnablePowerBoostMode;
-
-            if (category == PresetCategory.Office)
-            {
-                if (skuProfile != null)
-                {
-                    int tgp = skuProfile.GpuTgp;
-                    bool db = skuProfile.DynamicBoost;
-                    int dbOffset = skuProfile.DynamicBoostOffset;
-                    if (gpuBoostEnabled && db)
-                    {
-                        tgp += dbOffset;
-                        db = false;
-                        dbOffset = 0;
-                    }
-                    setProfileValues(skuProfile.CpuPl1, skuProfile.CpuPl2, 95,
-                        tgp, db, dbOffset);
-                }
-                else
-                {
-                    setProfileValues(45, 45, 95, 95, false, 0);
-                }
-                int intelPl1 = skuProfile?.CpuPl1 ?? 25;
-                int intelPl2 = skuProfile?.CpuPl2 ?? 35;
-                _profileIntelPl1 = intelPl1;
-                _profileIntelPl2 = intelPl2;
-                sdIntelPl1.Value = intelPl1;
-                sdIntelPl2.Value = intelPl2;
-            }
-            else if (category == PresetCategory.Gaming)
-            {
-                if (skuProfile != null)
-                {
-                    int tgp = skuProfile.GpuTgp;
-                    bool db = skuProfile.DynamicBoost;
-                    int dbOffset = skuProfile.DynamicBoostOffset;
-                    if (gpuBoostEnabled && db)
-                    {
-                        tgp += dbOffset;
-                        db = false;
-                        dbOffset = 0;
-                    }
-                    setProfileValues(skuProfile.CpuPl1, skuProfile.CpuPl2, 95,
-                        tgp, db, dbOffset);
-                }
-                else
-                {
-                    setProfileValues(75, 85, 95, 150, false, 0);
-                }
-                int intelPl1 = skuProfile?.CpuPl1 ?? 45;
-                int intelPl2 = skuProfile?.CpuPl2 ?? 60;
-                _profileIntelPl1 = intelPl1;
-                _profileIntelPl2 = intelPl2;
-                sdIntelPl1.Value = intelPl1;
-                sdIntelPl2.Value = intelPl2;
-            }
-            else
-            {
-                int gpuTgp = skuProfile?.GpuTgp ?? 150;
-                bool db = skuProfile?.DynamicBoost ?? true;
-                int dbOffset = skuProfile?.DynamicBoostOffset ?? 25;
-                if (gpuBoostEnabled && db)
-                {
-                    gpuTgp += dbOffset;
-                    db = false;
-                    dbOffset = 0;
-                }
-
-                if (Family.TYPE != Family.ProcessorType.Amd_Apu)
-                {
-                    _profileIntelPl1 = cpuMax;
-                    _profileIntelPl2 = cpuMax;
-                    sdIntelPl1.Value = cpuMax;
-                    sdIntelPl2.Value = cpuMax;
-                }
-                setProfileValues(cpuMax, cpuMax, 95, gpuTgp, db, dbOffset);
-            }
-        }
-
-        private void setProfileValues(int sustained, int boost, int tjMax, int gpuTgp,
-            bool gpuDb, int gpuDbOffset, int coCcd0 = 0, int coCcd1 = 0)
-        {
-            // Store values for status card (independent of slider UI state)
-            _profileSustained = sustained;
-            _profileBoost = boost;
-            _profileTjMax = tjMax;
-            _profileCoCcd0 = coCcd0;
-            _profileCoCcd1 = coCcd1;
-            _profileGpuTgp = gpuTgp;
-            _profileGpuDb = gpuDb;
-            _profileGpuDbOffset = gpuDbOffset;
-
-            // SMU values
-            sdSustained.Value = sustained;
-            sdBoost.Value = boost;
-            sdTjMax.Value = tjMax;
-
-            // Curve Optimizer
-            sdCoCcd0.Value = coCcd0;
-            sdCoCcd1.Value = coCcd1;
-            sdCoUnified.Value = 0;
-
-            // GPU
-            sdNvPower.Value = gpuTgp;
-            togDynamicBoost.IsChecked = gpuDb;
-            sdNvDbOffset.Value = Math.Max(0, gpuDbOffset);
-            spNvDbOffset.Visibility = gpuDb ? Visibility.Visible : Visibility.Collapsed;
-
-            // Stock presets own no GPU clock offsets: clearing here keeps the Custom
-            // preset's core/mem offsets from leaking into a stock apply.
-            sdNvCore.Value = 0;
-            sdNvMem.Value = 0;
-
-            // Reset the flag when loading profile values — start fresh.
-            _userTouchedCoreSlider = false;
-
-            // Update labels
-            updateAllLabels();
-        }
-
         private void updateStatus()
         {
             // Guard: UI may not be ready yet (e.g., called from OnNavigatedToAsync before layout)
-            if (sdNvidia == null || tbPl1 == null)
+            if (tuningEditor == null || tbPl1 == null)
                 return;
 
+            PresetTuningSummary shown = tuningEditor.Summarize();
+
             // Update GPU clock offset display from slider values
-            if (sdNvidia.Visibility == Visibility.Visible && Settings.Default.EnableGpuClockControl && !GpuTuner.IsExternal)
+            if (tuningEditor.HasNvidia && Settings.Default.EnableGpuClockControl && !GpuTuner.IsExternal)
             {
-                string coreText;
-                if (VfCurveActive && !_userTouchedCoreSlider)
-                {
-                    coreText = "Curve";
-                }
-                else
-                {
-                    coreText = $"{sdNvCore.Value:F0}";
-                }
-                tbCoreClock.Text = coreText;
-                tbMemClock.Text = $"{sdNvMem.Value:F0}";
+                tbCoreClock.Text = shown.GpuCoreClock;
+                tbMemClock.Text = shown.GpuMemClock;
             }
             else
             {
@@ -1220,39 +557,23 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             if (Family.TYPE == Family.ProcessorType.Amd_Apu)
             {
-                tbPl1.Text = $"{_profileSustained:F0} W";
-                tbPl2.Text = $"{_profileBoost:F0} W";
-                tbTjMax.Text = $"{_profileTjMax} \u00B0C";
+                tbPl1.Text = $"{shown.CpuSustained:F0} W";
+                tbPl2.Text = $"{shown.CpuBoost:F0} W";
+                tbTjMax.Text = $"{shown.CpuTjMax} °C";
                 if (CpuVoltageEnabled)
-                {
-                    if (rbCoUnified.IsChecked == true)
-                    {
-                        tbCoOffset.Text = $"{(int)sdCoUnified.Value:+0;-0;0}";
-                    }
-                    else if (rbCoPerCore.IsChecked == true)
-                    {
-                        var map = CurrentCoMap();
-                        tbCoOffset.Text = map.Length > 0
-                            ? $"{map.Min():+0;-0;0}..{map.Max():+0;-0;0}"
-                            : $"{_profileCoCcd0:+0;-0;0} | {_profileCoCcd1:+0;-0;0}";
-                    }
-                    else
-                    {
-                        tbCoOffset.Text = $"{_profileCoCcd0:+0;-0;0} | {_profileCoCcd1:+0;-0;0}";
-                    }
-                }
-                tbGpuTgp.Text = $"{_profileGpuTgp:F0} W";
-                tbGpuDb.Text = _profileGpuDb ? $"+{_profileGpuDbOffset:F0} W" : "Off";
+                    tbCoOffset.Text = shown.CoOffset;
+                tbGpuTgp.Text = $"{shown.GpuTgp:F0} W";
+                tbGpuDb.Text = shown.GpuDynamicBoost ? $"+{shown.GpuDbOffset:F0} W" : "Off";
             }
             else if (Family.TYPE == Family.ProcessorType.Intel)
             {
-                tbPl1.Text = $"{_profileIntelPl1:F0} W";
-                tbPl2.Text = $"{_profileIntelPl2:F0} W";
-                tbGpuTgp.Text = $"{_profileGpuTgp:F0} W";
-                tbGpuDb.Text = _profileGpuDb ? $"+{_profileGpuDbOffset:F0} W" : "Off";
+                tbPl1.Text = $"{shown.IntelPl1:F0} W";
+                tbPl2.Text = $"{shown.IntelPl2:F0} W";
+                tbGpuTgp.Text = $"{shown.GpuTgp:F0} W";
+                tbGpuDb.Text = shown.GpuDynamicBoost ? $"+{shown.GpuDbOffset:F0} W" : "Off";
             }
 
-            ShowEffectiveBatteryLimits();
+            ShowEffectiveBatteryLimits(shown);
 
             // The external tuner sets the GPU's power: UCU's TGP and boost numbers would not be what runs.
             if (GpuTuner.IsExternal)
@@ -1269,7 +590,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         /// the preset's AC numbers. Field, 2026-11-02: Turbo showed 160 W SPL/FPL
         /// and 150 W TGP while the hardware sat at ~35/40 W.
         /// </summary>
-        private void ShowEffectiveBatteryLimits()
+        private void ShowEffectiveBatteryLimits(PresetTuningSummary shown)
         {
             if (System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus
                 != System.Windows.Forms.PowerLineStatus.Offline)
@@ -1281,28 +602,28 @@ namespace Uniwill_Control_Utility.Views.Pages
             UCU.Core.Power.BatteryPowerPolicy.Envelope envelope =
                 UCU.Core.Power.BatteryPowerPolicy.EnvelopeFor(intel);
 
-            int requestedPl1 = (int)(intel ? _profileIntelPl1 : _profileSustained);
-            int requestedPl2 = (int)(intel ? _profileIntelPl2 : _profileBoost);
+            int requestedPl1 = (int)(intel ? shown.IntelPl1 : shown.CpuSustained);
+            int requestedPl2 = (int)(intel ? shown.IntelPl2 : shown.CpuBoost);
             UCU.Core.Power.BatteryPowerPolicy.Verdict cpu =
                 UCU.Core.Power.BatteryPowerPolicy.ClampCpu(requestedPl1, requestedPl2, onBattery: true, envelope.CpuWatts);
             UCU.Core.Power.BatteryPowerPolicy.GpuVerdict gpu =
                 UCU.Core.Power.BatteryPowerPolicy.ClampGpu(
-                    (int)_profileGpuTgp,
-                    _profileGpuDb ? (int)_profileGpuDbOffset : 0,
+                    (int)shown.GpuTgp,
+                    shown.GpuDynamicBoost ? (int)shown.GpuDbOffset : 0,
                     onBattery: true,
                     envelope.GpuWatts);
 
             tbPl1.Text = EffectiveWatt(requestedPl1, cpu.Pl1);
             tbPl2.Text = EffectiveWatt(requestedPl2, cpu.Pl2);
-            tbGpuTgp.Text = EffectiveWatt((int)_profileGpuTgp, gpu.TgpWatts);
-            tbGpuDb.Text = _profileGpuDb
-                ? (gpu.DbWatts > 0 ? $"+{gpu.DbWatts} W" : $"+{_profileGpuDbOffset:F0} W \u2192 Off")
+            tbGpuTgp.Text = EffectiveWatt((int)shown.GpuTgp, gpu.TgpWatts);
+            tbGpuDb.Text = shown.GpuDynamicBoost
+                ? (gpu.DbWatts > 0 ? $"+{gpu.DbWatts} W" : $"+{shown.GpuDbOffset:F0} W → Off")
                 : "Off";
         }
 
         /// <summary>"40 W" when the request stands, "160 W → 40 W" when clamped.</summary>
         private static string EffectiveWatt(int requested, int applied) =>
-            requested == applied ? $"{applied} W" : $"{requested} W \u2192 {applied} W";
+            requested == applied ? $"{applied} W" : $"{requested} W → {applied} W";
 
         #endregion
 
@@ -1318,7 +639,6 @@ namespace Uniwill_Control_Utility.Views.Pages
         private async Task ApplySelectedProfileAsync()
         {
             SaveEditedProfile();
-            HoldSliderValuesForStatus();
 
             if (App.GetService<PresetArbiter>() is not { } arbiter)
                 return;
@@ -1350,160 +670,28 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
         }
 
-        /// <summary>The status card shows what was saved: take the sliders' values.</summary>
-        private void HoldSliderValuesForStatus()
-        {
-            if (!IsEditingProfile)
-                return;
-
-            _profileSustained = sdSustained.Value;
-            _profileBoost = sdBoost.Value;
-            _profileTjMax = (int)sdTjMax.Value;
-            _profileCoCcd0 = (int)sdCoCcd0.Value;
-            _profileCoCcd1 = (int)sdCoCcd1.Value;
-            _profileIntelPl1 = sdIntelPl1.Value;
-            _profileIntelPl2 = sdIntelPl2.Value;
-            _profileGpuTgp = sdNvPower.Value;
-            _profileGpuDb = togDynamicBoost.IsChecked == true;
-            _profileGpuDbOffset = sdNvDbOffset.Value;
-        }
-
         #endregion
 
         #region Profile Management
 
         /// <summary>
         /// Writes the editor into the shown half of the shown profile and stores the
-        /// profiles. A Default, or a profile deleted meanwhile, has nothing to save.
+        /// profiles; the status card then shows what was saved. A Default, or a profile
+        /// deleted meanwhile, has nothing to save.
         /// </summary>
         private void SaveEditedProfile()
         {
             if (_selected.Profile is not { } profile || !PresetProfiles.Catalog.Profiles.Contains(profile))
                 return;
 
-            WriteEditorTo(profile.For(_editedVariant));
+            tuningEditor.WriteShownHalf();
             PresetProfiles.Save(PresetProfiles.Catalog.Profiles);
-            DebugLog($"Saved {_selected.DisplayName}, {_editedVariant}");
+            DebugLog($"Saved {_selected.DisplayName}, {tuningEditor.ShownVariant}");
         }
-
-        /// <summary>
-        /// Copies the controls into <paramref name="preset"/>. A touched core slider means
-        /// the offset replaces the V-F curve, so the curve is dropped. The fan block is the
-        /// Fan Control page's state, so each profile keeps its own fans; only a preset that
-        /// tunes something takes it, or an untouched one would look saved.
-        /// </summary>
-        private void WriteEditorTo(Models.CustomPreset preset)
-        {
-            preset.CpuSustained = sdSustained.Value;
-            preset.CpuBoost = sdBoost.Value;
-            preset.CpuTjMax = sdTjMax.Value;
-            preset.IntelPl1 = sdIntelPl1.Value;
-            preset.IntelPl2 = sdIntelPl2.Value;
-            preset.IntelVolt = sdIntelVolt.Value;
-            preset.GpuTgp = sdNvPower.Value;
-            preset.GpuDynamicBoost = togDynamicBoost.IsChecked == true;
-            preset.GpuDbOffset = sdNvDbOffset.Value;
-            preset.GpuCoreOffset = sdNvCore.Value;
-            preset.GpuMemOffset = sdNvMem.Value;
-            preset.CpuCoCcd0 = sdCoCcd0.Value;
-            preset.CpuCoCcd1 = sdCoCcd1.Value;
-            preset.CpuCoUnified = rbCoUnified.IsChecked == true;
-            // The mode is the authority; the bool above is the legacy mirror older builds read.
-            preset.CpuCoMode = rbCoUnified.IsChecked == true
-                ? Models.CpuCoMode.Unified
-                : rbCoPerCore.IsChecked == true
-                    ? Models.CpuCoMode.PerCore
-                    : Models.CpuCoMode.PerCcd;
-            preset.CpuCoPerCore = (int[])_coPerCore.Clone();
-            preset.CpuCoUnifiedValue = sdCoUnified.Value;
-
-            if (_userTouchedCoreSlider)
-                preset.VfCurveOffsets = new Dictionary<int, int>();
-
-            // The picker is only shown, and so only meaningful, while tuning is External.
-            if (GpuTuner.IsExternal)
-                preset.GpuTunerProfileId = SelectedGpuTunerProfileId();
-
-            if (preset.HasTuningChanges)
-            {
-                var fanSettings = FanControlSettingsService.Load();
-                preset.FanUnifiedMode = fanSettings.UnifiedMode;
-                preset.FanUnifiedPreset = fanSettings.UnifiedPreset;
-                preset.FanUnifiedDuties = fanSettings.UnifiedDuties?.Clone() as int[];
-                preset.FanUnifiedTempThresholds = fanSettings.UnifiedTempThresholds?.Clone() as int[];
-                preset.FanCpuPreset = fanSettings.CpuPreset;
-                preset.FanCpuDuties = fanSettings.CpuDuties?.Clone() as int[];
-                preset.FanCpuTempThresholds = fanSettings.CpuTempThresholds?.Clone() as int[];
-                preset.FanGpuPreset = fanSettings.GpuPreset;
-                preset.FanGpuDuties = fanSettings.GpuDuties?.Clone() as int[];
-                preset.FanGpuTempThresholds = fanSettings.GpuTempThresholds?.Clone() as int[];
-                preset.FanSmartFanMode = fanSettings.EcSmartFanMode;
-                preset.FanSmartFanTempSource = fanSettings.EcSmartFanTempSource;
-            }
-        }
-
-        /// <summary>
-        /// Puts <paramref name="preset"/> on the controls and the status card. A half that
-        /// was never saved keeps the category's Default values already shown.
-        /// </summary>
-        private void LoadEditor(Models.CustomPreset preset)
-        {
-            if (!preset.HasChanges)
-                return;
-
-            sdSustained.Value = preset.CpuSustained;
-            sdBoost.Value = preset.CpuBoost;
-            sdTjMax.Value = preset.CpuTjMax;
-            sdIntelPl1.Value = preset.IntelPl1;
-            sdIntelPl2.Value = preset.IntelPl2;
-            sdIntelVolt.Value = preset.IntelVolt;
-            sdNvPower.Value = preset.GpuTgp;
-            togDynamicBoost.IsChecked = preset.GpuDynamicBoost;
-            sdNvDbOffset.Value = preset.GpuDbOffset;
-            spNvDbOffset.Visibility = preset.GpuDynamicBoost ? Visibility.Visible : Visibility.Collapsed;
-            sdNvCore.Value = preset.GpuCoreOffset;
-            sdNvMem.Value = preset.GpuMemOffset;
-            sdCoCcd0.Value = preset.CpuCoCcd0;
-            sdCoCcd1.Value = preset.CpuCoCcd1;
-            rbCoUnified.IsChecked = preset.CpuCoMode == Models.CpuCoMode.Unified;
-            rbCoPerCcd.IsChecked = preset.CpuCoMode == Models.CpuCoMode.PerCcd;
-            rbCoPerCore.IsChecked = preset.CpuCoMode == Models.CpuCoMode.PerCore;
-            _coPerCore = preset.CpuCoPerCore ?? Array.Empty<int>();
-            sdCoUnified.Value = preset.CpuCoUnifiedValue;
-
-            // Sync CO visibility after programmatic IsChecked change (events don't fire)
-            updateCoVisibility();
-
-            _profileSustained = preset.CpuSustained;
-            _profileBoost = preset.CpuBoost;
-            _profileTjMax = (int)preset.CpuTjMax;
-            _profileCoCcd0 = (int)preset.CpuCoCcd0;
-            _profileCoCcd1 = (int)preset.CpuCoCcd1;
-            _profileIntelPl1 = preset.IntelPl1;
-            _profileIntelPl2 = preset.IntelPl2;
-            _profileGpuTgp = preset.GpuTgp;
-            _profileGpuDb = preset.GpuDynamicBoost;
-            _profileGpuDbOffset = preset.GpuDbOffset;
-
-            // The slider values just set are the profile's, not a touch of the core offset.
-            _userTouchedCoreSlider = false;
-        }
-
-        /// <summary>Shows the external tuner's profiles with <paramref name="profileId"/> selected.</summary>
-        private void ShowTunerProfile(string? profileId)
-        {
-            if (GpuTuner.External is not { } tuner)
-                return;
-
-            tbTunerProfileLabel.Text = LocalizationService.Format("{0} profile", tuner.DisplayName);
-            Controls.GpuTunerProfilePicker.Fill(cbTunerProfile, tuner, profileId, "None");
-        }
-        private string? SelectedGpuTunerProfileId() => Controls.GpuTunerProfilePicker.SelectedId(cbTunerProfile);
 
         private void btnSave_Click(object sender, RoutedEventArgs e)
         {
             SaveEditedProfile();
-            HoldSliderValuesForStatus();
             updateStatus();
             ShowPresetSnackbar(LocalizationService.Get("Preset saved"), _selected.DisplayName);
         }
@@ -1516,14 +704,13 @@ namespace Uniwill_Control_Utility.Views.Pages
         {
             SaveEditedProfile();
 
-            var shown = new Models.CustomPreset();
-            WriteEditorTo(shown);
+            var (air, water) = tuningEditor.Read();
             var profile = new PowerProfile
             {
                 Category = _selected.Category,
                 Name = UnusedProfileName(_selected.Category),
-                Air = CopyOf(_selected.Profile?.Air ?? shown),
-                Water = CopyOf(_selected.Profile?.Water ?? shown),
+                Air = air,
+                Water = water,
             };
 
             PresetProfiles.Save(PresetProfiles.Catalog.Profiles.Append(profile).ToList());
@@ -1601,59 +788,8 @@ namespace Uniwill_Control_Utility.Views.Pages
             return $"{stem} {n}";
         }
 
-        private static Models.CustomPreset CopyOf(Models.CustomPreset preset) =>
-            System.Text.Json.JsonSerializer.Deserialize<Models.CustomPreset>(
-                System.Text.Json.JsonSerializer.Serialize(preset))!;
-
         #endregion
 
-        private void SizeSlider_TouchDown(object sender, TouchEventArgs e)
-        {
-            e.Handled = true;
-        }
-
-        #region V-F Curve Editor (popup window)
-
-        /// <summary> True when the edited half of the shown profile has V-F curve offsets. </summary>
-        private bool VfCurveActive => EditedSettings?.VfCurveOffsets.Count > 0;
-
-        private void btnVfCurve_Click(object sender, RoutedEventArgs e)
-        {
-            // Only one curve editor window at a time — bring existing to front.
-            // Note: _vfEditorWindow is set to null in the Closed handler, so null check is sufficient.
-            if (_vfEditorWindow != null)
-            {
-                _vfEditorWindow.Activate();
-                return;
-            }
-
-            if (EditedSettings is not { } edited)
-                return;
-
-            // The editor saves into the half it was opened on, even if the page moves on.
-            PowerProfile profile = _selected.Profile!;
-            CoolingVariant variant = _editedVariant;
-            Dictionary<int, int>? offsets = edited.VfCurveOffsets.Count > 0
-                ? new Dictionary<int, int>(edited.VfCurveOffsets)
-                : null;
-
-            // Open non-modal curve editor window — user can interact with both windows.
-            _vfEditorWindow = new Views.Windows.VfCurveEditorWindow(offsets, saved =>
-            {
-                profile.For(variant).VfCurveOffsets = saved;
-                PresetProfiles.Save(PresetProfiles.Catalog.Profiles);
-            });
-            _vfEditorWindow.Owner = Application.Current.MainWindow;
-            _vfEditorWindow.Closed += (_, _) => _vfEditorWindow = null;
-            _vfEditorWindow.CurveChanged += (_, _) =>
-                {
-                    _userTouchedCoreSlider = false; // User went back to curve — reclaim from slider
-                    updateAllLabels();
-                };
-            _vfEditorWindow.Show();
-        }
-
-        #endregion
         #region GPU power ceiling override (Extra GPU power)
 
         // The state comes from the engine: the display-driver key is HKLM and the
@@ -1968,27 +1104,6 @@ namespace Uniwill_Control_Utility.Views.Pages
         }
 
         /// <summary>
-        /// The unlock writes the EC's cTGP offset from its target, so the TGP slider follows that
-        /// target: the slider is the owner's model of the EC, and a card that reads 200 W while
-        /// the EC runs 225 W is wrong about the machine. Nothing is saved here — a profile is only
-        /// rewritten by Save, Apply and leaving it (SaveEditedProfile), and the applied-
-        /// profile readout keeps the preset's own TGP — so a sync never stamps a preset.
-        /// </summary>
-        private void ShowUnlockTarget(int milliwatts)
-        {
-            double target = milliwatts / 1000.0;
-
-            // The unlock takes up to the tier ceiling, which the SKU's own GPU baseline does not
-            // offer: a slider capped at the baseline would clamp the target and read as the lie
-            // this fixes. 250 W is what the boost path writes, so that is the cap.
-            if (sdNvPower.Maximum < target)
-                sdNvPower.Maximum = Math.Min(target, NvTuning.MaxPowerLimitWatts);
-
-            sdNvPower.Value = target;
-            updateAllLabels();
-        }
-
-        /// <summary>
         /// The re-read pass after a successful apply. Bounded (the schedule) and idempotent: each
         /// pass is the same state read a navigation makes, so a newer apply owns the window and
         /// the older pass stops asking.
@@ -2095,7 +1210,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 // the stock ceiling up to its tier ceiling, so 200 W is a target too — below
                 // the stock ceiling the preset carries none and the old target stands.
                 int? targetTgp = IsEditingProfile
-                    ? GpuUnlockVerdict.UnlockTarget((int)Math.Round(sdNvPower.Value * 1000))
+                    ? GpuUnlockVerdict.UnlockTarget((int)Math.Round(tuningEditor.GpuTgp * 1000))
                     : null;
 
                 _romOverride = await GpuDeviceRestartGuard.RunAsync(
@@ -2109,7 +1224,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 if (!restore && targetTgp is int target
                     && _romOverride.State == UCU.Contracts.GpuRomOverrideStates.Unlocked)
                 {
-                    ShowUnlockTarget(target);
+                    tuningEditor.ShowUnlockTarget(target);
                 }
             }
             catch (Exception ex)

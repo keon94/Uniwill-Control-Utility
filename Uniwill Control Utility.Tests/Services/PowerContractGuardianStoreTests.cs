@@ -120,6 +120,7 @@ public sealed class PowerContractCaptureSiteTests
         foreach (string source in new[]
         {
             ReadAppSource("Views", "Pages", "Presets.xaml.cs"),
+            ReadAppSource("Views", "Controls", "PresetTuningEditor.xaml.cs"),
             ReadAppSource("Views", "Windows", "MainWindow.xaml.cs"),
         })
         {

@@ -63,16 +63,19 @@ public sealed class PresetsUnlockCardTests
         Assert.Contains("if (!restore && targetTgp is int target", unlock, StringComparison.Ordinal);
         Assert.Contains("ShowUnlockTarget(target);", unlock, StringComparison.Ordinal);
 
-        // The target is the preset's own TGP, and only a custom profile carries one.
+        // The target is the preset's own TGP (the tuning editor's TGP slider), and only a custom
+        // profile carries one.
         Assert.Contains("int? targetTgp = IsEditingProfile", unlock, StringComparison.Ordinal);
-        Assert.Contains("GpuUnlockVerdict.UnlockTarget((int)Math.Round(sdNvPower.Value * 1000))", unlock, StringComparison.Ordinal);
+        Assert.Contains("GpuUnlockVerdict.UnlockTarget((int)Math.Round(tuningEditor.GpuTgp * 1000))", unlock, StringComparison.Ordinal);
+        Assert.Contains("public double GpuTgp => sdNvPower.Value;", ReadTuningEditor(), StringComparison.Ordinal);
 
         // The sync touches the slider only. A profile is written by SaveEditedProfile (Save,
-        // Apply and leaving it), which this never calls, and the applied-profile readout keeps
-        // the preset's TGP instead of being restamped.
-        string sync = MethodBody(ReadPresetsPage(), "private void ShowUnlockTarget(int milliwatts)");
+        // Apply and leaving it) through the editor's WriteShownHalf, which this never calls, and
+        // the applied-profile readout keeps the preset's TGP instead of being restamped.
+        string sync = MethodBody(ReadTuningEditor(), "public void ShowUnlockTarget(int milliwatts)");
         Assert.Contains("sdNvPower.Value = target;", sync, StringComparison.Ordinal);
         Assert.DoesNotContain("SaveEditedProfile", sync, StringComparison.Ordinal);
+        Assert.DoesNotContain("WriteShownHalf", sync, StringComparison.Ordinal);
         Assert.DoesNotContain("PresetProfiles.Save", sync, StringComparison.Ordinal);
         Assert.DoesNotContain("Settings.Default.Save", sync, StringComparison.Ordinal);
         Assert.DoesNotContain("_profileGpuTgp", sync, StringComparison.Ordinal);
@@ -177,6 +180,9 @@ public sealed class PresetsUnlockCardTests
 
     private static string ReadPresetsXaml() =>
         File.ReadAllText(Path.Combine(RepositoryRoot(), "Uniwill Control Utility", "Views", "Pages", "Presets.xaml"));
+
+    private static string ReadTuningEditor() =>
+        File.ReadAllText(Path.Combine(RepositoryRoot(), "Uniwill Control Utility", "Views", "Controls", "PresetTuningEditor.xaml.cs"));
 
     private static string RepositoryRoot()
     {

@@ -1,0 +1,674 @@
+<UserControl x:Class="Uniwill_Control_Utility.Views.Controls.PresetTuningEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             mc:Ignorable="d"
+             d:DesignWidth="900">
+
+    <!-- A preset's CPU and GPU tuning cards, one cooling half at a time. The Presets page keeps
+         its Air | Water tabs in its own selector card; a host without one turns these on. -->
+    <StackPanel>
+        <ui:Card x:Name="cardVariantTabs"
+                 Margin="0,0,0,8"
+                 Padding="12,8"
+                 Visibility="Collapsed">
+            <UniformGrid Columns="2" Rows="1">
+                <Button x:Name="btnAirTab" Style="{StaticResource ProfileButtonStyle}" Click="btnAirTab_Click">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE9CA;" FontSize="18" Margin="0,0,8,0" />
+                        <TextBlock VerticalAlignment="Center" Text="Air" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="btnWaterTab" Style="{StaticResource ProfileButtonStyle}" Click="btnWaterTab_Click">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xEB42;" FontSize="18" Margin="0,0,8,0" />
+                        <TextBlock VerticalAlignment="Center" Text="Water" />
+                    </StackPanel>
+                </Button>
+            </UniformGrid>
+        </ui:Card>
+
+        <!-- CPU Power Tuning (SMU) -->
+        <ui:CardExpander x:Name="sdCpuPower"
+                        Margin="0,0,0,8"
+                        IsEnabled="True"
+                        IsExpanded="False">
+            <ui:CardExpander.Icon>
+                <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE950;" FontSize="20" Margin="4,0,6,0" />
+            </ui:CardExpander.Icon>
+            <ui:CardExpander.Header>
+                <StackPanel>
+                    <ui:TextBlock FontTypography="Body" Text="AMD CPU Power Tuning" />
+                    <ui:TextBlock Margin="0,2,0,0"
+                                   FontTypography="Caption"
+                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                   Text="Direct SMU power limits via PCI config space" />
+                </StackPanel>
+            </ui:CardExpander.Header>
+            <StackPanel>
+                <!-- Sustained Power Limit (SPL) -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:TextBlock FontTypography="Body" Text="Sustained (SPL)" />
+                            <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE946;" FontSize="14" Margin="6,2,0,0" ToolTip="Slow Power Limit - sustained power ceiling via SMU" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <ui:TextBlock Margin="0,2,0,0"
+                                       FontTypography="Caption"
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                       Text="Sustained power limit (SMU slow-limit)" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center">
+                        <TextBlock x:Name="lblSustained"
+                                   Width="48"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0"
+                                   Text="75 W" />
+                        <Slider x:Name="sdSustained" Width="140" Maximum="160" Minimum="35" TickFrequency="5" IsSnapToTickEnabled="True" TickPlacement="Both" VerticalAlignment="Center" TouchDown="SizeSlider_TouchDown" ValueChanged="Slider_ValueChanged" />
+                    </StackPanel>
+                </Grid>
+                <!-- Divider -->
+                <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                <!-- Boost Power Limit (FPL) -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:TextBlock FontTypography="Body" Text="Boost (FPL)" />
+                            <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE946;" FontSize="14" Margin="6,2,0,0" ToolTip="Fast Power Limit - short burst ceiling via SMU" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <ui:TextBlock Margin="0,2,0,0"
+                                       FontTypography="Caption"
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                       Text="Boost power limit (SMU fast-limit)" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center">
+                        <TextBlock x:Name="lblBoost"
+                                   Width="48"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0"
+                                   Text="85 W" />
+                        <Slider x:Name="sdBoost" Width="140" Maximum="160" Minimum="35" TickFrequency="5" IsSnapToTickEnabled="True" TickPlacement="Both" VerticalAlignment="Center" TouchDown="SizeSlider_TouchDown" ValueChanged="Slider_ValueChanged" />
+                    </StackPanel>
+                </Grid>
+                <!-- Divider -->
+                <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                <!-- TjMax (AMD only) -->
+                <Grid x:Name="gridCustomTjMax">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:TextBlock FontTypography="Body" Text="TjMax" />
+                            <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE946;" FontSize="14" Margin="6,2,0,0" ToolTip="Maximum CPU temperature before thermal throttling" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <ui:TextBlock Margin="0,2,0,0"
+                                       FontTypography="Caption"
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                       Text="Thermal throttle temperature" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center">
+                        <TextBlock x:Name="lblTjMax"
+                                   Width="42"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0"
+                                   Text="95 °C" />
+                        <Slider x:Name="sdTjMax" Width="140" Maximum="105" Minimum="70" TickFrequency="5" IsSnapToTickEnabled="True" TickPlacement="Both" VerticalAlignment="Center" TouchDown="SizeSlider_TouchDown" ValueChanged="Slider_ValueChanged" />
+                    </StackPanel>
+                </Grid>
+                <!-- CO controls container (hidden when EnableCpuVoltageControl is OFF) -->
+                <StackPanel x:Name="coControlsPanel">
+                <!-- Divider -->
+                <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                <!-- Curve Optimizer mode selection -->
+                <Grid x:Name="gridCustomCoUnified" Margin="0,4,0,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <ui:TextBlock FontTypography="Body" Text="Mode" />
+                        <ui:TextBlock Margin="0,2,0,0"
+                                       FontTypography="Caption"
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                       Text="Unified, per-CCD or per-core offset" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                Margin="2,0"
+                                >
+                        <RadioButton x:Name="rbCoUnified"
+                                     GroupName="CoMode"
+                                     Content="Unified"
+                                     IsChecked="True"
+                                     Margin="0,0,8,0"
+                                     HorizontalContentAlignment="Center"
+                                     FontSize="13"
+                                     Click="rbCoMode_Click"
+                                     Width="90"
+                                     MinWidth="20"/>
+                        <RadioButton x:Name="rbCoPerCcd"
+                                     GroupName="CoMode"
+                                     Content="Per-CCD"
+                                     HorizontalContentAlignment="Center"
+                                     FontSize="13"
+                                     Click="rbCoMode_Click"
+                                     Width="90"
+                                     MinWidth="20"/>
+                        <RadioButton x:Name="rbCoPerCore"
+                                     GroupName="CoMode"
+                                     Content="Per-Core"
+                                     HorizontalContentAlignment="Center"
+                                     FontSize="13"
+                                     Margin="8,0,0,0"
+                                     Click="rbCoMode_Click"
+                                     Width="90"
+                                     MinWidth="20"/>
+                    </StackPanel>
+                </Grid>
+                <!-- Divider -->
+                <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                <!-- Unified voltage offset slider -->
+                <Grid x:Name="gridCustomCoUnifiedSlider">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:TextBlock FontTypography="Body" Text="Offset" />
+                            <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE946;" FontSize="14" Margin="6,2,0,0" ToolTip="~3-5 mV per 1 point" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <ui:TextBlock Margin="0,2,0,0"
+                                       FontTypography="Caption"
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                       Text="All-core offset (-50 to 0)" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center">
+                        <TextBlock x:Name="lblCoUnified"
+                                   Width="30"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0"
+                                   Text="0" />
+                        <Slider x:Name="sdCoUnified" Width="140" Maximum="0" Minimum="-50" TickFrequency="5" IsSnapToTickEnabled="True" TickPlacement="Both" VerticalAlignment="Center" TouchDown="SizeSlider_TouchDown" ValueChanged="Slider_ValueChanged" />
+                    </StackPanel>
+                </Grid>
+                <!-- CCD 0 Voltage Offset (AMD only) -->
+                <Grid x:Name="gridCustomCoCcd0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal">
+                        <ui:TextBlock FontTypography="Body" Text="CCD 0 Offset" VerticalAlignment="Center"/>
+                        <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE946;" FontSize="14" Margin="6,2,0,0" ToolTip="~3-5 mV per 1 point" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                Margin="0,4">
+                        <TextBlock x:Name="lblCoCcd0"
+                                   Width="30"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0"
+                                   Text="0" />
+                        <Slider x:Name="sdCoCcd0" Width="140" Maximum="0" Minimum="-50" TickFrequency="5" IsSnapToTickEnabled="True" TickPlacement="Both" VerticalAlignment="Center" TouchDown="SizeSlider_TouchDown" ValueChanged="Slider_ValueChanged" />
+                    </StackPanel>
+                </Grid>
+                <!-- Divider (visible only in Per-CCD mode) -->
+                <Border x:Name="dividerCoPerCcd" Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                <!-- CCD 1 Voltage Offset (AMD only) -->
+                <Grid x:Name="gridCustomCoCcd1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal">
+                        <ui:TextBlock FontTypography="Body" Text="CCD 1 Offset" VerticalAlignment="Center"/>
+                        <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE946;" FontSize="14" Margin="6,2,0,0" ToolTip="~3-5 mV per 1 point" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                Margin="0,4">
+                        <TextBlock x:Name="lblCoCcd1"
+                                   Width="30"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0"
+                                   Text="0" />
+                        <Slider x:Name="sdCoCcd1" Width="140" Maximum="0" Minimum="-50" TickFrequency="5" IsSnapToTickEnabled="True" TickPlacement="Both" VerticalAlignment="Center" TouchDown="SizeSlider_TouchDown" ValueChanged="Slider_ValueChanged" />
+                    </StackPanel>
+                </Grid>
+                <!-- Per-core offsets (AMD only) -->
+                <Grid x:Name="gridCustomCoPerCore" Margin="0,4,0,4" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <ui:TextBlock FontTypography="Body" Text="Per-Core Offsets" />
+                        <ui:TextBlock Margin="0,2,0,0"
+                                       FontTypography="Caption"
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                       Text="One offset per physical core" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center">
+                        <TextBlock x:Name="lblCoPerCore"
+                                   VerticalAlignment="Center"
+                                   FontSize="12"
+                                   Margin="0,0,8,0"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <Button x:Name="btnCoPerCore"
+                                Content="Configure per core…"
+                                Click="btnCoPerCore_Click"
+                                Padding="12,4" />
+                    </StackPanel>
+                </Grid>
+                </StackPanel>
+            </StackPanel>
+        </ui:CardExpander>
+
+        <!-- Intel Tuning (Intel only) -->
+        <ui:CardExpander x:Name="sdIntelTuning"
+                        Margin="0,0,0,8"
+                        IsEnabled="True"
+                        IsExpanded="False">
+            <ui:CardExpander.Icon>
+                <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE950;" FontSize="20" Margin="4,0,6,0" />
+            </ui:CardExpander.Icon>
+            <ui:CardExpander.Header>
+                <StackPanel>
+                    <ui:TextBlock FontTypography="Body" Text="Intel CPU Tuning" />
+                    <ui:TextBlock Margin="0,2,0,0"
+                                   FontTypography="Caption"
+                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                   Text="MSR-based power, voltage, and ratio controls" />
+                </StackPanel>
+            </ui:CardExpander.Header>
+            <StackPanel>
+                <!-- Intel PL1 -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:TextBlock FontTypography="Body" Text="PL1" />
+                            <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE946;" FontSize="14" Margin="6,2,0,0" ToolTip="Intel sustained power limit (MSR 0x610)" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <ui:TextBlock Margin="0,2,0,0"
+                                       FontTypography="Caption"
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                       Text="Sustained power limit" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center">
+                        <TextBlock x:Name="lblIntelPl1"
+                                   Width="48"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0"
+                                   Text="45 W" />
+                        <Slider x:Name="sdIntelPl1" Width="140" Maximum="200" Minimum="10" Value="45" TickFrequency="5" IsSnapToTickEnabled="True" TickPlacement="Both" VerticalAlignment="Center" TouchDown="SizeSlider_TouchDown" ValueChanged="Slider_ValueChanged" />
+                    </StackPanel>
+                </Grid>
+                <!-- Divider -->
+                <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                <!-- Intel PL2 -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:TextBlock FontTypography="Body" Text="PL2" />
+                            <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE946;" FontSize="14" Margin="6,2,0,0" ToolTip="Intel boost power limit (MSR 0x610)" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <ui:TextBlock Margin="0,2,0,0"
+                                       FontTypography="Caption"
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                       Text="Boost power limit" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center">
+                        <TextBlock x:Name="lblIntelPl2"
+                                   Width="48"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0"
+                                   Text="60 W" />
+                        <Slider x:Name="sdIntelPl2" Width="140" Maximum="200" Minimum="10" Value="60" TickFrequency="5" IsSnapToTickEnabled="True" TickPlacement="Both" VerticalAlignment="Center" TouchDown="SizeSlider_TouchDown" ValueChanged="Slider_ValueChanged" />
+                    </StackPanel>
+                </Grid>
+                <!-- Intel Undervolt controls container — removed: voltage control is AMD-only -->
+                <StackPanel x:Name="intelVoltControlsPanel" Visibility="Collapsed">
+                <!-- Divider -->
+                <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                <!-- Intel Undervolt CPU -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:TextBlock FontTypography="Body" Text="Offset" />
+                            <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE946;" FontSize="14" Margin="6,2,0,0" ToolTip="CPU voltage offset (MSR 0x150 plane 0)" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <ui:TextBlock Margin="0,2,0,0"
+                                       FontTypography="Caption"
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                       Text="Voltage offset" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center">
+                        <TextBlock x:Name="lblIntelVolt"
+                                   Width="48"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0"
+                                   Text="0 mV" />
+                        <Slider x:Name="sdIntelVolt" Width="140" Maximum="0" Minimum="-100" Value="0" TickFrequency="5" IsSnapToTickEnabled="True" TickPlacement="Both" VerticalAlignment="Center" TouchDown="SizeSlider_TouchDown" ValueChanged="Slider_ValueChanged" />
+                    </StackPanel>
+                </Grid>
+                </StackPanel>
+            </StackPanel>
+        </ui:CardExpander>
+
+        <!-- GPU Tuning -->
+        <ui:CardExpander x:Name="sdNvidia"
+                        Margin="0,0,0,8"
+                        IsEnabled="True"
+                        IsExpanded="False">
+            <ui:CardExpander.Icon>
+                <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xF211;" FontSize="20" Margin="4,0,6,0" />
+            </ui:CardExpander.Icon>
+            <ui:CardExpander.Header>
+                <StackPanel>
+                    <ui:TextBlock FontTypography="Body" Text="Nvidia GPU Tuning" />
+                    <ui:TextBlock Margin="0,2,0,0"
+                                   FontTypography="Caption"
+                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                   Text="GPU power limit, core and memory clock offsets" />
+                    <!-- Why the controls are inert, when they are: the engine has no
+                         power table to write from. In the header so the reason is
+                         readable without expanding the card. -->
+                    <TextBlock x:Name="tbGpuPowerReason"
+                               Margin="0,4,0,0"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               TextWrapping="Wrap"
+                               Visibility="Collapsed" />
+                </StackPanel>
+            </ui:CardExpander.Header>
+            <StackPanel x:Name="sdNvidiaBody">
+                <!-- GPU tuning: App-based (UCU's controls below) or External (the tool
+                     Settings names). Shown only when Settings names one. -->
+                <StackPanel x:Name="GpuTuningRow" Visibility="Collapsed">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <ui:TextBlock FontTypography="Body" Text="GPU tuning" />
+                            <ui:TextBlock x:Name="tbGpuTuningCaption"
+                                           Margin="0,2,0,0"
+                                           FontTypography="Caption"
+                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                           TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <RadioButton x:Name="rbGpuAppBased" GroupName="GpuTuning" Content="App-based" MinWidth="0" Margin="4,0,12,0" Checked="rbGpuTuning_Checked" />
+                            <RadioButton x:Name="rbGpuExternal" GroupName="GpuTuning" Content="External" MinWidth="0" Checked="rbGpuTuning_Checked" />
+                        </StackPanel>
+                    </Grid>
+                    <!-- Divider -->
+                    <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                </StackPanel>                                <!-- UCU's GPU power controls (App-based tuning only) -->
+                <StackPanel x:Name="GpuPowerControlsPanel">
+                <!-- GPU Power Limit (TGP base) -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <ui:TextBlock FontTypography="Body" Text="TGP" />
+                        <ui:TextBlock Margin="0,2,0,0"
+                                       FontTypography="Caption"
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                       Text="Base power limit of the GPU" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center">
+                        <TextBlock x:Name="lblNvPower"
+                                   Width="48"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0"
+                                   Text="150 W" />
+                        <Slider x:Name="sdNvPower" Width="140" Maximum="175" Minimum="50" TickFrequency="5" IsSnapToTickEnabled="True" TickPlacement="Both" VerticalAlignment="Center" TouchDown="SizeSlider_TouchDown" ValueChanged="Slider_ValueChanged" />
+                    </StackPanel>
+                </Grid>
+                <!-- Dynamic Boost Controls (hidden when Power boost mode is ON) -->
+                <StackPanel x:Name="DynamicBoostPanel">
+                    <!-- Divider -->
+                    <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                    <!-- Dynamic Boost Toggle -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:TextBlock FontTypography="Body" Text="Dynamic Boost" />
+                                <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE946;" FontSize="14" Margin="6,2,0,0" ToolTip="Allow GPU to borrow power from CPU" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <ui:TextBlock Margin="0,2,0,0"
+                                           FontTypography="Caption"
+                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                           Text="Enable NVIDIA Dynamic Boost" />
+                        </StackPanel>
+                        <ui:ToggleSwitch x:Name="togDynamicBoost" Grid.Column="1" Margin="4,0,0,0" LabelPosition="Left" OnContent="On" OffContent="Off" Checked="togDynamicBoost_Checked" Unchecked="togDynamicBoost_Unchecked" />
+                    </Grid>
+                    <!-- Dynamic Boost Offset (hidden when toggle is off) -->
+                    <StackPanel x:Name="spNvDbOffset" Visibility="Collapsed">
+                        <!-- Divider -->
+                        <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                        <Grid Margin="0,0,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <ui:TextBlock FontTypography="Body" Text="Dynamic Boost Offset" />
+                            <ui:TextBlock Margin="0,2,0,0"
+                                           FontTypography="Caption"
+                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                           Text="Extra GPU power borrowed from CPU" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1"
+                                    Orientation="Horizontal"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
+                                    >
+                            <TextBlock x:Name="lblNvDbOffset"
+                                       Width="48"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,8,0"
+                                       Text="5 W" />
+                            <Slider x:Name="sdNvDbOffset" Width="140" Maximum="25" Minimum="0" TickFrequency="5" IsSnapToTickEnabled="True" TickPlacement="Both" VerticalAlignment="Center" TouchDown="SizeSlider_TouchDown" ValueChanged="Slider_ValueChanged" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+                </StackPanel>
+                </StackPanel>
+                <!-- The external tuner's profile (External tuning only, in place of UCU's controls) -->
+                <StackPanel x:Name="ExternalTunerPanel" Visibility="Collapsed">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <ui:TextBlock x:Name="tbTunerProfileLabel" FontTypography="Body" />
+                            <ui:TextBlock Margin="0,2,0,0"
+                                           FontTypography="Caption"
+                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                           Text="Sets the GPU's clocks and power when this preset applies"
+                                           TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ComboBox x:Name="cbTunerProfile"
+                                  Grid.Column="1"
+                                  MinWidth="180"
+                                  Margin="4,0,0,0"
+                                  VerticalAlignment="Center"
+                                  SelectionChanged="cbTunerProfile_SelectionChanged" />
+                    </Grid>
+                </StackPanel>
+                <!-- GPU Clock Controls (App-based tuning with EnableGpuClockControl on) -->
+                <StackPanel x:Name="GpuClockControlsPanel">
+                    <!-- Divider -->
+                    <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                    <!-- Curve Editor Button -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <ui:TextBlock FontTypography="Body" Text="Curve Editor" />
+                            <ui:TextBlock Margin="0,2,0,0"
+                                           FontTypography="Caption"
+                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                           Text="Edit voltage-frequency curve per point" />
+                        </StackPanel>
+                        <Button x:Name="btnVfCurve"
+                                Grid.Column="1"
+                                Content="Edit Curve"
+                                Click="btnVfCurve_Click"
+                                Margin="4,0,0,0"
+                                Padding="12,4" />
+                    </Grid>
+                    <!-- Divider -->
+                    <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                    <!-- Core Clock Offset -->
+                    <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <ui:TextBlock FontTypography="Body" Text="Core Clock Offset" />
+                                <ui:TextBlock Margin="0,2,0,0"
+                                               FontTypography="Caption"
+                                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                               Text="Uniform core frequency offset" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1"
+                                        Orientation="Horizontal"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Center">
+                                <TextBlock x:Name="lblNvCore"
+                                           Width="60"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,8,0"
+                                           Text="0 MHz" />
+                                <Slider x:Name="sdNvCore"
+                                        Width="140"
+                                        Maximum="1000"
+                                        Minimum="-1000"
+                                        TickFrequency="5"
+                                        SmallChange="5"
+                                        LargeChange="25"
+                                        IsSnapToTickEnabled="True"
+                                        TickPlacement="None"
+                                        VerticalAlignment="Center"
+                                        TouchDown="SizeSlider_TouchDown"
+                                        ValueChanged="Slider_ValueChanged" />
+                            </StackPanel>
+                        </Grid>
+                    <!-- Divider -->
+                    <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                    <!-- Memory Clock Offset -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <ui:TextBlock FontTypography="Body" Text="Memory Clock Offset" />
+                            <ui:TextBlock Margin="0,2,0,0"
+                                           FontTypography="Caption"
+                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                           Text="Memory frequency offset" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1"
+                                    Orientation="Horizontal"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center">
+                            <!-- Wider than the core row's 60: four digits plus the unit clip there. The slider is fixed at 140 and the column is Auto right-aligned, so the slider stays put and only the value box grows leftwards. -->
+                            <TextBlock x:Name="lblNvMem"
+                                       Width="76"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,8,0"
+                                       Text="0 MHz" />
+                            <Slider x:Name="sdNvMem" Width="140" Maximum="3000" Minimum="-1000" TickFrequency="50" IsSnapToTickEnabled="True" TickPlacement="None" VerticalAlignment="Center" TouchDown="SizeSlider_TouchDown" ValueChanged="Slider_ValueChanged" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </StackPanel>
+        </ui:CardExpander>
+    </StackPanel>
+</UserControl>

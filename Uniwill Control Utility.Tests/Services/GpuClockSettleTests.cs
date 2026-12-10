@@ -151,6 +151,7 @@ public sealed class GpuClockSettleTests
 
         // A manual apply runs on a settled machine and must not schedule anything.
         Assert.DoesNotContain("GpuClockSettle", ReadAppFile("Views", "Pages", "Presets.xaml.cs"), StringComparison.Ordinal);
+        Assert.DoesNotContain("GpuClockSettle", ReadAppFile("Views", "Controls", "PresetTuningEditor.xaml.cs"), StringComparison.Ordinal);
     }
 
     private static async Task<List<string>> CaptureAsync(Func<Task<int>> run)
