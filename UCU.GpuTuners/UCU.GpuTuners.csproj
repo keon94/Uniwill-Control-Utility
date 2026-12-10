@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- GPU tuners. UCU tunes the GPU itself ("App-based") unless an external GPU tuner is
+       chosen: a tuning tool outside UCU that then owns the GPU's clocks and power.
+       IExternalGpuTuner is the contract the app programs against; every implementation
+       lives in this assembly, one folder each, and is listed in ExternalGpuTuners.All.
+       Kept free of app, WPF and settings types, so a tuner cannot reach into UCU and UCU
+       cannot depend on one tuner. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>10.0</LangVersion>
+    <Platforms>AnyCPU;x64</Platforms>
+    <AssemblyName>UCU.GpuTuners</AssemblyName>
+    <RootNamespace>UCU.GpuTuners</RootNamespace>
+    <!-- Version: Directory.Build.props, the single source of truth. -->
+    <Copyright>© 2026 UCU Team</Copyright>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Uniwill Control Utility.Tests" />
+  </ItemGroup>
+
+</Project>

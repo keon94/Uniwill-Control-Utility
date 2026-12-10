@@ -7,7 +7,6 @@ using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Properties;
 using Uniwill_Control_Utility.Scripts;
 using Uniwill_Control_Utility.Scripts.GPUs.NVIDIA;
-using Uniwill_Control_Utility.Services.MVolt;
 
 namespace Uniwill_Control_Utility.Services
 {
@@ -88,8 +87,8 @@ namespace Uniwill_Control_Utility.Services
         /// "Apply GPU clock offsets at startup" off it emits the power limit without
         /// any clock write, so core/memory/V-F stay as the user left them; with
         /// "Apply CPU Curve Optimizer at startup" off it emits no Curve Optimizer
-        /// token at all, so the CPU keeps the curve the user left it with. While mVolt+
-        /// controls the GPU it emits no GPU token at all: power and clocks are mVolt+'s.
+        /// token at all, so the CPU keeps the curve the user left it with. While an external
+        /// GPU tuner is in use it emits no GPU token at all: power and clocks are the tuner's.
         /// Returns empty string for "None" or a key that names nothing.
         /// </summary>
         public static string BuildCommandString(string profileName, bool startup = false)
@@ -99,13 +98,13 @@ namespace Uniwill_Control_Utility.Services
                 return string.Empty;
 
             var parts = new List<string>();
-            bool mvolt = MVoltGpuControl.IsActive;
-            bool skipClocks = SkipsGpuClocks(startup) || mvolt;
+            bool external = GpuTuner.IsExternal;
+            bool skipClocks = SkipsGpuClocks(startup) || external;
 
             if (PresetProfiles.SettingsFor(selection) is { } preset)
             {
                 bool vfCurveActive = preset.VfCurveOffsets.Count > 0;
-                BuildCustomCommandFromPreset(parts, preset, skipGpuPower: mvolt || (vfCurveActive && !skipClocks),
+                BuildCustomCommandFromPreset(parts, preset, skipGpuPower: external || (vfCurveActive && !skipClocks),
                     skipClocks: skipClocks, skipCo: SkipsCurveOptimizer(startup));
             }
             else
@@ -121,7 +120,7 @@ namespace Uniwill_Control_Utility.Services
 
         /// <summary>
         /// Fully applies a preset: the category's firmware mode, then (for a profile) the
-        /// RyzenAdj commands, V-F curve or mVolt+ profile, EC CPU power limits (AMD APU) and fans of the
+        /// RyzenAdj commands, V-F curve or external GPU tuner profile, EC CPU power limits (AMD APU) and fans of the
         /// current cooling half. Every preset apply ends here: the Presets page, the tray,
         /// the Performance button, automations and the startup restore, via the arbiter.
         /// </summary>
@@ -147,7 +146,7 @@ namespace Uniwill_Control_Utility.Services
             if (preset is null)
                 return;
 
-            // 3. GPU clocks: the mVolt+ profile when mVolt+ controls the GPU, otherwise the V-F
+            // 3. GPU clocks: the external tuner's profile when tuning is External, otherwise the V-F
             // curve (the command string carried the plain offsets). Skipped outright when the
             // startup apply is told to leave the GPU clocks alone: the curve carries the core
             // offsets and the memory offset, so writing it would defeat the option. The power
@@ -157,9 +156,9 @@ namespace Uniwill_Control_Utility.Services
                 Scripts.Misc.DiagnosticLogger.LogInfo(
                     "[Startup] GPU clocks skipped by 'Apply GPU clock offsets at startup': core clock offset, V-F curve and memory offset not applied (power limits and fans still applied)");
             }
-            else if (MVoltGpuControl.IsActive)
+            else if (GpuTuner.IsExternal)
             {
-                await MVoltGpuControl.ApplyAsync(preset.MVoltProfileId, display).ConfigureAwait(false);
+                await GpuTuner.ApplyAsync(preset.GpuTunerProfileId, display).ConfigureAwait(false);
             }
             else if (preset.VfCurveOffsets.Count > 0)
             {

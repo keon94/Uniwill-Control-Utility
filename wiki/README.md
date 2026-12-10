@@ -22,6 +22,7 @@ Statements labelled **Current state** describe observed code and repository cont
 - [Codebase map](architecture/codebase-map.md)
 - [Startup and lifecycle](architecture/startup-and-lifecycle.md)
 - [Preset and Adaptive Mode pipelines](architecture/preset-and-adaptive-pipelines.md)
+- [GPU tuners (App-based, mVolt+)](architecture/gpu-tuners.md)
 - [Hardware integration](architecture/hardware-integration.md)
 - [Dependency inventory](architecture/dependency-inventory.md)
 - [Background processing](architecture/background-processing.md)
@@ -42,7 +43,6 @@ Statements labelled **Current state** describe observed code and repository cont
 - [ITE 8291 keyboard HID protocol](protocols/ite-8291-keyboard-hid-protocol.md)
 - [MiniLED local dimming](protocols/miniled-local-dimming.md)
 - [NVIDIA GPU power control](protocols/nvidia-gpu-power-control.md)
-- [mVolt+ integration](protocols/mvolt-integration.md)
 - [OEM control-center profiles](protocols/oem-control-center-profiles.md)
 - [Smart fan control](protocols/smart-fan-control.md)
 

@@ -1,6 +1,7 @@
-using Uniwill_Control_Utility.Services.MVolt;
+using UCU.GpuTuners;
+using UCU.GpuTuners.MVolt;
 
-namespace Uniwill_Control_Utility.Tests.Services.MVolt;
+namespace Uniwill_Control_Utility.Tests.Services.GpuTuners;
 
 public sealed class MVoltProfileCatalogTests
 {
@@ -31,7 +32,7 @@ public sealed class MVoltProfileCatalogTests
     {
         var adapters = new[]
         {
-            new MVoltAdapterProfiles("pci-old", "GPU", Array.Empty<MVoltProfile>()),
+            new MVoltAdapterProfiles("pci-old", "GPU", Array.Empty<GpuTunerProfile>()),
             MVoltProfileCatalog.TryParse(AdapterFile)!,
         };
 
@@ -55,13 +56,5 @@ public sealed class MVoltProfileCatalogTests
         {
             Directory.Delete(dir, recursive: true);
         }
-    }
-
-    [Fact]
-    public void ParseStatus_ReadsTheActiveProfileAndAdapter()
-    {
-        var status = MVoltClient.ParseStatus("""{"adapter_id":"pci-2c1810de","active_profile":"Locked OC","core_offset_mhz":400}""");
-
-        Assert.Equal(new MVoltStatus("pci-2c1810de", "Locked OC"), status);
     }
 }

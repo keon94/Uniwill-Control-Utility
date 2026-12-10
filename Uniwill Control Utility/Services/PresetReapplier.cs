@@ -20,7 +20,7 @@ namespace Uniwill_Control_Utility.Services
     /// applies. It waits for the link to hold for <see cref="CoolerSettle"/>, so a link that
     /// drops and comes back applies nothing.</item>
     /// <item>The GPU driver reset (a TDR). The reset drops the GPU's clock and V-F tuning,
-    /// whether UCU or mVolt+ set it. Windows logs each reset in the System log; the apply
+    /// whether UCU or an external GPU tuner set it. Windows logs each reset in the System log; the apply
     /// waits <see cref="GpuResetSettle"/> for the driver to recover.</item>
     /// </list>
     /// Both requests go through the <see cref="PresetArbiter"/>, so they queue behind a

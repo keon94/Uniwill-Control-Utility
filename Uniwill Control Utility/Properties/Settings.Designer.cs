@@ -884,6 +884,22 @@ namespace Uniwill_Control_Utility.Properties {
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string ExternalGpuTuner {
+            get { return ((string)(this["ExternalGpuTuner"])); }
+            set { this["ExternalGpuTuner"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool UseExternalGpuTuner {
+            get { return ((bool)(this["UseExternalGpuTuner"])); }
+            set { this["UseExternalGpuTuner"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("False")]
         public bool GpuUnlockConsentGiven {
             get { return ((bool)(this["GpuUnlockConsentGiven"])); }
