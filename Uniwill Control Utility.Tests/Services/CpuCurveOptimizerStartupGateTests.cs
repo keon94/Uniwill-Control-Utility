@@ -150,6 +150,10 @@ public sealed class CpuCurveOptimizerStartupGateTests
             StringComparison.Ordinal);
         Assert.DoesNotContain(
             "ApplyCpuCurveOptimizerOnStartup",
+            ReadAppFile("Views", "Controls", "PresetTuningEditor.xaml.cs"),
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "ApplyCpuCurveOptimizerOnStartup",
             ReadAppFile("Views", "Pages", "Adaptive.xaml.cs"),
             StringComparison.Ordinal);
     }

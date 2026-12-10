@@ -557,6 +557,31 @@
                 <Setter Property="ContentPadding" Value="60,16,46,16" />
                 <Setter Property="CornerRadius" Value="4"/>
             </Style>
+
+            <!-- Selector buttons: the Presets page's categories and Air | Water halves, and the
+                 tuning editor's own Air | Water tabs. The active one is filled with the accent. -->
+            <Style x:Key="ProfileButtonStyle"
+                   TargetType="{x:Type Button}"
+                   BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="Height" Value="44" />
+                <Setter Property="Margin" Value="4" />
+                <Setter Property="Padding" Value="12,5" />
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="ProfileButtonActiveStyle"
+                   TargetType="{x:Type Button}"
+                   BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="Height" Value="44" />
+                <Setter Property="Margin" Value="4" />
+                <Setter Property="Padding" Value="12,5" />
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

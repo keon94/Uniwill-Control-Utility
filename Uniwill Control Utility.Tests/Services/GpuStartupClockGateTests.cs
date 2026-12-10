@@ -112,6 +112,10 @@ public sealed class GpuStartupClockGateTests
             "ApplyGpuClocksOnStartup",
             ReadAppFile("Views", "Pages", "Presets.xaml.cs"),
             StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "ApplyGpuClocksOnStartup",
+            ReadAppFile("Views", "Controls", "PresetTuningEditor.xaml.cs"),
+            StringComparison.Ordinal);
     }
 
     [Fact]
