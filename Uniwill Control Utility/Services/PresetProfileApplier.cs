@@ -403,6 +403,8 @@ namespace Uniwill_Control_Utility.Services
                 parts.Add($"--fast-limit={fastLimit}");
                 parts.Add("--tctl-temp=95");
                 parts.Add("--cHTC-temp=95");
+
+                AppendStockCurve(parts, CpuTopologyReader.Read());
             }
             else if (Family.TYPE == Family.ProcessorType.Intel)
             {
@@ -430,6 +432,16 @@ namespace Uniwill_Control_Utility.Services
         /// <paramref name="skip"/> is the startup gate: true emits nothing, which is how the
         /// Curve Optimizer is left alone (a 0 offset would reset the curve).
         /// </summary>
+        /// <summary>
+        /// A Default runs the CPU's stock curve, so it writes every core's Curve Optimizer back
+        /// to 0: the SMU keeps the last offsets it was given, and a profile's undervolt must not
+        /// outlive it. One tuned at 125 W (-40/-25) crashed the machine under Office's 45 W on
+        /// 2026-12-10, when a Default left it in place. Never skipped, not even by the startup
+        /// switch: the stock curve can only be the safer one.
+        /// </summary>
+        internal static void AppendStockCurve(List<string> parts, CpuTopology topology) =>
+            AppendCoCommands(parts, new CustomPreset { CpuCoMode = CpuCoMode.PerCcd }, topology);
+
         internal static void AppendCoCommands(List<string> parts, CustomPreset preset, CpuTopology topology, bool skip = false)
         {
             ArgumentNullException.ThrowIfNull(parts);
