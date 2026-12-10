@@ -51,6 +51,18 @@ public sealed class PowerProfileStoreTests
         Assert.Equal(145, second.Single().Air.CpuSustained);
     }
 
+    [Fact]
+    public void TheFile_NamesTheCategory_AndStillReadsTheNumberAnEarlierBuildWrote()
+    {
+        string path = Path.Combine(Directory.CreateTempSubdirectory("ucu-profiles").FullName, "power_profiles.json");
+        PowerProfileStore.SaveTo(path, new[] { new PowerProfile { Category = PresetCategory.Turbo, Name = "Max" } });
+        Assert.Contains("\"Category\": \"Turbo\"", File.ReadAllText(path));
+
+        File.WriteAllText(path, File.ReadAllText(path).Replace("\"Turbo\"", "2"));
+
+        Assert.Equal(PresetCategory.Turbo, PowerProfileStore.LoadFrom(path, () => new()).Single().Category);
+    }
+
     [Theory]
     [InlineData("Gaming", true)]
     [InlineData("turbo", true)]
