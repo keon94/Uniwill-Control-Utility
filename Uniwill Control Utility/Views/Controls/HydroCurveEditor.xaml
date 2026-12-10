@@ -1,0 +1,122 @@
+<UserControl x:Class="Uniwill_Control_Utility.Views.Controls.HydroCurveEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FlowDirection="LeftToRight">
+
+    <!-- The water cooler's Smart Mode curve: one column per grid temperature, each with a
+         fan dot (0-100 %, left axis) and a pump square (Off/7/8/11 V, right axis). The line,
+         the pump staircase and the rails are drawn on a canvas behind the handles, in the same
+         presentation as the EC and Flydigi fan curve editors. Columns are built in code from
+         HydroSmartCurve's grid. -->
+    <UserControl.Resources>
+        <Style x:Key="TrackFillerStyle" TargetType="RepeatButton">
+            <Setter Property="IsHitTestVisible" Value="False"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Border Background="Transparent"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <ControlTemplate x:Key="HandleSliderTemplate" TargetType="Slider">
+            <Track x:Name="PART_Track" Orientation="Vertical">
+                <Track.DecreaseRepeatButton>
+                    <RepeatButton Style="{StaticResource TrackFillerStyle}"/>
+                </Track.DecreaseRepeatButton>
+                <Track.Thumb>
+                    <Thumb Width="16" Height="16" Focusable="False">
+                        <Thumb.Template>
+                            <ControlTemplate TargetType="Thumb">
+                                <Border x:Name="Handle"
+                                        CornerRadius="{Binding Tag, RelativeSource={RelativeSource AncestorType={x:Type Slider}}}"
+                                        Background="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Slider}}}"
+                                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                        BorderThickness="3"/>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Handle" Property="BorderBrush"
+                                                Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                    </Trigger>
+                                    <Trigger Property="IsDragging" Value="True">
+                                        <Setter TargetName="Handle" Property="BorderBrush"
+                                                Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Thumb.Template>
+                    </Thumb>
+                </Track.Thumb>
+                <Track.IncreaseRepeatButton>
+                    <RepeatButton Style="{StaticResource TrackFillerStyle}"/>
+                </Track.IncreaseRepeatButton>
+            </Track>
+        </ControlTemplate>
+
+        <!-- Fan: a round dot on the rail, 1 % steps. -->
+        <Style x:Key="FanHandleStyle" TargetType="Slider">
+            <Setter Property="Orientation" Value="Vertical"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="Minimum" Value="0"/>
+            <Setter Property="Maximum" Value="100"/>
+            <Setter Property="IsSnapToTickEnabled" Value="True"/>
+            <Setter Property="TickFrequency" Value="1"/>
+            <Setter Property="Tag" Value="8"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
+            <Setter Property="Template" Value="{StaticResource HandleSliderTemplate}"/>
+        </Style>
+
+        <!-- Pump: a square on the staircase tread just right of the rail, one step per voltage. -->
+        <Style x:Key="PumpHandleStyle" TargetType="Slider">
+            <Setter Property="Orientation" Value="Vertical"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="22,0,0,0"/>
+            <Setter Property="Minimum" Value="0"/>
+            <Setter Property="IsSnapToTickEnabled" Value="True"/>
+            <Setter Property="TickFrequency" Value="1"/>
+            <Setter Property="Tag" Value="2"/>
+            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}"/>
+            <Setter Property="Template" Value="{StaticResource HandleSliderTemplate}"/>
+        </Style>
+
+        <Style x:Key="AxisLabelStyle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+            <Setter Property="FontSize" Value="11"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="0,8,0,0">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="40"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="40"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="220"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Legend -->
+        <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,8">
+            <Ellipse Width="10" Height="10" Fill="{DynamicResource AccentFillColorDefaultBrush}" VerticalAlignment="Center"/>
+            <TextBlock x:Name="FanLegend" Margin="6,0,16,0" VerticalAlignment="Center" Style="{StaticResource AxisLabelStyle}"/>
+            <Rectangle Width="10" Height="10" Fill="{DynamicResource SystemFillColorCautionBrush}" VerticalAlignment="Center"/>
+            <TextBlock x:Name="PumpLegend" Margin="6,0,0,0" VerticalAlignment="Center" Style="{StaticResource AxisLabelStyle}"/>
+        </StackPanel>
+
+        <!-- Axis labels are placed in code, at the y the handles use. -->
+        <Canvas x:Name="FanAxis" Grid.Row="1" Grid.Column="0"/>
+        <Canvas x:Name="PumpAxis" Grid.Row="1" Grid.Column="2"/>
+
+        <Grid x:Name="GraphArea" Grid.Row="1" Grid.Column="1" MouseLeave="GraphArea_MouseLeave">
+            <Border BorderBrush="{DynamicResource TextFillColorDisabledBrush}" BorderThickness="1,0,1,1"/>
+            <Canvas x:Name="Plot" IsHitTestVisible="False"/>
+            <Grid x:Name="HandleColumns"/>
+        </Grid>
+
+        <Grid x:Name="TemperatureAxis" Grid.Row="2" Grid.Column="1" Margin="0,6,0,0"/>
+    </Grid>
+</UserControl>

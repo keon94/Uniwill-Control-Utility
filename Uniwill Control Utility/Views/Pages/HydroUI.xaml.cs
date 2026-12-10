@@ -42,6 +42,9 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         /// <summary>True while LoadSmartModeSettings is populating controls. Suppresses SelectionChanged saves.</summary>
         private bool _isSyncingSmartMode;
+        private DispatcherTimer? _curveSaveDebounce;
+        private const int MaxHysteresisC = 30;
+        private const int MaxDwellSeconds = 600;
 
         /// <summary>True while syncing UI from external settings change (tray menu). Suppresses SelectionChanged saves.</summary>
         private bool _isSyncingFromExternal;
@@ -568,14 +571,32 @@ namespace Uniwill_Control_Utility.Views.Pages
             SaveSmartModeSettings();
         }
 
-        private void cbxSmartModeSpeed_SelectionChanged(object sender, EventArgs e)
+        /// <summary>
+        /// A drag fires a change per step: Smart Mode picks the curve up from memory at once,
+        /// and the file is written once the dragging pauses.
+        /// </summary>
+        private void SmartModeCurveEditor_CurveChanged(object? sender, EventArgs e)
+        {
+            if (_hydroUIService == null || _isSyncingSmartMode) return;
+            _hydroUIService.GetSettings().SmartModeCurve = SmartModeCurveEditor.GetCurve();
+
+            _curveSaveDebounce ??= new DispatcherTimer(TimeSpan.FromMilliseconds(400), DispatcherPriority.Background,
+                (_, _) => { _curveSaveDebounce!.Stop(); SaveSmartModeSettings(); }, Dispatcher);
+            _curveSaveDebounce.Stop();
+            _curveSaveDebounce.Start();
+        }
+
+        private void tbSmartModeTiming_LostFocus(object sender, RoutedEventArgs e)
         {
             SaveSmartModeSettings();
         }
 
-        private void tbSmartModeThresholds_LostFocus(object sender, RoutedEventArgs e)
+        /// <summary>Reads a whole number from <paramref name="box"/>, clamped; falls back to <paramref name="current"/> when blank or invalid.</summary>
+        private static int ReadWholeNumber(TextBox box, int current, int min, int max)
         {
-            SaveSmartModeSettings();
+            int value = int.TryParse(box.Text, out int parsed) ? Math.Clamp(parsed, min, max) : current;
+            box.Text = value.ToString();
+            return value;
         }
 
         private void tsSmartModeTemperatureRgb_Checked(object sender, RoutedEventArgs e)
@@ -632,61 +653,10 @@ namespace Uniwill_Control_Utility.Views.Pages
                 _ => "max"
             };
 
-            // Thresholds
-            if (int.TryParse(tbSmartModeLow.Text, out int low))
-                settings.SmartModeLowThreshold = Math.Clamp(low, 0, 99);
-            if (int.TryParse(tbSmartModeHigh.Text, out int high))
-                settings.SmartModeHighThreshold = Math.Clamp(high, 0, 99);
-
-            // Ensure low <= high
-            if (settings.SmartModeLowThreshold > settings.SmartModeHighThreshold)
-            {
-                (settings.SmartModeLowThreshold, settings.SmartModeHighThreshold) =
-                    (settings.SmartModeHighThreshold, settings.SmartModeLowThreshold);
-                tbSmartModeLow.Text = settings.SmartModeLowThreshold.ToString();
-                tbSmartModeHigh.Text = settings.SmartModeHighThreshold.ToString();
-            }
-
-            // Pump speeds: 0=Off, 1=V7, 2=V8, 3=V11
-            settings.SmartModeIdlePump = (cbxSmartModeIdlePump.SelectedIndex + 1) switch
-            {
-                1 => "Off",
-                2 => "V7",
-                3 => "V8",
-                _ => "V11"
-            };
-            settings.SmartModeBoostPump = (cbxSmartModeBoostPump.SelectedIndex + 1) switch
-            {
-                1 => "Off",
-                2 => "V7",
-                3 => "V8",
-                _ => "V11"
-            };
-
-            // Fan speeds: 0=Off, 1=25%, 2=50%, 3=75%, 4=90%, 5=95%, 6=100%
-            settings.SmartModeIdleFan = (cbxSmartModeIdleFan.SelectedIndex + 1) switch
-            {
-                1 => "Off",
-                2 => "Percent25",
-                3 => "Percent50",
-                4 => "Percent75",
-                5 => "Percent90",
-                6 => "Percent95",
-                _ => "Percent100"
-            };
-            settings.SmartModeBoostFan = (cbxSmartModeBoostFan.SelectedIndex + 1) switch
-            {
-                1 => "Off",
-                2 => "Percent25",
-                3 => "Percent50",
-                4 => "Percent75",
-                5 => "Percent90",
-                6 => "Percent95",
-                _ => "Percent100"
-            };
-
+            settings.SmartModeCurve = SmartModeCurveEditor.GetCurve();
+            settings.SmartModeHysteresis = ReadWholeNumber(tbSmartModeHysteresis, settings.SmartModeHysteresis, 0, MaxHysteresisC);
+            settings.SmartModeDwellSeconds = ReadWholeNumber(tbSmartModeDwell, settings.SmartModeDwellSeconds, 0, MaxDwellSeconds);
             settings.SmartModeTemperatureRgb = tsSmartModeTemperatureRgb.IsChecked == true;
-            settings.RebuildSmartModeCurveFromThresholds();
 
             _hydroUIService.SaveSettings();
         }
@@ -711,47 +681,9 @@ namespace Uniwill_Control_Utility.Views.Pages
                     _ => 0
                 };
 
-                // Thresholds
-                tbSmartModeLow.Text = settings.SmartModeLowThreshold.ToString();
-                tbSmartModeHigh.Text = settings.SmartModeHighThreshold.ToString();
-
-                // Pump speeds
-                cbxSmartModeIdlePump.SelectedIndex = settings.GetSmartModeIdlePump() switch
-                {
-                    PumpVoltage.Off => 0,
-                    PumpVoltage.V7 => 1,
-                    PumpVoltage.V8 => 2,
-                    _ => 3
-                };
-                cbxSmartModeBoostPump.SelectedIndex = settings.GetSmartModeBoostPump() switch
-                {
-                    PumpVoltage.Off => 0,
-                    PumpVoltage.V7 => 1,
-                    PumpVoltage.V8 => 2,
-                    _ => 3
-                };
-
-                // Fan speeds
-                cbxSmartModeIdleFan.SelectedIndex = settings.GetSmartModeIdleFan() switch
-                {
-                    FanSpeed.Off => 0,
-                    FanSpeed.Percent25 => 1,
-                    FanSpeed.Percent50 => 2,
-                    FanSpeed.Percent75 => 3,
-                    FanSpeed.Percent90 => 4,
-                    FanSpeed.Percent95 => 5,
-                    _ => 6
-                };
-                cbxSmartModeBoostFan.SelectedIndex = settings.GetSmartModeBoostFan() switch
-                {
-                    FanSpeed.Off => 0,
-                    FanSpeed.Percent25 => 1,
-                    FanSpeed.Percent50 => 2,
-                    FanSpeed.Percent75 => 3,
-                    FanSpeed.Percent90 => 4,
-                    FanSpeed.Percent95 => 5,
-                    _ => 6
-                };
+                SmartModeCurveEditor.SetCurve(settings.GetSmartModeCurve());
+                tbSmartModeHysteresis.Text = settings.SmartModeHysteresis.ToString();
+                tbSmartModeDwell.Text = settings.SmartModeDwellSeconds.ToString();
 
                 // Temperature-based RGB toggle
                 tsSmartModeTemperatureRgb.IsChecked = settings.SmartModeTemperatureRgb;

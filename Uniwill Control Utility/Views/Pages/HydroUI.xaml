@@ -4,6 +4,7 @@
       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
       xmlns:local="clr-namespace:Uniwill_Control_Utility.Views.Pages"
+      xmlns:controls="clr-namespace:Uniwill_Control_Utility.Views.Controls"
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
       xmlns:iconPacks="http://metro.mahapps.com/winfx/xaml/iconpacks"
       mc:Ignorable="d"
@@ -259,133 +260,65 @@
                                     </ComboBox>
                                 </Grid>
                                 <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
-                                <!-- Thresholds -->
+                                <!-- Cooling curve -->
+                                <StackPanel Margin="0,4,0,4">
+                                    <ui:TextBlock FontTypography="Body" Text="Cooling Curve" />
+                                    <ui:TextBlock Margin="0,2,0,0"
+                               FontTypography="Caption"
+                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                               Text="Drag the dots to set the fan speed and the squares to set the pump voltage for each temperature" />
+                                    <controls:HydroCurveEditor x:Name="SmartModeCurveEditor"
+                               Margin="0,8,0,0"
+                               CurveChanged="SmartModeCurveEditor_CurveChanged" />
+                                </StackPanel>
+                                <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                                <!-- Hysteresis -->
                                 <Grid Margin="0,4,0,4">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <ui:TextBlock FontTypography="Body" Text="Thresholds" />
+                                        <ui:TextBlock FontTypography="Body" Text="Temperature Hysteresis" />
                                         <ui:TextBlock Margin="0,2,0,0"
                                FontTypography="Caption"
                                Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                               Text="Low = idle speed, High = boost speed - the gap prevents oscillation" />
+                               Text="How far the temperature must fall before the cooler slows down" />
                                     </StackPanel>
-                                    <StackPanel Grid.Column="1"
-                        Orientation="Horizontal"
-                        VerticalAlignment="Center"
-                        Margin="4,0,0,0">
-                                        <TextBox x:Name="tbSmartModeLow"
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0">
+                                        <TextBox x:Name="tbSmartModeHysteresis"
                          Width="50"
-                         Margin="0,0,4,0"
-                         HorizontalAlignment="Right"
-                         Text="50"
                          PreviewTextInput="TextBox_NumericOnly"
-                         LostFocus="tbSmartModeThresholds_LostFocus" />
+                         LostFocus="tbSmartModeTiming_LostFocus" />
                                         <TextBlock VerticalAlignment="Center"
-                           Margin="4,0,4,0"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                           Text="°C → " />
-                                        <TextBox x:Name="tbSmartModeHigh"
-                         Width="50"
-                         Margin="0,0,4,0"
-                         HorizontalAlignment="Right"
-                         Text="70"
-                         PreviewTextInput="TextBox_NumericOnly"
-                         LostFocus="tbSmartModeThresholds_LostFocus" />
-                                        <TextBlock VerticalAlignment="Center"
-                           Margin="4,0,0,0"
+                           Margin="8,0,0,0"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                            Text="°C" />
                                     </StackPanel>
                                 </Grid>
                                 <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
-                                <!-- Pump speed selection -->
+                                <!-- Hysteresis dwell time -->
                                 <Grid Margin="0,4,0,4">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <ui:TextBlock FontTypography="Body" Text="Pump Speeds" />
+                                        <ui:TextBlock FontTypography="Body" Text="Hysteresis Dwell Time" />
                                         <ui:TextBlock Margin="0,2,0,0"
                                FontTypography="Caption"
                                Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                               Text="Idle (low temp) and Boost (high temp) pump voltages" />
+                               Text="How long the temperature must stay down before each step down" />
                                     </StackPanel>
-                                    <StackPanel Grid.Column="1"
-                        Orientation="Horizontal"
-                        VerticalAlignment="Center"
-                        Margin="4,0,0,0">
-                                        <ComboBox x:Name="cbxSmartModeIdlePump"
-                          Width="80"
-                          Margin="0,0,8,0"
-                          SelectionChanged="cbxSmartModeSpeed_SelectionChanged">
-                                            <ComboBoxItem Content="Off"/>
-                                            <ComboBoxItem Content="7 V"/>
-                                            <ComboBoxItem Content="8 V"/>
-                                            <ComboBoxItem Content="11 V"/>
-                                        </ComboBox>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0">
+                                        <TextBox x:Name="tbSmartModeDwell"
+                         Width="50"
+                         PreviewTextInput="TextBox_NumericOnly"
+                         LostFocus="tbSmartModeTiming_LostFocus" />
                                         <TextBlock VerticalAlignment="Center"
-                           Margin="0,0,8,0"
+                           Margin="8,0,0,0"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                           Text="→" />
-                                        <ComboBox x:Name="cbxSmartModeBoostPump"
-                          Width="80"
-                          SelectionChanged="cbxSmartModeSpeed_SelectionChanged">
-                                            <ComboBoxItem Content="Off"/>
-                                            <ComboBoxItem Content="7 V"/>
-                                            <ComboBoxItem Content="8 V"/>
-                                            <ComboBoxItem Content="11 V"/>
-                                        </ComboBox>
-                                    </StackPanel>
-                                </Grid>
-                                <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
-                                <!-- Fan speed selection -->
-                                <Grid Margin="0,4,0,4">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0">
-                                        <ui:TextBlock FontTypography="Body" Text="Fan Speeds" />
-                                        <ui:TextBlock Margin="0,2,0,0"
-                               FontTypography="Caption"
-                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                               Text="Idle (low temp) and Boost (high temp) fan duty cycles" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1"
-                        Orientation="Horizontal"
-                        VerticalAlignment="Center"
-                        Margin="4,0,0,0">
-                                        <ComboBox x:Name="cbxSmartModeIdleFan"
-                          Width="85"
-                          Margin="0,0,8,0"
-                          SelectionChanged="cbxSmartModeSpeed_SelectionChanged">
-                                            <ComboBoxItem Content="Off"/>
-                                            <ComboBoxItem Content="25%"/>
-                                            <ComboBoxItem Content="50%"/>
-                                            <ComboBoxItem Content="75%"/>
-                                            <ComboBoxItem Content="90%"/>
-                                            <ComboBoxItem Content="95%"/>
-                                            <ComboBoxItem Content="100%"/>
-                                        </ComboBox>
-                                        <TextBlock VerticalAlignment="Center"
-                           Margin="0,0,8,0"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                           Text="→" />
-                                        <ComboBox x:Name="cbxSmartModeBoostFan"
-                          Width="85"
-                          SelectionChanged="cbxSmartModeSpeed_SelectionChanged">
-                                            <ComboBoxItem Content="Off"/>
-                                            <ComboBoxItem Content="25%"/>
-                                            <ComboBoxItem Content="50%"/>
-                                            <ComboBoxItem Content="75%"/>
-                                            <ComboBoxItem Content="90%"/>
-                                            <ComboBoxItem Content="95%"/>
-                                            <ComboBoxItem Content="100%"/>
-                                        </ComboBox>
+                           Text="s" />
                                     </StackPanel>
                                 </Grid>
                                 <!-- Divider -->
