@@ -1519,41 +1519,16 @@ namespace Uniwill_Control_Utility.Views.Pages
             _userTouchedCoreSlider = false;
         }
 
-        /// <summary>
-        /// Lists the external tuner's profiles, "None" first, and selects <paramref name="profileId"/>.
-        /// An id the tool no longer has stays listed by its id, so a save does not quietly drop it.
-        /// A tool without profiles shows one disabled "Default": it has a single setup to apply.
-        /// </summary>
+        /// <summary>Shows the external tuner's profiles with <paramref name="profileId"/> selected.</summary>
         private void ShowTunerProfile(string? profileId)
         {
             if (GpuTuner.External is not { } tuner)
                 return;
 
             tbTunerProfileLabel.Text = LocalizationService.Format("{0} profile", tuner.DisplayName);
-            cbTunerProfile.Items.Clear();
-            cbTunerProfile.IsEnabled = tuner.SupportsProfiles;
-            if (!tuner.SupportsProfiles)
-            {
-                cbTunerProfile.Items.Add(new ComboBoxItem { Content = LocalizationService.Get("Default"), Tag = null });
-                cbTunerProfile.SelectedIndex = 0;
-                return;
-            }
-
-            cbTunerProfile.Items.Add(new ComboBoxItem { Content = LocalizationService.Get("None"), Tag = null });
-            foreach (var profile in tuner.Profiles())
-                cbTunerProfile.Items.Add(new ComboBoxItem { Content = profile.Name, Tag = profile.Id });
-
-            var match = cbTunerProfile.Items.OfType<ComboBoxItem>()
-                .FirstOrDefault(item => string.Equals(item.Tag as string, profileId, StringComparison.OrdinalIgnoreCase));
-            if (match is null)
-            {
-                match = new ComboBoxItem { Content = profileId, Tag = profileId };
-                cbTunerProfile.Items.Add(match);
-            }
-
-            cbTunerProfile.SelectedItem = match;
+            Controls.GpuTunerProfilePicker.Fill(cbTunerProfile, tuner, profileId, "None");
         }
-        private string? SelectedGpuTunerProfileId() => (cbTunerProfile.SelectedItem as ComboBoxItem)?.Tag as string;
+        private string? SelectedGpuTunerProfileId() => Controls.GpuTunerProfilePicker.SelectedId(cbTunerProfile);
 
         private void btnSave_Click(object sender, RoutedEventArgs e)
         {

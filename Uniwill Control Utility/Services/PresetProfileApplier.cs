@@ -115,6 +115,12 @@ namespace Uniwill_Control_Utility.Services
             return string.Join(" ", parts) + " ";
         }
 
+        /// <summary>
+        /// The external GPU tuner profile <paramref name="profileName"/> applies now (its
+        /// current cooling half's); null for a Default or a half that names none.
+        /// </summary>
+        public static string? GpuTunerProfileOf(string? profileName) =>
+            PresetProfiles.Resolve(profileName) is { } selection ? PresetProfiles.SettingsFor(selection)?.GpuTunerProfileId : null;
         /// <summary>The cooling half the last apply used; null before the first apply.</summary>
         public static CoolingVariant? LastAppliedVariant { get; private set; }
 

@@ -22,6 +22,7 @@ using Uniwill_Control_Utility.Scripts;
 using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Scripts.Misc;
 using Uniwill_Control_Utility.Services;
+using Uniwill_Control_Utility.Views.Controls;
 using Uniwill_Control_Utility.Scripts.GPUs.NVIDIA;
 using GameLib.Plugin.Steam.Model;
 using Windows.Gaming.Preview.GamesEnumeration;
@@ -114,9 +115,8 @@ namespace Uniwill_Control_Utility.Views.Pages
             bool hasNvidia = !string.IsNullOrEmpty(NvTuning.GetGpuName());
             sdGpuSettings.Visibility = hasNvidia ? Visibility.Visible : Visibility.Collapsed;
 
-            // Hide GPU clock controls when EnableGpuClockControl is OFF
-            bool adpGpuClockEnabled = Settings.Default.EnableGpuClockControl;
-            AdpGpuClockControlsPanel.Visibility = adpGpuClockEnabled ? Visibility.Visible : Visibility.Collapsed;
+            // App-based or External GPU tuning; clock controls follow EnableGpuClockControl
+            ApplyGpuTuningVisibility();
 
             // Show/hide EC Fan card based on Uniwill EC availability.
             // Run the hardware probe on a background thread to avoid blocking
@@ -1004,6 +1004,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 // Gap 4: Load per-game V-F curve offsets
                 _adpVfCurveOffsets = new Dictionary<int, int>(gpu.VfCurveOffsets);
                 updateAdpCoreLabel();
+                ShowGpuTunerProfiles(preset);
             }
         }
 
@@ -1029,6 +1030,70 @@ namespace Uniwill_Control_Utility.Views.Pages
             gpu.CoreClock = (int)AdpSdNvCore.Value;
             gpu.MemClock = (int)AdpSdNvMem.Value;
             gpu.VfCurveOffsets = new Dictionary<int, int>(_adpVfCurveOffsets);
+
+            // The pickers hold this game's choice only while they are filled (External).
+            if (GpuTuner.IsExternal)
+            {
+                preset.GpuTunerAirProfileId = GpuTunerProfilePicker.SelectedId(AdpCbTunerAir);
+                preset.GpuTunerWaterProfileId = GpuTunerProfilePicker.SelectedId(AdpCbTunerWater);
+            }
+        }
+
+        // Set to the profile the tick last handed the external tuner; null before any.
+        private string? lastGpuTunerKey;
+
+        /// <summary>
+        /// App-based shows UCU's TGP, Dynamic Boost and (with GPU clock control on) clock
+        /// controls. External replaces them with this game's tuner profile per cooling half.
+        /// </summary>
+        private void ApplyGpuTuningVisibility()
+        {
+            bool external = GpuTuner.IsExternal;
+            AdpGpuTunerPanel.Visibility = external ? Visibility.Visible : Visibility.Collapsed;
+            AdpGpuPowerPanel.Visibility = external ? Visibility.Collapsed : Visibility.Visible;
+            AdpGpuClockControlsPanel.Visibility = !external && Settings.Default.EnableGpuClockControl
+                ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        /// <summary>Fills the Air and Water pickers with this game's tuner profiles.</summary>
+        private void ShowGpuTunerProfiles(AdaptivePreset preset)
+        {
+            if (GpuTuner.External is not { } tuner)
+                return;
+
+            AdpTbTunerCaption.Text = LocalizationService.Format(
+                "The {0} profile this game runs with, per cooling mode. Same as preset keeps the running preset's own.", tuner.DisplayName);
+            GpuTunerProfilePicker.Fill(AdpCbTunerAir, tuner, preset.GpuTunerAirProfileId, "Same as preset");
+            GpuTunerProfilePicker.Fill(AdpCbTunerWater, tuner, preset.GpuTunerWaterProfileId, "Same as preset");
+        }
+
+        /// <summary>GPU tuning switched (Settings or the Presets page): the card follows.</summary>
+        private void OnGpuTunerChanged(object? sender, EventArgs e) => Dispatcher.Invoke(() =>
+        {
+            ApplyGpuTuningVisibility();
+            if (cbxPowerPreset.SelectedItem is string name && adaptivePresetManager?.GetPreset(name) is { } preset)
+                ShowGpuTunerProfiles(preset);
+            ResetGpuLastValues();
+        });
+
+        /// <summary>
+        /// Hands the external tuner this game's profile for the cooling half that applies,
+        /// or the running preset's own when the game keeps it. Only on a change: a cooler
+        /// switch mid-game changes the half, and so the profile.
+        /// </summary>
+        private void ApplyGpuTunerIfNeeded()
+        {
+            ComboBox picker = PresetProfiles.CurrentVariant == Models.CoolingVariant.Water ? AdpCbTunerWater : AdpCbTunerAir;
+            string? profileId = GpuTunerProfilePicker.SelectedId(picker)
+                ?? PresetProfileApplier.GpuTunerProfileOf(Settings.Default.presetProfile);
+
+            string key = profileId ?? "";
+            if (key == lastGpuTunerKey)
+                return;
+
+            lastGpuTunerKey = key;
+            string game = cbxPowerPreset.SelectedItem as string ?? DefaultProfileName;
+            _ = GpuTuner.ApplyAsync(profileId, $"Adaptive Mode ({game})");
         }
 
         private void LoadLightBarToUI(AdaptivePreset preset)
@@ -1118,12 +1183,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             lastCpuPl2 = 0;
 
             // GPU tracking
-            lastGpuTgp = 0;
-            lastGpuDynamicBoost = false;
-            lastGpuDbOffset = 0;
-            lastGpuCoreClock = 0;
-            lastGpuMemClock = 0;
-            lastGpuVfCurveCount = -1;
+            ResetGpuLastValues();
 
             // Light Bar tracking
             lastLbPower = false;
@@ -1261,6 +1321,8 @@ namespace Uniwill_Control_Utility.Views.Pages
                     // Preserve both mode variants from existing preset, then overwrite the active one
                     GpuNormal = existing?.GpuNormal ?? new AdaptiveGpuSettings(),
                     GpuBoost = existing?.GpuBoost ?? new AdaptiveGpuSettings(boostDefaults: true),
+                    GpuTunerAirProfileId = existing?.GpuTunerAirProfileId,
+                    GpuTunerWaterProfileId = existing?.GpuTunerWaterProfileId,
                     // Light Bar
                     LbEnabled = sdLightBar.Visibility == Visibility.Visible && (cbxLbEnabled.IsChecked ?? false),
                     LbPower = AdpTsLightBarPower.IsChecked == true,
@@ -2070,6 +2132,12 @@ namespace Uniwill_Control_Utility.Views.Pages
             if (!(cbxGpuEnabled.IsChecked ?? false) || sdGpuSettings.Visibility != Visibility.Visible)
                 return;
 
+            if (GpuTuner.IsExternal)
+            {
+                ApplyGpuTunerIfNeeded();
+                return;
+            }
+
             int tgp = (int)AdpSdNvPower.Value;
             bool boostEnabled = Settings.Default.EnablePowerBoostMode;
             bool dbEnabled = !boostEnabled && AdpTogDynamicBoost.IsChecked == true;
@@ -2202,6 +2270,8 @@ namespace Uniwill_Control_Utility.Views.Pages
             // the -= before += keeps a re-enter from stacking handlers.
             adaptiveMode.Start();
             sensors.Start();
+            GpuTuner.Changed -= OnGpuTunerChanged;
+            GpuTuner.Changed += OnGpuTunerChanged;
 
             if (_deviceApplier is not null)
             {
@@ -2232,9 +2302,8 @@ namespace Uniwill_Control_Utility.Views.Pages
             // Refresh CPU voltage control visibility so setting changes from Settings page take effect
             UpdateAdpCpuUI();
 
-            // Refresh GPU clock control visibility so setting changes from Settings page take effect
-            AdpGpuClockControlsPanel.Visibility = Settings.Default.EnableGpuClockControl
-                ? Visibility.Visible : Visibility.Collapsed;
+            // Refresh the GPU card so setting changes from the Settings page take effect
+            ApplyGpuTuningVisibility();
 
             // Re-apply feature visibility gates so cards hide when Settings toggle is OFF
             ApplyFeatureVisibilityGates();
@@ -2318,6 +2387,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             // hardware timers and a Process.GetProcesses scan alive behind the live page.
             adaptiveMode.Stop();
             sensors.Stop();
+            GpuTuner.Changed -= OnGpuTunerChanged;
 
             if (_deviceApplier is not null)
                 _deviceApplier.ManualControlLockChanged -= OnManualControlLockChanged;
@@ -4075,12 +4145,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             {
                 _deviceApplier?.EnableCpuGpuOverride();
                 // Reset tracking so the next update() tick force-applies GPU settings
-                lastGpuTgp = 0;
-                lastGpuDynamicBoost = false;
-                lastGpuDbOffset = 0;
-                lastGpuCoreClock = 0;
-                lastGpuMemClock = 0;
-                lastGpuVfCurveCount = -1;
+                ResetGpuLastValues();
             }
             else
             {
@@ -4501,6 +4566,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             lastGpuCoreClock = 0;
             lastGpuMemClock = 0;
             lastGpuVfCurveCount = -1;
+            lastGpuTunerKey = null;
         }
     }
 }
