@@ -269,9 +269,10 @@ namespace Uniwill_Control_Utility.Services
 
             if (enabled)
             {
-                // Start smart mode: apply idle speeds
-                await _waterCooler.WritePumpModeAsync(settings.GetSmartModeIdlePump());
-                await _waterCooler.WriteFanModeAsync(settings.GetSmartModeIdleFan());
+                // Start smart mode from the curve's quietest end; the control loop takes over from there.
+                var quietest = Hydro.HydroSmartCurve.Evaluate(settings.GetSmartModeCurve(), Hydro.HydroSmartCurve.MinTempC);
+                await _waterCooler.WritePumpModeAsync(quietest.Pump);
+                await _waterCooler.WriteFanModeAsync(quietest.Fan);
             }
             else
             {

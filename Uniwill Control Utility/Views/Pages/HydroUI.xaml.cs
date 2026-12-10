@@ -686,6 +686,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             };
 
             settings.SmartModeTemperatureRgb = tsSmartModeTemperatureRgb.IsChecked == true;
+            settings.RebuildSmartModeCurveFromThresholds();
 
             _hydroUIService.SaveSettings();
         }

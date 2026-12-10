@@ -10,6 +10,7 @@ using System.Windows;
 using Newtonsoft.Json;
 using Serilog;
 using Uniwill_Control_Utility.Models;
+using Uniwill_Control_Utility.Services.Hydro;
 using System.Diagnostics;
 using Windows.Devices.Bluetooth;
 using Windows.Devices.Bluetooth.Advertisement;
@@ -153,6 +154,8 @@ namespace Uniwill_Control_Utility.Services
                 // Corrupted or unreadable settings file — reset to defaults
                 _settings = new WaterCoolerSettings();
             }
+
+            _settings.EnsureSmartModeCurve();
         }
 
         public void SaveSettings()
@@ -1116,80 +1119,41 @@ namespace Uniwill_Control_Utility.Services
         /* ------------------------------------------------------------------ */
 
         private System.Threading.Timer? _smartModeTimer;
+        private int _smartModeTickRunning; // 1 while a tick is in flight; ticks never overlap
+        private readonly HydroTemperatureGate _smartModeGate = new();
         private PumpVoltage _smartModeCurrentPump;
         private FanSpeed _smartModeCurrentFan;
         private double _smartModeFilteredTemp;
-        private bool _smartModeLastWasBoost; // For hysteresis direction tracking
         private RgbState _smartModeCurrentRgbMode;
         private RgbColor _smartModeCurrentRgbColor;
 
         /// <summary>
-        /// Starts the Smart Mode control loop.
-        /// Reads temperatures at 2-second intervals and adjusts pump voltage
-        /// and fan speed based on thresholds with hysteresis to prevent oscillation.
+        /// Starts the Smart Mode control loop: every 2 seconds the temperature is read,
+        /// passed through the hysteresis gate and looked up on the Smart Mode curve.
         /// Idempotent — calling while already running is a no-op (navigation re-syncs trigger this).
         /// </summary>
         public void StartSmartMode()
         {
             // Already running — don't restart. The HydroUI page calls this on every
             // navigation (IsVisibleChanged → OnConnectionStateChanged), which would reset
-            // hysteresis state and the EWMA filter, causing unwanted pump/fan speed changes.
+            // the hysteresis gate and the EWMA filter, causing unwanted pump/fan speed changes.
             if (_smartModeTimer != null)
                 return;
 
             StopSmartMode();
+            _smartModeGate.Reset();
 
-            var settings = _settings;
-            _smartModeLastWasBoost = false;
+            // Seed the filter with the current reading so the first tick doesn't treat the
+            // initial EWMA state as a temperature change.
+            _smartModeFilteredTemp = ReadTemperatureForSource(_settings.SmartModeTempSource) ?? HydroSmartCurve.MinTempC;
 
-            // Initialize filtered temperature to current reading so the first tick
-            // doesn't treat the initial EWMA state as a temperature change.
-            try
-            {
-                var temp = ReadTemperatureForSource(settings.SmartModeTempSource);
-                if (temp.HasValue)
-                    _smartModeFilteredTemp = temp.Value;
-            }
-            catch { /* temperature unavailable at startup — first tick will initialize */ }
-
-            // Immediately apply idle speeds so the device is in the correct state.
-            // This is necessary because the tick loop only writes when the target
-            // differs from the tracked current speed, and on start we don't know
-            // what the device's actual pump/fan speed is.
-            _smartModeCurrentPump = settings.GetSmartModeIdlePump();
-            _smartModeCurrentFan = settings.GetSmartModeIdleFan();
-            _smartModeCurrentRgbMode = default;
-            _smartModeCurrentRgbColor = default;
-
+            // The device's actual speeds are unknown on start, so write the first target unconditionally.
             _ = Task.Run(async () =>
             {
                 try
                 {
                     if (IsConnected)
-                    {
-                        if (_smartModeCurrentPump != PumpVoltage.Off)
-                            await WritePumpModeRampedAsync(_smartModeCurrentPump);
-                        else
-                            await WritePumpModeAsync(PumpVoltage.Off);
-
-                        if (_smartModeCurrentFan != FanSpeed.Off)
-                            await WriteFanModeAsync(_smartModeCurrentFan);
-
-                        // Apply initial temperature-based RGB if enabled
-                        if (settings.SmartModeTemperatureRgb)
-                        {
-                            var rgbColor = _smartModeFilteredTemp < settings.SmartModeLowThreshold
-                                ? RgbColor.Green
-                                : _smartModeFilteredTemp > settings.SmartModeHighThreshold
-                                    ? RgbColor.Red
-                                    : RgbColor.White;
-                            _smartModeCurrentRgbMode = RgbState.Static;
-                            _smartModeCurrentRgbColor = rgbColor;
-                            await WriteRgbModeAsync(RgbState.Static, rgbColor);
-                        }
-
-                        Debug.WriteLine($"[WaterCooler] Smart mode initial: pump {_smartModeCurrentPump}, fan {_smartModeCurrentFan}");
-                    }
+                        await ApplySmartModeAsync(_smartModeFilteredTemp, forceWrite: true);
                 }
                 catch (Exception ex)
                 {
@@ -1199,6 +1163,8 @@ namespace Uniwill_Control_Utility.Services
 
             _smartModeTimer = new System.Threading.Timer(async _ =>
             {
+                if (Interlocked.Exchange(ref _smartModeTickRunning, 1) == 1)
+                    return;
                 try
                 {
                     await SmartModeTick();
@@ -1206,6 +1172,10 @@ namespace Uniwill_Control_Utility.Services
                 catch (Exception ex)
                 {
                     Debug.WriteLine($"[WaterCooler] Smart mode tick error: {ex.Message}");
+                }
+                finally
+                {
+                    Volatile.Write(ref _smartModeTickRunning, 0);
                 }
             }, null, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
 
@@ -1233,128 +1203,82 @@ namespace Uniwill_Control_Utility.Services
         /// <summary>Current pump voltage being applied by Smart Mode (only meaningful when IsSmartModeActive is true).</summary>
         public PumpVoltage SmartModeCurrentPump => _smartModeCurrentPump;
 
-        /// <summary>Current fan speed being applied by Smart Mode (only meaningful when IsSmartModeActive is true).</summary>
+        /// <summary>
+        /// Current fan duty being applied by Smart Mode (only meaningful when IsSmartModeActive is true).
+        /// The curve sets any percentage, so this may hold a value between the named presets.
+        /// </summary>
         public FanSpeed SmartModeCurrentFan => _smartModeCurrentFan;
 
         private async Task SmartModeTick()
         {
             if (!IsConnected) return;
 
-            var settings = _settings;
-            double? rawTemp = ReadTemperatureForSource(settings.SmartModeTempSource);
-
-            if (!rawTemp.HasValue)
+            double? reading = ReadTemperatureForSource(_settings.SmartModeTempSource);
+            if (!reading.HasValue)
                 return; // No temperature available — skip this tick
 
             // EWMA filter (alpha = 0.5) to smooth transient spikes
-            double filtered = _smartModeFilteredTemp * 0.5 + rawTemp.Value * 0.5;
-            _smartModeFilteredTemp = filtered;
+            _smartModeFilteredTemp = _smartModeFilteredTemp * 0.5 + reading.Value * 0.5;
 
-            int lowThreshold = settings.SmartModeLowThreshold;
-            int highThreshold = settings.SmartModeHighThreshold;
+            await ApplySmartModeAsync(_smartModeFilteredTemp, forceWrite: false);
+        }
 
-            // Two-zone hysteresis:
-            //   - below lowThreshold → idle speed
-            //   - above highThreshold → boost speed
-            //   - between them → keep current state (the gap IS the hysteresis deadzone)
-            // This prevents oscillation: once in idle, temp must exceed highThreshold to
-            // switch to boost. Once in boost, temp must drop below lowThreshold to switch back.
-            PumpVoltage targetPump;
-            FanSpeed targetFan;
+        /// <summary>
+        /// Runs one filtered temperature through the gate and the curve, then writes whatever changed.
+        /// </summary>
+        private async Task ApplySmartModeAsync(double filteredTempC, bool forceWrite)
+        {
+            var settings = _settings;
+            double actingOnC = _smartModeGate.Update(
+                filteredTempC,
+                DateTime.UtcNow,
+                hysteresisC: Math.Max(0, settings.SmartModeHysteresis),
+                dwell: TimeSpan.FromSeconds(Math.Max(0, settings.SmartModeDwellSeconds)));
 
-            if (_smartModeLastWasBoost)
-            {
-                // Currently in boost — switch to idle when temp drops below lowThreshold
-                if (filtered < lowThreshold)
-                {
-                    targetPump = settings.GetSmartModeIdlePump();
-                    targetFan = settings.GetSmartModeIdleFan();
-                    _smartModeLastWasBoost = false;
-                }
-                else
-                {
-                    targetPump = settings.GetSmartModeBoostPump();
-                    targetFan = settings.GetSmartModeBoostFan();
-                }
-            }
-            else
-            {
-                // Currently in idle — switch to boost when temp rises above highThreshold
-                if (filtered > highThreshold)
-                {
-                    targetPump = settings.GetSmartModeBoostPump();
-                    targetFan = settings.GetSmartModeBoostFan();
-                    _smartModeLastWasBoost = true;
-                }
-                else
-                {
-                    targetPump = settings.GetSmartModeIdlePump();
-                    targetFan = settings.GetSmartModeIdleFan();
-                }
-            }
+            var curve = settings.GetSmartModeCurve();
+            var target = HydroSmartCurve.Evaluate(curve, actingOnC);
 
-            // Only write if the target differs from current — avoids unnecessary BLE traffic.
-            bool pumpChanged = targetPump != _smartModeCurrentPump;
-            bool fanChanged = targetFan != _smartModeCurrentFan;
+            bool changed = await WriteSmartModeTargetAsync(target, forceWrite);
+            if (changed)
+                Debug.WriteLine($"[WaterCooler] Smart mode: {filteredTempC:F1}°C (acting on {actingOnC:F1}°C) → pump {target.Pump}, fan {target.FanPercent}%");
+
+            if (settings.SmartModeTemperatureRgb)
+                WriteSmartModeRgb(HydroSmartCurve.RgbFor(curve, target.FanPercent));
+        }
+
+        /// <summary>Writes the pump and fan parts of <paramref name="target"/> that differ from what was last sent.</summary>
+        private async Task<bool> WriteSmartModeTargetAsync(HydroCoolingTarget target, bool forceWrite)
+        {
+            bool pumpChanged = forceWrite || target.Pump != _smartModeCurrentPump;
+            bool fanChanged = forceWrite || target.Fan != _smartModeCurrentFan;
 
             if (pumpChanged)
             {
-                _smartModeCurrentPump = targetPump;
-
-                // If transitioning from Off to an active speed, use a gentler ramp
-                // to avoid the pump maxing out on startup.
-                if (targetPump != PumpVoltage.Off)
-                {
-                    await WritePumpModeRampedAsync(targetPump);
-                }
+                _smartModeCurrentPump = target.Pump;
+                // Starting the pump goes through the gentle two-phase ramp.
+                if (target.Pump != PumpVoltage.Off)
+                    await WritePumpModeRampedAsync(target.Pump);
                 else
-                {
-                    await WritePumpModeAsync(targetPump);
-                }
+                    await WritePumpModeAsync(PumpVoltage.Off);
             }
 
             if (fanChanged)
             {
-                _smartModeCurrentFan = targetFan;
-                await WriteFanModeAsync(targetFan);
+                _smartModeCurrentFan = target.Fan;
+                await WriteFanModeAsync(target.Fan);
             }
 
-            // Temperature-based RGB (only when SmartModeTemperatureRgb is enabled)
-            if (settings.SmartModeTemperatureRgb)
-            {
-                RgbState rgbMode;
-                RgbColor rgbColor;
+            return pumpChanged || fanChanged;
+        }
 
-                if (filtered < lowThreshold)
-                {
-                    rgbMode = RgbState.Static;
-                    rgbColor = RgbColor.Green; // Idle - cool
-                }
-                else if (filtered > highThreshold)
-                {
-                    rgbMode = RgbState.Static;
-                    rgbColor = RgbColor.Red; // Boost - hot
-                }
-                else
-                {
-                    rgbMode = RgbState.Static;
-                    rgbColor = RgbColor.White; // Transition - between thresholds
-                }
+        private void WriteSmartModeRgb(RgbColor color)
+        {
+            if (_smartModeCurrentRgbMode == RgbState.Static && _smartModeCurrentRgbColor == color)
+                return;
 
-                // Write RGB if it differs from current
-                if (_smartModeCurrentRgbMode != rgbMode || _smartModeCurrentRgbColor != rgbColor)
-                {
-                    _smartModeCurrentRgbMode = rgbMode;
-                    _smartModeCurrentRgbColor = rgbColor;
-                    Application.Current.Dispatcher.InvokeAsync(async () =>
-                    {
-                        await WriteRgbModeAsync(rgbMode, rgbColor);
-                    });
-                }
-            }
-
-            if (pumpChanged || fanChanged)
-                Debug.WriteLine($"[WaterCooler] Smart mode: {rawTemp.Value:F1}°C → pump {targetPump}, fan {targetFan}");
+            _smartModeCurrentRgbMode = RgbState.Static;
+            _smartModeCurrentRgbColor = color;
+            Application.Current.Dispatcher.InvokeAsync(async () => await WriteRgbModeAsync(RgbState.Static, color));
         }
 
         /// <summary>

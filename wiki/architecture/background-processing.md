@@ -67,7 +67,7 @@ flowchart TB
 - `EcSmartFanControl`: ~1,000 ms; computes linked CPU/GPU demand and writes EC tables/duty **through the capability proxies** (each write lands on the fan queue, ordered against manual fan changes).
 - `FlydigiSmartControl`: ~1,000 ms; temperature → HID cooler RPM. Realtime RPM needs a keepalive re-send ≤5 s.
 - `FlydigiBs1SmartControl`: ~2,000 ms; temperature → BLE RPM.
-- Watercooler Smart Mode: service timer applies pump/fan policy.
+- Watercooler Smart Mode: a 2 s service timer reads the temperature, smooths it (EWMA), passes it through `HydroTemperatureGate` (rises followed at once; a fall is accepted only after it has stayed `smartModeHysteresis` °C down for `smartModeDwellSeconds`) and looks up fan % and pump voltage on `HydroSmartCurve`. Only changed values are written over BLE.
 
 Control loops remain single-owner; manual pages and Adaptive Mode use override flags.
 

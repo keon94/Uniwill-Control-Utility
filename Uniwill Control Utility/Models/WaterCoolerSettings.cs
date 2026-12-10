@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using Newtonsoft.Json;
+using Uniwill_Control_Utility.Services.Hydro;
 
 namespace Uniwill_Control_Utility.Models
 {
@@ -47,6 +49,31 @@ namespace Uniwill_Control_Utility.Models
         [JsonProperty("smartModeTempSource", NullValueHandling = NullValueHandling.Ignore)]
         public string SmartModeTempSource { get; set; } = "max";
 
+        /// <summary>
+        /// Temperature → fan/pump curve on the <see cref="HydroSmartCurve"/> grid. Null in
+        /// settings files written before the curve existed; <see cref="EnsureSmartModeCurve"/>
+        /// then builds it from the threshold fields below.
+        /// </summary>
+        [JsonProperty("smartModeCurve", NullValueHandling = NullValueHandling.Ignore)]
+        public List<HydroCurvePoint>? SmartModeCurve { get; set; }
+
+        /// <summary>
+        /// How far (°C) the temperature must fall below the one Smart Mode is acting on
+        /// before the cooler may step down. Defaults to the curve's grid step.
+        /// </summary>
+        [JsonProperty("smartModeHysteresis", NullValueHandling = NullValueHandling.Ignore)]
+        public int SmartModeHysteresis { get; set; } = DefaultHysteresisC;
+
+        /// <summary>How long (seconds) the temperature must stay that far down before each step down.</summary>
+        [JsonProperty("smartModeDwellSeconds", NullValueHandling = NullValueHandling.Ignore)]
+        public int SmartModeDwellSeconds { get; set; } = DefaultDwellSeconds;
+
+        public const int DefaultHysteresisC = HydroSmartCurve.StepC;
+        public const int DefaultDwellSeconds = 30;
+
+        /* -- Pre-curve thresholds: still read to seed the curve, and kept in the file so
+              older UCU versions sharing it keep working. -- */
+
         /// <summary>Low threshold (°C) — below this, pump/fan run at IdleSpeed.</summary>
         [JsonProperty("smartModeLowThreshold", NullValueHandling = NullValueHandling.Ignore)]
         public int SmartModeLowThreshold { get; set; } = 50;
@@ -54,14 +81,6 @@ namespace Uniwill_Control_Utility.Models
         /// <summary>High threshold (°C) — above this, pump/fan run at BoostSpeed.</summary>
         [JsonProperty("smartModeHighThreshold", NullValueHandling = NullValueHandling.Ignore)]
         public int SmartModeHighThreshold { get; set; } = 70;
-
-        /// <summary>
-        /// Hysteresis deadzone in °C — fixed at 10°C to prevent oscillation.
-        /// The actual hysteresis is provided by the gap between low and high thresholds.
-        /// This field is persisted but no longer exposed in the UI.
-        /// </summary>
-        [JsonProperty("smartModeHysteresis", NullValueHandling = NullValueHandling.Ignore)]
-        public int SmartModeHysteresis { get; set; } = 10;
 
         /// <summary>Pump voltage when temperature is below the low threshold.</summary>
         [JsonProperty("smartModeIdlePump", NullValueHandling = NullValueHandling.Ignore)]
@@ -148,6 +167,35 @@ namespace Uniwill_Control_Utility.Models
             if (_legacySmartPumpBoostSpeed != null && SmartModeBoostPump == "V11")
                 SmartModeBoostPump = _legacySmartPumpBoostSpeed;
         }
+
+        /// <summary>
+        /// Makes <see cref="SmartModeCurve"/> usable: normalizes a stored curve, or builds one
+        /// from the thresholds when the file predates it. Call once after deserialization.
+        /// </summary>
+        public void EnsureSmartModeCurve()
+        {
+            SmartModeCurve = HydroSmartCurve.Normalize(SmartModeCurve);
+            if (SmartModeCurve != null)
+                return;
+
+            RebuildSmartModeCurveFromThresholds();
+
+            // Before the curve, the stored hysteresis was never applied (and files carry the
+            // old default of 10), so start from the grid step instead of an untested value.
+            SmartModeHysteresis = DefaultHysteresisC;
+        }
+
+        /// <summary>Replaces the curve with one derived from the threshold and idle/boost fields.</summary>
+        public void RebuildSmartModeCurveFromThresholds() => SmartModeCurve = CurveFromThresholds();
+
+        /// <summary>The curve Smart Mode follows; never null.</summary>
+        public IReadOnlyList<HydroCurvePoint> GetSmartModeCurve() => SmartModeCurve ?? CurveFromThresholds();
+
+        private List<HydroCurvePoint> CurveFromThresholds() =>
+            HydroSmartCurve.FromThresholds(
+                SmartModeLowThreshold, SmartModeHighThreshold,
+                GetSmartModeIdlePump(), GetSmartModeBoostPump(),
+                GetSmartModeIdleFan(), GetSmartModeBoostFan());
 
         /// <summary>Returns the enum value for the stored idle pump speed in Smart Mode.</summary>
         public PumpVoltage GetSmartModeIdlePump()
