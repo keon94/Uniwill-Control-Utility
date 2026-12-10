@@ -1123,10 +1123,9 @@
             </Grid>
         </ScrollViewer>
 
-        <!-- Row 1: Bottom bar with Custom preset RadioButtons (left) and Save/Apply (right) -->
+        <!-- Row 1: Bottom bar: Custom preset slots (left, Custom only), the applied preset and Apply (right) -->
         <ui:Card Grid.Row="1"
               x:Name="bottomBar"
-              Visibility="Collapsed"
               Margin="12,8,16,12"
               Padding="12,8"
               MaxWidth="1052"
@@ -1139,7 +1138,7 @@
             </Grid.ColumnDefinitions>
 
             <!-- Left: 5 Custom preset RadioButtons -->
-            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+            <StackPanel x:Name="spCustomSlots" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                 <ui:TextBlock Text="Profile: "
                               VerticalAlignment="Center"
                               FontSize="13"
@@ -1200,8 +1199,13 @@
                                Visibility="Collapsed" />
             </StackPanel>
 
-            <!-- Right: Clear, Save + Apply buttons -->
+            <!-- Right: the running preset, then Clear, Save + Apply buttons -->
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <ui:TextBlock x:Name="tbAppliedProfile"
+                              VerticalAlignment="Center"
+                              Margin="0,0,16,0"
+                              FontSize="13"
+                              Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
                 <ui:Button x:Name="btnClear"
                            Appearance="Secondary"
                            Click="btnClear_Click"
