@@ -195,7 +195,8 @@ Manual pages subscribe to these events so their controls reflect the active prof
 - **Cooler attached or detached** (`CoolerChanged`). Coolers are seen only through `Services/Cooling/ILiquidCooler`: a name, `IsAttached` and an `AttachedChanged` event. `HydroUIService` (the LCT coolers over BLE) is the one implementation today; another vendor's cooler registers its own `ILiquidCooler` singleton and needs nothing else. `PresetProfiles.CurrentVariant` is Water while any registered cooler is attached. Each change restarts a 5 s settle wait; when it ends, the preset is re-applied only if the half now called for differs from `PresetProfileApplier.LastAppliedVariant`. A link that drops and comes back applies nothing.
 - **GPU driver reset** (`GpuDriverReset`). An `EventLogWatcher` on the System log reports nvlddmkm 13, 14 and 153 and Display 4101. The reset drops the GPU's clock and V-F tuning, whether UCU or an external GPU tuner set it; the preset is re-applied 20 s after the last reset event. Nothing is polled.
 - Device pages and tray menu read active override state to avoid presenting stale ownership.
-- `PresetProfileApplier.Applied` is raised after every apply, from any source. The Presets page listens while it is shown and redraws "{Preset} Applied", which starts with an Air or Water icon for `LastAppliedVariant`. So a cooler re-apply shows up on the page as it happens.
+- `PresetProfileApplier.Applied` is raised after every apply, from any source. The title bar's **Active Preset** box (`MainWindow.ActivePreset.cs`) is centred over the title bar and shows the running preset, after an Air or Water icon for `LastAppliedVariant`. It adds "for {game}" while Adaptive Mode tunes for a game (`AdaptiveGame`, set by the Adaptive page).
+  - It redraws only on events: `Applied`, `PresetProfiles.Changed` (a rename), a change of the `presetProfile` setting, and `AdaptiveGame.Changed`. So a cooler re-apply shows up as it happens.
 
 ## Data migration
 
