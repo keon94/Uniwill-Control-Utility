@@ -161,7 +161,8 @@ namespace Uniwill_Control_Utility.Services.Hydro
             return PumpLadder[rung];
         }
 
-        private static int RungOf(PumpVoltage pump)
+        /// <summary>The pump's position on <see cref="PumpLadder"/>, weakest first.</summary>
+        public static int RungOf(PumpVoltage pump)
         {
             for (int i = 0; i < PumpLadder.Count; i++)
                 if (PumpLadder[i] == pump) return i;

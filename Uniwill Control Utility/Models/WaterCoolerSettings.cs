@@ -178,15 +178,12 @@ namespace Uniwill_Control_Utility.Models
             if (SmartModeCurve != null)
                 return;
 
-            RebuildSmartModeCurveFromThresholds();
+            SmartModeCurve = CurveFromThresholds();
 
             // Before the curve, the stored hysteresis was never applied (and files carry the
             // old default of 10), so start from the grid step instead of an untested value.
             SmartModeHysteresis = DefaultHysteresisC;
         }
-
-        /// <summary>Replaces the curve with one derived from the threshold and idle/boost fields.</summary>
-        public void RebuildSmartModeCurveFromThresholds() => SmartModeCurve = CurveFromThresholds();
 
         /// <summary>The curve Smart Mode follows; never null.</summary>
         public IReadOnlyList<HydroCurvePoint> GetSmartModeCurve() => SmartModeCurve ?? CurveFromThresholds();
