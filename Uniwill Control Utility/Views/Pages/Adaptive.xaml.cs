@@ -382,61 +382,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 foreach (GameLauncherItem item in (Game_Manager.installedGames ?? Enumerable.Empty<GameLauncherItem>())
                     .Where(item => !presetNames.Any(name => name.Contains(item.gameName))))
                 {
-
-                    {
-                        AdaptivePreset preset = new AdaptivePreset
-                        {
-                            WcEnabled = true,
-                            WcPumpVoltage = "V7",
-                            WcFanSpeed = "Percent50",
-                            WcRgbMode = "Static",
-                            WcRgbColor = "Red",
-                            Bs2ProEnabled = true,
-                            Bs2ProFanMode = "Off",
-                            Bs2ProGear = 1,
-                            Bs2ProRpm = 2000,
-                            Bs2ProCurveProfileId = string.Empty,
-                            Bs2ProRgbMode = "Static",
-                            Bs2ProRgbR = 0,
-                            Bs2ProRgbG = 0,
-                            Bs2ProRgbB = 255,
-                            Bs2ProBrightness = 100,
-                            Bs2ProRgbSpeed = 5,
-                            Bs2ProCurvePointsJson = string.Empty,
-                            EcFanEnabled = true,
-                            EcFanUnifiedMode = false,
-                            EcFanPreset = "Balanced",
-                            EcFanCpuPreset = "Balanced",
-                            EcFanGpuPreset = "Balanced",
-                            EcFanCustomDuties = null,
-                            EcFanCpuCustomDuties = null,
-                            EcFanGpuCustomDuties = null,
-                            isAutoSwitch = !(cbExcludeFromSwitching.IsChecked ?? false),
-                            // CPU defaults
-                            CpuSustained = 75,
-                            CpuBoost = 85,
-                            CpuTjMax = 95,
-                            CpuCoUnified = true,
-                            CpuCoMode = Models.CpuCoMode.Unified,
-                            CpuCoUnifiedValue = 0,
-                            CpuCoCcd0 = 0,
-                            CpuCoCcd1 = 0,
-                            CpuPl1 = 45,
-                            CpuPl2 = 60,
-                            CpuUndervolt = 0,
-                            // GPU defaults — mode-aware (GpuNormal and GpuBoost are auto-initialized by the model)
-                            // Light Bar defaults
-                            LbEnabled = false,
-                            LbPower = true,
-                            LbColorR = 0,
-                            LbColorG = 255,
-                            LbColorB = 255,
-                            LbBrightness = 100,
-                            LbEffect = 0,
-                            LbSpeed = 5
-                        };
-                        adaptivePresetManager.SavePreset(item.gameName, preset);
-                    }
+                    adaptivePresetManager.SavePreset(item.gameName, NewGamePreset());
                 }
 
                 btnStart.IsEnabled = true;
@@ -765,6 +711,8 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void cbxPowerPreset_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            ShowRemoveAppButton();
+
             // Skip if getRunningGame already called loadPreset directly.
             if (_isUpdatingPresetSelection)
                 return;
@@ -1346,6 +1294,103 @@ namespace Uniwill_Control_Utility.Views.Pages
                 DiagnosticLogger.LogError(ex, "Failed to save adaptive preset");
             }
         }
+
+        /// <summary>The settings a game starts with before the owner saves its own.</summary>
+        private AdaptivePreset NewGamePreset() =>
+            new AdaptivePreset
+            {
+                WcEnabled = true,
+                WcPumpVoltage = "V7",
+                WcFanSpeed = "Percent50",
+                WcRgbMode = "Static",
+                WcRgbColor = "Red",
+                Bs2ProEnabled = true,
+                Bs2ProFanMode = "Off",
+                Bs2ProGear = 1,
+                Bs2ProRpm = 2000,
+                Bs2ProCurveProfileId = string.Empty,
+                Bs2ProRgbMode = "Static",
+                Bs2ProRgbR = 0,
+                Bs2ProRgbG = 0,
+                Bs2ProRgbB = 255,
+                Bs2ProBrightness = 100,
+                Bs2ProRgbSpeed = 5,
+                Bs2ProCurvePointsJson = string.Empty,
+                EcFanEnabled = true,
+                EcFanUnifiedMode = false,
+                EcFanPreset = "Balanced",
+                EcFanCpuPreset = "Balanced",
+                EcFanGpuPreset = "Balanced",
+                EcFanCustomDuties = null,
+                EcFanCpuCustomDuties = null,
+                EcFanGpuCustomDuties = null,
+                isAutoSwitch = !(cbExcludeFromSwitching.IsChecked ?? false),
+                // CPU defaults
+                CpuSustained = 75,
+                CpuBoost = 85,
+                CpuTjMax = 95,
+                CpuCoUnified = true,
+                CpuCoMode = Models.CpuCoMode.Unified,
+                CpuCoUnifiedValue = 0,
+                CpuCoCcd0 = 0,
+                CpuCoCcd1 = 0,
+                CpuPl1 = 45,
+                CpuPl2 = 60,
+                CpuUndervolt = 0,
+                // GPU defaults — mode-aware (GpuNormal and GpuBoost are auto-initialized by the model)
+                // Light Bar defaults
+                LbEnabled = false,
+                LbPower = true,
+                LbColorR = 0,
+                LbColorG = 255,
+                LbColorB = 255,
+                LbBrightness = 100,
+                LbEffect = 0,
+                LbSpeed = 5
+            };
+
+        /// <summary>
+        /// Adds a game or app no launcher scan finds: the owner picks its .exe, it joins the
+        /// list with a starting preset, and it is shown for editing.
+        /// </summary>
+        private void btnBrowseApp_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                CheckFileExists = true,
+                Filter = LocalizationService.Get("Programs (*.exe)|*.exe"),
+            };
+            if (dialog.ShowDialog() != true)
+                return;
+
+            string name = Game_Manager.AddCustomApp(dialog.FileName);
+            if (adaptivePresetManager.GetPreset(name) is null)
+                adaptivePresetManager.SavePreset(name, NewGamePreset());
+
+            RebuildGamePicker(keepSelection: false);
+            cbxPowerPreset.SelectedItem = name;
+        }
+
+        /// <summary>
+        /// Takes an added app off the list. Its preset stays, so adding the same .exe again
+        /// brings its settings back.
+        /// </summary>
+        private void btnRemoveApp_Click(object sender, RoutedEventArgs e)
+        {
+            if (cbxPowerPreset.SelectedItem is not string name || !IsAddedApp(name))
+                return;
+
+            Game_Manager.RemoveCustomApp(name);
+            RebuildGamePicker(keepSelection: false);
+        }
+
+        private void ShowRemoveAppButton() =>
+            btnRemoveApp.Visibility = IsAddedApp(cbxPowerPreset.SelectedItem as string)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
+        private static bool IsAddedApp(string? name) =>
+            AdaptiveCustomApps.IsCustom(Game_Manager.FindGame(name));
 
         private async void btnReloadApps_Click(object sender, RoutedEventArgs e)
         {
@@ -2425,6 +2470,13 @@ namespace Uniwill_Control_Utility.Views.Pages
                         // runs on the sensor tick; release each one with its iteration.
                         using var processLease = process;
 
+                        if (AdaptiveCustomApps.IsCustom(item))
+                        {
+                            if (MatchesAddedApp(process, item) && AutoSwitchEnabled(item))
+                                return item.gameName;
+                            continue;
+                        }
+
                         try
                         {
                             var mainModule = process.MainModule;
@@ -2456,7 +2508,29 @@ namespace Uniwill_Control_Utility.Views.Pages
             return null;
         }
 
-        /// <summary>Pass 2: EnumWindows fallback for fullscreen/elevated/minimized games.</summary>
+        /// <summary>
+        /// An app added with Browse is its exact .exe: the file name must match, and so must
+        /// the full path wherever Windows lets it be read (an elevated process hides it).
+        /// </summary>
+        private static bool MatchesAddedApp(Process process, GameLauncherItem app)
+        {
+            if (!string.Equals(process.ProcessName, app.exe, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            try
+            {
+                return string.Equals(process.MainModule?.FileName, app.path, StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+            {
+                return true;
+            }
+        }
+
+        /// <summary>
+        /// Pass 2: EnumWindows fallback for fullscreen/elevated/minimized games. Added apps
+        /// are matched by their .exe only, never by a window title.
+        /// </summary>
         private string? DetectGameByWindowTitle()
         {
             var matchedGameNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -2490,7 +2564,8 @@ namespace Uniwill_Control_Utility.Views.Pages
                 string windowTitle = titleSb.ToString().Trim();
 
                 foreach (var gameName in (installedGames ?? Enumerable.Empty<GameLauncherItem>())
-                    .Where(item => windowTitle.Contains(item.gameName, StringComparison.OrdinalIgnoreCase)
+                    .Where(item => !AdaptiveCustomApps.IsCustom(item)
+                        && windowTitle.Contains(item.gameName, StringComparison.OrdinalIgnoreCase)
                         && AutoSwitchEnabled(item))
                     .Select(item => item.gameName))
                 {

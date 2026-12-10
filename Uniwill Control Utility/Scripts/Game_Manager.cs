@@ -114,6 +114,44 @@ namespace Uniwill_Control_Utility.Scripts
         }
 
         /// <summary>
+        /// A scan plus the apps added with Browse. An added app is the owner's explicit choice,
+        /// so a scanned game of the same name gives way to it (presets are keyed by name).
+        /// </summary>
+        internal static List<GameLauncherItem> WithCustomApps(
+            IEnumerable<GameLauncherItem> scanned, IReadOnlyList<GameLauncherItem> custom)
+        {
+            var customNames = new HashSet<string>(custom.Select(c => c.gameName), StringComparer.OrdinalIgnoreCase);
+            return scanned.Where(item => !customNames.Contains(item.gameName)).Concat(custom).ToList();
+        }
+
+        /// <summary>
+        /// Adds an .exe chosen with Browse and publishes it at once, without a rescan.
+        /// Returns its picker name.
+        /// </summary>
+        internal static string AddCustomApp(string exePath)
+        {
+            List<GameLauncherItem> current = _installedGames ?? new List<GameLauncherItem>();
+            GameLauncherItem app = Services.AdaptiveCustomApps.Add(exePath, current.Select(g => g.gameName));
+            _installedGames = WithCustomApps(current.Where(g => !Services.AdaptiveCustomApps.IsCustom(g)),
+                Services.AdaptiveCustomApps.All());
+            return app.gameName;
+        }
+
+        /// <summary>Removes an app added with Browse and publishes the list without it.</summary>
+        internal static void RemoveCustomApp(string name)
+        {
+            Services.AdaptiveCustomApps.Remove(name);
+            _installedGames = (_installedGames ?? new List<GameLauncherItem>())
+                .Where(g => !(Services.AdaptiveCustomApps.IsCustom(g)
+                    && string.Equals(g.gameName, name, StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+        }
+
+        /// <summary>The published entry named <paramref name="name"/>, if any.</summary>
+        internal static GameLauncherItem? FindGame(string? name) =>
+            _installedGames?.FirstOrDefault(g => string.Equals(g.gameName, name, StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>
         /// The Adaptive page's game picker is a plain string list led by its Default entry.
         /// Rebuilding it after a refresh keeps the owner's selection when that game survived,
         /// and falls back to Default when it is gone.
@@ -438,7 +476,7 @@ namespace Uniwill_Control_Utility.Scripts
                 }
 
                 var distinctGameLauncherItems = list.Distinct(new GameLauncherItemEqualityComparer()).ToList();
-                return distinctGameLauncherItems;
+                return WithCustomApps(distinctGameLauncherItems, Services.AdaptiveCustomApps.All());
             }
             catch (COMException ex)
             {

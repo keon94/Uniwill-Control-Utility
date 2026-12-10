@@ -2311,6 +2311,12 @@
                     <ui:Button Name="btnReloadApps" ToolTip="Updates dropdown list with games/apps" Click="btnReloadApps_Click">
                         <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE777;" FontSize="16"/>
                     </ui:Button>
+                    <ui:Button Name="btnBrowseApp" Margin="6,0,0,0" ToolTip="Add a game or app by its .exe" Click="btnBrowseApp_Click">
+                        <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8E5;" FontSize="16"/>
+                    </ui:Button>
+                    <ui:Button Name="btnRemoveApp" Margin="6,0,0,0" ToolTip="Remove this added app" Click="btnRemoveApp_Click" Visibility="Collapsed">
+                        <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE74D;" FontSize="16"/>
+                    </ui:Button>
                 </StackPanel>
 
                 <!-- Center: Boost mode label (hidden by default) -->
