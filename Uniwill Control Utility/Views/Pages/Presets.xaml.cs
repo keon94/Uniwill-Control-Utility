@@ -27,7 +27,9 @@ namespace Uniwill_Control_Utility.Views.Pages
         private readonly HydroUIService? _waterCooler;
         private readonly DeviceApplier? _deviceApplier;
         private readonly PresetsNavigationRequest _navigationRequest;
+        // The preset shown on the page, and the one last applied (they differ until Apply).
         private string _currentProfile = "Gaming";
+        private string _appliedProfile = "Gaming";
 
         // The engine's GPU power-control answer (the EC published its power table). An
         // unsupported card is inert, so a preset apply must not write from a guessed base.
@@ -200,9 +202,9 @@ namespace Uniwill_Control_Utility.Views.Pages
             if (!_navigationRequest.TryConsume(out PresetsTuningSection section))
                 return;
 
-            // Tuning controls live in the Custom profile. Selecting it without
-            // applying changes only reveals the editors and restores their values.
-            selectProfile("Custom", apply: false);
+            // Tuning controls live in the Custom profile. Selecting it only reveals
+            // the editors and restores their values.
+            selectProfile("Custom");
 
             Wpf.Ui.Controls.CardExpander target = section switch
             {
@@ -977,25 +979,30 @@ namespace Uniwill_Control_Utility.Views.Pages
                     DebugLog($"loadSavedProfile: Parsed slot {slot} from '{saved}'");
                 }
 
-                selectProfile("Custom", apply: false);
+                selectProfile("Custom");
             }
             else
             {
-                selectProfile(saved, apply: false);
+                selectProfile(saved);
             }
+
+            _appliedProfile = _currentProfile;
+            updateAppliedLabel();
         }
 
         #region Profile Selection
 
-        private void btnOffice_Click(object sender, RoutedEventArgs e) => selectProfile("Office", apply: true);
-        private void btnGaming_Click(object sender, RoutedEventArgs e) => selectProfile("Gaming", apply: true);
-        private void btnTurbo_Click(object sender, RoutedEventArgs e) => selectProfile("Turbo", apply: true);
-        private void btnCustom_Click(object sender, RoutedEventArgs e)
-            {
-                selectProfile("Custom", apply: false);
-            }
+        // Choosing a preset only shows it; the Apply button applies it.
+        private void btnOffice_Click(object sender, RoutedEventArgs e) => selectProfile("Office");
+        private void btnGaming_Click(object sender, RoutedEventArgs e) => selectProfile("Gaming");
+        private void btnTurbo_Click(object sender, RoutedEventArgs e) => selectProfile("Turbo");
+        private void btnCustom_Click(object sender, RoutedEventArgs e) => selectProfile("Custom");
 
-        private async void selectProfile(string profile, bool apply = false)
+        /// <summary>
+        /// Shows <paramref name="profile"/>'s values on the page without applying or
+        /// persisting it: what runs, and what startup restores, changes only on Apply.
+        /// </summary>
+        private void selectProfile(string profile)
         {
             string oldProfile = _currentProfile;
 
@@ -1018,9 +1025,12 @@ namespace Uniwill_Control_Utility.Views.Pages
             else if (profile == "Turbo") btnTurbo.Style = activeStyle;
             else if (profile == "Custom") btnCustom.Style = activeStyle;
 
-            // Show/hide custom panel and bottom bar
-            customScroll.Visibility = profile == "Custom" ? Visibility.Visible : Visibility.Collapsed;
-            bottomBar.Visibility = profile == "Custom" ? Visibility.Visible : Visibility.Collapsed;
+            // The editor and its slot controls are Custom's; Apply is every preset's.
+            Visibility customOnly = profile == "Custom" ? Visibility.Visible : Visibility.Collapsed;
+            customScroll.Visibility = customOnly;
+            spCustomSlots.Visibility = customOnly;
+            btnClear.Visibility = customOnly;
+            btnSave.Visibility = customOnly;
 
             // Set profile values from SKU database (falls back to hardcoded defaults)
             var limits = GetPowerLimits();
@@ -1142,80 +1152,81 @@ namespace Uniwill_Control_Utility.Views.Pages
             // Handles Power Boost mode changes: if boost is ON and a profile value
             // equals the non-boost max, bump to the boost max.
             clampSlidersToLimits();
+        }
 
-            // Save selection
-            Settings.Default.presetProfile = profile;
-            if (profile == "Custom")
+        /// <summary>
+        /// Applies the selected preset (the Apply button): fans first, then the power
+        /// and clock settings, and persists it as the preset startup restores.
+        /// </summary>
+        private async Task ApplySelectedProfileAsync()
+        {
+            string profileKey = _currentProfile;
+            if (_currentProfile == "Custom")
             {
+                SaveCustomPreset(_customPresetSlot);
+                SaveCustomValues(); // Also save to Settings for backward compatibility (auto-reapply)
                 ActivePresetSlot = _customPresetSlot;
+                profileKey = PresetProfileApplier.CustomProfileKey(_customPresetSlot, ActivePresetMode);
             }
+
+            DebugLog($"ApplySelectedProfileAsync: {profileKey} (was {_appliedProfile})");
+            if (_deviceApplier is not null)
+                await ApplyFanSettingsForSelectionAsync().ConfigureAwait(true);
+
+            // Persisted before the apply: the fan lock and GPU clock gates read it.
+            Settings.Default.presetProfile = profileKey;
             Settings.Default.Save();
+            _appliedProfile = _currentProfile;
+            updateAppliedLabel();
 
-            // Only apply when explicitly requested (button click), not on page load
-            if (apply)
+            _ = applyProfileAsync();
+
+            // The page's slot-aware apply runs outside the arbiter's pipeline
+            // (sliders, fan-slot bookkeeping, V-F state are page-local); record it
+            // so the arbiter's debounce and priority bookkeeping stays honest and
+            // automation edges racing a user click see the click as the last truth.
+            App.GetService<PresetArbiter>()?.RecordApply(PresetIntentSource.UserInterface, profileKey);
+        }
+
+        private async Task ApplyFanSettingsForSelectionAsync()
+        {
+            if (_currentProfile != "Custom")
             {
-                DebugLog($"selectProfile: {profile} — apply");
+                // Keep the Custom fan curve to restore when Custom is applied again.
+                if (_appliedProfile == "Custom")
+                    _savedCustomFanSettings = FanControlSettingsService.Load();
 
-                // Handle fan curve persistence when switching profiles
-                if (_deviceApplier is not null)
-                {
-                    if (profile == "Custom")
-                    {
-                        // Check if the active custom preset slot has fan settings stored.
-                        var customPresets = Models.CustomPresetStore.Load(ActivePresetMode);
-                        bool presetHasFanSettings = _customPresetSlot >= 0 &&
-                            _customPresetSlot < customPresets.Length &&
-                            customPresets[_customPresetSlot].HasFanChanges;
+                // Stock presets leave fans to the firmware's per-mode table:
+                // ApplyOemStockMode clears 0x727 bit6, which makes the EC ignore
+                // custom fan tables and hands the OEM mode engine back. Writing a
+                // mapped curve here would re-arm manual fan control instead.
+                return;
+            }
 
-                        if (presetHasFanSettings)
-                        {
-                            // Apply fan settings from the custom preset slot
-                            PresetProfileApplier.ApplyFanSettingsFromPreset(customPresets[_customPresetSlot]);
-                            DebugLog($"selectProfile: Applied fan settings from Custom preset slot {_customPresetSlot + 1}");
-                        }
-                        else if (_savedCustomFanSettings is not null)
-                        {
-                            // Fallback: restore saved Custom fan settings and apply to EC
-                            FanControlSettingsService.Save(_savedCustomFanSettings);
-                            DebugLog($"selectProfile: Restored and applying saved Custom fan settings");
-                            await ApplyCustomFanCurveFromSettingsAsync(_savedCustomFanSettings).ConfigureAwait(true);
-                        }
-                        else
-                        {
-                            // No saved Custom fan settings — apply default Balanced curve
-                            DebugLog($"selectProfile: No saved Custom fan settings, applying default Balanced");
-                            await ApplyFanCurveFromPresetAsync("Balanced").ConfigureAwait(true);
-                        }
-                    }
-                    else if (profile != "Custom")
-                    {
-                        // Save current fan settings before switching away from Custom
-                        if (oldProfile == "Custom")
-                        {
-                            _savedCustomFanSettings = FanControlSettingsService.Load();
-                            DebugLog($"selectProfile: Saved Custom fan settings before switching to {profile}");
-                        }
-
-                        // Stock presets leave fans to the firmware's per-mode table:
-                        // ApplyOemStockMode clears 0x727 bit6, which makes the EC ignore
-                        // custom fan tables and hands the OEM mode engine back. Writing a
-                        // mapped curve here would re-arm manual fan control instead.
-                        DebugLog($"selectProfile: {profile} is a stock preset — fan curves left to the firmware");
-                    }
-                }
-
-                _ = applyProfileAsync();
-
-                // The page's slot-aware apply runs outside the arbiter's pipeline
-                // (sliders, fan-slot bookkeeping, V-F state are page-local); record it
-                // so the arbiter's debounce and priority bookkeeping stays honest and
-                // automation edges racing a user click see the click as the last truth.
-                App.GetService<PresetArbiter>()?.RecordApply(PresetIntentSource.UserInterface, profile);
+            var customPresets = Models.CustomPresetStore.Load(ActivePresetMode);
+            if (_customPresetSlot >= 0 && _customPresetSlot < customPresets.Length && customPresets[_customPresetSlot].HasFanChanges)
+            {
+                PresetProfileApplier.ApplyFanSettingsFromPreset(customPresets[_customPresetSlot]);
+                DebugLog($"Apply: fan settings from Custom preset slot {_customPresetSlot + 1}");
+            }
+            else if (_savedCustomFanSettings is not null)
+            {
+                FanControlSettingsService.Save(_savedCustomFanSettings);
+                DebugLog("Apply: restoring the saved Custom fan settings");
+                await ApplyCustomFanCurveFromSettingsAsync(_savedCustomFanSettings).ConfigureAwait(true);
             }
             else
             {
-                DebugLog($"selectProfile: {profile} — no apply (page load / Custom)");
+                DebugLog("Apply: no Custom fan settings saved, applying the Balanced curve");
+                await ApplyFanCurveFromPresetAsync("Balanced").ConfigureAwait(true);
             }
+        }
+
+        /// <summary>Names the preset that is running, which may differ from the one shown.</summary>
+        private void updateAppliedLabel()
+        {
+            string applied = PresetProfileApplier.DisplayName(Settings.Default.presetProfile);
+            tbAppliedProfile.Text = LocalizationService.Format("{0} Applied", applied);
         }
 
         private void setProfileValues(int sustained, int boost, int tjMax, int gpuTgp,
@@ -1781,28 +1792,12 @@ namespace Uniwill_Control_Utility.Views.Pages
             // Save current slot before switching (in case user made unsaved changes)
             SaveCustomPreset(_customPresetSlot);
 
+            // Shown only: the slot (and its fans) becomes the running preset on Apply.
             _customPresetSlot = newSlot;
-            ActivePresetSlot = newSlot;
-
-            // The Performance-button cycle keys off presetProfile, so the slot switch
-            // has to move that key too or the walk resumes from the old slot.
-            Settings.Default.presetProfile = Services.PresetProfileApplier.CustomProfileKey(newSlot, ActivePresetMode);
-            Settings.Default.Save();
-            DebugLog($"rbProfile_Click: Saved _customPresetSlot={_customPresetSlot}, customPresetSlot={Settings.Default.customPresetSlot}");
-
-            // Load the new slot's preset if it has data
             LoadCustomPreset(newSlot);
             updateAllLabels();
             updateStatus();
             updateRadioButtonStyles();
-
-            // Apply fan settings from the new preset slot if it has any stored.
-            var customPresets = Models.CustomPresetStore.Load(ActivePresetMode);
-            if (newSlot < customPresets.Length && customPresets[newSlot].HasFanChanges)
-            {
-                PresetProfileApplier.ApplyFanSettingsFromPreset(customPresets[newSlot]);
-                DebugLog($"rbProfile_Click: Applied fan settings from slot {newSlot + 1}");
-            }
         }
 
         private void btnSave_Click(object sender, RoutedEventArgs e)
@@ -1855,12 +1850,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 $"Custom preset{modeSuffix} has been cleared from slot {_customPresetSlot + 1}!");
         }
 
-        private void btnApply_Click(object sender, RoutedEventArgs e)
-        {
-            SaveCustomPreset(_customPresetSlot);
-            SaveCustomValues(); // Also save to Settings for backward compatibility (auto-reapply)
-            _ = applyProfileAsync();
-        }
+        private void btnApply_Click(object sender, RoutedEventArgs e) => _ = ApplySelectedProfileAsync();
 
         #endregion
 

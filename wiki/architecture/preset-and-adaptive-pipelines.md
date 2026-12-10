@@ -14,6 +14,8 @@ The code also retains legacy `PresetManager` files in the application directory 
 
 ## Built-in and custom profile application
 
+On the Presets page, choosing a preset or a Custom slot only shows its values; the **Apply** button applies it and makes it the preset startup restores (`presetProfile`). The bar beside Apply names the preset that is running. Tray, automation and hardware-button triggers still apply at once.
+
 `PresetProfileApplier` is the shared coordinator for Presets, tray commands, power automations, and resume. Its CPU/GPU translation runs in the UI process (SMU/Intel/NVIDIA backends); every EC field it touches (power ceilings, fan tables) travels as an RPC verb to the engine service.
 
 ```mermaid
