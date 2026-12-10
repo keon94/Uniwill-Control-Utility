@@ -168,8 +168,24 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
                 : ApplyVfCurveOffsets_ClockBoostTable(write.VfOffsets, write.MemoryMhz);
         }
 
+        /// <summary>
+        /// True while "Control GPU with mVolt+" is on: mVolt+ owns the GPU's clocks, curve and
+        /// power, so no UCU page, preset or restore may write them. Every GPU writer below asks
+        /// this first. The thermal failsafe's emergency reset goes to the EC directly and is
+        /// deliberately not gated.
+        /// </summary>
+        private static bool HandedToMVolt(string write)
+        {
+            if (!Services.MVolt.MVoltGpuControl.IsActive)
+                return false;
+
+            DiagnosticLogger.LogInfo($"{write}: skipped, mVolt+ controls the GPU");
+            return true;
+        }
+
         public static int SetClocks(int core, int memory, int voltage = 0)
         {
+            if (HandedToMVolt(nameof(SetClocks))) return 0;
             if (core < MinCoreOffset || core > MaxCoreOffset ||
                 memory < MinMemoryOffset || memory > MaxMemoryOffset)
                 return 0;
@@ -320,6 +336,7 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
 
         public static int SetPowerLimit(int totalWatts, int dbOffset = 0)
         {
+            if (HandedToMVolt(nameof(SetPowerLimit))) return 0;
             try
             {
                 if (totalWatts < MinPowerLimitWatts)
@@ -624,6 +641,7 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
 
         public static int SetMaxGPUClock(int clock)
         {
+            if (HandedToMVolt(nameof(SetMaxGPUClock))) return 0;
             if (clock < MinClockLimit || clock >= MaxClockLimit)
                 clock = 0;
 
@@ -739,6 +757,7 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
 
         public static int ResetVfCurveOffsets()
         {
+            if (HandedToMVolt(nameof(ResetVfCurveOffsets))) return 0;
             if (GpuInteropGuard.IsBlocked) return 0;
 
             // The reset owns the curve and the core delta; the profile's memory offset is not
@@ -800,6 +819,7 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
 
         public static int SetUndervoltCurveFromDefault(int requestedMaxVoltageMv, int requestedMaxClockMhz)
         {
+            if (HandedToMVolt(nameof(SetUndervoltCurveFromDefault))) return 0;
             if (requestedMaxVoltageMv < MinUndervoltVoltageMv || requestedMaxVoltageMv > MaxUndervoltVoltageMv) return 0;
             if (requestedMaxClockMhz < MinUndervoltClockMhz || requestedMaxClockMhz > MaxUndervoltClockMhz) return 0;
 
@@ -1007,6 +1027,7 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
         /// </summary>
         public static int ApplyVfCurveOffsets(Dictionary<int, int> offsetsMHz)
         {
+            if (HandedToMVolt(nameof(ApplyVfCurveOffsets))) return 0;
             if (GpuInteropGuard.IsBlocked) return 0;
 
             DiagnosticLogger.LogInfo($"ApplyVfCurveOffsets: {offsetsMHz.Count} points received");
@@ -1079,6 +1100,7 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
         /// </summary>
         public static int ApplyVfCurveOffsets_ClockBoostTable(Dictionary<int, int> offsetsMHz, int memoryOffsetMhz = 0)
         {
+            if (HandedToMVolt(nameof(ApplyVfCurveOffsets_ClockBoostTable))) return 0;
             if (GpuInteropGuard.IsBlocked) return 0;
 
             LastClockWrite = new ClockWrite(0, memoryOffsetMhz, offsetsMHz);
@@ -1290,6 +1312,7 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
         /// </summary>
         public static int ApplyVfCurveOffsets_ClockBoostLock(Dictionary<int, int> offsetsMHz)
         {
+            if (HandedToMVolt(nameof(ApplyVfCurveOffsets_ClockBoostLock))) return 0;
             if (GpuInteropGuard.IsBlocked) return 0;
 
             DiagnosticLogger.LogInfo($"ApplyVfCurveOffsets_ClockBoostLock: {offsetsMHz.Count} points");
@@ -1365,6 +1388,7 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
         /// </summary>
         public static int ApplyVfCurveOffsets_SetClocks(Dictionary<int, int> offsetsMHz)
         {
+            if (HandedToMVolt(nameof(ApplyVfCurveOffsets_SetClocks))) return 0;
             if (GpuInteropGuard.IsBlocked) return 0;
 
             DiagnosticLogger.LogInfo($"ApplyVfCurveOffsets_SetClocks: {offsetsMHz.Count} points");

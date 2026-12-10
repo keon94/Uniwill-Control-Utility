@@ -8,9 +8,9 @@ using Uniwill_Control_Utility.Scripts.Misc;
 namespace Uniwill_Control_Utility.Services.MVolt
 {
     /// <summary>
-    /// "Control GPU with mVolt+": a preset hands the GPU clocks (core, memory, V-F curve) to
-    /// the mVolt+ profile its cooling half names, instead of writing UCU's own offsets. UCU
-    /// still sets the TGP and Dynamic Boost: those are EC writes, a layer mVolt+ does not touch.
+    /// "Control GPU with mVolt+": mVolt+ owns the GPU. A preset applies the mVolt+ profile its
+    /// cooling half names, and UCU writes nothing to the GPU itself - no clocks, no curve, no
+    /// TGP or Dynamic Boost (every <c>NvTuning</c> writer checks <see cref="IsActive"/>).
     /// The install is looked up once per run.
     /// </summary>
     public static class MVoltGpuControl
@@ -19,8 +19,23 @@ namespace Uniwill_Control_Utility.Services.MVolt
 
         public static bool IsInstalled => Install.Value is not null;
 
-        /// <summary>True when presets should apply mVolt+ profiles: the option is on and mVolt+ is installed.</summary>
+        /// <summary>True when mVolt+ owns the GPU: the option is on and mVolt+ is installed.</summary>
         public static bool IsActive => Settings.Default.ControlGpuWithMVolt && IsInstalled;
+
+        /// <summary>Raised after the option is switched, so every page showing GPU controls can follow.</summary>
+        public static event EventHandler? Changed;
+
+        /// <summary>Switches the option, saves it, and tells the pages.</summary>
+        public static void SetEnabled(bool enabled)
+        {
+            if (Settings.Default.ControlGpuWithMVolt == enabled)
+                return;
+
+            Settings.Default.ControlGpuWithMVolt = enabled;
+            Settings.Default.Save();
+            DiagnosticLogger.LogInfo($"[mVolt+] GPU control {(enabled ? "handed to mVolt+" : "returned to UCU")}");
+            Changed?.Invoke(null, EventArgs.Empty);
+        }
 
         /// <summary>The saved mVolt+ profiles, read from its profile files (no process is started).</summary>
         public static IReadOnlyList<MVoltProfile> Profiles() =>

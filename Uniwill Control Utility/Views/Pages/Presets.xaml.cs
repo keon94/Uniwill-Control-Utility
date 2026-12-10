@@ -104,6 +104,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             {
                 // Subscribe to DiagnosticLogger events so deep code (EC, NVML) posts to our UI log
                 DiagnosticLogger.OnMessage += DiagnosticLogger_OnMessage;
+                MVoltGpuControl.Changed += OnMVoltChanged;
 
                 await applyPlatformVisibilityAsync().ConfigureAwait(true);
                 applyPowerLimits();
@@ -187,6 +188,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         public Task OnNavigatedFromAsync()
         {
             DiagnosticLogger.OnMessage -= DiagnosticLogger_OnMessage;
+            MVoltGpuControl.Changed -= OnMVoltChanged;
             return Task.CompletedTask;
         }
 
@@ -529,10 +531,33 @@ namespace Uniwill_Control_Utility.Views.Pages
             // the owner can switch it in Settings while this page lives on.
             _hasNvidia = hasNvidia;
 
-            // While mVolt+ controls the GPU, the profile picker replaces UCU's clock controls;
-            // they are also hidden when EnableGpuClockControl is OFF.
+            applyMVoltState();
+        }
+
+        // Set while the toggle is moved to match the setting, so that is not taken for a click.
+        private bool _syncingMVoltToggle;
+
+        /// <summary>
+        /// Who owns the GPU, on the card. With mVolt+ in control its profile picker replaces
+        /// UCU's clock controls and UCU's power controls are disabled: nothing UCU would write
+        /// reaches the GPU. Otherwise UCU's controls as usual, the clock controls still
+        /// following EnableGpuClockControl.
+        /// </summary>
+        private void applyMVoltState()
+        {
             bool mvolt = MVoltGpuControl.IsActive;
+
+            MVoltToggleRow.Visibility = MVoltGpuControl.IsInstalled ? Visibility.Visible : Visibility.Collapsed;
+            _syncingMVoltToggle = true;
+            try { togMVolt.IsChecked = mvolt; }
+            finally { _syncingMVoltToggle = false; }
+
+            GpuPowerControlsPanel.IsEnabled = !mvolt;
+            GpuPowerControlsPanel.Opacity = mvolt ? 0.55 : 1.0;
             MVoltPanel.Visibility = mvolt ? Visibility.Visible : Visibility.Collapsed;
+            if (mvolt)
+                ShowMVoltProfile(EditedSettings?.MVoltProfileId);
+
             bool gpuClockEnabled = Settings.Default.EnableGpuClockControl && !mvolt;
             GpuClockControlsPanel.Visibility = gpuClockEnabled ? Visibility.Visible : Visibility.Collapsed;
             tbCoreLabel.Visibility = gpuClockEnabled ? Visibility.Visible : Visibility.Collapsed;
@@ -540,6 +565,30 @@ namespace Uniwill_Control_Utility.Views.Pages
             tbMemLabel.Visibility = gpuClockEnabled ? Visibility.Visible : Visibility.Collapsed;
             tbMemClock.Visibility = gpuClockEnabled ? Visibility.Visible : Visibility.Collapsed;
         }
+
+        private void togMVolt_Checked(object sender, RoutedEventArgs e)
+        {
+            if (!_syncingMVoltToggle)
+                MVoltGpuControl.SetEnabled(true);
+        }
+
+        private void togMVolt_Unchecked(object sender, RoutedEventArgs e)
+        {
+            if (!_syncingMVoltToggle)
+                MVoltGpuControl.SetEnabled(false);
+        }
+
+        /// <summary>
+        /// The option moved (here or in Settings): the card, the status and the unlock follow.
+        /// Nothing is saved here - the picker is refilled from the saved profile, so saving
+        /// first would write an unfilled picker over the profile's mVolt+ choice.
+        /// </summary>
+        private void OnMVoltChanged(object? sender, EventArgs e) => Dispatcher.Invoke(() =>
+        {
+            applyMVoltState();
+            updateStatus();
+            _ = RefreshRomOverrideAsync();
+        });
 
         /// <summary>
         /// Gates the GPU tuning card on the engine's answer: a cTGP offset is measured against
@@ -1216,6 +1265,13 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
 
             ShowEffectiveBatteryLimits();
+
+            // mVolt+ sets the GPU's power: UCU's TGP and boost numbers would not be what runs.
+            if (MVoltGpuControl.IsActive)
+            {
+                tbGpuTgp.Text = LocalizationService.Get("mVolt+");
+                tbGpuDb.Text = "--";
+            }
         }
 
         /// <summary>
@@ -1780,7 +1836,8 @@ namespace Uniwill_Control_Utility.Views.Pages
             brRailDivider.Visibility = appliedWhileOff ? Visibility.Collapsed : Visibility.Visible;
             spRailSection.Visibility = appliedWhileOff ? Visibility.Collapsed : Visibility.Visible;
 
-            bool unlockEnabled = !busy && canUnlock && powerBoost && consent;
+            // While mVolt+ owns the GPU, UCU raises no ceiling of its own; removing one stays possible.
+            bool unlockEnabled = !busy && canUnlock && powerBoost && consent && !MVoltGpuControl.IsActive;
             bool restoreEnabled = !busy && (unlocked || uncertain || appliedWhileOff);
 
             btnRomUnlock.IsEnabled = unlockEnabled;
