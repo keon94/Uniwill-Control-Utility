@@ -407,13 +407,18 @@ This is the same allowlist commercial control centers rely on — theirs ride on
 
 ## Building & packaging (maintainers)
 
+You need Windows 11 x64, the .NET 10 SDK and an administrator terminal; packaging also needs the .NET Framework 4.8 SDK (for `TlbImp.exe`, part of the Windows SDK). From the repository root:
+
 ```powershell
-dotnet tool restore
-.\build\pack.ps1
+dotnet build '.\Uniwill Control Utility.sln' -c Release   # build everything
+dotnet test '.\Uniwill Control Utility.sln' -c Release    # run the five test suites
+.\build\deploy-local.ps1                                   # try a build over an installed copy
+dotnet tool restore; .\build\pack.ps1                      # make the installer in Releases\
 ```
 
-The script reads the version from the project file (3-part `a.b.c` — bump the third part for every release), publishes, stages the native payload, and produces the release asset: the per-machine **Uniwill-Control-Utility-win.msi** (plus the `Setup` bootstrapper when vpk emits it). vpk's update packages and feed index are deleted by the script — the product has no in-app updater, and installed copies update by running that MSI. There is no portable zip either - the engine is a machine-wide service, so an unpacked copy has no update or removal story. Upload the printed manifest to a GitHub release **tagged with the same version**. See [wiki/operations/release-process.md](wiki/operations/release-process.md) for the full checklist.
+Bump `<Version>` in `Directory.Build.props` (3-part `a.b.c`) before packaging. `pack.ps1` produces the per-machine **Uniwill-Control-Utility-win.msi**, plus the `Setup` web installer and the package it installs from. There is no portable zip, because the engine is a machine-wide service, and no in-app updater: installed copies update by running the new MSI. Tag the GitHub release with the same version.
 
+[wiki/operations/developer-guide.md](wiki/operations/developer-guide.md#build-test-and-package) walks through each step; [wiki/operations/release-process.md](wiki/operations/release-process.md) has the release checklist.
 ## Optional: ICC colour profiles
 
 For those who want to use color correction profiles, you need to:
