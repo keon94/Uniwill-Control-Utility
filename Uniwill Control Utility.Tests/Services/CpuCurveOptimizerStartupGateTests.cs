@@ -99,6 +99,33 @@ public sealed class CpuCurveOptimizerStartupGateTests
         Assert.DoesNotContain("--set-coper=0\"", applier, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void ADefault_WritesEveryCoreBackToTheStockCurve()
+    {
+        var parts = new List<string>();
+        PresetProfileApplier.AppendStockCurve(parts, TwoByEight());
+
+        // One batch for the 16 cores; the engine writes them one by one.
+        string batch = Assert.Single(parts);
+        Assert.StartsWith("--set-coper-batch=", batch, StringComparison.Ordinal);
+        uint[] args = batch.Substring("--set-coper-batch=".Length).Split(',').Select(uint.Parse).ToArray();
+
+        Assert.Equal(16, args.Length);
+        Assert.All(args, arg => Assert.Equal(0u, arg & 0xFFFFF)); // the 20-bit offset: 0 on every core
+        Assert.Equal(16, args.Select(arg => arg >> 20).Distinct().Count()); // and every core addressed
+    }
+
+    [Fact]
+    public void ADefault_ResetsTheCurveOnEveryApply_StartupIncluded()
+    {
+        string applier = ReadAppFile("Services", "PresetProfileApplier.cs");
+        string sku = applier.Substring(applier.IndexOf("private static void BuildSkuProfileCommand", StringComparison.Ordinal));
+        sku = sku.Substring(0, sku.IndexOf("/// <summary>", StringComparison.Ordinal));
+
+        // Unconditional: no skip flag reaches the Default's builder.
+        Assert.Contains("AppendStockCurve(parts, CpuTopologyReader.Read());", sku, StringComparison.Ordinal);
+        Assert.DoesNotContain("skipCo", sku, StringComparison.Ordinal);
+    }
 
     [Fact]
     public void Replay_StripsOnlyTheTokensEachSwitchOwns()
