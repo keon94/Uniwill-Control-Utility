@@ -103,7 +103,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             {
                 // Subscribe to DiagnosticLogger events so deep code (EC, NVML) posts to our UI log
                 DiagnosticLogger.OnMessage += DiagnosticLogger_OnMessage;
-                GpuTuner.Changed += OnMVoltChanged;
+                GpuTuner.Changed += OnGpuTunerChanged;
 
                 await applyPlatformVisibilityAsync().ConfigureAwait(true);
                 applyPowerLimits();
@@ -187,7 +187,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         public Task OnNavigatedFromAsync()
         {
             DiagnosticLogger.OnMessage -= DiagnosticLogger_OnMessage;
-            GpuTuner.Changed -= OnMVoltChanged;
+            GpuTuner.Changed -= OnGpuTunerChanged;
             return Task.CompletedTask;
         }
 
@@ -530,34 +530,38 @@ namespace Uniwill_Control_Utility.Views.Pages
             // the owner can switch it in Settings while this page lives on.
             _hasNvidia = hasNvidia;
 
-            applyMVoltState();
+            applyGpuTuningState();
         }
 
-        // Set while the toggle is moved to match the setting, so that is not taken for a click.
-        private bool _syncingMVoltToggle;
+        // Set while the switch is moved to match the setting, so that is not taken for a click.
+        private bool _syncingGpuTuning;
 
         /// <summary>
-        /// Who owns the GPU, on the card. With mVolt+ in control its profile picker replaces
-        /// UCU's clock controls and UCU's power controls are disabled: nothing UCU would write
-        /// reaches the GPU. Otherwise UCU's controls as usual, the clock controls still
-        /// following EnableGpuClockControl.
+        /// Who tunes the GPU, on the card. App-based shows UCU's power controls, and its clock
+        /// controls when EnableGpuClockControl is on. External collapses them to the tool's
+        /// profile picker: nothing UCU would write reaches the GPU. The App-based | External
+        /// switch shows only when Settings names an external tuner.
         /// </summary>
-        private void applyMVoltState()
+        private void applyGpuTuningState()
         {
-            bool mvolt = GpuTuner.IsExternal;
+            var choice = GpuTuner.ExternalChoice;
+            bool external = GpuTuner.IsExternal;
 
-            MVoltToggleRow.Visibility = GpuTuner.ExternalAvailable ? Visibility.Visible : Visibility.Collapsed;
-            _syncingMVoltToggle = true;
-            try { togMVolt.IsChecked = mvolt; }
-            finally { _syncingMVoltToggle = false; }
+            GpuTuningRow.Visibility = choice is null ? Visibility.Collapsed : Visibility.Visible;
+            rbGpuExternal.IsEnabled = GpuTuner.ExternalAvailable;
+            tbGpuTuningCaption.Text = choice is null ? ""
+                : GpuTuner.ExternalAvailable ? LocalizationService.Format("External hands the GPU's clocks and power to {0}.", choice.DisplayName)
+                : LocalizationService.Format("{0} was not found on this PC.", choice.DisplayName);
+            _syncingGpuTuning = true;
+            try { (external ? rbGpuExternal : rbGpuAppBased).IsChecked = true; }
+            finally { _syncingGpuTuning = false; }
 
-            GpuPowerControlsPanel.IsEnabled = !mvolt;
-            GpuPowerControlsPanel.Opacity = mvolt ? 0.55 : 1.0;
-            MVoltPanel.Visibility = mvolt ? Visibility.Visible : Visibility.Collapsed;
-            if (mvolt)
-                ShowMVoltProfile(EditedSettings?.GpuTunerProfileId);
+            GpuPowerControlsPanel.Visibility = external ? Visibility.Collapsed : Visibility.Visible;
+            ExternalTunerPanel.Visibility = external ? Visibility.Visible : Visibility.Collapsed;
+            if (external)
+                ShowTunerProfile(EditedSettings?.GpuTunerProfileId);
 
-            bool gpuClockEnabled = Settings.Default.EnableGpuClockControl && !mvolt;
+            bool gpuClockEnabled = Settings.Default.EnableGpuClockControl && !external;
             GpuClockControlsPanel.Visibility = gpuClockEnabled ? Visibility.Visible : Visibility.Collapsed;
             tbCoreLabel.Visibility = gpuClockEnabled ? Visibility.Visible : Visibility.Collapsed;
             tbCoreClock.Visibility = gpuClockEnabled ? Visibility.Visible : Visibility.Collapsed;
@@ -565,26 +569,19 @@ namespace Uniwill_Control_Utility.Views.Pages
             tbMemClock.Visibility = gpuClockEnabled ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        private void togMVolt_Checked(object sender, RoutedEventArgs e)
+        private void rbGpuTuning_Checked(object sender, RoutedEventArgs e)
         {
-            if (!_syncingMVoltToggle)
-                GpuTuner.UseExternal(true);
+            if (!_syncingGpuTuning)
+                GpuTuner.UseExternal(sender == rbGpuExternal);
         }
-
-        private void togMVolt_Unchecked(object sender, RoutedEventArgs e)
-        {
-            if (!_syncingMVoltToggle)
-                GpuTuner.UseExternal(false);
-        }
-
         /// <summary>
         /// The option moved (here or in Settings): the card, the status and the unlock follow.
         /// Nothing is saved here - the picker is refilled from the saved profile, so saving
-        /// first would write an unfilled picker over the profile's mVolt+ choice.
+        /// first would write an unfilled picker over the profile's tuner choice.
         /// </summary>
-        private void OnMVoltChanged(object? sender, EventArgs e) => Dispatcher.Invoke(() =>
+        private void OnGpuTunerChanged(object? sender, EventArgs e) => Dispatcher.Invoke(() =>
         {
-            applyMVoltState();
+            applyGpuTuningState();
             updateStatus();
             _ = RefreshRomOverrideAsync();
         });
@@ -1001,7 +998,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             showDefaultValues(_selected.Category);
             if (EditedSettings is { } settings)
                 LoadEditor(settings);
-            ShowMVoltProfile(EditedSettings?.GpuTunerProfileId);
+            ShowTunerProfile(EditedSettings?.GpuTunerProfileId);
 
             updateAllLabels();
             updateStatus();
@@ -1265,7 +1262,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             ShowEffectiveBatteryLimits();
 
-            // mVolt+ sets the GPU's power: UCU's TGP and boost numbers would not be what runs.
+            // The external tuner sets the GPU's power: UCU's TGP and boost numbers would not be what runs.
             if (GpuTuner.IsExternal)
             {
                 tbGpuTgp.Text = GpuTuner.External!.DisplayName;
@@ -1432,7 +1429,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             if (_userTouchedCoreSlider)
                 preset.VfCurveOffsets = new Dictionary<int, int>();
 
-            // The picker is only shown, and so only meaningful, while mVolt+ controls the GPU.
+            // The picker is only shown, and so only meaningful, while tuning is External.
             if (GpuTuner.IsExternal)
                 preset.GpuTunerProfileId = SelectedGpuTunerProfileId();
 
@@ -1502,31 +1499,40 @@ namespace Uniwill_Control_Utility.Views.Pages
         }
 
         /// <summary>
-        /// Lists mVolt+'s saved profiles, "None" first, and selects <paramref name="profileId"/>.
-        /// An id mVolt+ no longer has stays listed by its id, so a save does not quietly drop it.
+        /// Lists the external tuner's profiles, "None" first, and selects <paramref name="profileId"/>.
+        /// An id the tool no longer has stays listed by its id, so a save does not quietly drop it.
+        /// A tool without profiles shows one disabled "Default": it has a single setup to apply.
         /// </summary>
-        private void ShowMVoltProfile(string? profileId)
+        private void ShowTunerProfile(string? profileId)
         {
-            if (!GpuTuner.IsExternal)
+            if (GpuTuner.External is not { } tuner)
                 return;
 
-            cbMVoltProfile.Items.Clear();
-            cbMVoltProfile.Items.Add(new ComboBoxItem { Content = LocalizationService.Get("None"), Tag = null });
-            foreach (var profile in (GpuTuner.External?.Profiles() ?? Array.Empty<UCU.GpuTuners.GpuTunerProfile>()))
-                cbMVoltProfile.Items.Add(new ComboBoxItem { Content = profile.Name, Tag = profile.Id });
+            tbTunerProfileLabel.Text = LocalizationService.Format("{0} profile", tuner.DisplayName);
+            cbTunerProfile.Items.Clear();
+            cbTunerProfile.IsEnabled = tuner.SupportsProfiles;
+            if (!tuner.SupportsProfiles)
+            {
+                cbTunerProfile.Items.Add(new ComboBoxItem { Content = LocalizationService.Get("Default"), Tag = null });
+                cbTunerProfile.SelectedIndex = 0;
+                return;
+            }
 
-            var match = cbMVoltProfile.Items.OfType<ComboBoxItem>()
+            cbTunerProfile.Items.Add(new ComboBoxItem { Content = LocalizationService.Get("None"), Tag = null });
+            foreach (var profile in tuner.Profiles())
+                cbTunerProfile.Items.Add(new ComboBoxItem { Content = profile.Name, Tag = profile.Id });
+
+            var match = cbTunerProfile.Items.OfType<ComboBoxItem>()
                 .FirstOrDefault(item => string.Equals(item.Tag as string, profileId, StringComparison.OrdinalIgnoreCase));
             if (match is null)
             {
                 match = new ComboBoxItem { Content = profileId, Tag = profileId };
-                cbMVoltProfile.Items.Add(match);
+                cbTunerProfile.Items.Add(match);
             }
 
-            cbMVoltProfile.SelectedItem = match;
+            cbTunerProfile.SelectedItem = match;
         }
-
-        private string? SelectedGpuTunerProfileId() => (cbMVoltProfile.SelectedItem as ComboBoxItem)?.Tag as string;
+        private string? SelectedGpuTunerProfileId() => (cbTunerProfile.SelectedItem as ComboBoxItem)?.Tag as string;
 
         private void btnSave_Click(object sender, RoutedEventArgs e)
         {
@@ -1835,7 +1841,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             brRailDivider.Visibility = appliedWhileOff ? Visibility.Collapsed : Visibility.Visible;
             spRailSection.Visibility = appliedWhileOff ? Visibility.Collapsed : Visibility.Visible;
 
-            // While mVolt+ owns the GPU, UCU raises no ceiling of its own; removing one stays possible.
+            // While an external tuner owns the GPU, UCU raises no ceiling of its own; removing one stays possible.
             bool unlockEnabled = !busy && canUnlock && powerBoost && consent && !GpuTuner.IsExternal;
             bool restoreEnabled = !busy && (unlocked || uncertain || appliedWhileOff);
 

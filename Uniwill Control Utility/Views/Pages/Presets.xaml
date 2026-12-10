@@ -708,27 +708,30 @@
                                 </StackPanel>
                             </ui:CardExpander.Header>
                             <StackPanel x:Name="sdNvidiaBody">
-                                <!-- Control GPU with mVolt+ (shown only when mVolt+ is installed) -->
-                                <StackPanel x:Name="MVoltToggleRow" Visibility="Collapsed">
+                                <!-- GPU tuning: App-based (UCU's controls below) or External (the tool
+                                     Settings names). Shown only when Settings names one. -->
+                                <StackPanel x:Name="GpuTuningRow" Visibility="Collapsed">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Grid.Column="0">
-                                            <ui:TextBlock FontTypography="Body" Text="Control GPU with mVolt+" />
-                                            <ui:TextBlock Margin="0,2,0,0"
+                                            <ui:TextBlock FontTypography="Body" Text="GPU tuning" />
+                                            <ui:TextBlock x:Name="tbGpuTuningCaption"
+                                                           Margin="0,2,0,0"
                                                            FontTypography="Caption"
                                                            Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                           Text="mVolt+ sets the GPU's clocks and power. Presets apply an mVolt+ profile, and UCU's own GPU controls are turned off."
                                                            TextWrapping="Wrap" />
                                         </StackPanel>
-                                        <ui:ToggleSwitch x:Name="togMVolt" Grid.Column="1" Margin="4,0,0,0" LabelPosition="Left" OnContent="On" OffContent="Off" Checked="togMVolt_Checked" Unchecked="togMVolt_Unchecked" />
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <RadioButton x:Name="rbGpuAppBased" GroupName="GpuTuning" Content="App-based" MinWidth="0" Margin="4,0,12,0" Checked="rbGpuTuning_Checked" />
+                                            <RadioButton x:Name="rbGpuExternal" GroupName="GpuTuning" Content="External" MinWidth="0" Checked="rbGpuTuning_Checked" />
+                                        </StackPanel>
                                     </Grid>
                                     <!-- Divider -->
                                     <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
-                                </StackPanel>
-                                <!-- UCU's GPU power controls (disabled while mVolt+ controls the GPU) -->
+                                </StackPanel>                                <!-- UCU's GPU power controls (App-based tuning only) -->
                                 <StackPanel x:Name="GpuPowerControlsPanel">
                                 <!-- GPU Power Limit (TGP base) -->
                                 <Grid>
@@ -811,31 +814,29 @@
                                 </StackPanel>
                                 </StackPanel>
                                 </StackPanel>
-                                <!-- mVolt+ profile (in place of the clock controls while mVolt+ controls the GPU) -->
-                                <StackPanel x:Name="MVoltPanel" Visibility="Collapsed">
-                                    <!-- Divider -->
-                                    <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                                <!-- The external tuner's profile (External tuning only, in place of UCU's controls) -->
+                                <StackPanel x:Name="ExternalTunerPanel" Visibility="Collapsed">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Grid.Column="0">
-                                            <ui:TextBlock FontTypography="Body" Text="mVolt+ profile" />
+                                            <ui:TextBlock x:Name="tbTunerProfileLabel" FontTypography="Body" />
                                             <ui:TextBlock Margin="0,2,0,0"
                                                            FontTypography="Caption"
                                                            Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                           Text="Sets the GPU clocks when this preset applies"
+                                                           Text="Sets the GPU's clocks and power when this preset applies"
                                                            TextWrapping="Wrap" />
                                         </StackPanel>
-                                        <ComboBox x:Name="cbMVoltProfile"
+                                        <ComboBox x:Name="cbTunerProfile"
                                                   Grid.Column="1"
                                                   MinWidth="180"
                                                   Margin="4,0,0,0"
                                                   VerticalAlignment="Center" />
                                     </Grid>
                                 </StackPanel>
-                                <!-- GPU Clock Controls (hidden when EnableGpuClockControl is OFF or mVolt+ controls the GPU) -->
+                                <!-- GPU Clock Controls (App-based tuning with EnableGpuClockControl on) -->
                                 <StackPanel x:Name="GpuClockControlsPanel">
                                     <!-- Divider -->
                                     <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />

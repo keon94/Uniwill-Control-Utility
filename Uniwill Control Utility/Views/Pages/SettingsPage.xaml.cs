@@ -175,9 +175,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             CpuCurveOptimizerDivider.Visibility = cpuVoltageRowVisible ? Visibility.Visible : Visibility.Collapsed;
             CpuCurveOptimizerRow.Visibility = cpuVoltageRowVisible ? Visibility.Visible : Visibility.Collapsed;
             cbDisableGpuClockControl.IsChecked = Settings.Default.EnableGpuClockControl;
-            reflectMVoltOption();
-            // The Presets page has the same switch; this row follows it.
-            Services.GpuTuner.Changed += (_, _) => Dispatcher.Invoke(reflectMVoltOption);
+            reflectExternalGpuTuner();
             cbShowAdaptiveNavigation.IsChecked = Settings.Default.EnableAdaptiveNavigation;
             cbShowHydroUiNavigation.IsChecked = Settings.Default.EnableHydroUiNavigation;
             cbShowLightBarNavigation.IsChecked = Settings.Default.EnableLightBarNavigation;
@@ -1332,23 +1330,43 @@ namespace Uniwill_Control_Utility.Views.Pages
             Settings.Default.Save();
         }
 
+        private bool _showingExternalGpuTuner;
+
         /// <summary>
-        /// The mVolt+ row shows the saved choice, and can only be turned on when mVolt+ is
-        /// installed; a saved "on" without it reads as off, which is what the applier does.
+        /// Lists None and every external GPU tuner UCU supports, and selects the saved one.
+        /// A tool that is not installed is listed but cannot be picked.
         /// </summary>
-        private void reflectMVoltOption()
+        private void reflectExternalGpuTuner()
         {
-            bool installed = Services.GpuTuner.ExternalAvailable;
-            cbControlGpuWithMVolt.IsEnabled = installed;
-            cbControlGpuWithMVolt.IsChecked = Services.GpuTuner.IsExternal;
-            tbMVoltMissing.Visibility = installed ? Visibility.Collapsed : Visibility.Visible;
+            _showingExternalGpuTuner = true;
+            try
+            {
+                cbxExternalGpuTuner.Items.Clear();
+                cbxExternalGpuTuner.Items.Add(new System.Windows.Controls.ComboBoxItem { Content = LocalizationService.Get("None"), Tag = null });
+                foreach (UCU.GpuTuners.IExternalGpuTuner tuner in UCU.GpuTuners.ExternalGpuTuners.All)
+                {
+                    cbxExternalGpuTuner.Items.Add(new System.Windows.Controls.ComboBoxItem
+                    {
+                        Content = tuner.IsInstalled ? tuner.DisplayName : LocalizationService.Format("{0} (not installed)", tuner.DisplayName),
+                        Tag = tuner,
+                        IsEnabled = tuner.IsInstalled,
+                    });
+                }
+
+                cbxExternalGpuTuner.SelectedItem = cbxExternalGpuTuner.Items.OfType<System.Windows.Controls.ComboBoxItem>()
+                    .FirstOrDefault(i => i.Tag == Services.GpuTuner.ExternalChoice) ?? cbxExternalGpuTuner.Items[0];
+            }
+            finally
+            {
+                _showingExternalGpuTuner = false;
+            }
         }
 
-        private void cbControlGpuWithMVolt_Checked(object sender, RoutedEventArgs e) =>
-            Services.GpuTuner.UseExternal(true);
-
-        private void cbControlGpuWithMVolt_Unchecked(object sender, RoutedEventArgs e) =>
-            Services.GpuTuner.UseExternal(false);
+        private void cbxExternalGpuTuner_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+        {
+            if (!_showingExternalGpuTuner && cbxExternalGpuTuner.SelectedItem is System.Windows.Controls.ComboBoxItem item)
+                Services.GpuTuner.ChooseExternal(item.Tag as UCU.GpuTuners.IExternalGpuTuner);
+        }
 
         private void cbShowAdaptiveNavigation_Checked(object sender, RoutedEventArgs e) =>
             SetFeatureNavigationVisibility(

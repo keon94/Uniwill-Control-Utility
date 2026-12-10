@@ -24,8 +24,10 @@ Profiles are optional. A tool without them has one setup: UCU calls `ApplyAsync(
 
 Two settings, both changed only through `GpuTuner`, which raises `Changed` so the pages follow:
 
-- `ExternalGpuTuner`: which tool External means, or empty for None. It is set in Settings.
-- `UseExternalGpuTuner`: App-based or External. It is switched on the Presets page.
+- `ExternalGpuTuner`: which tool External means, or empty for None. It is set in Settings → Feature control → **External GPU Tuner**, which lists None and every supported tool; a tool that is not installed is listed but cannot be picked. Choosing None also switches tuning back to App-based.
+- `UseExternalGpuTuner`: App-based or External. It is switched at the top of the Presets page's GPU card. The switch shows only when a tool is chosen, and External is disabled while that tool is not installed.
+
+On the Presets page, App-based shows UCU's own GPU controls: TGP, Dynamic Boost and, with GPU clock control on, the curve editor and clock offsets. External collapses them to one "{tool} profile" picker per cooling half. A tool without profiles shows a single disabled "Default".
 
 `GpuTuner.External` is the tool that owns the GPU now: External is on, a tool is chosen, and that tool is installed. A settings file from before these settings existed has only `ControlGpuWithMVolt`. It reads as "mVolt+, External" and is rewritten into the two settings on the first change.
 
