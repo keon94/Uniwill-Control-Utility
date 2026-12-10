@@ -693,9 +693,8 @@ namespace Uniwill_Control_Utility.Services
         /* ------------------------------------------------------------------ */
 
         /// <summary>
-        /// Enables Adaptive Mode override for CPU/GPU power settings.
-        /// Captures the currently active Presets page profile so it can be
-        /// re-applied when the override is lifted.
+        /// Enables Adaptive Mode override for CPU/GPU power settings. Nothing is captured:
+        /// lifting the override applies the running preset again.
         /// </summary>
         public void EnableCpuGpuOverride()
         {
@@ -704,9 +703,10 @@ namespace Uniwill_Control_Utility.Services
         }
 
         /// <summary>
-        /// Disables Adaptive Mode override for CPU/GPU power settings.
-        /// Re-applies the last active Presets page profile so the hardware
-        /// doesn't stay on the Adaptive Mode profile's override values.
+        /// Disables Adaptive Mode override for CPU/GPU power settings: the running preset is
+        /// applied again, whole. Its firmware mode drops the game's EC limits and the power
+        /// contract they noted, and its own values follow (a Default's stock CPU curve, a
+        /// profile's limits, curve and GPU clocks).
         /// </summary>
         public async Task DisableCpuGpuOverrideAsync()
         {
@@ -714,41 +714,9 @@ namespace Uniwill_Control_Utility.Services
             if (string.IsNullOrEmpty(profile) || profile.Equals("None", StringComparison.OrdinalIgnoreCase))
                 return;
 
-            string command = PresetProfileApplier.BuildCommandString(profile);
-            if (string.IsNullOrWhiteSpace(command))
-                return;
-
             try
             {
-                // 1. RyzenAdj / SMU commands
-                await Scripts.RyzenAdj_To_UCU.TranslateAsync(command);
-
-                // The external GPU tuner, when it owns the GPU: back to the preset's own profile.
-                if (GpuTuner.IsExternal)
-                    await GpuTuner.ApplyAsync(PresetProfileApplier.GpuTunerProfileOf(profile), PresetProfileApplier.DisplayName(profile)).ConfigureAwait(false);
-                // 2. EC CPU power limits (AMD APU only)
-                if (Scripts.Family.TYPE == Scripts.Family.ProcessorType.Amd_Apu)
-                {
-                    var ec = Scripts.RyzenAdj_To_UCU.EcService;
-                    if (ec != null)
-                    {
-                        // Extract PL1/PL2 from the command string or current preset values
-                        // The command string contains --slow-limit=X and --fast-limit=Y (in milliwatts)
-                        foreach (var arg in command.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-                        {
-                            if (arg.StartsWith("--slow-limit="))
-                            {
-                                if (int.TryParse(arg.Substring("--slow-limit=".Length), out int slow))
-                                    await ec.SetPowerLimitAsync(UCU.Contracts.PowerLimitKind.Pl1, slow / 1000).ConfigureAwait(false);
-                            }
-                            else if (arg.StartsWith("--fast-limit="))
-                            {
-                                if (int.TryParse(arg.Substring("--fast-limit=".Length), out int fast))
-                                    await ec.SetPowerLimitAsync(UCU.Contracts.PowerLimitKind.Pl2, fast / 1000).ConfigureAwait(false);
-                            }
-                        }
-                    }
-                }
+                await PresetProfileApplier.ApplyProfileAsync(profile, null).ConfigureAwait(false);
             }
             catch (Exception ex)
             {

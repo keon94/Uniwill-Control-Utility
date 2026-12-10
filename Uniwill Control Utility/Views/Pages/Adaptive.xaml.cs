@@ -75,8 +75,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             cbxWcEnabled.IsChecked = Settings.Default.AdaptiveWcEnabled;
             cbxKbEnabled.IsChecked = Settings.Default.AdaptiveKeyboardEnabled;
             cbxEcFanEnabled.IsChecked = Settings.Default.AdaptiveEcFanEnabled;
-            cbxCpuEnabled.IsChecked = Settings.Default.AdaptiveCpuEnabled;
-            cbxGpuEnabled.IsChecked = Settings.Default.AdaptiveGpuEnabled;
+            cbxTuningEnabled.IsChecked = Settings.Default.AdaptiveCpuEnabled || Settings.Default.AdaptiveGpuEnabled;
             cbxLbEnabled.IsChecked = Settings.Default.AdaptiveLbEnabled;
 
             // Probe watercooler connection on a background thread.
@@ -108,15 +107,6 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             UpdateFlydigiCardVisibility();
 
-            // Show/hide AMD vs Intel CPU controls
-            UpdateAdpCpuUI();
-
-            // Show/hide GPU card based on NVIDIA availability
-            bool hasNvidia = !string.IsNullOrEmpty(NvTuning.GetGpuName());
-            sdGpuSettings.Visibility = hasNvidia ? Visibility.Visible : Visibility.Collapsed;
-
-            // App-based or External GPU tuning; clock controls follow EnableGpuClockControl
-            ApplyGpuTuningVisibility();
 
             // Show/hide EC Fan card based on Uniwill EC availability.
             // Run the hardware probe on a background thread to avoid blocking
@@ -296,17 +286,14 @@ namespace Uniwill_Control_Utility.Views.Pages
         }
 
         /// <summary>
-        /// Disables the EC fan card and the GPU power (TGP + Dynamic Boost) controls while
-        /// the EC manual-control gate is locked. The firmware makes manual EC control and
-        /// the OEM Performance-button engine mutually exclusive, so a stock preset ignores
-        /// custom fan tables and cTGP/DB offsets — only a Custom preset unlocks them.
+        /// Disables the EC fan card while the EC manual-control gate is locked. The firmware
+        /// makes manual EC control and the OEM Performance-button engine mutually exclusive,
+        /// so a stock preset ignores custom fan tables — only a Custom preset unlocks them.
+        /// The CPU/GPU editor gates its own GPU power controls.
         /// </summary>
         private void ApplyManualControlLockGates()
         {
-            bool enabled = _deviceApplier?.IsManualControlLocked != true;
-
-            sdEcFan.IsEnabled = enabled;
-            AdpGpuPowerPanel.IsEnabled = enabled;
+            sdEcFan.IsEnabled = _deviceApplier?.IsManualControlLocked != true;
         }
 
         private void OnManualControlLockChanged(object? sender, bool isLocked)
@@ -403,8 +390,6 @@ namespace Uniwill_Control_Utility.Views.Pages
         private bool _isUpdatingPresetSelection;
 
         // Voltage control (Curve Optimizer) is AMD-only and gated by the EnableCpuVoltageControl setting.
-        private bool AdpCpuVoltageEnabled => Settings.Default.EnableCpuVoltageControl;
-
         private bool start = false;
         private void btnStart_Click(object sender, RoutedEventArgs e)
         {
@@ -444,6 +429,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                         await _deviceApplier.DisableEcFanOverrideAsync().ConfigureAwait(true);
                         _deviceApplier.DisableKeyboardOverride();
                         _deviceApplier.DisableLightBarOverride();
+                        _tuningOverridesPreset = false;
                         _ = _deviceApplier.DisableCpuGpuOverrideAsync();
                     }
 
@@ -484,7 +470,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                             _deviceApplier.EnableKeyboardOverride();
                         if (Settings.Default.EnableLightBarNavigation && (cbxLbEnabled.IsChecked ?? false) && sdLightBar.Visibility == Visibility.Visible && !_deviceApplier.IsLightBarOverridden)
                             _deviceApplier.EnableLightBarOverride();
-                        if ((cbxCpuEnabled.IsChecked ?? false) || (cbxGpuEnabled.IsChecked ?? false))
+                        if (cbxTuningEnabled.IsChecked ?? false)
                             _deviceApplier.EnableCpuGpuOverride();
                     }
                 }
@@ -529,79 +515,6 @@ namespace Uniwill_Control_Utility.Views.Pages
                 btnStart.Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary;
                 btnStart.Icon = new Wpf.Ui.Controls.FontIcon { FontFamily = new FontFamily("Segoe Fluent Icons"), Glyph = "\uE768", FontSize = 16 };
                 btnStart.ToolTip = LocalizationService.Get("Start Adaptive Mode");
-            }
-        }
-
-        /// <summary>
-        /// Applies dynamic maximum to the SPL/FPL sliders based on the resolved CPU SKU
-        /// and whether a Hydro UI watercooler is connected. Matches the Presets page behavior.
-        /// Also applies GPU TGP slider max based on GPU model and power boost setting.
-        /// </summary>
-        private void ApplyAdpPowerLimitMax()
-        {
-            var waterCooler = App.GetService<HydroUIService>();
-            bool hydro = waterCooler?.IsConnected == true;
-            bool powerBoostMode = Settings.Default.EnablePowerBoostMode;
-            var limits = SkuResolver.GetPowerLimits(hydro);
-
-            if (limits == null)
-            {
-                // Fallback: use reasonable defaults based on CPU vendor
-                if (Family.TYPE == Family.ProcessorType.Amd_Apu)
-                {
-                    AdpSdSustained.Maximum = powerBoostMode ? 255 : (hydro ? 160 : 130);
-                    AdpSdBoost.Maximum = powerBoostMode ? 255 : (hydro ? 160 : 135);
-                }
-                else if (Family.TYPE == Family.ProcessorType.Intel)
-                {
-                    AdpSdSustained.Maximum = powerBoostMode ? 255 : (hydro ? 200 : 160);
-                    AdpSdBoost.Maximum = powerBoostMode ? 255 : (hydro ? 200 : 200);
-                }
-                return;
-            }
-
-            if (Family.TYPE == Family.ProcessorType.Amd_Apu)
-            {
-                AdpSdSustained.Maximum = powerBoostMode ? 255 : limits.CpuPl1Sustained;
-                AdpSdBoost.Maximum = powerBoostMode ? 255 : limits.CpuPl2Boost;
-            }
-            else if (Family.TYPE == Family.ProcessorType.Intel)
-            {
-                // Intel uses the same sliders for PL1/PL2
-                AdpSdSustained.Maximum = powerBoostMode ? 255 : limits.CpuPl1Sustained;
-                AdpSdBoost.Maximum = powerBoostMode ? 255 : limits.CpuPl2Boost;
-            }
-
-            // Clamp current values if they exceed the new maximum
-            if (AdpSdSustained.Value > AdpSdSustained.Maximum)
-                AdpSdSustained.Value = AdpSdSustained.Maximum;
-            if (AdpSdBoost.Value > AdpSdBoost.Maximum)
-                AdpSdBoost.Value = AdpSdBoost.Maximum;
-
-            // GPU TGP slider — set per-GPU max range (matches Presets page)
-            if (sdGpuSettings.Visibility == Visibility.Visible)
-            {
-                string gpuName = NvTuning.GetGpuName()?.ToLowerInvariant() ?? string.Empty;
-                bool boostEnabled = Settings.Default.EnablePowerBoostMode;
-                int gpuMax = gpuName switch
-                {
-                    var n when n.Contains("rtx 5090") => boostEnabled ? 250 : 150,
-                    var n when n.Contains("rtx 5080") => boostEnabled ? 250 : 150,
-                    var n when n.Contains("rtx 5070") => boostEnabled ? 250 : 115,
-                    _ => limits.GpuTgpBaseline
-                };
-                // The slider must not offer a wattage SetPowerLimit refuses (the boosted
-                // maximum is ceiling minus Dynamic Boost, 225 W on this board).
-                AdpSdNvPower.Maximum = Math.Min(gpuMax, NvTuning.MaxPowerLimitWatts);
-                if (AdpSdNvPower.Value > gpuMax)
-                    AdpSdNvPower.Value = gpuMax;
-
-                // Hide Dynamic Boost controls when Power boost mode is ON
-                bool dbVisible = !boostEnabled;
-                AdpDynamicBoostPanel.Visibility = dbVisible ? Visibility.Visible : Visibility.Collapsed;
-
-                // Update bottom bar boost indicator
-                UpdateAdpPresetModeLabel(boostEnabled);
             }
         }
 
@@ -840,141 +753,22 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
         }
 
-        private void LoadCpuToUI(AdaptivePreset preset)
-        {
-            if (Family.TYPE == Family.ProcessorType.Amd_Apu)
-            {
-                AdpSdSustained.Value = Math.Clamp(preset.CpuSustained, 5, 255);
-                AdpSdBoost.Value = Math.Clamp(preset.CpuBoost, 5, 255);
-                AdpSdTjMax.Value = Math.Clamp(preset.CpuTjMax, 70, 105);
-                AdpRbCoUnified.IsChecked = preset.CpuCoMode == Models.CpuCoMode.Unified;
-                AdpRbCoPerCcd.IsChecked = preset.CpuCoMode == Models.CpuCoMode.PerCcd;
-                AdpRbCoPerCore.IsChecked = preset.CpuCoMode == Models.CpuCoMode.PerCore;
-                _adpCoPerCore = preset.CpuCoPerCore ?? System.Array.Empty<int>();
-                AdpSdCoUnified.Value = Math.Clamp(preset.CpuCoUnifiedValue, -30, 0);
-                AdpSdCoCcd0.Value = Math.Clamp(preset.CpuCoCcd0, -30, 0);
-                AdpSdCoCcd1.Value = Math.Clamp(preset.CpuCoCcd1, -30, 0);
-                updateAdpCoVisibility();
-                AdpLblCoUnified.Text = $"{AdpSdCoUnified.Value:+0;-0;0}";
-                AdpLblCoCcd0.Text = $"{AdpSdCoCcd0.Value:+0;-0;0}";
-                AdpLblCoCcd1.Text = $"{AdpSdCoCcd1.Value:+0;-0;0}";
-            }
-            else if (Family.TYPE == Family.ProcessorType.Intel)
-            {
-                AdpSdIntelPl1.Value = Math.Clamp(preset.CpuPl1, 5, 400);
-                AdpSdIntelPl2.Value = Math.Clamp(preset.CpuPl2, 5, 400);
-                AdpSdIntelUndervolt.Value = Math.Clamp(preset.CpuUndervolt, -150, 0);
-            }
-        }
-
-        private void LoadGpuToUI(AdaptivePreset preset)
-        {
-            if (sdGpuSettings.Visibility == Visibility.Visible)
-            {
-                var gpu = GetActiveGpuSettings(preset);
-                AdpSdNvPower.Value = Math.Clamp(gpu.Tgp, 0, NvTuning.MaxPowerLimitWatts);
-                AdpTogDynamicBoost.IsChecked = gpu.DynamicBoost;
-                AdpSdNvDbOffset.Value = Math.Clamp(gpu.DbOffset, 0, 25);
-                AdpSdNvCore.Value = Math.Clamp(gpu.CoreClock, -1000, 1000);
-                AdpSdNvMem.Value = Math.Clamp(gpu.MemClock, -1000, 3000);
-                // Show/hide Dynamic Boost offset based on toggle
-                AdpSpNvDbOffset.Visibility = gpu.DynamicBoost ? Visibility.Visible : Visibility.Collapsed;
-                // Reset user-touched flag when loading preset — start fresh
-                _adpUserTouchedCoreSlider = false;
-                // Gap 4: Load per-game V-F curve offsets
-                _adpVfCurveOffsets = new Dictionary<int, int>(gpu.VfCurveOffsets);
-                updateAdpCoreLabel();
-                ShowGpuTunerProfiles(preset);
-            }
-        }
 
         /// <summary>
-        /// Returns the GPU settings for the currently active mode (Normal or Boost).
+        /// Shows the game's tuning halves in the editor, the half for the cooling now first.
+        /// The editor edits copies in place; Save stores them. A half never edited shows the
+        /// running preset's category Defaults.
         /// </summary>
-        private static AdaptiveGpuSettings GetActiveGpuSettings(AdaptivePreset preset)
+        private void LoadTuningToUI(AdaptivePreset preset)
         {
-            bool boostEnabled = Settings.Default.EnablePowerBoostMode;
-            return boostEnabled ? preset.GpuBoost : preset.GpuNormal;
+            _tuningAir = CopyOf(preset.TuningAir);
+            _tuningWater = CopyOf(preset.TuningWater);
+            PresetCategory running = PresetProfiles.Resolve(Settings.Default.presetProfile)?.Category ?? PresetCategory.Gaming;
+            tuningEditor.Load(_tuningAir, _tuningWater, PresetProfiles.CurrentVariant, running);
         }
 
-        /// <summary>
-        /// Captures the current UI GPU slider values into the active mode's settings.
-        /// </summary>
-        private void CaptureGpuToPreset(AdaptivePreset preset)
-        {
-            bool boostEnabled = Settings.Default.EnablePowerBoostMode;
-            var gpu = boostEnabled ? preset.GpuBoost : preset.GpuNormal;
-            gpu.Tgp = (int)AdpSdNvPower.Value;
-            gpu.DynamicBoost = AdpTogDynamicBoost.IsChecked == true;
-            gpu.DbOffset = (int)AdpSdNvDbOffset.Value;
-            gpu.CoreClock = (int)AdpSdNvCore.Value;
-            gpu.MemClock = (int)AdpSdNvMem.Value;
-            gpu.VfCurveOffsets = new Dictionary<int, int>(_adpVfCurveOffsets);
-
-            // The pickers hold this game's choice only while they are filled (External).
-            if (GpuTuner.IsExternal)
-            {
-                preset.GpuTunerAirProfileId = GpuTunerProfilePicker.SelectedId(AdpCbTunerAir);
-                preset.GpuTunerWaterProfileId = GpuTunerProfilePicker.SelectedId(AdpCbTunerWater);
-            }
-        }
-
-        // Set to the profile the tick last handed the external tuner; null before any.
-        private string? lastGpuTunerKey;
-
-        /// <summary>
-        /// App-based shows UCU's TGP, Dynamic Boost and (with GPU clock control on) clock
-        /// controls. External replaces them with this game's tuner profile per cooling half.
-        /// </summary>
-        private void ApplyGpuTuningVisibility()
-        {
-            bool external = GpuTuner.IsExternal;
-            AdpGpuTunerPanel.Visibility = external ? Visibility.Visible : Visibility.Collapsed;
-            AdpGpuPowerPanel.Visibility = external ? Visibility.Collapsed : Visibility.Visible;
-            AdpGpuClockControlsPanel.Visibility = !external && Settings.Default.EnableGpuClockControl
-                ? Visibility.Visible : Visibility.Collapsed;
-        }
-
-        /// <summary>Fills the Air and Water pickers with this game's tuner profiles.</summary>
-        private void ShowGpuTunerProfiles(AdaptivePreset preset)
-        {
-            if (GpuTuner.External is not { } tuner)
-                return;
-
-            AdpTbTunerCaption.Text = LocalizationService.Format(
-                "The {0} profile this game runs with, per cooling mode. Same as preset keeps the running preset's own.", tuner.DisplayName);
-            GpuTunerProfilePicker.Fill(AdpCbTunerAir, tuner, preset.GpuTunerAirProfileId, "Same as preset");
-            GpuTunerProfilePicker.Fill(AdpCbTunerWater, tuner, preset.GpuTunerWaterProfileId, "Same as preset");
-        }
-
-        /// <summary>GPU tuning switched (Settings or the Presets page): the card follows.</summary>
-        private void OnGpuTunerChanged(object? sender, EventArgs e) => Dispatcher.Invoke(() =>
-        {
-            ApplyGpuTuningVisibility();
-            if (cbxPowerPreset.SelectedItem is string name && adaptivePresetManager?.GetPreset(name) is { } preset)
-                ShowGpuTunerProfiles(preset);
-            ResetGpuLastValues();
-        });
-
-        /// <summary>
-        /// Hands the external tuner this game's profile for the cooling half that applies,
-        /// or the running preset's own when the game keeps it. Only on a change: a cooler
-        /// switch mid-game changes the half, and so the profile.
-        /// </summary>
-        private void ApplyGpuTunerIfNeeded()
-        {
-            ComboBox picker = PresetProfiles.CurrentVariant == Models.CoolingVariant.Water ? AdpCbTunerWater : AdpCbTunerAir;
-            string? profileId = GpuTunerProfilePicker.SelectedId(picker)
-                ?? PresetProfileApplier.GpuTunerProfileOf(Settings.Default.presetProfile);
-
-            string key = profileId ?? "";
-            if (key == lastGpuTunerKey)
-                return;
-
-            lastGpuTunerKey = key;
-            string game = cbxPowerPreset.SelectedItem as string ?? DefaultProfileName;
-            _ = GpuTuner.ApplyAsync(profileId, $"Adaptive Mode ({game})");
-        }
+        private static Models.CustomPreset CopyOf(Models.CustomPreset half) =>
+            System.Text.Json.JsonSerializer.Deserialize<Models.CustomPreset>(System.Text.Json.JsonSerializer.Serialize(half))!;
 
         private void LoadLightBarToUI(AdaptivePreset preset)
         {
@@ -1004,10 +798,8 @@ namespace Uniwill_Control_Utility.Views.Pages
                 cbxWcEnabled.IsChecked = preset.WcEnabled;
             if (cbxKbEnabled.IsChecked != preset.KbEnabled)
                 cbxKbEnabled.IsChecked = preset.KbEnabled;
-            if (cbxCpuEnabled.IsChecked != preset.CpuEnabled)
-                cbxCpuEnabled.IsChecked = preset.CpuEnabled;
-            if (cbxGpuEnabled.IsChecked != preset.GpuEnabled)
-                cbxGpuEnabled.IsChecked = preset.GpuEnabled;
+            if (cbxTuningEnabled.IsChecked != preset.TuningEnabled)
+                cbxTuningEnabled.IsChecked = preset.TuningEnabled;
             if (cbxLbEnabled.IsChecked != preset.LbEnabled)
                 cbxLbEnabled.IsChecked = preset.LbEnabled;
 
@@ -1016,8 +808,8 @@ namespace Uniwill_Control_Utility.Views.Pages
             Settings.Default.AdaptiveBs2ProEnabled = preset.Bs2ProEnabled;
             Settings.Default.AdaptiveWcEnabled = preset.WcEnabled;
             Settings.Default.AdaptiveKeyboardEnabled = preset.KbEnabled;
-            Settings.Default.AdaptiveCpuEnabled = preset.CpuEnabled;
-            Settings.Default.AdaptiveGpuEnabled = preset.GpuEnabled;
+            Settings.Default.AdaptiveCpuEnabled = preset.TuningEnabled;
+            Settings.Default.AdaptiveGpuEnabled = preset.TuningEnabled;
             Settings.Default.AdaptiveLbEnabled = preset.LbEnabled;
             Settings.Default.Save();
         }
@@ -1055,15 +847,8 @@ namespace Uniwill_Control_Utility.Views.Pages
             lastKbMultiColors = "";
             lastKbDirection = "";
 
-            // CPU tracking
-            lastCpuSustained = 0;
-            lastCpuBoost = 0;
-            lastCpuTjMax = 0;
-            lastCpuPl1 = 0;
-            lastCpuPl2 = 0;
-
-            // GPU tracking
-            ResetGpuLastValues();
+            // CPU/GPU tuning
+            _lastTuningKey = null;
 
             // Light Bar tracking
             lastLbPower = false;
@@ -1099,8 +884,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 LoadBs2ProToUI(preset);
                 LoadEcFanToUI(preset, resetTracking);
                 LoadKeyboardToUI(preset);
-                LoadCpuToUI(preset);
-                LoadGpuToUI(preset);
+                LoadTuningToUI(preset);
                 LoadLightBarToUI(preset);
 
                 if (resetTracking)
@@ -1178,31 +962,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                     // BetterRGB streamer override (keyboard mode index 2)
                     KbBetterRgb = BuildBetterRgbSettingsFromUi(),
                     isAutoSwitch = !(cbExcludeFromSwitching.IsChecked ?? false),
-                    // CPU
-                    CpuEnabled = cbxCpuEnabled.IsChecked ?? false,
-                    CpuSustained = (int)AdpSdSustained.Value,
-                    CpuBoost = (int)AdpSdBoost.Value,
-                    CpuTjMax = (int)AdpSdTjMax.Value,
-                    CpuCoUnified = AdpRbCoUnified.IsChecked == true,
-                    CpuCoMode = AdpRbCoUnified.IsChecked == true
-                        ? Models.CpuCoMode.Unified
-                        : AdpRbCoPerCore.IsChecked == true
-                            ? Models.CpuCoMode.PerCore
-                            : Models.CpuCoMode.PerCcd,
-                    CpuCoPerCore = (int[])_adpCoPerCore.Clone(),
-                    CpuCoUnifiedValue = (int)AdpSdCoUnified.Value,
-                    CpuCoCcd0 = (int)AdpSdCoCcd0.Value,
-                    CpuCoCcd1 = (int)AdpSdCoCcd1.Value,
-                    CpuPl1 = (int)AdpSdIntelPl1.Value,
-                    CpuPl2 = (int)AdpSdIntelPl2.Value,
-                    CpuUndervolt = (int)AdpSdIntelUndervolt.Value,
-                    // GPU — enabled flag only; mode-specific settings captured below
-                    GpuEnabled = sdGpuSettings.Visibility == Visibility.Visible && (cbxGpuEnabled.IsChecked ?? false),
-                    // Preserve both mode variants from existing preset, then overwrite the active one
-                    GpuNormal = existing?.GpuNormal ?? new AdaptiveGpuSettings(),
-                    GpuBoost = existing?.GpuBoost ?? new AdaptiveGpuSettings(boostDefaults: true),
-                    GpuTunerAirProfileId = existing?.GpuTunerAirProfileId,
-                    GpuTunerWaterProfileId = existing?.GpuTunerWaterProfileId,
+                    TuningEnabled = cbxTuningEnabled.IsChecked ?? false,
                     // Light Bar
                     LbEnabled = sdLightBar.Visibility == Visibility.Visible && (cbxLbEnabled.IsChecked ?? false),
                     LbPower = AdpTsLightBarPower.IsChecked == true,
@@ -1214,9 +974,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                     LbSpeed = (int)AdpLbSpeedSlider.Value
                 };
 
-                // Capture current UI GPU values into the active mode's settings
-                if (sdGpuSettings.Visibility == Visibility.Visible)
-                    CaptureGpuToPreset(preset);
+                (preset.TuningAir, preset.TuningWater) = tuningEditor.Read();
 
                 adaptivePresetManager.SavePreset(presetName, preset);
             }
@@ -1256,19 +1014,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 EcFanCpuCustomDuties = null,
                 EcFanGpuCustomDuties = null,
                 isAutoSwitch = !(cbExcludeFromSwitching.IsChecked ?? false),
-                // CPU defaults
-                CpuSustained = 75,
-                CpuBoost = 85,
-                CpuTjMax = 95,
-                CpuCoUnified = true,
-                CpuCoMode = Models.CpuCoMode.Unified,
-                CpuCoUnifiedValue = 0,
-                CpuCoCcd0 = 0,
-                CpuCoCcd1 = 0,
-                CpuPl1 = 45,
-                CpuPl2 = 60,
-                CpuUndervolt = 0,
-                // GPU defaults — mode-aware (GpuNormal and GpuBoost are auto-initialized by the model)
+
                 // Light Bar defaults
                 LbEnabled = false,
                 LbPower = true,
@@ -1395,8 +1141,8 @@ namespace Uniwill_Control_Utility.Views.Pages
             Settings.Default.AdaptiveBs2ProEnabled = cbxBs2ProEnabled.IsChecked ?? false;
             Settings.Default.AdaptiveWcEnabled = cbxWcEnabled.IsChecked ?? false;
             Settings.Default.AdaptiveEcFanEnabled = cbxEcFanEnabled.IsChecked ?? false;
-            Settings.Default.AdaptiveCpuEnabled = cbxCpuEnabled.IsChecked ?? false;
-            Settings.Default.AdaptiveGpuEnabled = cbxGpuEnabled.IsChecked ?? false;
+            Settings.Default.AdaptiveCpuEnabled = cbxTuningEnabled.IsChecked ?? false;
+            Settings.Default.AdaptiveGpuEnabled = cbxTuningEnabled.IsChecked ?? false;
             Settings.Default.AdaptiveLbEnabled = cbxLbEnabled.IsChecked ?? false;
             Settings.Default.Save();
         }
@@ -1552,33 +1298,13 @@ namespace Uniwill_Control_Utility.Views.Pages
             "Breathing", "Wave", "Sparkle", "Reactive", "Wheel", "Lightning", "Flame", "Raindrop",
             "Matrix", "Static", "Ripple", "Rainbow", "Quicksand", "Current",
         };
-        // CPU diff-tracking
-        private int lastCpuSustained = 0;
-        private int lastCpuBoost = 0;
-        private int lastCpuTjMax = 0;
-        private bool lastCpuCoUnified = true;
-        private Models.CpuCoMode lastCpuCoMode = Models.CpuCoMode.Unified;
-        private string lastCpuCoPerCoreKey = string.Empty;
-        private int lastCpuCoUnifiedValue = 0;
-        private int lastCpuCoCcd0 = 0;
-        private int lastCpuCoCcd1 = 0;
-
-        // Per-core CO state: the configured map, the mode a cancelled per-core dialog goes
-        // back to, and the topology read once for this page.
-        private int[] _adpCoPerCore = System.Array.Empty<int>();
-        private Models.CpuCoMode _adpCoModeBeforePerCore = Models.CpuCoMode.Unified;
-        private CpuTopology? _adpTopology;
-
-        private CpuTopology AdpTopology => _adpTopology ??= CpuTopologyReader.Read();
-        private int lastCpuPl1 = 0;
-        private int lastCpuPl2 = 0;
-        // GPU diff-tracking
-        private int lastGpuTgp = 0;
-        private bool lastGpuDynamicBoost = false;
-        private int lastGpuDbOffset = 0;
-        private int lastGpuCoreClock = 0;
-        private int lastGpuMemClock = 0;
-        private int lastGpuVfCurveCount = -1;
+        // CPU/GPU tuning: the halves the editor edits for the shown game (copies of the saved
+        // ones until Save), what the tick last applied ("" for the running preset's own
+        // values), and whether a game's half is in force over the running preset.
+        private Models.CustomPreset _tuningAir = new();
+        private Models.CustomPreset _tuningWater = new();
+        private string? _lastTuningKey;
+        private bool _tuningOverridesPreset;
         // Light Bar diff-tracking
         private bool lastLbPower = false;
         private byte lastLbColorR = 0;
@@ -1587,12 +1313,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         private int lastLbBrightness = 0;
         private byte lastLbEffect = 0;
         private byte lastLbSpeed = 0;
-        // V-F Curve editor window (singleton, like Presets page)
-        private Views.Windows.VfCurveEditorWindow? _vfEditorWindow;
-        // True when user manually changes the core clock slider — curve label is suppressed
-        private bool _adpUserTouchedCoreSlider;
-        // Per-game V-F curve offsets: pointIndex → frequencyOffsetMHz
-        private Dictionary<int, int> _adpVfCurveOffsets = new();
+
         // KeyboardHidService for Light Bar control
         private KeyboardHidService? _hidService;
         private SemaphoreSlim _updateSemaphore = new(1, 1);
@@ -1610,8 +1331,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                     await ApplyBs2ProIfNeeded();
                     await ApplyEcFanIfNeededAsync().ConfigureAwait(true);
                     ApplyKeyboardIfNeeded();
-                    ApplyCpuIfNeeded();
-                    ApplyGpuIfNeeded();
+                    await ApplyTuningIfNeededAsync().ConfigureAwait(true);
                     ApplyLightBarIfNeeded();
                 }
             }
@@ -1960,185 +1680,36 @@ namespace Uniwill_Control_Utility.Views.Pages
             lastKbBetterRgbMultiColors = multi;
         }
 
-        private void ApplyCpuIfNeeded()
+        /// <summary>
+        /// Applies the shown game's tuning half for the cooling now over the running preset,
+        /// only on a change: an edit, a cooler switch, the GPU tuner switching. A half never
+        /// edited leaves the preset's own values, and puts them back if a game's half was in
+        /// force.
+        /// </summary>
+        private async Task ApplyTuningIfNeededAsync()
         {
-            if (!(cbxCpuEnabled.IsChecked ?? false))
+            if (!(cbxTuningEnabled.IsChecked ?? false))
                 return;
 
-            if (Family.TYPE == Family.ProcessorType.Amd_Apu)
-            {
-                ApplyAmdCpuIfNeeded();
-            }
-            else if (Family.TYPE == Family.ProcessorType.Intel)
-            {
-                ApplyIntelCpuIfNeeded();
-            }
-        }
-
-        private void ApplyAmdCpuIfNeeded()
-        {
-            int sustained = (int)AdpSdSustained.Value;
-            int boost = (int)AdpSdBoost.Value;
-            int tjMax = (int)AdpSdTjMax.Value;
-
-            int coUnifiedValue = (int)AdpSdCoUnified.Value;
-            int coCcd0 = (int)AdpSdCoCcd0.Value;
-            int coCcd1 = (int)AdpSdCoCcd1.Value;
-            bool coUnified = AdpRbCoUnified.IsChecked == true;
-            Models.CpuCoMode coMode = AdpRbCoUnified.IsChecked == true
-                ? Models.CpuCoMode.Unified
-                : AdpRbCoPerCore.IsChecked == true ? Models.CpuCoMode.PerCore : Models.CpuCoMode.PerCcd;
-            string coPerCoreKey = string.Join(",", _adpCoPerCore);
-
-            if (sustained != lastCpuSustained || boost != lastCpuBoost ||
-                tjMax != lastCpuTjMax ||
-                coUnified != lastCpuCoUnified ||
-                coMode != lastCpuCoMode ||
-                !string.Equals(coPerCoreKey, lastCpuCoPerCoreKey, StringComparison.Ordinal) ||
-                coUnifiedValue != lastCpuCoUnifiedValue ||
-                coCcd0 != lastCpuCoCcd0 ||
-                coCcd1 != lastCpuCoCcd1)
-            {
-                try
-                {
-                    string cmd = BuildAmdCpuCommand(sustained, boost, tjMax,
-                        AdpCpuVoltageEnabled, coMode, coUnifiedValue, coCcd0, coCcd1, _adpCoPerCore);
-                    _ = RyzenAdj_To_UCU.TranslateAsync(cmd);
-
-                    // Also write EC CPU power limits
-                    var ec = RyzenAdj_To_UCU.EcService;
-                    if (ec != null)
-                        ec.ApplyCpuPowerLimitsAsync(sustained, boost).GetAwaiter().GetResult();
-                }
-                catch (Exception ex)
-                {
-                    DiagnosticLogger.LogError(ex, "Failed to apply CPU settings in Adaptive Mode");
-                }
-
-                lastCpuSustained = sustained;
-                lastCpuBoost = boost;
-                lastCpuTjMax = tjMax;
-                lastCpuCoUnified = coUnified;
-            lastCpuCoMode = coMode;
-            lastCpuCoPerCoreKey = coPerCoreKey;
-                lastCpuCoUnifiedValue = coUnifiedValue;
-                lastCpuCoCcd0 = coCcd0;
-                lastCpuCoCcd1 = coCcd1;
-            }
-        }
-
-        private static string BuildAmdCpuCommand(int sustained, int boost, int tjMax,
-            bool coEnabled, Models.CpuCoMode coMode, int coUnifiedValue, int coCcd0, int coCcd1, int[] coPerCore)
-        {
-            var parts = new System.Collections.Generic.List<string>();
-            parts.Add($"--slow-limit={sustained * 1000}");
-            parts.Add($"--fast-limit={boost * 1000}");
-            parts.Add($"--tctl-temp={tjMax}");
-            parts.Add($"--cHTC-temp={tjMax}");
-
-            if (coEnabled)
-            {
-                // Same encoder as the Presets page and the preset apply path: one place decides
-                // how unified, per-CCD and per-core become SMU commands. The old code here built
-                // a hex string the translator could not parse (it reads decimal), so any offset
-                // whose encoding contained a letter never reached the SMU.
-                var coPreset = new Models.CustomPreset
-                {
-                    CpuCoMode = coMode,
-                    CpuCoUnifiedValue = coUnifiedValue,
-                    CpuCoCcd0 = coCcd0,
-                    CpuCoCcd1 = coCcd1,
-                    CpuCoPerCore = coPerCore ?? Array.Empty<int>()
-                };
-
-                PresetProfileApplier.AppendCoCommands(parts, coPreset, CpuTopologyReader.Read());
-            }
-
-            return string.Join(" ", parts);
-        }
-
-        private void ApplyIntelCpuIfNeeded()
-        {
-            int pl1 = (int)AdpSdIntelPl1.Value;
-            int pl2 = (int)AdpSdIntelPl2.Value;
-
-            if (pl1 != lastCpuPl1 || pl2 != lastCpuPl2)
-            {
-                try
-                {
-                    var parts = new System.Collections.Generic.List<string>();
-                    parts.Add($"--intel-pl={pl1:F0},{pl2:F0}");
-
-                    string cmd = string.Join(" ", parts);
-                    _ = RyzenAdj_To_UCU.TranslateAsync(cmd);
-                }
-                catch (Exception ex)
-                {
-                    DiagnosticLogger.LogError(ex, "Failed to apply Intel CPU settings in Adaptive Mode");
-                }
-
-                lastCpuPl1 = pl1;
-                lastCpuPl2 = pl2;
-            }
-        }
-
-        private void ApplyGpuIfNeeded()
-        {
-            if (!(cbxGpuEnabled.IsChecked ?? false) || sdGpuSettings.Visibility != Visibility.Visible)
+            Models.CoolingVariant variant = PresetProfiles.CurrentVariant;
+            Models.CustomPreset half = variant == Models.CoolingVariant.Water ? _tuningWater : _tuningAir;
+            string key = half.HasTuningChanges
+                ? $"{variant}|{GpuTuner.IsExternal}|{System.Text.Json.JsonSerializer.Serialize(half)}"
+                : string.Empty;
+            if (key == _lastTuningKey)
                 return;
 
-            if (GpuTuner.IsExternal)
+            _lastTuningKey = key;
+            if (key.Length > 0)
             {
-                ApplyGpuTunerIfNeeded();
-                return;
+                string game = cbxPowerPreset.SelectedItem as string ?? DefaultProfileName;
+                await PresetProfileApplier.ApplyTuningAsync(half, $"Adaptive Mode ({game})").ConfigureAwait(true);
+                _tuningOverridesPreset = true;
             }
-
-            int tgp = (int)AdpSdNvPower.Value;
-            bool boostEnabled = Settings.Default.EnablePowerBoostMode;
-            bool dbEnabled = !boostEnabled && AdpTogDynamicBoost.IsChecked == true;
-            int dbOffset = dbEnabled ? (int)AdpSdNvDbOffset.Value : 0;
-            bool gpuClockDisabled = !Settings.Default.EnableGpuClockControl;
-            int memClock = gpuClockDisabled ? 0 : (int)AdpSdNvMem.Value;
-
-            // When a V-F curve is active and user hasn't touched the slider,
-            // skip the core clock offset — the curve handles per-point frequency.
-            int coreClock = gpuClockDisabled
-                ? 0
-                : (AdpVfCurveActive && !_adpUserTouchedCoreSlider)
-                    ? 0 : (int)AdpSdNvCore.Value;
-
-            bool changed = tgp != lastGpuTgp ||
-                dbEnabled != lastGpuDynamicBoost ||
-                dbOffset != lastGpuDbOffset ||
-                coreClock != lastGpuCoreClock ||
-                memClock != lastGpuMemClock;
-
-            if (changed)
+            else if (_tuningOverridesPreset && _deviceApplier is not null)
             {
-                try
-                {
-                    int totalWatts = tgp + dbOffset;
-                    string nvCmd = $"--NVIDIA-Clocks=0-{coreClock}-{memClock}-{totalWatts}-{dbOffset}";
-                    _ = RyzenAdj_To_UCU.TranslateAsync(nvCmd);
-                }
-                catch (Exception ex)
-                {
-                    DiagnosticLogger.LogError(ex, "Failed to apply GPU settings in Adaptive Mode");
-                }
-
-                lastGpuTgp = tgp;
-                lastGpuDynamicBoost = dbEnabled;
-                lastGpuDbOffset = dbOffset;
-                lastGpuCoreClock = coreClock;
-                lastGpuMemClock = memClock;
-            }
-
-            // Apply V-F curve if it changed (only when Adaptive Mode running + GPU enabled)
-            int curveCount = _adpVfCurveOffsets.Count;
-            if (curveCount != lastGpuVfCurveCount)
-            {
-                ApplyActiveVfCurveToGpu();
-                lastGpuVfCurveCount = curveCount;
+                await _deviceApplier.DisableCpuGpuOverrideAsync().ConfigureAwait(true);
+                _tuningOverridesPreset = false;
             }
         }
 
@@ -2225,8 +1796,6 @@ namespace Uniwill_Control_Utility.Views.Pages
             // the -= before += keeps a re-enter from stacking handlers.
             adaptiveMode.Start();
             _gameWatcher.Start();
-            GpuTuner.Changed -= OnGpuTunerChanged;
-            GpuTuner.Changed += OnGpuTunerChanged;
 
             if (_deviceApplier is not null)
             {
@@ -2254,17 +1823,13 @@ namespace Uniwill_Control_Utility.Views.Pages
                 spWcRgb.Visibility = Visibility.Visible;
             }
 
-            // Refresh CPU voltage control visibility so setting changes from Settings page take effect
-            UpdateAdpCpuUI();
-
-            // Refresh the GPU card so setting changes from the Settings page take effect
-            ApplyGpuTuningVisibility();
+            // The CPU/GPU editor's cards, gates and slider limits follow Settings and the cooler.
+            _ = tuningEditor.RefreshAsync();
 
             // Re-apply feature visibility gates so cards hide when Settings toggle is OFF
             ApplyFeatureVisibilityGates();
 
-            // Apply dynamic power limit max and update GPU boost indicator
-            ApplyAdpPowerLimitMax();
+            UpdateAdpPresetModeLabel(Settings.Default.EnablePowerBoostMode);
 
             // Re-read the EC manual-control gate on navigation — a preset may have been
             // applied while this page was hidden, and the event only fires on change.
@@ -2342,7 +1907,6 @@ namespace Uniwill_Control_Utility.Views.Pages
             // keep a 5 s hardware timer and window hooks alive behind the live page.
             adaptiveMode.Stop();
             _gameWatcher.Stop();
-            GpuTuner.Changed -= OnGpuTunerChanged;
 
             if (_deviceApplier is not null)
                 _deviceApplier.ManualControlLockChanged -= OnManualControlLockChanged;
@@ -3852,231 +3416,31 @@ namespace Uniwill_Control_Utility.Views.Pages
             return (byte)(11 - uiSpeed);
         }
 
-        /// <summary>
-        /// Shows/hide AMD vs Intel CPU controls based on the detected CPU type.
-        /// </summary>
-        private void UpdateAdpCpuUI()
+        private void cbxTuningEnabled_Toggled(object sender, RoutedEventArgs e)
         {
-            // Apply voltage control visibility from global setting
-            bool voltageEnabled = AdpCpuVoltageEnabled;
-
-            if (Family.TYPE == Family.ProcessorType.Intel)
-            {
-                // Hide AMD-specific controls
-                AdpGridSustained.Visibility = Visibility.Collapsed;
-                AdpDividerAfterSustained.Visibility = Visibility.Collapsed;
-                AdpGridBoost.Visibility = Visibility.Collapsed;
-                AdpDividerAfterBoost.Visibility = Visibility.Collapsed;
-                AdpGridTjMax.Visibility = Visibility.Collapsed;
-                AdpCoControlsPanel.Visibility = Visibility.Collapsed;
-                // Voltage control is AMD-only — Intel undervolt is not offered
-                AdpGridIntelUndervolt.Visibility = Visibility.Collapsed;
-                AdpDividerAfterIntelPl2.Visibility = Visibility.Collapsed;
-            }
-            else
-            {
-                // Hide Intel-specific controls
-                AdpGridIntelPl1.Visibility = Visibility.Collapsed;
-                AdpDividerAfterIntelPl1.Visibility = Visibility.Collapsed;
-                AdpGridIntelPl2.Visibility = Visibility.Collapsed;
-                AdpDividerAfterIntelPl2.Visibility = Visibility.Collapsed;
-                AdpGridIntelUndervolt.Visibility = Visibility.Collapsed;
-
-                // AMD CO panel visibility gated by voltage control setting.
-                AdpCoControlsPanel.Visibility = voltageEnabled ? Visibility.Visible : Visibility.Collapsed;
-                updateAdpCoVisibility();
-            }
-        }
-
-        /// <summary>
-        /// Shared ValueChanged handler for all Adaptive sliders.
-        /// Updates the corresponding label text based on the sender.
-        /// </summary>
-        private void AdpSlider_ValueChanged(object? sender, RoutedPropertyChangedEventArgs<double> e)
-        {
-            if (sender is not Slider slider)
-                return;
-
-            switch (slider.Name)
-            {
-                case "AdpSdSustained":
-                    AdpLblSustained.Text = $"{slider.Value:F0} W";
-                    break;
-                case "AdpSdBoost":
-                    AdpLblBoost.Text = $"{slider.Value:F0} W";
-                    break;
-                case "AdpSdTjMax":
-                    AdpLblTjMax.Text = $"{slider.Value:F0} °C";
-                    break;
-                case "AdpSdCoUnified":
-                    AdpLblCoUnified.Text = $"{slider.Value:+0;-0;0}";
-                    break;
-                case "AdpSdCoCcd0":
-                    AdpLblCoCcd0.Text = $"{slider.Value:+0;-0;0}";
-                    break;
-                case "AdpSdCoCcd1":
-                    AdpLblCoCcd1.Text = $"{slider.Value:+0;-0;0}";
-                    break;
-                case "AdpSdIntelPl1":
-                    AdpLblIntelPl1.Text = $"{slider.Value:F0} W";
-                    break;
-                case "AdpSdIntelPl2":
-                    AdpLblIntelPl2.Text = $"{slider.Value:F0} W";
-                    break;
-                case "AdpSdIntelUndervolt":
-                    AdpLblIntelUndervolt.Text = $"{slider.Value:F0} mV";
-                    break;
-                case "AdpSdNvPower":
-                    AdpLblNvPower.Text = $"{slider.Value:F0} W";
-                    break;
-                case "AdpSdNvDbOffset":
-                    AdpLblNvDbOffset.Text = $"{slider.Value:F0} W";
-                    break;
-                case "AdpSdNvCore":
-                    _adpUserTouchedCoreSlider = true;
-                    updateAdpCoreLabel();
-                    break;
-                case "AdpSdNvMem":
-                    AdpLblNvMem.Text = $"{slider.Value:F0} MHz";
-                    break;
-            }
-        }
-
-        private void cbxCpuEnabled_Toggled(object sender, RoutedEventArgs e)
-        {
-            bool enabled = cbxCpuEnabled.IsChecked ?? false;
+            // One switch for both: the tray and the startup restore still read the pair.
+            bool enabled = cbxTuningEnabled.IsChecked ?? false;
             Settings.Default.AdaptiveCpuEnabled = enabled;
-            Settings.Default.Save();
-
-            // Only reset tracking when Adaptive Mode is running
-            if (!start) return;
-
-            if (enabled)
-            {
-                _deviceApplier?.EnableCpuGpuOverride();
-                // Reset tracking so the next update() tick force-applies CPU settings
-                lastCpuSustained = 0;
-                lastCpuBoost = 0;
-                lastCpuTjMax = 0;
-                lastCpuCoUnified = true;
-                lastCpuCoUnifiedValue = 0;
-                lastCpuCoCcd0 = 0;
-                lastCpuCoCcd1 = 0;
-                lastCpuPl1 = 0;
-                lastCpuPl2 = 0;
-            }
-            else
-            {
-                _ = _deviceApplier?.DisableCpuGpuOverrideAsync();
-            }
-        }
-
-        private void AdpRbCoMode_Click(object sender, RoutedEventArgs e)
-        {
-            // Remembered so a cancelled per-core dialog can put the selection back.
-            if (AdpRbCoUnified.IsChecked == true)
-                _adpCoModeBeforePerCore = Models.CpuCoMode.Unified;
-            else if (AdpRbCoPerCcd.IsChecked == true)
-                _adpCoModeBeforePerCore = Models.CpuCoMode.PerCcd;
-
-            updateAdpCoVisibility();
-        }
-
-        private void updateAdpCoVisibility()
-        {
-            bool unified = AdpRbCoUnified.IsChecked == true;
-            bool perCore = AdpRbCoPerCore.IsChecked == true;
-            bool perCcd = !unified && !perCore;
-
-            AdpGridCoUnified.Visibility = unified ? Visibility.Visible : Visibility.Collapsed;
-            AdpGridCoCcd0.Visibility = perCcd ? Visibility.Visible : Visibility.Collapsed;
-            AdpGridCoCcd1.Visibility = perCcd ? Visibility.Visible : Visibility.Collapsed;
-            AdpDividerCoPerCcd.Visibility = perCcd ? Visibility.Visible : Visibility.Collapsed;
-            AdpDividerCoAfterCcd1.Visibility = perCcd ? Visibility.Visible : Visibility.Collapsed;
-            AdpGridCoPerCore.Visibility = perCore ? Visibility.Visible : Visibility.Collapsed;
-
-            // No topology, no per-core map to edit.
-            AdpRbCoPerCore.IsEnabled = AdpTopology.CoreCount > 0;
-
-            if (perCore)
-                updateAdpCoPerCoreSummary();
-        }
-
-        private void AdpBtnCoPerCore_Click(object sender, RoutedEventArgs e)
-        {
-            var topology = AdpTopology;
-            if (topology.CoreCount == 0)
-                return;
-
-            var dialog = new Views.Windows.PerCoreCurveOptimizerWindow(topology, CurrentAdpCoMap())
-            {
-                Owner = Application.Current.MainWindow
-            };
-
-            if (dialog.ShowDialog() == true && dialog.Result is not null)
-            {
-                _adpCoPerCore = dialog.Result.ToArray();
-                AdpRbCoPerCore.IsChecked = true;
-                updateAdpCoVisibility();
-                return;
-            }
-
-            // Cancelled: nothing was tuned, so a mode picked only for the dialog goes back.
-            if (_adpCoPerCore.Length == 0)
-            {
-                AdpRbCoUnified.IsChecked = _adpCoModeBeforePerCore == Models.CpuCoMode.Unified;
-                AdpRbCoPerCcd.IsChecked = _adpCoModeBeforePerCore == Models.CpuCoMode.PerCcd;
-                updateAdpCoVisibility();
-            }
-        }
-
-        /// <summary>
-        /// The per-core map as the user sees it: stored cores win, the rest fall back to
-        /// their CCD offset so the dialog never opens on stale zeros.
-        /// </summary>
-        private int[] CurrentAdpCoMap()
-        {
-            var topology = AdpTopology;
-            if (topology.CoreCount == 0)
-                return _adpCoPerCore;
-
-            return new Models.CustomPreset
-            {
-                CpuCoCcd0 = AdpSdCoCcd0.Value,
-                CpuCoCcd1 = AdpSdCoCcd1.Value,
-                CpuCoPerCore = _adpCoPerCore
-            }.BuildPerCoreMap(topology);
-        }
-
-        private void updateAdpCoPerCoreSummary()
-        {
-            var map = CurrentAdpCoMap();
-            AdpLblCoPerCore.Text = LocalizationService.Format(
-                "{0} cores · {1} set",
-                map.Length,
-                map.Count(value => value != 0));
-        }
-
-        private void cbxGpuEnabled_Toggled(object sender, RoutedEventArgs e)
-        {
-            bool enabled = cbxGpuEnabled.IsChecked ?? false;
             Settings.Default.AdaptiveGpuEnabled = enabled;
             Settings.Default.Save();
 
-            // Only reset tracking when Adaptive Mode is running
-            if (!start) return;
+            if (!start)
+                return;
 
+            _lastTuningKey = null;
             if (enabled)
             {
                 _deviceApplier?.EnableCpuGpuOverride();
-                // Reset tracking so the next update() tick force-applies GPU settings
-                ResetGpuLastValues();
             }
-            else
+            else if (_deviceApplier is not null)
             {
-                _ = _deviceApplier?.DisableCpuGpuOverrideAsync();
+                _tuningOverridesPreset = false;
+                _ = _deviceApplier.DisableCpuGpuOverrideAsync();
             }
         }
+
+        /// <summary>An edit reaches the shown half at once, so the next tick applies it.</summary>
+        private void tuningEditor_Edited(object? sender, EventArgs e) => tuningEditor.WriteShownHalf();
 
         private void cbxLbEnabled_Toggled(object sender, RoutedEventArgs e)
         {
@@ -4110,55 +3474,6 @@ namespace Uniwill_Control_Utility.Views.Pages
             {
                 _deviceApplier?.DisableLightBarOverride();
             }
-        }
-
-        private void AdpTogDynamicBoost_Checked(object sender, RoutedEventArgs e)
-        {
-            if (AdpSpNvDbOffset == null) return;
-            AdpSpNvDbOffset.Visibility = Visibility.Visible;
-        }
-
-        private void AdpTogDynamicBoost_Unchecked(object sender, RoutedEventArgs e)
-        {
-            if (AdpSpNvDbOffset == null) return;
-            AdpSpNvDbOffset.Visibility = Visibility.Collapsed;
-        }
-
-        private void AdpBtnVfCurve_Click(object sender, RoutedEventArgs e)
-        {
-            // Reuse existing window if already open
-            if (_vfEditorWindow != null)
-            {
-                _vfEditorWindow.Activate();
-                return;
-            }
-
-            // Load per-game curve offsets
-            var offsets = _adpVfCurveOffsets.Count > 0 ? new Dictionary<int, int>(_adpVfCurveOffsets) : null;
-
-            // Open non-modal curve editor window; its edits belong to this game's profile.
-            _vfEditorWindow = new Views.Windows.VfCurveEditorWindow(offsets,
-                saved => _adpVfCurveOffsets = new Dictionary<int, int>(saved));
-            _vfEditorWindow.Owner = Application.Current.MainWindow;
-            _vfEditorWindow.Closed += (_, _) =>
-            {
-                // Capture current offsets from editor back to per-game profile before closing
-                _adpVfCurveOffsets = new Dictionary<int, int>(_vfEditorWindow!.GetOffsets());
-                _vfEditorWindow = null;
-                _adpUserTouchedCoreSlider = false;
-                updateAdpCoreLabel();
-            };
-            _vfEditorWindow.CurveChanged += (_, _) =>
-            {
-                // Capture live offsets from editor to per-game profile
-                _adpVfCurveOffsets = new Dictionary<int, int>(_vfEditorWindow!.GetOffsets());
-                _adpUserTouchedCoreSlider = false; // User went back to curve — reclaim from slider
-                updateAdpCoreLabel();
-                // Only apply to hardware if Adaptive Mode is running AND GPU Settings is enabled
-                if (start && (cbxGpuEnabled.IsChecked ?? false))
-                    ApplyActiveVfCurveToGpu();
-            };
-            _vfEditorWindow.Show();
         }
 
         private void AdpTsLightBarPower_Toggled(object sender, RoutedEventArgs e)
@@ -4316,46 +3631,6 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         #region Per-game profile helpers (gaps)
 
-        /// <summary>True when the currently loaded per-game profile has a V-F curve with changes.</summary>
-        private bool AdpVfCurveActive => _adpVfCurveOffsets.Count > 0;
-
-        /// <summary>Updates the core clock label to show "Curve" when active, or slider value otherwise.</summary>
-        private void updateAdpCoreLabel()
-        {
-            AdpLblNvCore.Text = (AdpVfCurveActive && !_adpUserTouchedCoreSlider)
-                ? "Curve"
-                : $"{AdpSdNvCore.Value:F0} MHz";
-        }
-
-        /// <summary>Applies the active per-game V-F curve to the GPU hardware. Used by Adaptive page (no Apply button).</summary>
-        private void ApplyActiveVfCurveToGpu()
-        {
-            try
-            {
-                if (_adpVfCurveOffsets.Count == 0)
-                    return;
-
-                // Apply EC power limit BEFORE the curve write (same as Presets page).
-                // The NVIDIA driver on Blackwell laptops may check the EC power ceiling
-                // when applying VF offsets and further reduce power if it sees a low ceiling.
-                int tgp = (int)AdpSdNvPower.Value;
-                bool dbEnabled = AdpTogDynamicBoost.IsChecked == true;
-                int dbOffset = dbEnabled ? (int)AdpSdNvDbOffset.Value : 0;
-                NvTuning.SetPowerLimit(tgp + dbOffset, dbOffset);
-
-                NvTuning.ApplyVfCurveOffsets_ClockBoostTable(
-                    _adpVfCurveOffsets,
-                    Settings.Default.EnableGpuClockControl ? (int)AdpSdNvMem.Value : 0);
-
-                // Re-apply power limit after in case the driver overrides the EC ceiling.
-                NvTuning.SetPowerLimit(tgp + dbOffset, dbOffset);
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.LogError(ex, "Failed to apply V-F curve to GPU in Adaptive Mode");
-            }
-        }
-
         /// <summary>Gap 1: Restores EC Fan custom duties from per-game profile into FanControlSettings.</summary>
         private static void ApplyEcFanCustomDuties(string unifiedPreset, int[]? unifiedDuties,
             string cpuPreset, int[]? cpuDuties,
@@ -4432,17 +3707,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         /// </summary>
         public void InvalidateAllLastValues()
         {
-            ResetGpuLastValues();
-            // Reset CPU last values
-            lastCpuSustained = 0;
-            lastCpuBoost = 0;
-            lastCpuTjMax = 0;
-            lastCpuCoUnified = true;
-            lastCpuCoUnifiedValue = 0;
-            lastCpuCoCcd0 = 0;
-            lastCpuCoCcd1 = 0;
-            lastCpuPl1 = 0;
-            lastCpuPl2 = 0;
+            _lastTuningKey = null;
             // Reset watercooler last values
             lastWcPump = PumpVoltage.Off;
             lastWcFan = FanSpeed.Off;
@@ -4483,15 +3748,5 @@ namespace Uniwill_Control_Utility.Views.Pages
             lastEcFanGpuPreset = string.Empty;
         }
 
-        private void ResetGpuLastValues()
-        {
-            lastGpuTgp = 0;
-            lastGpuDynamicBoost = false;
-            lastGpuDbOffset = 0;
-            lastGpuCoreClock = 0;
-            lastGpuMemClock = 0;
-            lastGpuVfCurveCount = -1;
-            lastGpuTunerKey = null;
-        }
     }
 }

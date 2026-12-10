@@ -69,12 +69,12 @@ public sealed class GpuStartupClockGateTests
         Assert.DoesNotContain("--NVIDIA-Clocks=0-0-0-", applier, StringComparison.Ordinal);
         // The V-F curve, which also carries the memory offset, must not run on a
         // startup apply that skipped the clocks; the fans still apply after it.
-        string apply = MethodBody(applier, "private static async Task ApplySelectionAsync");
-        int skip = apply.IndexOf("if (SkipsGpuClocks(startup))", StringComparison.Ordinal);
-        int curve = apply.IndexOf("ApplyVfCurveFromPreset(preset);", StringComparison.Ordinal);
+        string tuning = MethodBody(applier, "private static async Task ApplyTuningCoreAsync");
+        int skip = tuning.IndexOf("if (SkipsGpuClocks(startup))", StringComparison.Ordinal);
+        int curve = tuning.IndexOf("ApplyVfCurveFromPreset(preset);", StringComparison.Ordinal);
         Assert.True(skip >= 0, "The V-F curve branch must be gated on the startup clock option.");
         Assert.True(curve > skip, "The V-F curve apply must sit behind the startup clock gate.");
-        Assert.Contains("ApplyFanSettingsFromPreset(preset);", apply, StringComparison.Ordinal);
+        Assert.Contains("ApplyFanSettingsFromPreset(preset);", MethodBody(applier, "private static async Task ApplySelectionAsync"), StringComparison.Ordinal);
     }
 
     [Fact]

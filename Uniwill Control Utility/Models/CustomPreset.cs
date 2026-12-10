@@ -161,6 +161,7 @@ namespace Uniwill_Control_Utility.Models
         private static bool Differs(double value, double defaultValue) => Math.Abs(value - defaultValue) > 1e-9;
 
         /// <summary>True when any fan control field differs from its default (empty/false/null). </summary>
+        [System.Text.Json.Serialization.JsonIgnore]
         public bool HasFanChanges => FanUnifiedMode ||
             !string.IsNullOrEmpty(FanUnifiedPreset) ||
             FanUnifiedDuties != null || FanUnifiedTempThresholds != null ||
@@ -236,6 +237,7 @@ namespace Uniwill_Control_Utility.Models
         }
 
         /// <summary>True when any CPU/GPU/V-F tuning control differs from its default.</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
         public bool HasTuningChanges => Differs(CpuSustained, 75) || Differs(CpuBoost, 85) || Differs(CpuTjMax, 95) ||
             Differs(CpuCoCcd0, 0) || Differs(CpuCoCcd1, 0) ||
             (CpuCoPerCore is not null && CpuCoPerCore.Any(value => value != 0)) ||
@@ -244,6 +246,7 @@ namespace Uniwill_Control_Utility.Models
             Differs(GpuCoreOffset, 0) || Differs(GpuMemOffset, 0) ||
             VfCurveOffsets.Any(p => p.Value != 0) || !string.IsNullOrEmpty(GpuTunerProfileId);
 
+        [System.Text.Json.Serialization.JsonIgnore]
         public bool HasChanges => HasTuningChanges || HasFanChanges;
     }
 

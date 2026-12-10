@@ -64,67 +64,29 @@ namespace Uniwill_Control_Utility.Services
         // BetterRGB card (nested so the preset carries every per-effect parameter)
         public AdaptiveBetterRgbSettings KbBetterRgb { get; set; } = new();
 
-        // CPU per-game settings (Presets-style)
-        public bool CpuEnabled { get; set; } = false;
-        // AMD SMU
-        public int CpuSustained { get; set; } = 75;    // 5-255W (SPL)
-        public int CpuBoost { get; set; } = 85;        // 5-255W (FPL)
-        public int CpuTjMax { get; set; } = 95;        // 70-105ï¿½C (AMD only)
-        public bool CpuCoUnified { get; set; } = true; // true = unified, false = per-CCD
-        /// <summary>
-        /// The mode selector. <see cref="CpuCoUnified"/> is the pre-per-core field: it stays
-        /// authoritative for unified (a preset saved before per-core has the bool and no
-        /// mode), which <see cref="Normalize"/> applies on load.
-        /// </summary>
-        public Models.CpuCoMode CpuCoMode { get; set; } = Models.CpuCoMode.PerCcd;
-        /// <summary>Per-core offsets, indexed by topology core index, clamped to -50..0.</summary>
-        public int[] CpuCoPerCore { get; set; } = System.Array.Empty<int>();
-        public int CpuCoUnifiedValue { get; set; } = 0; // unified offset (-50 to 0)
-        public int CpuCoCcd0 { get; set; } = 0;        // CCD 0 offset (-50 to 0)
-        public int CpuCoCcd1 { get; set; } = 0;        // CCD 1 offset (-50 to 0)
+        // CPU and GPU per-game tuning: an extension of the running preset, one half per
+        // cooling mode, edited with the Presets page's editor. While the game runs, the half
+        // for the cooling now replaces the preset's CPU and GPU values; the preset's firmware
+        // mode and fans stay. A half never edited (no changes) leaves the preset's values.
+        public bool TuningEnabled { get; set; } = false;
 
-        /// <summary>
-        /// Maps the legacy bool onto the mode and clamps every offset to -50..0. Pure and
-        /// idempotent; runs on load and never writes.
-        /// </summary>
+        [JsonConverter(typeof(CustomPresetJsonConverter))]
+        public Models.CustomPreset TuningAir { get; set; } = new();
+
+        [JsonConverter(typeof(CustomPresetJsonConverter))]
+        public Models.CustomPreset TuningWater { get; set; } = new();
+
+        public Models.CustomPreset TuningFor(Models.CoolingVariant variant) =>
+            variant == Models.CoolingVariant.Water ? TuningWater : TuningAir;
+
+        /// <summary>Shapes the halves' legacy fields on load (see <see cref="Models.CustomPreset.Normalize"/>).</summary>
         public void Normalize()
         {
-            if (CpuCoUnified)
-                CpuCoMode = Models.CpuCoMode.Unified;
-
-            CpuCoUnifiedValue = Models.CustomPreset.ClampCo(CpuCoUnifiedValue);
-            CpuCoCcd0 = Models.CustomPreset.ClampCo(CpuCoCcd0);
-            CpuCoCcd1 = Models.CustomPreset.ClampCo(CpuCoCcd1);
-
-            if (CpuCoPerCore is null || CpuCoPerCore.Length == 0)
-            {
-                CpuCoPerCore = System.Array.Empty<int>();
-                return;
-            }
-
-            for (int i = 0; i < CpuCoPerCore.Length; i++)
-                CpuCoPerCore[i] = Models.CustomPreset.ClampCo(CpuCoPerCore[i]);
+            TuningAir ??= new Models.CustomPreset();
+            TuningWater ??= new Models.CustomPreset();
+            TuningAir.Normalize();
+            TuningWater.Normalize();
         }
-        // Intel MSR
-        public int CpuPl1 { get; set; } = 45;          // 5-400W (Intel only)
-        public int CpuPl2 { get; set; } = 60;          // 5-400W (Intel only)
-        public int CpuUndervolt { get; set; } = 0;     // -150 to 0 (Intel only)
-
-        // GPU per-game settings (Presets-style) ? mode-aware
-        public bool GpuEnabled { get; set; } = false;
-        public AdaptiveGpuSettings GpuNormal { get; set; } = new();
-        public AdaptiveGpuSettings GpuBoost { get; set; } = new(boostDefaults: true);
-
-        // While GPU tuning is External, the game's GPU is the external tuner's profile for
-        // the cooling half that applies, in place of GpuNormal/GpuBoost. Null follows the
-        // running preset's own profile for that half.
-        public string? GpuTunerAirProfileId { get; set; }
-        public string? GpuTunerWaterProfileId { get; set; }
-
-        public string? GpuTunerProfileFor(Models.CoolingVariant variant) =>
-            variant == Models.CoolingVariant.Water ? GpuTunerWaterProfileId : GpuTunerAirProfileId;
-
-
         // Light Bar per-game settings
         public bool LbEnabled { get; set; } = false;
         public bool LbPower { get; set; } = true;
@@ -141,33 +103,24 @@ namespace Uniwill_Control_Utility.Services
     }
 
     /// <summary>
-    /// GPU settings for a single mode (Normal or Boost) within an adaptive per-game profile.
+    /// Writes a tuning half the way the Presets store does (System.Text.Json), so a half
+    /// reads and writes alike in both files: its JSON attributes (the ignored computed
+    /// properties, the legacy mVolt+ name) are System.Text.Json's.
     /// </summary>
-    public class AdaptiveGpuSettings
+    internal sealed class CustomPresetJsonConverter : JsonConverter<Models.CustomPreset>
     {
-        public int Tgp { get; set; } = 150;            // 0-150W (Normal) / 0-250W (Boost)
-        public bool DynamicBoost { get; set; } = false;
-        public int DbOffset { get; set; } = 5;         // 0-25W
-        public int CoreClock { get; set; } = 0;        // -1000 to 1000 MHz
-        public int MemClock { get; set; } = 0;         // -1000 to 3000 MHz
-
-        /// <summary>
-        /// Per-game V-F curve offsets: pointIndex ? frequencyOffsetMHz.
-        /// Stores true per-profile curve data (not a reference to a global preset).
-        /// </summary>
-        public Dictionary<int, int> VfCurveOffsets { get; set; } = new();
-
-        /// <summary>
-        /// Constructs a new instance. When <paramref name="boostDefaults"/> is true,
-        /// the Tgp defaults to 200W (typical Boost-mode starting point).
-        /// </summary>
-        public AdaptiveGpuSettings(bool boostDefaults = false)
+        public override Models.CustomPreset? ReadJson(JsonReader reader, Type objectType, Models.CustomPreset? existingValue,
+            bool hasExistingValue, JsonSerializer serializer)
         {
-            if (boostDefaults)
-                Tgp = 200;
+            var token = Newtonsoft.Json.Linq.JToken.Load(reader);
+            return token.Type == Newtonsoft.Json.Linq.JTokenType.Null
+                ? null
+                : System.Text.Json.JsonSerializer.Deserialize<Models.CustomPreset>(token.ToString(Newtonsoft.Json.Formatting.None));
         }
-    }
 
+        public override void WriteJson(JsonWriter writer, Models.CustomPreset? value, JsonSerializer serializer) =>
+            writer.WriteRawValue(System.Text.Json.JsonSerializer.Serialize(value));
+    }
     /// <summary>
     /// BetterRGB streamer settings for a single adaptive per-game profile - mirrors
     /// every control on the Keyboard page's BetterRGB card so the override applies
@@ -292,12 +245,13 @@ namespace Uniwill_Control_Utility.Services
                 try
                 {
                     string json = File.ReadAllText(_filePath, Encoding.UTF8);
-                    string migrated = MigrateBetterRgbFieldsToJson(MigrateGpuFieldsToJson(json));
+                    string migrated = AdaptiveTuningMigration.Migrate(
+                        MigrateBetterRgbFieldsToJson(MigrateGpuFieldsToJson(json)));
                     _presets = JsonConvert.DeserializeObject<Dictionary<string, AdaptivePreset>>(migrated)
                         ?? new Dictionary<string, AdaptivePreset>();
 
-                    // Shape legacy entries in memory only (bool -> mode, offsets clamped to
-                    // -50..0); a read never rewrites the file for that.
+                    // Shape the tuning halves in memory only (bool -> mode, offsets clamped
+                    // to -50..0); a read never rewrites the file for that.
                     foreach (AdaptivePreset preset in _presets.Values)
                         preset.Normalize();
 
