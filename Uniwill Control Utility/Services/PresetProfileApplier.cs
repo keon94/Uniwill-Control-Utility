@@ -97,21 +97,23 @@ namespace Uniwill_Control_Utility.Services
                 PresetProfiles.Resolve(profileName) is not { } selection)
                 return string.Empty;
 
+            if (PresetProfiles.SettingsFor(selection) is { } preset)
+                return BuildTuningCommand(preset, startup);
+
+            var parts = new List<string>();
+            BuildSkuProfileCommand(selection.Category, parts, SkipsGpuClocks(startup) || GpuTuner.IsExternal);
+            return string.Join(" ", parts) + " ";
+        }
+
+        /// <summary>The command string of a profile half's CPU and GPU tuning.</summary>
+        private static string BuildTuningCommand(CustomPreset preset, bool startup)
+        {
             var parts = new List<string>();
             bool external = GpuTuner.IsExternal;
             bool skipClocks = SkipsGpuClocks(startup) || external;
-
-            if (PresetProfiles.SettingsFor(selection) is { } preset)
-            {
-                bool vfCurveActive = preset.VfCurveOffsets.Count > 0;
-                BuildCustomCommandFromPreset(parts, preset, skipGpuPower: external || (vfCurveActive && !skipClocks),
-                    skipClocks: skipClocks, skipCo: SkipsCurveOptimizer(startup));
-            }
-            else
-            {
-                BuildSkuProfileCommand(selection.Category, parts, skipClocks);
-            }
-
+            bool vfCurveActive = preset.VfCurveOffsets.Count > 0;
+            BuildCustomCommandFromPreset(parts, preset, skipGpuPower: external || (vfCurveActive && !skipClocks),
+                skipClocks: skipClocks, skipCo: SkipsCurveOptimizer(startup));
             return string.Join(" ", parts) + " ";
         }
 
@@ -163,12 +165,45 @@ namespace Uniwill_Control_Utility.Services
             // 1. The category's firmware mode: all of a Default, the base a profile overrides.
             await ApplyFirmwareModeAsync(selection.Category).ConfigureAwait(false);
 
+            if (preset is null)
+            {
+                // 2. A Default's SKU limits and stock curve.
+                await RyzenAdj_To_UCU.TranslateAsync(BuildCommandString(selection.Key, startup), appliedName: display, localizeAppliedName: false);
+                return;
+            }
+
+            // 2-4. The profile half's CPU and GPU tuning.
+            await ApplyTuningCoreAsync(preset, display, startup, preset.GpuTunerProfileId, announce: true).ConfigureAwait(false);
+
+            // 5. The profile's own fan block; without one the category's firmware table runs them.
+            if (preset.HasFanChanges)
+                ApplyFanSettingsFromPreset(preset);
+
+            // The Extra GPU power unlock is not part of a preset: its target and its rail
+            // currents are its own, written by Unlock and the quick-apply buttons. A preset
+            // apply leaves both alone, so the preset's TGP and the unlock's target may differ
+            // — that disagreement is the design, and nothing here reconciles it.
+        }
+
+        /// <summary>
+        /// Applies a profile half's CPU and GPU tuning over whatever preset runs: power and
+        /// thermal limits, Curve Optimizer, GPU power and clocks (or, External, the half's tuner
+        /// profile, else the running preset's), and the EC CPU limits. The firmware mode and
+        /// the fans stay the running preset's. Adaptive Mode's per-game tuning ends here.
+        /// </summary>
+        public static Task ApplyTuningAsync(CustomPreset half, string display) =>
+            ApplyTuningCoreAsync(half, display, startup: false,
+                half.GpuTunerProfileId ?? GpuTunerProfileOf(Settings.Default.presetProfile), announce: false);
+
+        private static async Task ApplyTuningCoreAsync(CustomPreset preset, string display, bool startup, string? tunerProfileId, bool announce)
+        {
             // 2. RyzenAdj / SMU / NVIDIA commands. Awaited before any EC power write: the SMU
             // would otherwise overwrite the ceiling the EC just set.
-            await RyzenAdj_To_UCU.TranslateAsync(BuildCommandString(selection.Key, startup), appliedName: display, localizeAppliedName: false);
-
-            if (preset is null)
-                return;
+            string command = BuildTuningCommand(preset, startup);
+            if (announce)
+                await RyzenAdj_To_UCU.TranslateAsync(command, appliedName: display, localizeAppliedName: false);
+            else
+                await RyzenAdj_To_UCU.TranslateAsync(command);
 
             // 3. GPU clocks: the external tuner's profile when tuning is External, otherwise the V-F
             // curve (the command string carried the plain offsets). Skipped outright when the
@@ -182,7 +217,7 @@ namespace Uniwill_Control_Utility.Services
             }
             else if (GpuTuner.IsExternal)
             {
-                await GpuTuner.ApplyAsync(preset.GpuTunerProfileId, display).ConfigureAwait(false);
+                await GpuTuner.ApplyAsync(tunerProfileId, display).ConfigureAwait(false);
             }
             else if (preset.VfCurveOffsets.Count > 0)
             {
@@ -201,15 +236,6 @@ namespace Uniwill_Control_Utility.Services
             // 4. EC CPU power limits (AMD APU only; a Default leaves them to the firmware).
             if (Family.TYPE == Family.ProcessorType.Amd_Apu)
                 await ApplyEcCpuLimitsAsync((int)preset.CpuSustained, (int)preset.CpuBoost).ConfigureAwait(false);
-
-            // 5. The profile's own fan block; without one the category's firmware table runs them.
-            if (preset.HasFanChanges)
-                ApplyFanSettingsFromPreset(preset);
-
-            // The Extra GPU power unlock is not part of a preset: its target and its rail
-            // currents are its own, written by Unlock and the quick-apply buttons. A preset
-            // apply leaves both alone, so the preset's TGP and the unlock's target may differ
-            // — that disagreement is the design, and nothing here reconciles it.
         }
 
         /// <summary>

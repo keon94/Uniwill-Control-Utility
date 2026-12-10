@@ -125,13 +125,23 @@ The Presets page's Apply, the tray and the startup restore all route through the
 
 Adaptive Mode associates discovered games/applications with `AdaptivePreset` records. A profile can independently enable or disable each domain:
 
-- CPU tuning.
-- GPU power, clocks, Dynamic Boost, and per-profile V-F offsets.
+- CPU and GPU tuning (below).
 - EC fan curves (fan-domain verbs).
 - Flydigi fan and RGB behavior.
 - Hydro UI pump, fan, and RGB behavior.
 - Keyboard global/per-key lighting (HID session) and EC effects.
 - Light-bar state (keyboard-domain verbs).
+
+### CPU/GPU tuning per game
+
+A game's **CPU/GPU** card is an extension of the running preset. It holds two halves, Air and Water (`AdaptivePreset.TuningAir` / `TuningWater`, each a `CustomPreset`), edited with the Presets page's own editor (`PresetTuningEditor`) and its Air | Water tabs.
+
+- **What applies:** while the game runs with the switch on, the half for the cooling now (`PresetProfiles.CurrentVariant`) is applied through `PresetProfileApplier.ApplyTuningAsync`. That is the profile pipeline's CPU and GPU step: power and thermal limits, Curve Optimizer, GPU power and clocks or the V-F curve, and the EC CPU limits. The running preset's firmware mode (Office, Gaming or Turbo) and its fans stay.
+- **External GPU tuning:** a half's tuner profile applies; a half that names none keeps the running preset's profile.
+- **Untouched halves:** a half never edited (`HasTuningChanges` false) shows the running category's Default values and applies nothing, so that cooling keeps the preset's own values.
+- **When it reapplies:** on a change only: an edit (edits apply live while Adaptive Mode runs, and Save stores them), a cooler switch, or the GPU tuner switching. Resume reapplies too.
+- **Restore:** when the game's half stops applying (game exit, switch off, Adaptive Mode stopped), `DeviceApplier.DisableCpuGpuOverrideAsync` applies the running preset again, whole. Its firmware mode drops the game's EC limits and the power contract they noted; a Default then writes the stock CPU curve back.
+- **Settings:** the one switch writes both `AdaptiveCpuEnabled` and `AdaptiveGpuEnabled`, which the tray and startup still read.
 
 ### Games and apps
 
@@ -228,7 +238,7 @@ Manual pages subscribe to these events so their controls reflect the active prof
 ## Data migration
 
 - Legacy `custom_presets.json` migrates into the Normal-mode custom preset file.
-- Adaptive GPU settings migrate from flat `Gpu*` fields into `GpuNormal` and `GpuBoost` objects.
+- Adaptive GPU settings migrate from flat `Gpu*` fields into `GpuNormal` and `GpuBoost` objects, and then, with the CPU fields, into the two tuning halves (`AdaptiveTuningMigration`).
 - Watercooler settings migrate older Smart Pump fields into current Smart Mode fields only when the new values are still defaults.
 - Backup import supports current format and a legacy v1 format.
 

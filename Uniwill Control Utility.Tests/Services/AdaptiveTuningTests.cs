@@ -1,0 +1,71 @@
+using System;
+using System.IO;
+using Uniwill_Control_Utility.Models;
+using Uniwill_Control_Utility.Services;
+
+namespace Uniwill_Control_Utility.Tests.Services;
+
+/// <summary>
+/// A game's CPU/GPU tuning is two Presets-style halves. Games saved with the Adaptive
+/// page's own CPU and GPU fields move over on load, and the halves survive a save.
+/// </summary>
+public sealed class AdaptiveTuningTests : IDisposable
+{
+    private readonly string _file = Path.Combine(Path.GetTempPath(), $"ucu-adaptive-{Guid.NewGuid():N}.json");
+
+    public void Dispose() => File.Delete(_file);
+
+    [Fact]
+    public void AGameSavedWithTheOldFields_MovesIntoBothHalves()
+    {
+        File.WriteAllText(_file, """
+            {
+              "Doom": {
+                "CpuEnabled": true, "CpuSustained": 90, "CpuBoost": 110, "CpuTjMax": 90,
+                "CpuCoUnified": false, "CpuCoMode": 1, "CpuCoCcd0": -20, "CpuCoCcd1": -10,
+                "GpuEnabled": false,
+                "GpuNormal": { "Tgp": 140, "DynamicBoost": true, "DbOffset": 15, "CoreClock": 100, "MemClock": 500, "VfCurveOffsets": { "60": 75 } },
+                "GpuBoost": { "Tgp": 200 },
+                "GpuTunerWaterProfileId": "oc-water",
+                "isAutoSwitch": true
+              }
+            }
+            """);
+
+        AdaptivePreset game = new AdaptivePresetManager(_file).GetPreset("Doom")!;
+
+        Assert.True(game.TuningEnabled);
+        foreach (CustomPreset half in new[] { game.TuningAir, game.TuningWater })
+        {
+            Assert.Equal(90, half.CpuSustained);
+            Assert.Equal(110, half.CpuBoost);
+            Assert.Equal(-20, half.CpuCoCcd0);
+            Assert.Equal(140, half.GpuTgp);
+            Assert.True(half.GpuDynamicBoost);
+            Assert.Equal(500, half.GpuMemOffset);
+            Assert.Equal(75, half.VfCurveOffsets[60]);
+        }
+        Assert.Null(game.TuningAir.GpuTunerProfileId);
+        Assert.Equal("oc-water", game.TuningWater.GpuTunerProfileId);
+        Assert.DoesNotContain("\"CpuEnabled\"", File.ReadAllText(_file), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheHalves_SurviveASave_WithoutTheirComputedProperties()
+    {
+        var manager = new AdaptivePresetManager(_file);
+        manager.SavePreset("Hades", new AdaptivePreset
+        {
+            TuningEnabled = true,
+            TuningAir = new CustomPreset { CpuSustained = 65, CpuCoMode = CpuCoMode.PerCore, CpuCoPerCore = new[] { -10, -15 } },
+            TuningWater = new CustomPreset { GpuTgp = 175, GpuTunerProfileId = "max" },
+        });
+
+        AdaptivePreset game = new AdaptivePresetManager(_file).GetPreset("Hades")!;
+
+        Assert.Equal(65, game.TuningAir.CpuSustained);
+        Assert.Equal(new[] { -10, -15 }, game.TuningAir.CpuCoPerCore);
+        Assert.Equal("max", game.TuningFor(CoolingVariant.Water).GpuTunerProfileId);
+        Assert.DoesNotContain("HasChanges", File.ReadAllText(_file), StringComparison.Ordinal);
+    }
+}
