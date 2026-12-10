@@ -109,18 +109,23 @@ public sealed class PowerContractCaptureSiteTests
     }
 
     [Fact]
-    public void ApplierAndPages_NoteTheCpuPair_AndClearOnStock()
+    public void TheApplier_NotesTheCpuPair_AndClearsOnStock_ForEveryPresetApply()
     {
         string applier = ReadAppSource("Services", "PresetProfileApplier.cs");
         Assert.Contains("PowerContractStore.NoteCpuApplied(verdict.Pl1, verdict.Pl2)", applier, StringComparison.Ordinal);
         Assert.Contains("PowerContractStore.ClearAll()", applier, StringComparison.Ordinal);
 
-        string presets = ReadAppSource("Views", "Pages", "Presets.xaml.cs");
-        Assert.Contains("PowerContractStore.NoteCpuApplied(pl1, pl2)", presets, StringComparison.Ordinal);
-        Assert.Contains("PowerContractStore.ClearAll()", presets, StringComparison.Ordinal);
-
-        string main = ReadAppSource("Views", "Windows", "MainWindow.xaml.cs");
-        Assert.Contains("PowerContractStore.NoteCpuApplied", main, StringComparison.Ordinal);
+        // The Presets page and the startup restore apply through the applier (via the
+        // arbiter): neither writes the EC CPU limits or the OEM mode past the contract.
+        foreach (string source in new[]
+        {
+            ReadAppSource("Views", "Pages", "Presets.xaml.cs"),
+            ReadAppSource("Views", "Windows", "MainWindow.xaml.cs"),
+        })
+        {
+            Assert.DoesNotContain("ApplyCpuPowerLimitsAsync", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("ApplyOemStockModeAsync", source, StringComparison.Ordinal);
+        }
     }
 
     [Fact]

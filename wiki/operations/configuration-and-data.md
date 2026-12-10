@@ -102,7 +102,8 @@ Adaptive presets resolve through `Settings.Default.Path`, whose default is empty
 - Legacy processor preset files.
 - Adaptive profiles.
 - Flydigi preset data.
-- Normal/Boost custom preset stores.
+- Normal/Boost custom preset stores (the slots the power profiles migrated from).
+- Power profiles (`power_profiles.json`); a backup made before them restores none, and the profiles on disk stay.
 - V-F presets and stock curve.
 - Overlay, fan, keyboard, Flydigi, and watercooler settings.
 - Most user-scoped .NET settings.

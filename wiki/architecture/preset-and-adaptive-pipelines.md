@@ -6,39 +6,44 @@ UCU has three related but distinct profile systems:
 
 | System | Storage | Trigger | Scope |
 | --- | --- | --- | --- |
-| Built-in profiles | Code + `SkuData/skus.json` | Presets page, tray, automation, resume | CPU/GPU platform tuning; named Office, Gaming, Turbo. |
-| Custom profiles | `%LOCALAPPDATA%/UCU/custom_presets_{normal,boost}.json` | Presets page, tray, automation, resume | Five Normal and five Boost slots with CPU/GPU/V-F state. |
+| Category defaults | Firmware + `SkuData/skus.json` | Presets page, tray, automation, resume | The firmware's own Office, Gaming and Turbo modes; read-only, shown as "Office (Default)". |
+| Custom profiles | `%LOCALAPPDATA%/UCU/power_profiles.json` | Presets page, tray, automation, resume | Named profiles inside a category, each with an Air and a Water set of CPU/GPU/V-F/fan values. |
 | Adaptive profiles | Application-directory `adaptivePresets.json` | Per-game polling in Adaptive page | CPU, GPU, EC fans, Flydigi, Hydro UI, keyboard, light bar. |
 
 The code also retains legacy `PresetManager` files in the application directory for backup/import compatibility.
 
-## Built-in and custom profile application
+## Categories and profiles
 
-On the Presets page, choosing a preset or a Custom slot only shows its values; the **Apply** button applies it and makes it the preset startup restores (`presetProfile`). The bar beside Apply names the preset that is running. Tray, automation and hardware-button triggers still apply at once.
+A preset is a **category** (Office, Gaming, Turbo) and, inside it, either the category's read-only **Default** or one of the user's **profiles**. Everywhere in the UI it is named "Category (Profile)": "Gaming (Default)", "Gaming (Quiet)". The stored key (`presetProfile`, automations, shortcuts) is the category name for a Default, as before categories existed, and `profile:<id>` for a profile; `PowerProfileKey` builds and parses both, and `PresetProfiles.Resolve` turns any key into a selection.
 
-`PresetProfileApplier` is the shared coordinator for Presets, tray commands, power automations, and resume. Its CPU/GPU translation runs in the UI process (SMU/Intel/NVIDIA backends); every EC field it touches (power ceilings, fan tables) travels as an RPC verb to the engine service.
+A category is a firmware base mode: applying any of its presets first selects that OEM mode, and a profile then applies its own values on top of it. A Default applies nothing more, so CPU limits, GPU TGP and fans stay with the firmware's per-mode table.
+
+Each profile holds two complete sets of values, **Air** and **Water**. The Water set applies while the liquid cooler is connected (`HydroUIService.IsConnected`), the Air set otherwise (`PresetProfiles.CurrentVariant`). A profile keeps one TGP and one Dynamic Boost offset for both power modes; with Power boost mode on there is no Dynamic Boost, so its offset folds into the TGP at apply time (`PresetProfileApplier.GpuPowerFor`).
+
+On the Presets page the category buttons show a category's Default, and the profile picker beside Apply lists the category's presets, Default first. **New** adds a profile as a copy of what is shown, **Delete** removes the shown one, and the name field above the editor renames it. A Default has no editor. The **Air | Water** tabs choose which set the editor shows; it opens on the set that would apply now. Showing a preset never applies it: the **Apply** button does, through the arbiter, and that also makes it the preset startup restores. Leaving a profile, switching tabs, Save and Apply each store the editor into the profile. The tray lists each category as a submenu of its presets, and choosing one applies it at once.
+
+## Preset application
+
+`PresetProfileApplier.ApplyProfileAsync` is the one apply for every trigger: the Presets page, the tray, the Performance button, power automations, the startup restore and resume all reach it through the arbiter. Its CPU/GPU translation runs in the UI process (SMU/Intel/NVIDIA backends); every EC field it touches (power ceilings, fan tables) travels as an RPC verb to the engine service.
 
 ```mermaid
 flowchart TD
-    Trigger[Page, tray, AC/DC automation, or resume] --> Resolve[Resolve profile key]
-    Resolve -->|Office/Gaming/Turbo| SKU[Read resolved SKU profile]
-    SKU --> Fallback[Use hard-coded defaults if SKU is absent]
-    Resolve -->|Custom N / Boost| Custom[Load custom preset slot]
-    Resolve -->|Legacy Custom| Settings[Read .NET settings]
-    SKU --> Build[Build command string]
-    Fallback --> Build
-    Custom --> Build
-    Settings --> Build
-    Build --> Translate[RyzenAdj_To_UCU.TranslateAsync]
+    Trigger[Page, tray, button, automation, boot or resume] --> Resolve[PresetProfiles.Resolve key]
+    Resolve --> Mode[Category's OEM mode, power contract cleared]
+    Mode --> Kind{Default or profile?}
+    Kind -->|Default| SKU[SKU profile command, no clock offsets]
+    Kind -->|Profile| Variant[Air or Water set, by cooler connection]
+    Variant --> Build[Profile command string]
+    SKU --> Translate[RyzenAdj_To_UCU.TranslateAsync]
+    Build --> Translate
     Translate --> AMD[AMD SMU commands]
-    Translate --> Intel[Intel power/voltage commands]
+    Translate --> Intel[Intel power commands]
     Translate --> Nvidia[NVIDIA clocks and power]
-    Translate --> Windows[Windows power/display operations]
-    Custom --> VF{V-F offsets present?}
+    Variant --> VF{V-F offsets present?}
     VF -->|Yes| ApplyVF[Set power, apply curve, set power again]
-    ApplyVF --> ECPL[Apply AMD EC CPU limits via engine power verbs]
+    ApplyVF --> ECPL[AMD EC CPU limits via engine power verbs]
     VF -->|No| ECPL
-    Translate --> ECPL
+    ECPL --> Fans[The profile's fan block, if it has one]
 ```
 
 ### SKU resolution
@@ -73,15 +78,15 @@ One writer owns the fans, and the active profile decides which:
 
 | Active profile | Fan owner | Writer |
 | --- | --- | --- |
-| Office / Gaming / Turbo | firmware per-mode table | `ApplyOemStockMode`, nobody else |
-| Custom slot **with** fan values (`HasFanChanges`) | the preset | `ApplyCustomOnStart` → `PresetProfileApplier.ApplyFanSettingsFromPreset` |
-| Custom slot **without** fan values | the Fan Control page | `ApplyEcSettingsOnStart` (the page's saved settings) |
+| A category's Default | firmware per-mode table | `ApplyOemStockMode`, nobody else |
+| A profile whose applying set has fan values (`HasFanChanges`) | the profile | `ApplyProfileAsync` → `PresetProfileApplier.ApplyFanSettingsFromPreset` |
+| A profile whose applying set has none | the Fan Control page | `ApplyEcSettingsOnStart` (the page's saved settings) |
 
-`PresetProfileApplier.ActiveProfileOwnsFans()` is the single rule; the startup fan apply, the Adaptive override lift (`DeviceApplier.DisableEcFanOverride`) and the Fan Control page's Smart Fan restart on load all stand down behind it. The boot custom path applies the preset's fan block itself and syncs it into `fancontrol_settings.json`, so the page — and the next boot — show the preset's values rather than drifting from them. History and the discriminating log lines: runbook, "A preset applied at startup, but the fans ran the Fan Control page's values".
+`PresetProfileApplier.ActiveProfileOwnsFans()` is the single rule; the startup fan apply, the Adaptive override lift (`DeviceApplier.DisableEcFanOverride`) and the Fan Control page's Smart Fan restart on load all stand down behind it. The startup restore applies the profile's fan block itself and syncs it into `fancontrol_settings.json`, so the page — and the next boot — show the preset's values rather than drifting from them. History and the discriminating log lines: runbook, "A preset applied at startup, but the fans ran the Fan Control page's values".
 
 ## Preset arbiter
 
-Every preset-power-mode **intent** — startup restore, sleep-resume re-apply, tray selection, the physical Performance/Q-key button, and the AC/battery automations — routes through `PresetArbiter` (app service) in front of `PresetProfileApplier`. The arbiter is one serialized execution gate plus the pure `UCU.Core\Supervision\PresetArbiterPolicy` (the OpenRevo power-arbiter rules, adapted to UCU's app-side preset composition; the engine stays preset-illiterate).
+Every preset-power-mode **intent** — startup restore, sleep-resume re-apply, tray selection, the physical Performance/Q-key button, the AC/battery automations and the Presets page's Apply — routes through `PresetArbiter` (app service) in front of `PresetProfileApplier`. The arbiter is one serialized execution gate plus the pure `UCU.Core\Supervision\PresetArbiterPolicy` (the OpenRevo power-arbiter rules, adapted to UCU's app-side preset composition; the engine stays preset-illiterate).
 
 ```mermaid
 flowchart TD
@@ -102,7 +107,7 @@ Rules, in evaluation order at the moment the gate is taken (a queued intent re-c
 3. **Duplicate debounce (600 ms):** the same profile applied twice within the window applies once; a **failed** apply does not poison the state, so a retry of the same profile stays open.
 4. **Persistence:** UI, Q-key, and automation intents persist the selection to `presetProfile`; boot-restore and resume intents re-apply without overwriting the saved choice, and the Adaptive engine never writes it.
 
-Direct-apply paths that cannot route through the pipeline — the Presets page's slot-aware apply (page-local sliders, fan-slot bookkeeping), the tray's custom-slot legacy path, and the startup custom-slot restore — call `RecordApply` after applying so the debounce state stays honest against racing automation edges. Boot-time AC/DC restores are tagged `BootRestore` (grace never swallows them); only runtime power-status edges carry the automation tags, and their toasts fire only when `Applied` is true, so suppressed edges stay silent.
+The Presets page's Apply, the tray and the startup restore all route through the pipeline; a direct-apply path that cannot must call `RecordApply` after applying so the debounce state stays honest against racing automation edges. Boot-time AC/DC restores are tagged `BootRestore` (grace never swallows them); only runtime power-status edges carry the automation tags, and their toasts fire only when `Applied` is true, so suppressed edges stay silent.
 
 ## Adaptive Mode
 

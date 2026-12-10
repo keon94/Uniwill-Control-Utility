@@ -83,32 +83,22 @@ public sealed class CpuCurveOptimizerStartupGateTests
     }
 
     [Fact]
-    public void StartupApplier_ThreadsTheGateThroughBothCustomBuilders()
+    public void StartupApplier_ThreadsTheGateThroughTheProfileBuilder()
     {
         string applier = ReadAppFile("Services", "PresetProfileApplier.cs");
 
         Assert.Contains("private static bool SkipsCurveOptimizer(bool startup) =>", applier, StringComparison.Ordinal);
         Assert.Contains("startup && !Settings.Default.ApplyCpuCurveOptimizerOnStartup", applier, StringComparison.Ordinal);
-        Assert.Contains("bool skipCo = SkipsCurveOptimizer(startup);", applier, StringComparison.Ordinal);
-        // Both the slot builder and the legacy settings builder carry the flag, and the
-        // legacy Curve Optimizer block is inside the gate.
+        // The startup restore goes through the arbiter into this one builder, which hands
+        // the flag to the Curve Optimizer encoder.
+        Assert.Contains("skipCo: SkipsCurveOptimizer(startup)", applier, StringComparison.Ordinal);
         Assert.Contains("bool skipCo = false", applier, StringComparison.Ordinal);
-        Assert.Contains("if (!skipCo && coUnified)", applier, StringComparison.Ordinal);
-        Assert.Contains("else if (!skipCo)", applier, StringComparison.Ordinal);
+        Assert.Contains("AppendCoCommands(parts, preset, CpuTopologyReader.Read(), skipCo);", applier, StringComparison.Ordinal);
         // Neither a zeroed token nor a zero offset fallback.
         Assert.DoesNotContain("--set-coall=0\"", applier, StringComparison.Ordinal);
         Assert.DoesNotContain("--set-coper=0\"", applier, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void StartupCommandBuilder_EmitsTheCurveOptimizerOnlyWhenAllowed()
-    {
-        string source = ReadAppFile("Views", "Windows", "MainWindow.xaml.cs");
-        string body = MethodBody(source, "private static string BuildCustomCommandString");
-
-        Assert.Contains("if (Settings.Default.ApplyCpuCurveOptimizerOnStartup)", body, StringComparison.Ordinal);
-        Assert.Contains("PresetProfileApplier.AppendCoCommands(parts, p, CpuTopologyReader.Read());", body, StringComparison.Ordinal);
-    }
 
     [Fact]
     public void Replay_StripsOnlyTheTokensEachSwitchOwns()
@@ -181,17 +171,6 @@ public sealed class CpuCurveOptimizerStartupGateTests
         Assert.Contains("cbApplyCpuCurveOptimizerOnStartup.IsChecked = Settings.Default.ApplyCpuCurveOptimizerOnStartup;", code, StringComparison.Ordinal);
         Assert.Contains("Settings.Default.ApplyCpuCurveOptimizerOnStartup = true;", code, StringComparison.Ordinal);
         Assert.Contains("Settings.Default.ApplyCpuCurveOptimizerOnStartup = false;", code, StringComparison.Ordinal);
-    }
-
-    private static string MethodBody(string source, string signature)
-    {
-        int start = source.IndexOf(signature, StringComparison.Ordinal);
-        Assert.True(start >= 0, $"Could not find {signature}.");
-
-        int end = source.IndexOf("\n        }", start, StringComparison.Ordinal);
-        Assert.True(end > start, $"Could not find the end of {signature}.");
-
-        return source.Substring(start, end - start);
     }
 
     private static string ReadAppFile(params string[] parts) =>

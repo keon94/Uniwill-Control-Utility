@@ -74,41 +74,46 @@ public sealed class FanStartupOwnershipTests
     }
 
     [Fact]
-    public void BootCustomPreset_AppliesItsOwnFanBlock()
+    public void BootProfile_AppliesItsOwnFanBlock()
     {
         // The defect: a Custom restore applied the SMU command, the V-F curve and
-        // the EC limits, and left the fans to the parallel fan-page task.
-        string source = ReadAppFile("Views", "Windows", "MainWindow.xaml.cs");
+        // the EC limits, and left the fans to the parallel fan-page task. Every
+        // restore now runs the shared apply, which ends in the profile's fans.
+        string source = ReadAppFile("Services", "PresetProfileApplier.cs");
+        string body = MethodBody(source, "public static async Task ApplyProfileAsync");
 
-        int start = source.IndexOf("private static async Task ApplyCustomOnStart", StringComparison.Ordinal);
-        Assert.True(start > 0, "ApplyCustomOnStart not found");
-        int end = source.IndexOf("\n        }", start, StringComparison.Ordinal);
-        Assert.True(end > start, "ApplyCustomOnStart body not terminated");
-
-        string body = source.Substring(start, end - start);
-        Assert.Contains("PresetProfileApplier.ApplyFanSettingsFromPreset(p);", body, StringComparison.Ordinal);
+        Assert.Contains("if (preset.HasFanChanges)", body, StringComparison.Ordinal);
+        Assert.Contains("ApplyFanSettingsFromPreset(preset);", body, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void FanOwnershipHelper_ResolvesTheBootSlotTheSameWayTheRestoreDoes()
+    public void FanOwnershipHelper_ResolvesTheBootPresetTheSameWayTheRestoreDoes()
     {
-        // The gate and the apply must agree on WHICH preset is active (keyed
-        // "Custom N (Boost)", legacy "Custom", first-changed-slot fallback), or
-        // both writers fire and the race is back.
+        // The gate and the apply must agree on WHICH settings run (the profile the
+        // key names, legacy "Custom N" keys included, and the cooling half that
+        // applies now), or both writers fire and the race is back.
         string source = ReadAppFile("Services", "PresetProfileApplier.cs");
+        string body = MethodBody(source, "public static bool ActiveProfileHasFanChanges");
 
-        int start = source.IndexOf("public static bool ActiveCustomPresetHasFanChanges", StringComparison.Ordinal);
-        Assert.True(start > 0, "ActiveCustomPresetHasFanChanges not found");
-        int end = source.IndexOf("\n        }", start, StringComparison.Ordinal);
-        string body = source.Substring(start, end - start);
-
-        Assert.Contains("TryParseCustomSlotExtended(profileName)", body, StringComparison.Ordinal);
-        Assert.Contains("Settings.Default.EnablePowerBoostMode", body, StringComparison.Ordinal);
-        Assert.Contains("Settings.Default.customPresetSlotBoost", body, StringComparison.Ordinal);
-        Assert.Contains("presets[i].HasChanges", body, StringComparison.Ordinal);
+        Assert.Contains("PresetProfiles.Resolve(profileName)", body, StringComparison.Ordinal);
+        Assert.Contains("PresetProfiles.SettingsFor(selection)", body, StringComparison.Ordinal);
         Assert.Contains("HasFanChanges", body, StringComparison.Ordinal);
+
+        string apply = MethodBody(source, "public static async Task ApplyProfileAsync");
+        Assert.Contains("PresetProfiles.Resolve(", apply, StringComparison.Ordinal);
+        Assert.Contains("PresetProfiles.SettingsFor(", apply, StringComparison.Ordinal);
     }
 
+    // From the signature to the method's closing brace at class-member indentation.
+    private static string MethodBody(string source, string signature)
+    {
+        int start = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start > 0, signature + " not found");
+        int end = source.IndexOf("\n        }", start, StringComparison.Ordinal);
+        if (end < 0)
+            end = source.Length;
+        return source.Substring(start, end - start + 1);
+    }
     [Fact]
     public void StartupPresetApplyIsUnconditional()
     {

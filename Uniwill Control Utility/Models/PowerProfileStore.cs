@@ -19,7 +19,7 @@ namespace Uniwill_Control_Utility.Models
 
         private static readonly JsonSerializerOptions SerializeOptions = new() { WriteIndented = true };
 
-        private static string FilePath =>
+        public static string FilePath =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UCU", FileName);
 
         public static List<PowerProfile> Load() =>

@@ -11,441 +11,231 @@ using Uniwill_Control_Utility.Scripts.GPUs.NVIDIA;
 namespace Uniwill_Control_Utility.Services
 {
     /// <summary>
-    /// Generates RyzenAdj command strings from Presets page profile names
-    /// (Office, Gaming, Turbo, Custom 1..5) for use by the Automations page
-    /// and MainWindow power-mode handlers.
+    /// Applies power presets by their stored key (see <see cref="PowerProfileKey"/>) for the
+    /// Presets page, the tray, automations, the hardware button and resume.
+    ///
+    /// A preset is a category's firmware mode plus, for a custom profile, the profile's own
+    /// settings for the current cooling variant on top: the category's Default is the
+    /// firmware mode alone.
     /// </summary>
     public static class PresetProfileApplier
     {
+        /// <summary>Every preset key the user can pick, category by category, Default first.</summary>
+        public static string[] GetProfileNames() =>
+            PresetProfiles.Catalog.All().Select(s => s.Key).ToArray();
+
+        /// <summary>The presets the Performance button cycles through: all of them.</summary>
+        public static string[] GetCycleProfileNames() => GetProfileNames();
+
         /// <summary>
-        /// The built-in profile names (always available).
+        /// The key a pre-category Custom slot was stored under, e.g. slot 0, Boost →
+        /// "Custom 1 (Boost)". Migrated profiles still answer to these keys.
         /// </summary>
-        public static readonly string[] BuiltInProfileNames = { "Office", "Gaming", "Turbo" };
+        public static string CustomProfileKey(int slot, Models.PresetMode mode) =>
+            mode == Models.PresetMode.Boost ? $"Custom {slot + 1} (Boost)" : $"Custom {slot + 1}";
 
         /// <summary>
-        /// Returns all available profile names: built-in profiles plus saved custom presets.
-        /// Custom presets are only included if the user has saved changes to that slot.
-        /// Scans both Normal and Boost mode pools, suffixing Boost presets with " (Boost)".
+        /// True for a category's Default profile, which hands CPU limits, GPU power and the
+        /// fans to the firmware's own per-mode table. The stored key is the bare category name.
         /// </summary>
-        public static string[] GetProfileNames()
-        {
-            var list = new List<string>(BuiltInProfileNames);
-
-            // Scan Normal mode pool
-            var normalPresets = CustomPresetStore.Load(Models.PresetMode.Normal);
-            for (int i = 0; i < normalPresets.Length; i++)
-            {
-                if (normalPresets[i].HasChanges)
-                {
-                    list.Add(CustomProfileKey(i, Models.PresetMode.Normal));
-                }
-            }
-
-            // Scan Boost mode pool
-            var boostPresets = CustomPresetStore.Load(Models.PresetMode.Boost);
-            for (int i = 0; i < boostPresets.Length; i++)
-            {
-                if (boostPresets[i].HasChanges)
-                {
-                    list.Add(CustomProfileKey(i, Models.PresetMode.Boost));
-                }
-            }
-
-            return list.ToArray();
-        }
+        public static bool IsBuiltInProfile(string? profileName) =>
+            PowerProfileKey.TryParseDefault(profileName, out _);
 
         /// <summary>
-        /// Profile names the Performance-button cycle may visit: the built-ins plus the
-        /// saved Custom slots of the pool Power Boost Mode selects (Normal when off, Boost
-        /// when on). A Custom slot saved in the inactive pool is not a cycle member because
-        /// its power limits only take effect while that mode is enabled.
-        /// </summary>
-        public static string[] GetCycleProfileNames()
-        {
-            var list = new List<string>(BuiltInProfileNames);
-            Models.PresetMode mode = Settings.Default.EnablePowerBoostMode
-                ? Models.PresetMode.Boost
-                : Models.PresetMode.Normal;
-            var presets = CustomPresetStore.Load(mode);
-            for (int i = 0; i < presets.Length; i++)
-            {
-                if (presets[i].HasChanges)
-                {
-                    list.Add(CustomProfileKey(i, mode));
-                }
-            }
-            return list.ToArray();
-        }
-
-        /// <summary>
-        /// Returns the profile key for a custom preset slot (0-based) in the given mode.
-        /// e.g. slot 0, Normal → "Custom 1", slot 0, Boost → "Custom 1 (Boost)"
-        /// </summary>
-        public static string CustomProfileKey(int slot, Models.PresetMode mode)
-        {
-            return mode == Models.PresetMode.Boost
-                ? $"Custom {slot + 1} (Boost)"
-                : $"Custom {slot + 1}";
-        }
-
-        /// <summary>
-        /// Legacy overload — defaults to Normal mode.
-        /// </summary>
-        public static string CustomProfileKey(int slot) => CustomProfileKey(slot, Models.PresetMode.Normal);
-
-        /// <summary>
-        /// Parses a custom profile key back to a 0-based slot index and mode.
-        /// Returns (-1, Normal) if the key is not a custom preset.
-        /// </summary>
-        public static (int slot, Models.PresetMode mode) TryParseCustomSlotExtended(string profileName)
-        {
-            if (string.IsNullOrEmpty(profileName))
-                return (-1, Models.PresetMode.Normal);
-
-            // Match "Custom N (Boost)" or "Custom N"
-            Models.PresetMode mode = Models.PresetMode.Normal;
-            string toParse = profileName;
-
-            if (profileName.EndsWith(" (Boost)", StringComparison.OrdinalIgnoreCase))
-            {
-                mode = Models.PresetMode.Boost;
-                toParse = profileName.Substring(0, profileName.Length - 8);
-            }
-
-            if (toParse.Length > 7 && toParse.StartsWith("Custom ", StringComparison.OrdinalIgnoreCase))
-            {
-                string numPart = toParse.Substring(7);
-                if (int.TryParse(numPart, out int slot) && slot >= 1 && slot <= CustomPreset.MaxSlots)
-                    return (slot - 1, mode);
-            }
-
-            return (-1, Models.PresetMode.Normal);
-        }
-
-        /// <summary>
-        /// Parses a custom profile key back to a 0-based slot index.
-        /// Returns -1 if the key is not a custom preset.
-        /// Legacy overload — ignores mode suffix.
-        /// </summary>
-        public static int TryParseCustomSlot(string profileName)
-        {
-            var (slot, _) = TryParseCustomSlotExtended(profileName);
-            return slot;
-        }
-
-        /// <summary>
-        /// Checks if a profile name is a built-in profile.
-        /// </summary>
-        public static bool IsBuiltInProfile(string profileName)
-        {
-            return profileName.Equals("Office", StringComparison.OrdinalIgnoreCase) ||
-                   profileName.Equals("Gaming", StringComparison.OrdinalIgnoreCase) ||
-                   profileName.Equals("Turbo", StringComparison.OrdinalIgnoreCase);
-        }
-
-        /// <summary>
-        /// True when the active profile owns the fans, so the Fan Control page's
-        /// saved settings must NOT be written to the EC: a stock preset hands them
-        /// to the firmware's per-mode table, a Custom preset carries its own fan
-        /// block. One rule, shared by every page-settings writer (the startup
-        /// apply and the Adaptive override lift), because each used to answer the
-        /// question for itself and two of them answered "the page owns them" -
-        /// the field symptom being fans running the page's Full Speed curve under
-        /// a preset that says otherwise (2026-11-10).
+        /// True when the active preset owns the fans, so the Fan Control page's saved
+        /// settings must NOT be written to the EC: a Default hands them to the firmware's
+        /// per-mode table, a profile with a fan block of its own applies that. One rule,
+        /// shared by every page-settings writer (the startup apply and the Adaptive override
+        /// lift), because each used to answer the question for itself and two of them
+        /// answered "the page owns them" - the field symptom being fans running the page's
+        /// Full Speed curve under a preset that says otherwise (2026-11-10).
         /// </summary>
         public static bool ActiveProfileOwnsFans() =>
             IsBuiltInProfile(Settings.Default.presetProfile) ||
-            ActiveCustomPresetHasFanChanges(Settings.Default.presetProfile);
+            ActiveProfileHasFanChanges(Settings.Default.presetProfile);
 
         /// <summary>
-        /// True when the active profile's Custom slot carries fan values of its
-        /// own, which makes that preset the startup owner of the fans.
-        ///
-        /// The startup fan apply (MainWindow.ApplyEcSettingsOnStart) writes the
-        /// Fan Control page's saved settings, and it used to skip only for the
-        /// STOCK presets. A Custom preset never reached its own fan block on the
-        /// boot path at all (ApplyCustomOnStart applied the SMU command, the V-F
-        /// curve and the EC limits, not the fans), so the EC got the page's
-        /// values while the toast said "Custom N Applied" - field, 2026-11-10,
-        /// PCSpecialist Recoil 3 16 (Intel): the page held "Full Speed", a fixed
-        /// EC preset, so the fans ran Full Speed and the editor was read-only.
-        /// It hid on other machines because PresetProfileApplier copies a
-        /// preset's fan values into the page's store on every interactive
-        /// apply, so the page usually holds the preset's own values.
-        ///
-        /// Slot resolution mirrors the boot restore exactly (keyed
-        /// "Custom N (Boost)", the legacy "Custom" key against the saved slot,
-        /// and the first-changed-slot fallback), because the gate and the apply
-        /// must agree on WHICH preset is active or both writers fire.
+        /// True when <paramref name="profileName"/> resolves to a profile whose current
+        /// cooling half carries fan values of its own, which makes it the startup owner of
+        /// the fans. The resolution is the one the apply uses (<see cref="PresetProfiles.Resolve"/>),
+        /// because the gate and the apply must agree on WHICH preset is active or both
+        /// writers fire.
         /// </summary>
-        public static bool ActiveCustomPresetHasFanChanges(string profileName)
-        {
-            (int slot, Models.PresetMode mode) = TryParseCustomSlotExtended(profileName);
-
-            if (slot < 0 && !string.Equals(profileName, "Custom", StringComparison.OrdinalIgnoreCase))
-                return false;
-
-            Models.PresetMode resolvedMode = slot >= 0
-                ? mode
-                : (Settings.Default.EnablePowerBoostMode ? Models.PresetMode.Boost : Models.PresetMode.Normal);
-
-            var presets = CustomPresetStore.Load(resolvedMode);
-            int resolvedSlot = slot >= 0
-                ? slot
-                : (resolvedMode == Models.PresetMode.Boost
-                    ? Settings.Default.customPresetSlotBoost
-                    : Settings.Default.customPresetSlot);
-
-            if (resolvedSlot < 0 || resolvedSlot >= presets.Length || !presets[resolvedSlot].HasChanges)
-            {
-                for (int i = 0; i < presets.Length; i++)
-                {
-                    if (presets[i].HasChanges)
-                    {
-                        resolvedSlot = i;
-                        break;
-                    }
-                }
-            }
-
-            return resolvedSlot >= 0 && resolvedSlot < presets.Length && presets[resolvedSlot].HasFanChanges;
-        }
+        public static bool ActiveProfileHasFanChanges(string? profileName) =>
+            PresetProfiles.Resolve(profileName) is { } selection &&
+            PresetProfiles.SettingsFor(selection)?.HasFanChanges == true;
 
         /// <summary>
-        /// Maps a stock preset to OpenRevo's mode-apply case selector (0=Office,
-        /// 1=Balance, 2=Beast). This is NOT the value written to 0x7AB: the per-mode
-        /// signal is the literal written to 0x751 plus the 0x45B flag and the 0x7AB
-        /// bit4 force, all derived inside EcEngine.ApplyOemStockMode.
+        /// Maps a category to OpenRevo's mode-apply case selector (0=Office, 1=Balance,
+        /// 2=Beast). This is NOT the value written to 0x7AB: the per-mode signal is the
+        /// literal written to 0x751 plus the 0x45B flag and the 0x7AB bit4 force, all
+        /// derived inside EcEngine.ApplyOemStockMode.
         /// </summary>
-        public static int OemModeIndexFor(string profileName)
+        public static int OemModeIndexFor(PresetCategory category) => category switch
         {
-            return profileName.ToLowerInvariant() switch
-            {
-                "office" => 0,
-                "gaming" => 1,
-                "turbo" => 2,
-                _ => 0
-            };
-        }
+            PresetCategory.Office => 0,
+            PresetCategory.Gaming => 1,
+            _ => 2
+        };
 
         /// <summary>
-        /// Checks if a V-F curve preset is currently active on disk.
-        /// </summary>
-        public static bool HasActiveVfCurve()
-        {
-            var presets = VfCurvePresetStore.Load();
-            return presets.Any(p => p.HasChanges);
-        }
-
-        /// <summary>
-        /// Builds a RyzenAdj command string for the given profile name.
-        /// For custom presets, loads values from the saved preset slot.
-        /// Skips GPU power if a V-F curve is active on that slot
-        /// (power is applied separately through SetPowerLimit around the curve).
+        /// Builds a RyzenAdj command string for the given preset key: the SKU's CPU limits
+        /// for a Default, the profile's CPU/GPU values for a profile. GPU power is skipped
+        /// when the profile carries a V-F curve (power is applied separately through
+        /// SetPowerLimit around the curve).
         /// <paramref name="startup"/> is the startup restore's flag: with
         /// "Apply GPU clock offsets at startup" off it emits the power limit without
         /// any clock write, so core/memory/V-F stay as the user left them; with
         /// "Apply CPU Curve Optimizer at startup" off it emits no Curve Optimizer
         /// token at all, so the CPU keeps the curve the user left it with.
-        /// Returns empty string for "None" or unknown profiles.
+        /// Returns empty string for "None" or a key that names nothing.
         /// </summary>
         public static string BuildCommandString(string profileName, bool startup = false)
         {
-            if (string.IsNullOrEmpty(profileName) || profileName.Equals("None", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(profileName, "None", StringComparison.OrdinalIgnoreCase) ||
+                PresetProfiles.Resolve(profileName) is not { } selection)
                 return string.Empty;
 
             var parts = new List<string>();
             bool skipClocks = SkipsGpuClocks(startup);
-            bool skipCo = SkipsCurveOptimizer(startup);
 
-            // Check if this is a custom preset (e.g. "Custom 1", "Custom 3", "Custom 1 (Boost)")
-            var (customSlot, customMode) = TryParseCustomSlotExtended(profileName);
-            if (customSlot >= 0)
+            if (PresetProfiles.SettingsFor(selection) is { } preset)
             {
-                var presets = CustomPresetStore.Load(customMode);
-                if (customSlot < presets.Length)
-                {
-                    var preset = presets[customSlot];
-                    bool vfCurveActive = preset.VfCurveOffsets.Count > 0;
-                    BuildCustomCommandFromPreset(parts, preset, skipGpuPower: vfCurveActive && !skipClocks, skipClocks: skipClocks, skipCo: skipCo);
-                }
-                else
-                {
-                    return string.Empty;
-                }
-            }
-            else if (profileName.Equals("Custom", StringComparison.OrdinalIgnoreCase))
-            {
-                // Legacy "Custom" (no slot number) — use Settings values.
-                bool vfCurveActive = HasActiveVfCurve();
-                BuildCustomCommand(parts, skipGpuPower: vfCurveActive && !skipClocks, skipClocks: skipClocks, skipCo: skipCo);
+                bool vfCurveActive = preset.VfCurveOffsets.Count > 0;
+                BuildCustomCommandFromPreset(parts, preset, skipGpuPower: vfCurveActive && !skipClocks,
+                    skipClocks: skipClocks, skipCo: SkipsCurveOptimizer(startup));
             }
             else
             {
-                BuildSkuProfileCommand(profileName, parts, skipClocks);
+                BuildSkuProfileCommand(selection.Category, parts, skipClocks);
             }
 
             return string.Join(" ", parts) + " ";
         }
 
         /// <summary>
-        /// Fully applies a profile: RyzenAdj commands, V-F curve (Custom only),
-        /// and EC CPU power limits (AMD APU only). Mirrors Presets.applyProfileAsync().
+        /// Fully applies a preset: the category's firmware mode, then (for a profile) the
+        /// RyzenAdj commands, V-F curve, EC CPU power limits (AMD APU) and fans of the
+        /// current cooling half. Every preset apply ends here: the Presets page, the tray,
+        /// the Performance button, automations and the startup restore, via the arbiter.
         /// </summary>
         public static async Task ApplyProfileAsync(string profileName, string? displayName, bool startup = false)
         {
-            bool skipClocks = SkipsGpuClocks(startup);
-            bool skipCo = SkipsCurveOptimizer(startup);
-            string command = BuildCommandString(profileName, startup);
-            if (string.IsNullOrWhiteSpace(command))
-                return;
-
-            string display = string.IsNullOrEmpty(displayName) ? DisplayName(profileName) : displayName;
-
-            // 1. RyzenAdj / SMU commands
-            await RyzenAdj_To_UCU.TranslateAsync(command, appliedName: display, localizeAppliedName: false);
-
-            // 1b. Stock presets are applied the OpenRevo way: assert the OEM mode
-            // engine (mode index + trigger + the 0x045B flag) and clear the custom
-            // power/profile enable bits, which yields CPU limits, GPU TGP and fans
-            // to the firmware's own per-mode factory table. No cTGP/DB or EC PL
-            // writes happen for stock presets, so nothing can leave a stale GPU
-            // ceiling behind. 0x0741 bit0 stays armed everywhere: the EC only raises
-            // the AcpiTest_EventULong press echo while manual control is set, which is
-            // what keeps the Performance button live under a Custom preset.
-            if (IsBuiltInProfile(profileName))
+            if (PresetProfiles.Resolve(profileName) is not { } selection)
             {
-                var ecGate = RyzenAdj_To_UCU.EcService;
-                if (ecGate is not null)
-                {
-                    await ecGate.ApplyOemStockModeAsync(OemModeIndexFor(profileName)).ConfigureAwait(false);
-
-                    // The contract yields with the values (U-107): a stock
-                    // preset deliberately leaves power bytes to the firmware,
-                    // so the guardian must not "heal" custom values back.
-                    Services.PowerContractStore.ClearAll();
-                }
+                Scripts.Misc.DiagnosticLogger.LogWarning($"[Presets] '{profileName}' names no preset; nothing applied");
+                return;
             }
 
-            // 2. V-F curve (Custom profile only, if active). Skipped outright when the
-            // startup apply is told to leave the GPU clocks alone: the curve carries
-            // the core offsets and the memory offset, so writing it would defeat the
-            // option. The power limit above already landed.
-            var (customSlot, customMode) = TryParseCustomSlotExtended(profileName);
-            if (skipClocks)
+            CustomPreset? preset = PresetProfiles.SettingsFor(selection);
+            string display = string.IsNullOrEmpty(displayName) ? selection.DisplayName : displayName;
+
+            // 1. The category's firmware mode: all of a Default, the base a profile overrides.
+            await ApplyFirmwareModeAsync(selection.Category).ConfigureAwait(false);
+
+            // 2. RyzenAdj / SMU / NVIDIA commands. Awaited before any EC power write: the SMU
+            // would otherwise overwrite the ceiling the EC just set.
+            await RyzenAdj_To_UCU.TranslateAsync(BuildCommandString(selection.Key, startup), appliedName: display, localizeAppliedName: false);
+
+            if (preset is null)
+                return;
+
+            // 3. V-F curve. Skipped outright when the startup apply is told to leave the GPU
+            // clocks alone: the curve carries the core offsets and the memory offset, so
+            // writing it would defeat the option. The power limit above already landed.
+            if (SkipsGpuClocks(startup))
             {
                 Scripts.Misc.DiagnosticLogger.LogInfo(
                     "[Startup] GPU clocks skipped by 'Apply GPU clock offsets at startup': core clock offset, V-F curve and memory offset not applied (power limits and fans still applied)");
             }
-            else if (customSlot >= 0)
+            else if (preset.VfCurveOffsets.Count > 0)
             {
-                var presets = CustomPresetStore.Load(customMode);
-                if (customSlot < presets.Length && presets[customSlot].VfCurveOffsets.Count > 0)
-                {
-                    ApplyVfCurveFromPreset(presets[customSlot]);
-                }
-            }
-            else if (profileName.Equals("Custom", StringComparison.OrdinalIgnoreCase) && HasActiveVfCurve())
-            {
-                ApplyVfCurve();
+                ApplyVfCurveFromPreset(preset);
             }
 
-            // The Curve Optimizer rides the command string (BuildCommandString), which
-            // already omitted it. Say so once, so a boot with "Apply CPU Curve Optimizer
-            // at startup" off does not look like a silently lost undervolt.
-            if (skipCo)
+            // The Curve Optimizer rides the command string, which already omitted it. Say so
+            // once, so a boot with "Apply CPU Curve Optimizer at startup" off does not look
+            // like a silently lost undervolt.
+            if (SkipsCurveOptimizer(startup))
             {
                 Scripts.Misc.DiagnosticLogger.LogInfo(
                     "[Startup] CPU Curve Optimizer skipped by 'Apply CPU Curve Optimizer at startup': per-core and unified CO offsets not applied (power limits, temperatures and fans still applied)");
             }
 
-            // 3. EC CPU power limits (AMD APU only, Custom presets only — stock
-            // presets yield PL1/PL2/PL4 to the EC's native factory table)
-            if (Family.TYPE == Family.ProcessorType.Amd_Apu && !IsBuiltInProfile(profileName))
-            {
-                var ec = RyzenAdj_To_UCU.EcService;
-                if (ec != null)
-                {
-                    int pl1, pl2;
-                    if (customSlot >= 0)
-                    {
-                        var presets = CustomPresetStore.Load(customMode);
-                        pl1 = customSlot < presets.Length ? (int)presets[customSlot].CpuSustained : 75;
-                        pl2 = customSlot < presets.Length ? (int)presets[customSlot].CpuBoost : 85;
-                    }
-                    else if (profileName.Equals("Custom", StringComparison.OrdinalIgnoreCase))
-                    {
-                        pl1 = (int)Settings.Default.customSustained;
-                        pl2 = (int)Settings.Default.customBoost;
-                    }
-                    else
-                    {
-                        var skuProfile = SkuResolver.GetProfile(profileName.ToLowerInvariant());
-                        if (skuProfile != null)
-                        {
-                            pl1 = skuProfile.CpuPl1;
-                            pl2 = skuProfile.CpuPl2;
-                        }
-                        else
-                        {
-                            (pl1, pl2) = profileName.ToLowerInvariant() switch
-                            {
-                                "office" => (45, 45),
-                                "gaming" => (75, 85),
-                                "turbo" => (135, 135),
-                                _ => (75, 85)
-                            };
-                        }
-                    }
-                    // Battery envelope (measured 2026-11-02, CPU + GPU loaded:
-                    // Intel 30-40 W CPU / 35 W GPU, AMD 30-40 W CPU / 40 W GPU).
-                    // On DC the firmware owns the limits and a request above its
-                    // ceiling is refused or penalised (160 W asked -> 30 W actual),
-                    // so clamp the CPU pair to the measured envelope and say so.
-                    UCU.Core.Power.BatteryPowerPolicy.Envelope envelope =
-                        UCU.Core.Power.BatteryPowerPolicy.EnvelopeFor(
-                            Family.TYPE == Family.ProcessorType.Intel);
-                    UCU.Core.Power.BatteryPowerPolicy.Verdict verdict =
-                        UCU.Core.Power.BatteryPowerPolicy.ClampCpu(
-                            pl1, pl2,
-                            onBattery: System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus
-                                       == System.Windows.Forms.PowerLineStatus.Offline,
-                            cpuCeiling: envelope.CpuWatts);
+            // 4. EC CPU power limits (AMD APU only; a Default leaves them to the firmware).
+            if (Family.TYPE == Family.ProcessorType.Amd_Apu)
+                await ApplyEcCpuLimitsAsync((int)preset.CpuSustained, (int)preset.CpuBoost).ConfigureAwait(false);
 
-                    if (verdict.Clamped)
-                    {
-                        Scripts.Misc.DiagnosticLogger.LogInfo(
-                            $"[Power] battery envelope: CPU limits clamped {verdict.RequestedPl1}/{verdict.RequestedPl2} W -> {verdict.Pl1}/{verdict.Pl2} W");
-                        Scripts.Misc.ToastNotification.ShowToastNotification(
-                            Services.LocalizationService.Get("Power limits"),
-                            Services.LocalizationService.Format(
-                                "On battery, power is limited to the platform envelope (CPU {0} W, GPU {1} W).",
-                                verdict.Pl1, envelope.GpuWatts));
-                    }
-
-                    await ec.ApplyCpuPowerLimitsAsync(verdict.Pl1, verdict.Pl2).ConfigureAwait(false);
-
-                    // The contract note (U-107): the watts pair this preset
-                    // established is what the guardian re-applies if the EC
-                    // reports it changed.
-                    Services.PowerContractStore.NoteCpuApplied(verdict.Pl1, verdict.Pl2);
-                }
-            }
-
-            // 4. Fan control settings (Custom presets only)
-            if (customSlot >= 0)
-            {
-                var presets = CustomPresetStore.Load(customMode);
-                if (customSlot < presets.Length && presets[customSlot].HasFanChanges)
-                {
-                    ApplyFanSettingsFromPreset(presets[customSlot]);
-                }
-            }
+            // 5. The profile's own fan block; without one the category's firmware table runs them.
+            if (preset.HasFanChanges)
+                ApplyFanSettingsFromPreset(preset);
 
             // The Extra GPU power unlock is not part of a preset: its target and its rail
             // currents are its own, written by Unlock and the quick-apply buttons. A preset
             // apply leaves both alone, so the preset's TGP and the unlock's target may differ
             // — that disagreement is the design, and nothing here reconciles it.
+        }
+
+        /// <summary>
+        /// Asserts the category's OEM mode engine the OpenRevo way (mode index + trigger +
+        /// the 0x045B flag) and clears the custom power/profile enable bits, which yields CPU
+        /// limits, GPU TGP and fans to the firmware's own per-mode factory table. A profile's
+        /// EC writes afterwards re-arm what they override. 0x0741 bit0 stays armed
+        /// everywhere: the EC only raises the AcpiTest_EventULong press echo while manual
+        /// control is set, which is what keeps the Performance button live.
+        /// </summary>
+        public static async Task ApplyFirmwareModeAsync(PresetCategory category)
+        {
+            var ec = RyzenAdj_To_UCU.EcService;
+            if (ec is null)
+                return;
+
+            await ec.ApplyOemStockModeAsync(OemModeIndexFor(category)).ConfigureAwait(false);
+
+            // The contract yields with the values (U-107): the firmware now owns the power
+            // bytes, so the guardian must not "heal" earlier custom values back. A profile's
+            // own EC write notes its values again.
+            Services.PowerContractStore.ClearAll();
+        }
+
+        /// <summary>
+        /// Writes the CPU PL1/PL2 pair to the EC, clamped to the battery envelope on DC
+        /// (measured 2026-11-02, CPU + GPU loaded: Intel 30-40 W CPU / 35 W GPU, AMD 30-40 W
+        /// CPU / 40 W GPU). On DC the firmware owns the limits and a request above its
+        /// ceiling is refused or penalised (160 W asked -> 30 W actual), so the pair is
+        /// clamped to the measured envelope and the toast says so.
+        /// </summary>
+        public static async Task ApplyEcCpuLimitsAsync(int pl1, int pl2)
+        {
+            var ec = RyzenAdj_To_UCU.EcService;
+            if (ec is null)
+                return;
+
+            UCU.Core.Power.BatteryPowerPolicy.Envelope envelope =
+                UCU.Core.Power.BatteryPowerPolicy.EnvelopeFor(Family.TYPE == Family.ProcessorType.Intel);
+            UCU.Core.Power.BatteryPowerPolicy.Verdict verdict =
+                UCU.Core.Power.BatteryPowerPolicy.ClampCpu(
+                    pl1, pl2,
+                    onBattery: System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus
+                               == System.Windows.Forms.PowerLineStatus.Offline,
+                    cpuCeiling: envelope.CpuWatts);
+
+            if (verdict.Clamped)
+            {
+                Scripts.Misc.DiagnosticLogger.LogInfo(
+                    $"[Power] battery envelope: CPU limits clamped {verdict.RequestedPl1}/{verdict.RequestedPl2} W -> {verdict.Pl1}/{verdict.Pl2} W");
+                Scripts.Misc.ToastNotification.ShowToastNotification(
+                    Services.LocalizationService.Get("Power limits"),
+                    Services.LocalizationService.Format(
+                        "On battery, power is limited to the platform envelope (CPU {0} W, GPU {1} W).",
+                        verdict.Pl1, envelope.GpuWatts));
+            }
+
+            await ec.ApplyCpuPowerLimitsAsync(verdict.Pl1, verdict.Pl2).ConfigureAwait(false);
+
+            // The contract note (U-107): the watts pair this preset established is what the
+            // guardian re-applies if the EC reports it changed.
+            Services.PowerContractStore.NoteCpuApplied(verdict.Pl1, verdict.Pl2);
         }
 
         /// <summary>
@@ -469,60 +259,38 @@ namespace Uniwill_Control_Utility.Services
         private static bool SkipsCurveOptimizer(bool startup) =>
             startup && !Settings.Default.ApplyCpuCurveOptimizerOnStartup;
 
-        private static void ApplyVfCurve()
-        {
-            var presets = VfCurvePresetStore.Load();
-            int activeSlot = 0;
-            for (int i = 0; i < presets.Length; i++)
-            {
-                if (presets[i].HasChanges)
-                {
-                    activeSlot = i;
-                    break;
-                }
-            }
-
-            var offsets = activeSlot < presets.Length && presets[activeSlot].HasChanges
-                ? presets[activeSlot].Offsets : new Dictionary<int, int>();
-
-            if (offsets.Count == 0)
-                return;
-
-            // Read GPU power settings from Custom profile saved values
-            int tgp = (int)Settings.Default.customNvPower;
-            bool dbEnabled = Settings.Default.customNvDb;
-            int dbOffset = dbEnabled ? (int)Settings.Default.customNvDbOffset : 0;
-
-            // Apply EC power limit BEFORE the curve write. The NVIDIA driver
-            // on Blackwell laptops may check the EC power ceiling when applying
-            // VF offsets and further reduce power if it sees a low ceiling.
-            NvTuning.SetPowerLimit(tgp + dbOffset, dbOffset);
-
-            int result = NvTuning.ApplyVfCurveOffsets_ClockBoostTable(offsets, NvTuning.ActiveMemoryOffsetMhz);
-            Debug.WriteLine($"[PresetProfileApplier] V-F curve applied: {(result > 0 ? "OK" : "failed")}, slot={activeSlot}");
-
-            // Re-apply power limit AFTER in case the driver overrides the EC ceiling.
-            NvTuning.SetPowerLimit(tgp + dbOffset, dbOffset);
-        }
-
         private static void ApplyVfCurveFromPreset(CustomPreset preset)
         {
             var offsets = preset.VfCurveOffsets;
             if (offsets.Count == 0)
                 return;
 
-            int tgp = (int)preset.GpuTgp;
-            bool dbEnabled = preset.GpuDynamicBoost;
-            int dbOffset = dbEnabled ? (int)preset.GpuDbOffset : 0;
-
-            NvTuning.SetPowerLimit(tgp + dbOffset, dbOffset);
+            // The power limit goes on both sides of the curve write: the driver may check
+            // the EC ceiling while it applies the offsets and re-negotiate afterwards.
+            (int totalWatts, int dbOffset) = GpuPowerFor(preset);
+            NvTuning.SetPowerLimit(totalWatts, dbOffset);
 
             int result = NvTuning.ApplyVfCurveOffsets_ClockBoostTable(
                 offsets, Settings.Default.EnableGpuClockControl ? (int)preset.GpuMemOffset : 0);
             Debug.WriteLine($"[PresetProfileApplier] V-F curve applied from preset: {(result > 0 ? "OK" : "failed")}");
 
-            NvTuning.SetPowerLimit(tgp + dbOffset, dbOffset);
+            NvTuning.SetPowerLimit(totalWatts, dbOffset);
         }
+
+        /// <summary>
+        /// The GPU power a preset asks for, as the total and its Dynamic Boost share.
+        /// Power Boost mode has no Dynamic Boost, so there the share folds into the TGP:
+        /// a profile keeps one TGP and one boost offset for both modes.
+        /// </summary>
+        internal static (int TotalWatts, int DbOffset) GpuPowerFor(CustomPreset preset, bool powerBoostMode)
+        {
+            int dbOffset = preset.GpuDynamicBoost ? (int)preset.GpuDbOffset : 0;
+            int totalWatts = (int)preset.GpuTgp + dbOffset;
+            return (totalWatts, powerBoostMode ? 0 : dbOffset);
+        }
+
+        private static (int TotalWatts, int DbOffset) GpuPowerFor(CustomPreset preset) =>
+            GpuPowerFor(preset, Settings.Default.EnablePowerBoostMode);
 
         /// <summary>
         /// Builds RyzenAdj command parts from a CustomPreset object.
@@ -547,24 +315,27 @@ namespace Uniwill_Control_Utility.Services
                 // No voltage control on Intel — undervolt removed
                 parts.Add($"--intel-pl={preset.IntelPl1:F0},{preset.IntelPl2:F0}");
             }
+            else
+            {
+                Scripts.Misc.DiagnosticLogger.LogWarning(
+                    $"[Presets] CPU part skipped: processor family is {Family.TYPE}, so the profile's power limits and Curve Optimizer were not sent");
+            }
 
             if (!skipGpuPower && !string.IsNullOrEmpty(NvTuning.GetGpuName()))
             {
-                int tgp = (int)preset.GpuTgp;
-                bool dbEnabled = preset.GpuDynamicBoost;
-                int dbOffset = dbEnabled ? (int)preset.GpuDbOffset : 0;
-                int totalWatts = tgp + dbOffset;
-                int core = (int)preset.GpuCoreOffset;
-                int mem = (int)preset.GpuMemOffset;
+                (int totalWatts, int dbOffset) = GpuPowerFor(preset);
+                bool clocks = Settings.Default.EnableGpuClockControl;
+                int core = clocks ? (int)preset.GpuCoreOffset : 0;
+                int mem = clocks ? (int)preset.GpuMemOffset : 0;
                 parts.Add(skipClocks
                     ? $"--NVIDIA-Power={totalWatts}-{dbOffset}"
                     : $"--NVIDIA-Clocks=0-{core}-{mem}-{totalWatts}-{dbOffset}");
             }
         }
 
-        private static void BuildSkuProfileCommand(string profileName, List<string> parts, bool skipClocks = false)
+        private static void BuildSkuProfileCommand(PresetCategory category, List<string> parts, bool skipClocks = false)
         {
-            var skuProfile = SkuResolver.GetProfile(profileName.ToLowerInvariant());
+            var skuProfile = SkuResolver.GetProfile(category.ToString().ToLowerInvariant());
             int cpuPl1, cpuPl2;
 
             if (skuProfile != null)
@@ -576,12 +347,11 @@ namespace Uniwill_Control_Utility.Services
             {
                 // Fallback defaults if SKU not resolved (GPU power is firmware-owned
                 // for stock presets, so only the CPU limits are carried here).
-                (cpuPl1, cpuPl2) = profileName.ToLowerInvariant() switch
+                (cpuPl1, cpuPl2) = category switch
                 {
-                    "office" => (45, 45),
-                    "gaming" => (75, 85),
-                    "turbo" => (135, 135),
-                    _ => (75, 85)
+                    PresetCategory.Office => (45, 45),
+                    PresetCategory.Gaming => (75, 85),
+                    _ => (135, 135)
                 };
             }
 
@@ -606,71 +376,6 @@ namespace Uniwill_Control_Utility.Services
             if (!skipClocks && !string.IsNullOrEmpty(NvTuning.GetGpuName()))
             {
                 parts.Add("--NVIDIA-Clocks=0-0-0");
-            }
-        }
-
-        private static void BuildCustomCommand(List<string> parts, bool skipGpuPower, bool skipClocks = false, bool skipCo = false)
-        {
-            if (Family.TYPE == Family.ProcessorType.Amd_Apu)
-            {
-                int slowLimit = (int)Settings.Default.customSustained * 1000;
-                int fastLimit = (int)Settings.Default.customBoost * 1000;
-                int tjMax = (int)Settings.Default.customTjMax;
-
-                parts.Add($"--slow-limit={slowLimit}");
-                parts.Add($"--fast-limit={fastLimit}");
-                parts.Add($"--tctl-temp={tjMax}");
-                parts.Add($"--cHTC-temp={tjMax}");
-
-                // Curve Optimizer — unified mode uses set-coall, per-CCD uses set-coper.
-                // Both branches are gated on skipCo: a startup apply with "Apply CPU Curve
-                // Optimizer at startup" off emits neither token (a 0 offset is a real write
-                // that resets the curve, so there is no "zero means skip" shortcut here).
-                bool coUnified = Settings.Default.customCoUnified;
-                if (!skipCo && coUnified)
-                {
-                    int coValue = (int)Settings.Default.customCoUnifiedValue;
-                    uint coEncoded = coValue < 0
-                        ? (uint)(0x100000 - Math.Abs(coValue))
-                        : (uint)coValue;
-                    parts.Add($"--set-coall={coEncoded}");
-                }
-                else if (!skipCo)
-                {
-                    // Per-CCD mode: use set-coper for each core.
-                    // Encoding (Renoir+/AM5): ((ccd << 8) | core_in_ccd) << 20 | offset20
-                    // offset20: 20-bit biased — negative = 0x100000 - |offset|
-                    int coCcd0 = (int)Settings.Default.customCoCcd0;
-                    int coCcd1 = (int)Settings.Default.customCoCcd1;
-                    for (int ccd = 0; ccd < 2; ccd++)
-                    {
-                        int offset = ccd == 0 ? coCcd0 : coCcd1;
-                        for (int core = 0; core < 8; core++)
-                        {
-                            uint encoded = BuildCoperArg(ccd, core, offset);
-                            parts.Add($"--set-coper={encoded}");
-                        }
-                    }
-                }
-            }
-            else if (Family.TYPE == Family.ProcessorType.Intel)
-            {
-                // No voltage control on Intel — undervolt removed
-                parts.Add($"--intel-pl={Settings.Default.customIntelPl1:F0},{Settings.Default.customIntelPl2:F0}");
-            }
-
-            // NVIDIA GPU power — skip if V-F curve is active (power applied via SetPowerLimit instead)
-            if (!skipGpuPower && !string.IsNullOrEmpty(NvTuning.GetGpuName()))
-            {
-                int tgp = (int)Settings.Default.customNvPower;
-                bool dbEnabled = Settings.Default.customNvDb;
-                int dbOffset = dbEnabled ? (int)Settings.Default.customNvDbOffset : 0;
-                int totalWatts = tgp + dbOffset;
-                int core = (int)Settings.Default.customNvCore;
-                int mem = (int)Settings.Default.customNvMem;
-                parts.Add(skipClocks
-                    ? $"--NVIDIA-Power={totalWatts}-{dbOffset}"
-                    : $"--NVIDIA-Clocks=0-{core}-{mem}-{totalWatts}-{dbOffset}");
             }
         }
 
@@ -762,30 +467,9 @@ namespace Uniwill_Control_Utility.Services
         private static uint EncodeCoAll(int offset) =>
             offset < 0 ? (uint)(0x1000000 - Math.Abs(offset)) : (uint)offset;
 
-        /// <summary>
-        /// Returns the human-readable display name for a profile.
-        /// Built-in profiles return the profile name as-is.
-        /// Custom presets are displayed as "Custom 1", "Custom 1 (Boost)", etc.
-        /// </summary>
-        public static string DisplayName(string profileName)
-        {
-            // Check for custom preset slots first (e.g. "Custom 3", "Custom 1 (Boost)")
-            var (customSlot, customMode) = TryParseCustomSlotExtended(profileName);
-            if (customSlot >= 0)
-            {
-                string modeSuffix = customMode == Models.PresetMode.Boost ? " (Boost)" : "";
-                return $"Custom {customSlot + 1}{modeSuffix}";
-            }
-
-            return profileName switch
-            {
-                string s when s.Equals("Office", StringComparison.OrdinalIgnoreCase) => "Office",
-                string s when s.Equals("Gaming", StringComparison.OrdinalIgnoreCase) => "Gaming",
-                string s when s.Equals("Turbo", StringComparison.OrdinalIgnoreCase) => "Turbo",
-                string s when s.Equals("Custom", StringComparison.OrdinalIgnoreCase) => "Custom",
-                _ => profileName
-            };
-        }
+        /// <summary>How a preset key is named in the UI: "Gaming (Default)", "Turbo (Max)"; an unknown key as-is.</summary>
+        public static string DisplayName(string profileName) =>
+            PresetProfiles.Resolve(profileName)?.DisplayName ?? profileName;
 
         #region Fan Control Settings from Custom Presets
 

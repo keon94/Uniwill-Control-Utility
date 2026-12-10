@@ -270,25 +270,11 @@ VerticalAlignment="Center"/>
                          SECTION 1: PRESETS
                          ═══════════════════════════════════════════ -->
                     <MenuItem x:Name="miSectionPresets" Header="Presets">
-                        <!-- Stock profiles - shown directly -->
-                        <MenuItem x:Name="miTrayOfficePreset"
-                                  Header="Office"
-                                  Tag="Office"
-                                  IsCheckable="True"
-                                  Click="TrayStockPreset_Click" />
-                        <MenuItem x:Name="miTrayGamingPreset"
-                                  Header="Gaming"
-                                  Tag="Gaming"
-                                  IsCheckable="True"
-                                  Click="TrayStockPreset_Click" />
-                        <MenuItem x:Name="miTrayTurboPreset"
-                                  Header="Turbo"
-                                  Tag="Turbo"
-                                  IsCheckable="True"
-                                  Click="TrayStockPreset_Click" />
-                        <!-- Separator between stock and custom -->
-                        <Separator />
-                        <!-- Custom profiles (1-5, only saved ones shown) - inserted dynamically -->
+                        <!-- One submenu per category; its profiles (Default first) are
+                             filled in on every open by PopulateTrayPresets. -->
+                        <MenuItem x:Name="miTrayOfficePresets" Header="Office" Tag="Office" />
+                        <MenuItem x:Name="miTrayGamingPresets" Header="Gaming" Tag="Gaming" />
+                        <MenuItem x:Name="miTrayTurboPresets" Header="Turbo" Tag="Turbo" />
                     </MenuItem>
 
                     <!-- ═══════════════════════════════════════════

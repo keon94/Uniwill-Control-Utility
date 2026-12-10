@@ -55,8 +55,11 @@ namespace Uniwill_Control_Utility.Services
             // --- BS2 Pro settings in preset directory (Adaptive per-game profiles) ---
             var bs2proPresets = await ReadFileAsJTokenAsync(Path.Combine(presetDirectory, "bs2pro_settings.json"));
 
-            // --- CustomPresetStore (5 slots, LocalAppData) ---
+            // --- CustomPresetStore (5 slots, LocalAppData; the source of the profiles' migration) ---
             var customPresetStore = await ReadFileAsJTokenAsync(Models.CustomPresetStore.FilePath);
+
+            // --- Power profiles (LocalAppData) ---
+            var powerProfiles = await ReadFileAsJTokenAsync(Models.PowerProfileStore.FilePath);
 
             // --- VfCurvePresetStore (5 slots, LocalAppData) ---
             var vfCurvePresets = await ReadFileAsJTokenAsync(Models.VfCurvePresetStore.FilePath);
@@ -99,6 +102,7 @@ namespace Uniwill_Control_Utility.Services
                 ["adaptivePresets"] = adaptivePresets,
                 ["bs2proPresets"] = bs2proPresets,
                 ["customPresetStore"] = customPresetStore,
+                ["powerProfiles"] = powerProfiles,
                 ["vfCurvePresets"] = vfCurvePresets,
                 ["vfStockCurve"] = vfStockCurve,
                 ["overlay"] = overlaySettings,
@@ -191,6 +195,15 @@ namespace Uniwill_Control_Utility.Services
                     cpsToken.ToString(Formatting.Indented);
             }
 
+            // --- Power profiles (LocalAppData); a backup older than them has none, and the
+            // profiles then stay as they are ---
+            bool importsProfiles = backup["powerProfiles"] is JToken ppToken && ppToken.Type != JTokenType.Null;
+            if (importsProfiles)
+            {
+                preparedLocalAppDataFiles[Models.PowerProfileStore.FilePath] =
+                    backup["powerProfiles"]!.ToString(Formatting.Indented);
+            }
+
             // --- VfCurvePresetStore (LocalAppData) ---
             var vfpToken = backup["vfCurvePresets"];
             if (vfpToken != null && vfpToken.Type != JTokenType.Null)
@@ -269,6 +282,10 @@ namespace Uniwill_Control_Utility.Services
 
             // Write LocalAppData files
             await WriteTextFilesAsync(preparedLocalAppDataFiles);
+            if (importsProfiles)
+            {
+                PresetProfiles.Reload();
+            }
 
             return new PresetBackupResult(customCount, adaptivePresets.Count, vfCurveCount, settingsCount);
         }

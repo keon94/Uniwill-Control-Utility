@@ -27,49 +27,23 @@ namespace Uniwill_Control_Utility.Views.Pages
         private readonly HydroUIService? _waterCooler;
         private readonly DeviceApplier? _deviceApplier;
         private readonly PresetsNavigationRequest _navigationRequest;
-        // The preset shown on the page, and the one last applied (they differ until Apply).
-        private string _currentProfile = "Gaming";
-        private string _appliedProfile = "Gaming";
+        // The preset shown on the page (a category's Default or one of its profiles; it differs
+        // from the running one until Apply), and which cooling half of a profile is edited.
+        private PresetSelection _selected = new(PresetCategory.Gaming, null);
+        private CoolingVariant _editedVariant = CoolingVariant.Air;
+
+        private bool IsEditingProfile => _selected.Profile is not null;
+
+        /// <summary>The half of the shown profile the editor writes to; null for a Default.</summary>
+        private Models.CustomPreset? EditedSettings => _selected.Profile?.For(_editedVariant);
 
         // The engine's GPU power-control answer (the EC published its power table). An
-        // unsupported card is inert, so a preset apply must not write from a guessed base.
+        // unsupported card is inert: its controls would edit an offset from a guessed base.
         private bool _gpuPowerSupported;
 
-        // V-F curve preset state (managed by CustomPresetStore now)
-        private int _vfActivePreset = -1;
+        // The V-F curve editor window, when open; the curve itself lives in the edited profile.
         private Views.Windows.VfCurveEditorWindow? _vfEditorWindow;
         private bool _userTouchedCoreSlider; // true when user manually changes the core clock slider
-
-        // Custom preset slot state (1-5, maps to index 0-4)
-        private int _customPresetSlot = 0;
-
-        /// <summary>
-        /// Returns the active PresetMode based on Power boost mode setting.
-        /// </summary>
-        private Models.PresetMode ActivePresetMode =>
-            Settings.Default.EnablePowerBoostMode
-                ? Models.PresetMode.Boost
-                : Models.PresetMode.Normal;
-
-        /// <summary>
-        /// Gets or sets the slot index for the active preset mode, persisted separately per mode.
-        /// </summary>
-        private int ActivePresetSlot
-        {
-            get => ActivePresetMode == Models.PresetMode.Boost
-                ? Settings.Default.customPresetSlotBoost
-                : Settings.Default.customPresetSlot;
-            set
-            {
-                if (ActivePresetMode == Models.PresetMode.Boost)
-                    Settings.Default.customPresetSlotBoost = value;
-                else
-                    Settings.Default.customPresetSlot = value;
-            }
-        }
-
-        // Custom profile fan curve persistence
-        private FanControlSettings? _savedCustomFanSettings;
 
         // Diagnostic logging (visible in Serilog log file)
         private static void DebugLog(string message)
@@ -135,23 +109,11 @@ namespace Uniwill_Control_Utility.Views.Pages
                 setProfileTooltips();
                 loadSavedProfile();
 
-                // For Custom profile, restore slider values.
-                // Must run in OnNavigatedToAsync because Page_Loaded only fires once
-                // for scoped pages that stay in the visual tree.
-                // selectProfile() above already called LoadCustomPreset from
-                // CustomPresetStore. Only fall back to Settings.Default values
-                // if the CustomPresetStore slot is empty (legacy compatibility).
-                if (_currentProfile == "Custom")
+                // A shown profile's values were loaded by loadSavedProfile above; refresh
+                // the labels here because Page_Loaded only fires once for scoped pages
+                // that stay in the visual tree.
+                if (IsEditingProfile)
                 {
-                    var presets = Models.CustomPresetStore.Load(ActivePresetMode);
-                    int slot = _customPresetSlot;
-                    DebugLog($"OnNavigatedToAsync Custom: _customPresetSlot={slot}, presets[{slot}].HasChanges={slot < presets.Length && presets[slot].HasChanges}");
-                    if (slot < 0 || slot >= presets.Length || !presets[slot].HasChanges)
-                    {
-                        // Slot empty — fall back to Settings.Default values saved by last Apply.
-                        DebugLog($"OnNavigatedToAsync Custom: Falling back to LoadCustomValues()");
-                        LoadCustomValues();
-                    }
                     updateStatus();
                     updateAllLabels();
 
@@ -168,10 +130,8 @@ namespace Uniwill_Control_Utility.Views.Pages
                     }, DispatcherPriority.Background);
                 }
 
-                // After ALL slider value assignments (profile load + Custom fallback),
-                // clamp to current limits so Power Boost mode changes are respected.
-                // Must run after the Custom block above because LoadCustomValues()
-                // can overwrite slider values that were already clamped.
+                // After ALL slider value assignments, clamp to current limits so Power
+                // Boost mode changes are respected.
                 clampSlidersToLimits();
 
                 // Refresh preset mode label and bottom bar stroke on every navigation
@@ -202,9 +162,10 @@ namespace Uniwill_Control_Utility.Views.Pages
             if (!_navigationRequest.TryConsume(out PresetsTuningSection section))
                 return;
 
-            // Tuning controls live in the Custom profile. Selecting it only reveals
-            // the editors and restores their values.
-            selectProfile("Custom");
+            // Tuning controls live in a profile's editor: show the first profile of the
+            // shown category when its Default is up (a Default has no editor).
+            if (!IsEditingProfile && PresetProfiles.Catalog.In(_selected.Category).Skip(1).FirstOrDefault() is { } firstProfile)
+                ShowPreset(firstProfile);
 
             Wpf.Ui.Controls.CardExpander target = section switch
             {
@@ -248,33 +209,10 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void Page_Loaded(object sender, RoutedEventArgs e)
         {
-            // Detect if a V-F curve preset has non-zero offsets on disk and activate it.
-            // _vfActivePreset starts at -1; it gets set to 0 when the user opens the
-            // curve editor. On app restart we need to re-detect so the "Curve" label
-            // shows correctly even if the editor was never opened in this session.
-            detectAndActivateVfCurve();
-
-            // For Custom profile, restore UI state (radio buttons, apply-on-startup checkbox).
-            // LoadCustomValues() is already called in OnNavigatedToAsync.
-            if (_currentProfile == "Custom")
-            {
-                // Sync _customPresetSlot to the active mode's saved slot
-                _customPresetSlot = ActivePresetSlot;
-                if (_customPresetSlot < 0 || _customPresetSlot >= Models.CustomPreset.MaxSlots)
-                    _customPresetSlot = 0;
-
-                // Sync radio button selection
-                var buttons = new RadioButton[] { rbProfile1, rbProfile2, rbProfile3, rbProfile4, rbProfile5 };
-                for (int i = 0; i < buttons.Length; i++)
-                    buttons[i].IsChecked = i == _customPresetSlot;
-
-                updateRadioButtonStyles();
-            }
-
             // Initialize slider defaults from stored profile values so the status card
-            // shows correct values even when the custom panel is collapsed.
-            // For Custom profile, LoadCustomValues() already loaded slider values, so skip.
-            if (_currentProfile != "Custom")
+            // shows correct values even when the editor is collapsed. A shown profile's
+            // values are already on the sliders.
+            if (!IsEditingProfile)
             {
                 sdSustained.Value = _profileSustained;
                 sdBoost.Value = _profileBoost;
@@ -287,25 +225,26 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
 
             // Read back GPU clock offsets from hardware (Afterburner, NVCP, etc.)
-            // For Custom profile, saved values are already loaded by LoadCustomValues().
-            // Only override with hardware readback if Custom saved values are zero.
+            // A shown profile keeps its saved offsets unless both are zero.
             if (sdNvidia.Visibility == Visibility.Visible)
             {
                 if (NvTuning.TryGetClockOffsets(out int coreOff, out int memOff))
                 {
-                    // Use hardware readback unless Custom has non-zero saved values
-                    if (_currentProfile != "Custom" ||
-                        (Settings.Default.customNvCore == 0 && Settings.Default.customNvMem == 0))
+                    if (EditedSettings is not { } edited ||
+                        (edited.GpuCoreOffset == 0 && edited.GpuMemOffset == 0))
                     {
                         sdNvCore.Value = coreOff;
                         sdNvMem.Value = memOff;
+
+                        // A readback is not a touch: it must not drop the profile's V-F curve.
+                        _userTouchedCoreSlider = false;
                     }
                     DebugLog($"GPU clock offsets read: core={coreOff:+0;-0;0} MHz, mem={memOff:+0;-0;0} MHz");
                 }
                 else
                 {
-                    // Fallback: only set 0 if Custom doesn't have saved values
-                    if (_currentProfile != "Custom")
+                    // Fallback: only set 0 when no profile's values are shown
+                    if (!IsEditingProfile)
                     {
                         sdNvCore.Value = 0;
                         sdNvMem.Value = 0;
@@ -527,8 +466,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             lblNvDbOffset.Text = $"{sdNvDbOffset.Value:F0} W";
             // Show "Curve" only if curve is active AND user hasn't touched the slider.
             // If the user manually changes the slider, the curve is ignored for Apply.
-            bool stockPreset = Services.PresetProfileApplier.IsBuiltInProfile(_currentProfile);
-            lblNvCore.Text = (!stockPreset && VfCurveActive && !_userTouchedCoreSlider) ? "Curve" : $"{sdNvCore.Value:F0} MHz";
+            lblNvCore.Text = (VfCurveActive && !_userTouchedCoreSlider) ? "Curve" : $"{sdNvCore.Value:F0} MHz";
             lblNvMem.Text = $"{sdNvMem.Value:F0} MHz";
         }
 
@@ -638,7 +576,13 @@ namespace Uniwill_Control_Utility.Views.Pages
                     : info!.Reason);
         }
 
-        private bool IsHydroConnected => _waterCooler?.IsConnected == true;
+        /// <summary>
+        /// Whether the shown values are for liquid cooling: the edited half of a profile,
+        /// otherwise the cooler's connection. Picks the slider and status limits.
+        /// </summary>
+        private bool IsHydroConnected => IsEditingProfile
+            ? _editedVariant == CoolingVariant.Water
+            : _waterCooler?.IsConnected == true;
 
       /// <summary>
         /// Returns the resolved SKU power limits for the current cooling state, or null if no SKU matched.
@@ -900,8 +844,6 @@ namespace Uniwill_Control_Utility.Views.Pages
                 btnTurbo.ToolTip = CreateTooltip("Turbo",
                     "CPU Power Limits", $"Sustained: {cpuMax}W | Boost: {cpuMax}W{coolingLabel}",
                     "GPU Power Limits", turboGpu);
-
-                btnCustom.ToolTip = "Apply your own custom power settings using the sliders below.";
             }
             else if (Family.TYPE == Family.ProcessorType.Intel)
             {
@@ -925,15 +867,12 @@ namespace Uniwill_Control_Utility.Views.Pages
                 btnTurbo.ToolTip = CreateTooltip("Turbo",
                     "CPU Power Limits", turboCpu,
                     "GPU Power Limits", turboGpu);
-
-                btnCustom.ToolTip = "Apply your own custom power settings using the sliders below.";
             }
             else
             {
                 btnOffice.ToolTip = "Office power profile — low power, quiet operation";
                 btnGaming.ToolTip = "Gaming power profile — balanced performance";
                 btnTurbo.ToolTip = "Turbo power profile — maximum performance";
-                btnCustom.ToolTip = "Apply your own custom power settings using the sliders below.";
             }
         }
 
@@ -946,103 +885,146 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         public void loadSavedProfile()
         {
-            // Restore last selected profile.
-            // Try the new string property first; fall back to the legacy int property.
+            // The running preset; an install older than presetProfile kept an index
+            // (0 Eco, 1 Balanced, 2 Performance, 3 Extreme).
             string saved = Settings.Default.presetProfile;
             if (string.IsNullOrEmpty(saved))
-            {
-                // Legacy premadePreset: 0=Eco(Office), 1=Balanced(Gaming), 2=Performance, 3=Extreme(Turbo)
-                int legacy = Settings.Default.premadePreset;
-                saved = legacy switch
-                {
-                    0 => "Office",
-                    1 => "Gaming",
-                    2 => "Gaming",
-                    3 => "Turbo",
-                    _ => "Gaming"
-                };
-            }
+                saved = Settings.Default.premadePreset switch { 0 => "Office", 3 => "Turbo", _ => "Gaming" };
 
-            // Handle custom preset names saved by the tray widget (e.g. "Custom 2", "Custom 3 (Boost)")
-            if (Services.TrayPresetOptions.IsCustomPreset(saved))
-            {
-                DebugLog($"loadSavedProfile: saved='{saved}', ActivePresetSlot={ActivePresetSlot}, customPresetSlot={Settings.Default.customPresetSlot}, customPresetSlotBoost={Settings.Default.customPresetSlotBoost}");
-
-                // Parse slot from "Custom N" or "Custom N (Boost)"
-                var parts = saved.Replace("(Boost)", "").Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                if (parts.Length >= 2 && int.TryParse(parts[1], out int parsed))
-                {
-                    int slot = Math.Clamp(parsed - 1, 0, Models.CustomPreset.MaxSlots - 1);
-                    // Only overwrite ActivePresetSlot when the saved name contains an explicit slot number.
-                    // When saved is just "Custom", the slot is already persisted in customPresetSlot/customPresetSlotBoost.
-                    ActivePresetSlot = slot;
-                    DebugLog($"loadSavedProfile: Parsed slot {slot} from '{saved}'");
-                }
-
-                selectProfile("Custom");
-            }
-            else
-            {
-                selectProfile(saved);
-            }
-
-            _appliedProfile = _currentProfile;
+            ShowPreset(PresetProfiles.Resolve(saved) ?? new PresetSelection(PresetCategory.Gaming, null));
             updateAppliedLabel();
         }
 
-        #region Profile Selection
+        #region Preset Selection
 
-        // Choosing a preset only shows it; the Apply button applies it.
-        private void btnOffice_Click(object sender, RoutedEventArgs e) => selectProfile("Office");
-        private void btnGaming_Click(object sender, RoutedEventArgs e) => selectProfile("Gaming");
-        private void btnTurbo_Click(object sender, RoutedEventArgs e) => selectProfile("Turbo");
-        private void btnCustom_Click(object sender, RoutedEventArgs e) => selectProfile("Custom");
+        // A category button shows the category's Default, the picker one of its profiles.
+        // Only Apply applies.
+        private void btnOffice_Click(object sender, RoutedEventArgs e) => ShowPreset(new PresetSelection(PresetCategory.Office, null));
+        private void btnGaming_Click(object sender, RoutedEventArgs e) => ShowPreset(new PresetSelection(PresetCategory.Gaming, null));
+        private void btnTurbo_Click(object sender, RoutedEventArgs e) => ShowPreset(new PresetSelection(PresetCategory.Turbo, null));
+
+        private void btnAirVariant_Click(object sender, RoutedEventArgs e) => ShowVariant(CoolingVariant.Air);
+        private void btnWaterVariant_Click(object sender, RoutedEventArgs e) => ShowVariant(CoolingVariant.Water);
+
+        private void cbProfile_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_fillingPicker || cbProfile.SelectedItem is not ComboBoxItem { Tag: string key } || key == _selected.Key)
+                return;
+
+            if (PresetProfiles.Resolve(key) is { } selection)
+                ShowPreset(selection);
+        }
 
         /// <summary>
-        /// Shows <paramref name="profile"/>'s values on the page without applying or
-        /// persisting it: what runs, and what startup restores, changes only on Apply.
+        /// Shows a preset's values without applying or persisting it: what runs, and what
+        /// startup restores, changes only on Apply. Edits to the profile being left are
+        /// kept, and the editor opens on the cooling half that would apply now.
         /// </summary>
-        private void selectProfile(string profile)
+        private void ShowPreset(PresetSelection selection)
         {
-            string oldProfile = _currentProfile;
+            SaveEditedProfile();
+            _selected = selection;
+            _editedVariant = PresetProfiles.CurrentVariant;
+            RefreshPresetChrome();
+            LoadShownValues();
+        }
 
-            // Save Custom slider values before switching away — setProfileValues below
-            // will overwrite the sliders with the new profile's defaults.
-            if (oldProfile == "Custom" && profile != "Custom")
+        /// <summary>Switches the editor to the other cooling half of the shown profile.</summary>
+        private void ShowVariant(CoolingVariant variant)
+        {
+            if (variant == _editedVariant)
+                return;
+
+            SaveEditedProfile();
+            _editedVariant = variant;
+            RefreshPresetChrome();
+            LoadShownValues();
+        }
+
+        /// <summary>Puts the shown preset's values on the sliders and the status card.</summary>
+        private void LoadShownValues()
+        {
+            // The slider limits follow the shown cooling (IsHydroConnected), so they come first.
+            applyPowerLimits();
+            showDefaultValues(_selected.Category);
+            if (EditedSettings is { } settings)
+                LoadEditor(settings);
+
+            updateAllLabels();
+            updateStatus();
+
+            // Clamp slider values to current limits after profile values are set.
+            // Handles Power Boost mode changes: if boost is ON and a profile value
+            // equals the non-boost max, bump to the boost max.
+            clampSlidersToLimits();
+        }
+
+        /// <summary>
+        /// The category buttons, the profile picker and the editor for the shown preset. A
+        /// Default is read-only: no editor, nothing to save, nothing to delete.
+        /// </summary>
+        private void RefreshPresetChrome()
+        {
+            Style? normal = FindResource("ProfileButtonStyle") as Style;
+            Style? active = FindResource("ProfileButtonActiveStyle") as Style;
+            btnOffice.Style = _selected.Category == PresetCategory.Office ? active : normal;
+            btnGaming.Style = _selected.Category == PresetCategory.Gaming ? active : normal;
+            btnTurbo.Style = _selected.Category == PresetCategory.Turbo ? active : normal;
+            btnAirVariant.Style = _editedVariant == CoolingVariant.Air ? active : normal;
+            btnWaterVariant.Style = _editedVariant == CoolingVariant.Water ? active : normal;
+
+            FillProfilePicker();
+
+            Visibility editable = IsEditingProfile ? Visibility.Visible : Visibility.Collapsed;
+            customScroll.Visibility = editable;
+            btnSave.Visibility = editable;
+            btnDeleteProfile.IsEnabled = IsEditingProfile;
+            tbProfileName.Text = _selected.Profile?.Name ?? string.Empty;
+        }
+
+        // Set while the picker is refilled, so the refill is not taken for a choice.
+        private bool _fillingPicker;
+
+        /// <summary>Lists the shown category's presets, Default first, and selects the shown one.</summary>
+        private void FillProfilePicker()
+        {
+            _fillingPicker = true;
+            try
             {
-                SaveCustomPreset(_customPresetSlot);
+                cbProfile.Items.Clear();
+                foreach (PresetSelection preset in PresetProfiles.Catalog.In(_selected.Category))
+                {
+                    var item = new ComboBoxItem
+                    {
+                        Content = preset.Profile?.Name ?? LocalizationService.Get(PowerProfile.DefaultName),
+                        Tag = preset.Key
+                    };
+                    cbProfile.Items.Add(item);
+                    if (preset.Key == _selected.Key)
+                        cbProfile.SelectedItem = item;
+                }
             }
+            finally
+            {
+                _fillingPicker = false;
+            }
+        }
 
-            _currentProfile = profile;
-
-            // Update button styles
-            foreach (var btn in new[] { btnOffice, btnGaming, btnTurbo, btnCustom })
-                btn.Style = FindResource("ProfileButtonStyle") as Style;
-
-            Style? activeStyle = FindResource("ProfileButtonActiveStyle") as Style;
-            if (profile == "Office") btnOffice.Style = activeStyle;
-            else if (profile == "Gaming") btnGaming.Style = activeStyle;
-            else if (profile == "Turbo") btnTurbo.Style = activeStyle;
-            else if (profile == "Custom") btnCustom.Style = activeStyle;
-
-            // The editor and its slot controls are Custom's; Apply is every preset's.
-            Visibility customOnly = profile == "Custom" ? Visibility.Visible : Visibility.Collapsed;
-            customScroll.Visibility = customOnly;
-            spCustomSlots.Visibility = customOnly;
-            btnClear.Visibility = customOnly;
-            btnSave.Visibility = customOnly;
-
-            // Set profile values from SKU database (falls back to hardcoded defaults)
+        /// <summary>
+        /// Shows a category's Default values: the SKU table's numbers for the shown cooling
+        /// (hardcoded fallbacks when no SKU matched). A profile's editor starts from these.
+        /// </summary>
+        private void showDefaultValues(PresetCategory category)
+        {
             var limits = GetPowerLimits();
             int cpuMax = limits?.CpuPl1Sustained ?? 135;
-            string profileKey = profile.ToLowerInvariant();
-            var skuProfile = Services.SkuResolver.GetProfile(profileKey);
+            var skuProfile = Services.SkuResolver.GetProfile(category.ToString().ToLowerInvariant());
 
             // When Power boost mode is ON, merge TGP + DB offset into a single TGP value
             // and disable Dynamic Boost (the DB UI controls are hidden in boost mode).
             bool gpuBoostEnabled = Settings.Default.EnablePowerBoostMode;
 
-            if (profile == "Office")
+            if (category == PresetCategory.Office)
             {
                 if (skuProfile != null)
                 {
@@ -1069,7 +1051,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 sdIntelPl1.Value = intelPl1;
                 sdIntelPl2.Value = intelPl2;
             }
-            else if (profile == "Gaming")
+            else if (category == PresetCategory.Gaming)
             {
                 if (skuProfile != null)
                 {
@@ -1096,7 +1078,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 sdIntelPl1.Value = intelPl1;
                 sdIntelPl2.Value = intelPl2;
             }
-            else if (profile == "Turbo")
+            else
             {
                 int gpuTgp = skuProfile?.GpuTgp ?? 150;
                 bool db = skuProfile?.DynamicBoost ?? true;
@@ -1108,117 +1090,14 @@ namespace Uniwill_Control_Utility.Views.Pages
                     dbOffset = 0;
                 }
 
-                if (Family.TYPE == Family.ProcessorType.Amd_Apu)
-                {
-                    setProfileValues(cpuMax, cpuMax, 95, gpuTgp, db, dbOffset);
-                }
-                else
+                if (Family.TYPE != Family.ProcessorType.Amd_Apu)
                 {
                     _profileIntelPl1 = cpuMax;
                     _profileIntelPl2 = cpuMax;
                     sdIntelPl1.Value = cpuMax;
                     sdIntelPl2.Value = cpuMax;
-                    setProfileValues(cpuMax, cpuMax, 95, gpuTgp, db, dbOffset);
                 }
-            }
-            // Custom: restore from CustomPresetStore slot and update labels
-            if (profile == "Custom")
-            {
-                // Sync slot to the active mode's saved slot before loading.
-                // This ensures the correct slot is used even on first navigation
-                // (before Page_Loaded runs which also syncs the slot).
-                _customPresetSlot = ActivePresetSlot;
-                if (_customPresetSlot < 0 || _customPresetSlot >= Models.CustomPreset.MaxSlots)
-                    _customPresetSlot = 0;
-
-                DebugLog($"selectProfile Custom: _customPresetSlot={_customPresetSlot}, ActivePresetSlot={ActivePresetSlot}, customPresetSlot={Settings.Default.customPresetSlot}");
-
-                LoadCustomPreset(_customPresetSlot);
-                updateAllLabels();
-
-                // Page_Loaded only fires once, so a profile switch — including one
-                // driven by the Performance button — has to move the checked slot too.
-                var slotButtons = new RadioButton[] { rbProfile1, rbProfile2, rbProfile3, rbProfile4, rbProfile5 };
-                for (int i = 0; i < slotButtons.Length; i++)
-                    slotButtons[i].IsChecked = i == _customPresetSlot;
-
-                updateRadioButtonStyles();
-            }
-
-            // Update status display
-            updateStatus();
-
-            // Clamp slider values to current limits after profile values are set.
-            // Handles Power Boost mode changes: if boost is ON and a profile value
-            // equals the non-boost max, bump to the boost max.
-            clampSlidersToLimits();
-        }
-
-        /// <summary>
-        /// Applies the selected preset (the Apply button): fans first, then the power
-        /// and clock settings, and persists it as the preset startup restores.
-        /// </summary>
-        private async Task ApplySelectedProfileAsync()
-        {
-            string profileKey = _currentProfile;
-            if (_currentProfile == "Custom")
-            {
-                SaveCustomPreset(_customPresetSlot);
-                SaveCustomValues(); // Also save to Settings for backward compatibility (auto-reapply)
-                ActivePresetSlot = _customPresetSlot;
-                profileKey = PresetProfileApplier.CustomProfileKey(_customPresetSlot, ActivePresetMode);
-            }
-
-            DebugLog($"ApplySelectedProfileAsync: {profileKey} (was {_appliedProfile})");
-            if (_deviceApplier is not null)
-                await ApplyFanSettingsForSelectionAsync().ConfigureAwait(true);
-
-            // Persisted before the apply: the fan lock and GPU clock gates read it.
-            Settings.Default.presetProfile = profileKey;
-            Settings.Default.Save();
-            _appliedProfile = _currentProfile;
-            updateAppliedLabel();
-
-            _ = applyProfileAsync();
-
-            // The page's slot-aware apply runs outside the arbiter's pipeline
-            // (sliders, fan-slot bookkeeping, V-F state are page-local); record it
-            // so the arbiter's debounce and priority bookkeeping stays honest and
-            // automation edges racing a user click see the click as the last truth.
-            App.GetService<PresetArbiter>()?.RecordApply(PresetIntentSource.UserInterface, profileKey);
-        }
-
-        private async Task ApplyFanSettingsForSelectionAsync()
-        {
-            if (_currentProfile != "Custom")
-            {
-                // Keep the Custom fan curve to restore when Custom is applied again.
-                if (_appliedProfile == "Custom")
-                    _savedCustomFanSettings = FanControlSettingsService.Load();
-
-                // Stock presets leave fans to the firmware's per-mode table:
-                // ApplyOemStockMode clears 0x727 bit6, which makes the EC ignore
-                // custom fan tables and hands the OEM mode engine back. Writing a
-                // mapped curve here would re-arm manual fan control instead.
-                return;
-            }
-
-            var customPresets = Models.CustomPresetStore.Load(ActivePresetMode);
-            if (_customPresetSlot >= 0 && _customPresetSlot < customPresets.Length && customPresets[_customPresetSlot].HasFanChanges)
-            {
-                PresetProfileApplier.ApplyFanSettingsFromPreset(customPresets[_customPresetSlot]);
-                DebugLog($"Apply: fan settings from Custom preset slot {_customPresetSlot + 1}");
-            }
-            else if (_savedCustomFanSettings is not null)
-            {
-                FanControlSettingsService.Save(_savedCustomFanSettings);
-                DebugLog("Apply: restoring the saved Custom fan settings");
-                await ApplyCustomFanCurveFromSettingsAsync(_savedCustomFanSettings).ConfigureAwait(true);
-            }
-            else
-            {
-                DebugLog("Apply: no Custom fan settings saved, applying the Balanced curve");
-                await ApplyFanCurveFromPresetAsync("Balanced").ConfigureAwait(true);
+                setProfileValues(cpuMax, cpuMax, 95, gpuTgp, db, dbOffset);
             }
         }
 
@@ -1280,8 +1159,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             if (sdNvidia.Visibility == Visibility.Visible && Settings.Default.EnableGpuClockControl)
             {
                 string coreText;
-                if (!Services.PresetProfileApplier.IsBuiltInProfile(_currentProfile)
-                    && VfCurveActive && !_userTouchedCoreSlider)
+                if (VfCurveActive && !_userTouchedCoreSlider)
                 {
                     coreText = "Curve";
                 }
@@ -1381,229 +1259,55 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         #region Apply
 
-        private async Task applyProfileAsync()
+        private void btnApply_Click(object sender, RoutedEventArgs e) => _ = ApplySelectedProfileAsync();
+
+        /// <summary>
+        /// Applies the shown preset through the arbiter, the path the tray, the Performance
+        /// button and automations take: firmware base mode, then the profile's half for the
+        /// cooling now, and the arbiter persists it as the preset startup restores.
+        /// </summary>
+        private async Task ApplySelectedProfileAsync()
         {
+            SaveEditedProfile();
+            HoldSliderValuesForStatus();
+
+            if (App.GetService<PresetArbiter>() is not { } arbiter)
+                return;
+
+            PresetSelection selection = _selected;
+            DebugLog($"Apply: {selection.Key} ({selection.DisplayName})");
+            btnApply.IsEnabled = false;
             try
             {
-                string command = buildCommandString();
-                if (string.IsNullOrWhiteSpace(command))
+                PresetArbiterResult result = await arbiter.RequestAsync(PresetIntentSource.UserInterface, selection.Key).ConfigureAwait(true);
+                if (!result.Applied)
                 {
-                    DebugLog($"applyProfile: command is empty, aborting");
+                    DebugLog($"Apply: not applied, {result.Reason}");
                     return;
                 }
 
-                DebugLog($"applyProfile: {_currentProfile} profile");
-                DebugLog($"  command = {command}");
-                _logger.LogInformation("Applying {CurrentProfile} profile: {Command}", _currentProfile, command);
-
-                // TranslateAsync() runs SMU commands on a background thread via Task.Run().
-                // We must await it before writing EC registers, otherwise the EC writes
-                // complete first and the SMU overwrites the ceiling after.
-                await RyzenAdj_To_UCU.TranslateAsync(command, appliedName: _currentProfile + " Profile", localizeAppliedName: false);
-                DebugLog($"  TranslateAsync completed");
-
-                // Stock presets are applied the OpenRevo way: assert the OEM mode
-                // engine (mode index + trigger + the 0x045B flag) and clear the
-                // custom power/profile enable bits, which yields CPU limits, GPU
-                // TGP and fans to the firmware's own per-mode factory table. Runs
-                // before anything else EC-side so no stale GPU ceiling can be left
-                // behind. 0x0741 bit0 stays armed: the EC only raises the
-                // AcpiTest_EventULong press echo while manual control is set, which
-                // is what keeps the Performance button live under a Custom preset.
-                if (PresetProfileApplier.IsBuiltInProfile(_currentProfile))
-                {
-                    var ecGate = RyzenAdj_To_UCU.EcService;
-                    if (ecGate != null)
-                    {
-                        await ecGate.ApplyOemStockModeAsync(PresetProfileApplier.OemModeIndexFor(_currentProfile)).ConfigureAwait(true);
-
-                        // The contract yields with the values (U-107): the
-                        // guardian must not heal custom bytes over a stock
-                        // preset that yields power to the firmware.
-                        Services.PowerContractStore.ClearAll();
-                    }
-                }
-
-                // Apply V-F curve offsets only on Custom profile.
-                // Stock profiles (Office/Gaming/Turbo) always use the slider values (0 MHz),
-                // even if a curve exists on disk from a previous Custom session.
-                DebugLog($"  V-F curve check: VfCurveActive={VfCurveActive}, _userTouchedCoreSlider={_userTouchedCoreSlider}, _customPresetSlot={_customPresetSlot}, _currentProfile={_currentProfile}");
-                if (_currentProfile == "Custom" && VfCurveActive && !_userTouchedCoreSlider)
-                {
-                    var customPresets = Models.CustomPresetStore.Load(ActivePresetMode);
-                    var offsets = _customPresetSlot >= 0 && _customPresetSlot < customPresets.Length
-                        ? customPresets[_customPresetSlot].VfCurveOffsets : new Dictionary<int, int>();
-                    DebugLog($"  V-F curve: slot={_customPresetSlot + 1}, offsets.Count={offsets.Count}");
-                    if (offsets.Count > 0)
-                    {
-                        // Apply EC power limit BEFORE the curve write. The NVIDIA driver
-                        // on Blackwell laptops may check the EC power ceiling when applying
-                        // VF offsets and further reduce power if it sees a low ceiling.
-                        int tgp = (int)sdNvPower.Value;
-                        bool dbEnabled = togDynamicBoost.IsChecked == true;
-                        int dbOffset = dbEnabled ? (int)sdNvDbOffset.Value : 0;
-                        NvTuning.SetPowerLimit(tgp + dbOffset, dbOffset);
-                        DebugLog($"  V-F curve: pre-apply power limit: {tgp + dbOffset}W, dbOffset={dbOffset}W");
-
-                        int result = NvTuning.ApplyVfCurveOffsets_ClockBoostTable(offsets, MemoryOffsetForCurve());
-                        DebugLog($"  V-F curve applied: {(result > 0 ? "OK" : "failed")}");
-
-                        // Also re-apply AFTER in case the driver overrides the EC ceiling.
-                        NvTuning.SetPowerLimit(tgp + dbOffset, dbOffset);
-                        DebugLog($"  V-F curve: post-apply power limit re-applied: {tgp + dbOffset}W, dbOffset={dbOffset}W");
-
-                        // Post-apply: read live curve to verify GPU actually changed.
-                        if (NvTuning.TryGetVfCurve(out var liveCurve))
-                        {
-                            // Log a few representative points (first, middle, last from editor range).
-                            var editorIndices = offsets.Keys.OrderBy(k => k).ToList();
-                            if (editorIndices.Count >= 3)
-                            {
-                                int[] sampleIndices = new[] { editorIndices[0], editorIndices[editorIndices.Count / 2], editorIndices[^1] };
-                                foreach (int idx in sampleIndices)
-                                {
-                                    var point = liveCurve.FirstOrDefault(p => p.Index == idx);
-                                    int offset = offsets.GetValueOrDefault(idx, 0);
-                                    DebugLog($"  Live check idx={idx}: freq={point.FrequencyMHz}MHz @ {point.VoltageMv}mV, offset={offset}MHz");
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Apply EC CPU power limits AFTER SMU commands, for Custom presets
-                // only — stock presets yield PL1/PL2/PL4 to the EC's native factory
-                // table (OpenRevo's approach).
-                if (Family.TYPE == Family.ProcessorType.Amd_Apu && !PresetProfileApplier.IsBuiltInProfile(_currentProfile))
-                {
-                    var ec = RyzenAdj_To_UCU.EcService;
-                    if (ec != null)
-                    {
-                        int pl1 = (int)sdSustained.Value;
-                        int pl2 = (int)sdBoost.Value;
-                        DebugLog($"  Applying EC CPU power limits: PL1={pl1}W PL2={pl2}W");
-                        await ec.ApplyCpuPowerLimitsAsync(pl1, pl2).ConfigureAwait(true);
-                        Services.PowerContractStore.NoteCpuApplied(pl1, pl2);
-                        DebugLog($"  EC CPU power limits applied");
-
-                        // TjMax is now handled via SMU path (--tctl-temp) in buildCommandString().
-                        // The EC register 0x0786 write was causing a 20W TDP lockup.
-                    }
-                    else
-                    {
-                        DebugLog($"  EC service unavailable - CPU power limits may be clamped");
-                    }
-                }
-
-                if (_currentProfile == "Custom" && _customPresetSlot >= 0)
-                {
-                    // Name the slot like the other custom-apply paths do ("Custom 2 Applied"),
-                    // instead of the generic "Custom Profile Applied".
-                    string customTemplate = ActivePresetMode == Models.PresetMode.Boost
-                        ? "Custom {0} (Boost) Applied"
-                        : "Custom {0} Applied";
-                    ToastNotification.ShowToastNotification(LocalizationService.Format(customTemplate, _customPresetSlot + 1),
-                        accent: ToastNotification.AccentFor(customTemplate, (_customPresetSlot + 1).ToString()));
-                }
-                else
-                {
-                    ToastNotification.ShowToastNotification(LocalizationService.Format("{0} Applied", _currentProfile),
-                        accent: _currentProfile);
-                }
-
-                // Do NOT save to Settings.Default.CommandString.
-                // That field is shared with Custom Presets / Adaptive Mode auto-reapply.
-                // Saving here causes the auto-reapply timer to re-apply stale SMU commands
-                // that override EC power limits from this page.
-
-                // For Custom profile, update stored values from sliders so the status
-                // card reflects what was just applied (not whatever was loaded on startup).
-                // Also apply fan control settings stored in the custom preset.
-                if (_currentProfile == "Custom")
-                {
-                    _profileSustained = sdSustained.Value;
-                    _profileBoost = sdBoost.Value;
-                    _profileTjMax = (int)sdTjMax.Value;
-                    _profileCoCcd0 = (int)sdCoCcd0.Value;
-                    _profileCoCcd1 = (int)sdCoCcd1.Value;
-                    _profileIntelPl1 = sdIntelPl1.Value;
-                    _profileIntelPl2 = sdIntelPl2.Value;
-                     _profileGpuTgp = sdNvPower.Value;
-                    _profileGpuDb = togDynamicBoost.IsChecked == true;
-                    _profileGpuDbOffset = sdNvDbOffset.Value;
-
-                    // Apply fan control settings from the saved custom preset slot.
-                    var customPresets = Models.CustomPresetStore.Load(ActivePresetMode);
-                    if (_customPresetSlot >= 0 && _customPresetSlot < customPresets.Length)
-                    {
-                        PresetProfileApplier.ApplyFanSettingsFromPreset(customPresets[_customPresetSlot]);
-                    }
-                }
-
-                // Update status after apply
+                ToastNotification.ShowToastNotification(
+                    LocalizationService.Format("{0} Applied", selection.DisplayName), accent: selection.DisplayName);
+                updateAppliedLabel();
                 updateStatus();
 
                 // The Extra GPU power unlock is the unlock's own: a preset apply leaves its
-                // target and its rail currents alone (Unlock and the rails' Apply write those).
-                // The card is only re-read, so a preset that moved
-                // the EC's GPU ceiling still shows what the driver reports now.
+                // target and its rail currents alone. The card is only re-read, so a preset
+                // that moved the EC's GPU ceiling still shows what the driver reports now.
                 await RefreshRomOverrideAsync().ConfigureAwait(true);
             }
-            catch (Exception ex)
+            finally
             {
-                // Broad catch: applyProfileAsync spans SMU commands, EC writes,
-                // NVIDIA driver calls, and V-F curve operations — any layer can throw.
-                DebugLog($"applyProfile EXCEPTION: {ex.GetType().Name}: {ex.Message}");
-                _logger.LogError(ex, "Failed to apply {CurrentProfile} profile", _currentProfile);
+                btnApply.IsEnabled = true;
             }
         }
 
-        private void SaveCustomValues()
+        /// <summary>The status card shows what was saved: take the sliders' values.</summary>
+        private void HoldSliderValuesForStatus()
         {
-            Settings.Default.customSustained = sdSustained.Value;
-            Settings.Default.customBoost = sdBoost.Value;
-            Settings.Default.customTjMax = sdTjMax.Value;
-            Settings.Default.customIntelPl1 = sdIntelPl1.Value;
-            Settings.Default.customIntelPl2 = sdIntelPl2.Value;
-            Settings.Default.customIntelVolt = sdIntelVolt.Value;
-            Settings.Default.customNvPower = sdNvPower.Value;
-            Settings.Default.customNvDb = togDynamicBoost.IsChecked == true;
-            Settings.Default.customNvDbOffset = sdNvDbOffset.Value;
-            Settings.Default.customNvCore = sdNvCore.Value;
-            Settings.Default.customNvMem = sdNvMem.Value;
-            Settings.Default.customCoCcd0 = sdCoCcd0.Value;
-            Settings.Default.customCoCcd1 = sdCoCcd1.Value;
-            Settings.Default.customCoUnified = rbCoUnified.IsChecked == true;
-            Settings.Default.customCoUnifiedValue = sdCoUnified.Value;
-            Settings.Default.Save();
-            DebugLog("Custom slider values saved");
-        }
+            if (!IsEditingProfile)
+                return;
 
-        private void LoadCustomValues()
-        {
-            sdSustained.Value = Settings.Default.customSustained;
-            sdBoost.Value = Settings.Default.customBoost;
-            sdTjMax.Value = Settings.Default.customTjMax;
-            sdIntelPl1.Value = Settings.Default.customIntelPl1;
-            sdIntelPl2.Value = Settings.Default.customIntelPl2;
-            sdIntelVolt.Value = Settings.Default.customIntelVolt;
-            sdNvPower.Value = Settings.Default.customNvPower;
-            togDynamicBoost.IsChecked = Settings.Default.customNvDb;
-            sdNvDbOffset.Value = Settings.Default.customNvDbOffset;
-            sdNvCore.Value = Settings.Default.customNvCore;
-            sdNvMem.Value = Settings.Default.customNvMem;
-            sdCoCcd0.Value = Settings.Default.customCoCcd0;
-            sdCoCcd1.Value = Settings.Default.customCoCcd1;
-            bool coUnified = Settings.Default.customCoUnified;
-            rbCoUnified.IsChecked = coUnified;
-            rbCoPerCcd.IsChecked = !coUnified;
-            sdCoUnified.Value = Settings.Default.customCoUnifiedValue;
-
-            // Apply voltage control visibility from global setting (AMD only — Intel has no voltage control)
-            bool voltageEnabled = CpuVoltageEnabled && Family.TYPE != Family.ProcessorType.Intel;
-            coControlsPanel?.SetValue(VisibilityProperty, voltageEnabled ? Visibility.Visible : Visibility.Collapsed);
-
-            // Restore stored profile values for status card
             _profileSustained = sdSustained.Value;
             _profileBoost = sdBoost.Value;
             _profileTjMax = (int)sdTjMax.Value;
@@ -1614,353 +1318,231 @@ namespace Uniwill_Control_Utility.Views.Pages
             _profileGpuTgp = sdNvPower.Value;
             _profileGpuDb = togDynamicBoost.IsChecked == true;
             _profileGpuDbOffset = sdNvDbOffset.Value;
-
-            // Sync CO visibility after programmatic IsChecked change (events don't fire)
-            updateCoVisibility();
-
-            DebugLog($"Custom slider values loaded: sustained={_profileSustained}W boost={_profileBoost}W tjMax={_profileTjMax}");
         }
 
-        #region Custom Preset Slot Management
+        #endregion
+
+        #region Profile Management
 
         /// <summary>
-        /// Saves the current slider/control values to the specified Custom preset slot.
-        /// Uses the active preset mode (Normal/Boost) to route to the correct storage pool.
+        /// Writes the editor into the shown half of the shown profile and stores the
+        /// profiles. A Default, or a profile deleted meanwhile, has nothing to save.
         /// </summary>
-        private void SaveCustomPreset(int slotIndex)
+        private void SaveEditedProfile()
         {
-            var presets = Models.CustomPresetStore.Load(ActivePresetMode);
-            if (slotIndex < 0 || slotIndex >= presets.Length) return;
+            if (_selected.Profile is not { } profile || !PresetProfiles.Catalog.Profiles.Contains(profile))
+                return;
 
-            presets[slotIndex].CpuSustained = sdSustained.Value;
-            presets[slotIndex].CpuBoost = sdBoost.Value;
-            presets[slotIndex].CpuTjMax = sdTjMax.Value;
-            presets[slotIndex].IntelPl1 = sdIntelPl1.Value;
-            presets[slotIndex].IntelPl2 = sdIntelPl2.Value;
-            presets[slotIndex].IntelVolt = sdIntelVolt.Value;
-            presets[slotIndex].GpuTgp = sdNvPower.Value;
-            presets[slotIndex].GpuDynamicBoost = togDynamicBoost.IsChecked == true;
-            presets[slotIndex].GpuDbOffset = sdNvDbOffset.Value;
-            presets[slotIndex].GpuCoreOffset = sdNvCore.Value;
-            presets[slotIndex].GpuMemOffset = sdNvMem.Value;
-            presets[slotIndex].CpuCoCcd0 = sdCoCcd0.Value;
-            presets[slotIndex].CpuCoCcd1 = sdCoCcd1.Value;
-            presets[slotIndex].CpuCoUnified = rbCoUnified.IsChecked == true;
+            WriteEditorTo(profile.For(_editedVariant));
+            PresetProfiles.Save(PresetProfiles.Catalog.Profiles);
+            DebugLog($"Saved {_selected.DisplayName}, {_editedVariant}");
+        }
+
+        /// <summary>
+        /// Copies the controls into <paramref name="preset"/>. A touched core slider means
+        /// the offset replaces the V-F curve, so the curve is dropped. The fan block is the
+        /// Fan Control page's state, so each profile keeps its own fans; only a preset that
+        /// tunes something takes it, or an untouched one would look saved.
+        /// </summary>
+        private void WriteEditorTo(Models.CustomPreset preset)
+        {
+            preset.CpuSustained = sdSustained.Value;
+            preset.CpuBoost = sdBoost.Value;
+            preset.CpuTjMax = sdTjMax.Value;
+            preset.IntelPl1 = sdIntelPl1.Value;
+            preset.IntelPl2 = sdIntelPl2.Value;
+            preset.IntelVolt = sdIntelVolt.Value;
+            preset.GpuTgp = sdNvPower.Value;
+            preset.GpuDynamicBoost = togDynamicBoost.IsChecked == true;
+            preset.GpuDbOffset = sdNvDbOffset.Value;
+            preset.GpuCoreOffset = sdNvCore.Value;
+            preset.GpuMemOffset = sdNvMem.Value;
+            preset.CpuCoCcd0 = sdCoCcd0.Value;
+            preset.CpuCoCcd1 = sdCoCcd1.Value;
+            preset.CpuCoUnified = rbCoUnified.IsChecked == true;
             // The mode is the authority; the bool above is the legacy mirror older builds read.
-            presets[slotIndex].CpuCoMode = rbCoUnified.IsChecked == true
+            preset.CpuCoMode = rbCoUnified.IsChecked == true
                 ? Models.CpuCoMode.Unified
                 : rbCoPerCore.IsChecked == true
                     ? Models.CpuCoMode.PerCore
                     : Models.CpuCoMode.PerCcd;
-            presets[slotIndex].CpuCoPerCore = (int[])_coPerCore.Clone();
-            presets[slotIndex].CpuCoUnifiedValue = sdCoUnified.Value;
+            preset.CpuCoPerCore = (int[])_coPerCore.Clone();
+            preset.CpuCoUnifiedValue = sdCoUnified.Value;
 
-            // Also save V-F curve offsets from editor if active
-            if (_vfActivePreset >= 0)
-            {
-                var vfPresets = Models.VfCurvePresetStore.Load();
-                int vfSlot = _vfActivePreset < vfPresets.Length ? _vfActivePreset : 0;
-                if (vfPresets[vfSlot].HasChanges)
-                {
-                    presets[slotIndex].VfCurveOffsets = new Dictionary<int, int>(vfPresets[vfSlot].Offsets);
-                }
-            }
+            if (_userTouchedCoreSlider)
+                preset.VfCurveOffsets = new Dictionary<int, int>();
 
-            // Capture current Fan Control page settings from the global FanControlSettings.
-            // This lets each custom preset store its own copy of fan curves, unified/split
-            // mode, temp thresholds, and Smart Fan Mode state — but only for slots that
-            // carry tuning changes: stamping the global fan state into a slot the user
-            // just cleared would make it look saved again right after Clear.
-            var p = presets[slotIndex];
-            if (p.HasTuningChanges)
+            if (preset.HasTuningChanges)
             {
                 var fanSettings = FanControlSettingsService.Load();
-                p.FanUnifiedMode = fanSettings.UnifiedMode;
-                p.FanUnifiedPreset = fanSettings.UnifiedPreset;
-                p.FanUnifiedDuties = fanSettings.UnifiedDuties?.Clone() as int[];
-                p.FanUnifiedTempThresholds = fanSettings.UnifiedTempThresholds?.Clone() as int[];
-                p.FanCpuPreset = fanSettings.CpuPreset;
-                p.FanCpuDuties = fanSettings.CpuDuties?.Clone() as int[];
-                p.FanCpuTempThresholds = fanSettings.CpuTempThresholds?.Clone() as int[];
-                p.FanGpuPreset = fanSettings.GpuPreset;
-                p.FanGpuDuties = fanSettings.GpuDuties?.Clone() as int[];
-                p.FanGpuTempThresholds = fanSettings.GpuTempThresholds?.Clone() as int[];
-                p.FanSmartFanMode = fanSettings.EcSmartFanMode;
-                p.FanSmartFanTempSource = fanSettings.EcSmartFanTempSource;
-            }
-
-            Models.CustomPresetStore.Save(presets, ActivePresetMode);
-            DebugLog($"SaveCustomPreset: slot {slotIndex + 1} saved (mode={ActivePresetMode})");
-            updateRadioButtonStyles();
-        }
-
-        /// <summary>
-        /// Loads a Custom preset from the specified slot and populates all controls.
-        /// Only applies values if the slot has changes (HasChanges returns true).
-        /// Uses the active preset mode (Normal/Boost) to route to the correct storage pool.
-        /// </summary>
-        private void LoadCustomPreset(int slotIndex)
-        {
-            var presets = Models.CustomPresetStore.Load(ActivePresetMode);
-            if (slotIndex < 0 || slotIndex >= presets.Length) return;
-
-            var preset = presets[slotIndex];
-            bool hasData = preset.HasChanges;
-
-            if (hasData)
-            {
-                sdSustained.Value = preset.CpuSustained;
-                sdBoost.Value = preset.CpuBoost;
-                sdTjMax.Value = preset.CpuTjMax;
-                sdIntelPl1.Value = preset.IntelPl1;
-                sdIntelPl2.Value = preset.IntelPl2;
-                sdIntelVolt.Value = preset.IntelVolt;
-                sdNvPower.Value = preset.GpuTgp;
-                togDynamicBoost.IsChecked = preset.GpuDynamicBoost;
-                sdNvDbOffset.Value = preset.GpuDbOffset;
-                sdNvCore.Value = preset.GpuCoreOffset;
-                sdNvMem.Value = preset.GpuMemOffset;
-                sdCoCcd0.Value = preset.CpuCoCcd0;
-                sdCoCcd1.Value = preset.CpuCoCcd1;
-                rbCoUnified.IsChecked = preset.CpuCoMode == Models.CpuCoMode.Unified;
-                rbCoPerCcd.IsChecked = preset.CpuCoMode == Models.CpuCoMode.PerCcd;
-                rbCoPerCore.IsChecked = preset.CpuCoMode == Models.CpuCoMode.PerCore;
-                _coPerCore = preset.CpuCoPerCore ?? Array.Empty<int>();
-                sdCoUnified.Value = preset.CpuCoUnifiedValue;
-
-                // Sync CO visibility after programmatic IsChecked change (events don't fire)
-                updateCoVisibility();
-
-                // Restore stored profile values for status card
-                DebugLog($"LoadCustomPreset slot {slotIndex + 1}: setting sliders Sustained={preset.CpuSustained}, Boost={preset.CpuBoost}, TjMax={preset.CpuTjMax}");
-                _profileSustained = preset.CpuSustained;
-                _profileBoost = preset.CpuBoost;
-                _profileTjMax = (int)preset.CpuTjMax;
-                _profileCoCcd0 = (int)preset.CpuCoCcd0;
-                _profileCoCcd1 = (int)preset.CpuCoCcd1;
-                _profileIntelPl1 = preset.IntelPl1;
-                _profileIntelPl2 = preset.IntelPl2;
-                _profileGpuTgp = preset.GpuTgp;
-                _profileGpuDb = preset.GpuDynamicBoost;
-                _profileGpuDbOffset = preset.GpuDbOffset;
-
-                // Load V-F curve offsets if the preset has them
-                if (preset.VfCurveOffsets.Count > 0)
-                {
-                    _vfActivePreset = 0; // Mark curve as active
-                    _userTouchedCoreSlider = false;
-                    DebugLog($"LoadCustomPreset: slot {slotIndex + 1} loaded with V-F curve ({preset.VfCurveOffsets.Count} points)");
-                }
-                else
-                {
-                    _vfActivePreset = -1;
-                    _userTouchedCoreSlider = false;
-                }
-
-                DebugLog($"LoadCustomPreset: slot {slotIndex + 1} loaded");
-            }
-            else
-            {
-                DebugLog($"LoadCustomPreset: slot {slotIndex + 1} is empty, skipping");
+                preset.FanUnifiedMode = fanSettings.UnifiedMode;
+                preset.FanUnifiedPreset = fanSettings.UnifiedPreset;
+                preset.FanUnifiedDuties = fanSettings.UnifiedDuties?.Clone() as int[];
+                preset.FanUnifiedTempThresholds = fanSettings.UnifiedTempThresholds?.Clone() as int[];
+                preset.FanCpuPreset = fanSettings.CpuPreset;
+                preset.FanCpuDuties = fanSettings.CpuDuties?.Clone() as int[];
+                preset.FanCpuTempThresholds = fanSettings.CpuTempThresholds?.Clone() as int[];
+                preset.FanGpuPreset = fanSettings.GpuPreset;
+                preset.FanGpuDuties = fanSettings.GpuDuties?.Clone() as int[];
+                preset.FanGpuTempThresholds = fanSettings.GpuTempThresholds?.Clone() as int[];
+                preset.FanSmartFanMode = fanSettings.EcSmartFanMode;
+                preset.FanSmartFanTempSource = fanSettings.EcSmartFanTempSource;
             }
         }
 
         /// <summary>
-        /// Updates RadioButton visual style to indicate which slots have saved presets.
-        /// Uses the active preset mode (Normal/Boost) to route to the correct storage pool.
+        /// Puts <paramref name="preset"/> on the controls and the status card. A half that
+        /// was never saved keeps the category's Default values already shown.
         /// </summary>
-        private void updateRadioButtonStyles()
+        private void LoadEditor(Models.CustomPreset preset)
         {
-            var presets = Models.CustomPresetStore.Load(ActivePresetMode);
-            var buttons = new RadioButton[] { rbProfile1, rbProfile2, rbProfile3, rbProfile4, rbProfile5 };
+            if (!preset.HasChanges)
+                return;
 
-            for (int i = 0; i < buttons.Length; i++)
-            {
-                bool hasData = i < presets.Length && presets[i].HasChanges;
-                // Use bold font weight for slots with saved data
-                buttons[i].FontWeight = hasData ? System.Windows.FontWeights.Bold : System.Windows.FontWeights.Normal;
-            }
-        }
+            sdSustained.Value = preset.CpuSustained;
+            sdBoost.Value = preset.CpuBoost;
+            sdTjMax.Value = preset.CpuTjMax;
+            sdIntelPl1.Value = preset.IntelPl1;
+            sdIntelPl2.Value = preset.IntelPl2;
+            sdIntelVolt.Value = preset.IntelVolt;
+            sdNvPower.Value = preset.GpuTgp;
+            togDynamicBoost.IsChecked = preset.GpuDynamicBoost;
+            sdNvDbOffset.Value = preset.GpuDbOffset;
+            spNvDbOffset.Visibility = preset.GpuDynamicBoost ? Visibility.Visible : Visibility.Collapsed;
+            sdNvCore.Value = preset.GpuCoreOffset;
+            sdNvMem.Value = preset.GpuMemOffset;
+            sdCoCcd0.Value = preset.CpuCoCcd0;
+            sdCoCcd1.Value = preset.CpuCoCcd1;
+            rbCoUnified.IsChecked = preset.CpuCoMode == Models.CpuCoMode.Unified;
+            rbCoPerCcd.IsChecked = preset.CpuCoMode == Models.CpuCoMode.PerCcd;
+            rbCoPerCore.IsChecked = preset.CpuCoMode == Models.CpuCoMode.PerCore;
+            _coPerCore = preset.CpuCoPerCore ?? Array.Empty<int>();
+            sdCoUnified.Value = preset.CpuCoUnifiedValue;
 
-        private void rbProfile_Click(object sender, RoutedEventArgs e)
-        {
-            var buttons = new RadioButton[] { rbProfile1, rbProfile2, rbProfile3, rbProfile4, rbProfile5 };
-            int newSlot = Array.IndexOf(buttons, sender as RadioButton);
-            DebugLog($"rbProfile_Click: newSlot={newSlot}, _customPresetSlot={_customPresetSlot}, customPresetSlot={Settings.Default.customPresetSlot}");
-            if (newSlot < 0 || newSlot == _customPresetSlot) return;
+            // Sync CO visibility after programmatic IsChecked change (events don't fire)
+            updateCoVisibility();
 
-            // Save current slot before switching (in case user made unsaved changes)
-            SaveCustomPreset(_customPresetSlot);
+            _profileSustained = preset.CpuSustained;
+            _profileBoost = preset.CpuBoost;
+            _profileTjMax = (int)preset.CpuTjMax;
+            _profileCoCcd0 = (int)preset.CpuCoCcd0;
+            _profileCoCcd1 = (int)preset.CpuCoCcd1;
+            _profileIntelPl1 = preset.IntelPl1;
+            _profileIntelPl2 = preset.IntelPl2;
+            _profileGpuTgp = preset.GpuTgp;
+            _profileGpuDb = preset.GpuDynamicBoost;
+            _profileGpuDbOffset = preset.GpuDbOffset;
 
-            // Shown only: the slot (and its fans) becomes the running preset on Apply.
-            _customPresetSlot = newSlot;
-            LoadCustomPreset(newSlot);
-            updateAllLabels();
-            updateStatus();
-            updateRadioButtonStyles();
+            // The slider values just set are the profile's, not a touch of the core offset.
+            _userTouchedCoreSlider = false;
         }
 
         private void btnSave_Click(object sender, RoutedEventArgs e)
         {
-            SaveCustomPreset(_customPresetSlot);
-            string modeSuffix = ActivePresetMode == Models.PresetMode.Boost ? " (Boost)" : "";
-            ShowPresetSnackbar($"Preset saved",
-                $"Custom preset{modeSuffix} has been saved to slot {_customPresetSlot + 1}!");
-        }
-
-        private void btnClear_Click(object sender, RoutedEventArgs e)
-        {
-            var presets = Models.CustomPresetStore.Load(ActivePresetMode);
-            if (_customPresetSlot < 0 || _customPresetSlot >= presets.Length) return;
-
-            // Reset slot to default values (clears all fields)
-            presets[_customPresetSlot] = new Models.CustomPreset();
-            Models.CustomPresetStore.Save(presets, ActivePresetMode);
-
-            // Clear the slider UI to defaults
-            sdSustained.Value = 75;
-            sdBoost.Value = 85;
-            sdTjMax.Value = 95;
-            sdIntelPl1.Value = 45;
-            sdIntelPl2.Value = 60;
-            sdIntelVolt.Value = 0;
-            sdNvPower.Value = 150;
-            togDynamicBoost.IsChecked = false;
-            sdNvDbOffset.Value = 0;
-            sdNvCore.Value = 0;
-            sdNvMem.Value = 0;
-            sdCoCcd0.Value = 0;
-            sdCoCcd1.Value = 0;
-            sdCoUnified.Value = 0;
-            rbCoUnified.IsChecked = true;
-            rbCoPerCcd.IsChecked = false;
-            rbCoPerCore.IsChecked = false;
-            _coPerCore = Array.Empty<int>();
-            updateCoVisibility();
-
-            // Reset V-F curve state
-            _vfActivePreset = -1;
-
-            updateAllLabels();
+            SaveEditedProfile();
+            HoldSliderValuesForStatus();
             updateStatus();
-            updateRadioButtonStyles();
-
-            string modeSuffix = ActivePresetMode == Models.PresetMode.Boost ? " (Boost)" : "";
-            ShowPresetSnackbar($"Profile {_customPresetSlot + 1} Cleared",
-                $"Custom preset{modeSuffix} has been cleared from slot {_customPresetSlot + 1}!");
+            ShowPresetSnackbar(LocalizationService.Get("Preset saved"), _selected.DisplayName);
         }
-
-        private void btnApply_Click(object sender, RoutedEventArgs e) => _ = ApplySelectedProfileAsync();
-
-        #endregion
 
         /// <summary>
-        /// The memory offset a curve apply carries: the V-F curve write rebuilds the pstate
-        /// table, so the slider's memory offset has to ride the same call or it is erased
-        /// (field, 2026-11-16). 0 when the user disabled GPU clock control.
+        /// Adds a profile to the shown category as a copy of what is shown: a profile's two
+        /// halves, or a Default's values in both, so tuning starts from where it stands.
         /// </summary>
-        private int MemoryOffsetForCurve() =>
-            Settings.Default.EnableGpuClockControl ? (int)sdNvMem.Value : 0;
-
-        private string buildCommandString()
+        private void btnNewProfile_Click(object sender, RoutedEventArgs e)
         {
-            var parts = new List<string>();
+            SaveEditedProfile();
 
-            if (Family.TYPE == Family.ProcessorType.Amd_Apu)
+            var shown = new Models.CustomPreset();
+            WriteEditorTo(shown);
+            var profile = new PowerProfile
             {
-                // CPU power limits via SMU (slow-limit, fast-limit) + EC (PL1, PL2, PL4).
-                // The SMU communicates directly with AMD firmware via PCI config space.
-                // The EC writes enforce the hardware ceiling that clamps SMU settings from above.
-                // Both paths are required: SMU alone returns OK but the EC ceiling (~130W)
-                // silently overrides the SMU values.
-                //
-                // CRITICAL: Do NOT add --Win-CPU. It calls powercfg /setactive SCHEME_CURRENT
-                // which causes Windows to re-apply power scheme defaults, overriding SMU limits.
-                // The original UCU does not use --Win-CPU at all.
-                //
-                // Values are in milliwatts (W * 1000), matching original UCU convention.
-                int slowLimit = (int)sdSustained.Value * 1000;   // Sustained â†’ slow-limit
-                int fastLimit = (int)sdBoost.Value * 1000;   // Boost â†’ fast-limit
+                Category = _selected.Category,
+                Name = UnusedProfileName(_selected.Category),
+                Air = CopyOf(_selected.Profile?.Air ?? shown),
+                Water = CopyOf(_selected.Profile?.Water ?? shown),
+            };
 
-                parts.Add($"--slow-limit={slowLimit}");
-                parts.Add($"--fast-limit={fastLimit}");
-
-                // CPU temperature limit via SMU (same path as Adaptive Mode).
-                // Previously used ec.SetCpuTempLimit() writing to EC register 0x0786,
-                // but 0x0786 is actually a fan curve register (0x0786-0x078A) on NB02.
-                // Corrupting fan curve data caused a 20W TDP lockup.
-                // tuxedo-drivers has NO CPU temp limit EC support — SMU is the only path.
-                int tjMax = (int)sdTjMax.Value;
-                parts.Add($"--tctl-temp={tjMax}");
-                parts.Add($"--cHTC-temp={tjMax}");
-
-                // Curve Optimizer — one encoder for all three modes (Services/PresetProfileApplier),
-                // so the page cannot drift from the preset path: per-core, per-CCD and unified all
-                // resolve against the real topology, and the command is decimal (the translator
-                // parses decimal; the old hex format here silently dropped half the values).
-                // Skip entirely if the user disabled CPU voltage control (BIOS-managed).
-                if (CpuVoltageEnabled)
-                {
-                    var coPreset = new Models.CustomPreset
-                    {
-                        CpuCoMode = rbCoUnified.IsChecked == true ? Models.CpuCoMode.Unified
-                            : rbCoPerCore.IsChecked == true ? Models.CpuCoMode.PerCore
-                            : Models.CpuCoMode.PerCcd,
-                        CpuCoUnifiedValue = sdCoUnified.Value,
-                        CpuCoCcd0 = sdCoCcd0.Value,
-                        CpuCoCcd1 = sdCoCcd1.Value,
-                        CpuCoPerCore = _coPerCore.Length > 0 ? (int[])_coPerCore.Clone() : Array.Empty<int>()
-                    };
-
-                    PresetProfileApplier.AppendCoCommands(parts, coPreset, CpuTopologyReader.Read());
-                }
-            }
-            else if (Family.TYPE == Family.ProcessorType.Intel)
-            {
-                // Intel MSR commands (no voltage control on Intel — undervolt removed)
-                parts.Add($"--intel-pl={sdIntelPl1.Value:F0},{sdIntelPl2.Value:F0}");
-            }
-
-            // NVIDIA — GPU power control via EC Dynamic Boost registers (0x0743-0x0746).
-            // These GPU-specific EC writes are independent of the CPU power clamp issue.
-            if (sdNvidia.Visibility == Visibility.Visible)
-            {
-                // In curve mode (Custom profile only), skip power limit here — it's applied
-                // AFTER the V-F curve in applyProfileAsync to avoid the driver re-negotiating
-                // power after the curve write. When the slider is used, apply everything normally.
-                // Stock profiles always use the slider path, even if a curve exists on disk.
-                bool useCurve = _currentProfile == "Custom" && VfCurveActive && !_userTouchedCoreSlider;
-                if (useCurve)
-                {
-                    // Nothing here — power is applied after the curve.
-                }
-                else
-                {
-                    if (PresetProfileApplier.IsBuiltInProfile(_currentProfile))
-                    {
-                        // Stock presets yield GPU power to the firmware's per-mode
-                        // table (OpenRevo's approach) and own no clock offsets.
-                        parts.Add("--NVIDIA-Clocks=0-0-0");
-                    }
-                    // Nothing to write when the EC published no power table: the card is
-                    // inert because the offset would be measured from a guessed base.
-                    else if (_gpuPowerSupported)
-                    {
-                        int core = Settings.Default.EnableGpuClockControl ? (int)sdNvCore.Value : 0;
-                        int mem = Settings.Default.EnableGpuClockControl ? (int)sdNvMem.Value : 0;
-                        int tgp = (int)sdNvPower.Value;
-                        bool boostEnabled = Settings.Default.EnablePowerBoostMode;
-                        bool dbEnabled = !boostEnabled && togDynamicBoost.IsChecked == true;
-                        int dbOffset = dbEnabled ? (int)sdNvDbOffset.Value : 0;
-                        int totalWatts = tgp + dbOffset;
-                        parts.Add($"--NVIDIA-Clocks=0-{core}-{mem}-{totalWatts}-{dbOffset}");
-                    }
-                }
-            }
-
-            return string.Join(" ", parts) + " ";
+            PresetProfiles.Save(PresetProfiles.Catalog.Profiles.Append(profile).ToList());
+            ShowPreset(new PresetSelection(profile.Category, profile));
+            tbProfileName.Focus();
+            tbProfileName.SelectAll();
         }
 
+        private void btnDeleteProfile_Click(object sender, RoutedEventArgs e)
+        {
+            if (_selected.Profile is not { } profile)
+                return;
+
+            string question = LocalizationService.Format("Delete {0}?", _selected.DisplayName);
+            if (System.Windows.MessageBox.Show(question, LocalizationService.Get("Delete"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                return;
+
+            PresetProfiles.Save(PresetProfiles.Catalog.Profiles.Where(p => p != profile).ToList());
+
+            // A running profile keeps running until the next apply, but startup restores
+            // what the key names: point it at the category's Default instead of at nothing.
+            if (PresetProfiles.Resolve(Settings.Default.presetProfile) is null)
+            {
+                Settings.Default.presetProfile = PowerProfileKey.ForDefault(profile.Category);
+                Settings.Default.Save();
+                updateAppliedLabel();
+            }
+
+            ShowPreset(new PresetSelection(profile.Category, null));
+        }
+
+        private void tbProfileName_LostFocus(object sender, RoutedEventArgs e) => RenameShownProfile();
+
+        private void tbProfileName_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+                RenameShownProfile();
+        }
+
+        /// <summary>
+        /// Takes the name field as the shown profile's name. A blank name, or one its
+        /// category already uses (Default included), is refused and the old name shown.
+        /// </summary>
+        private void RenameShownProfile()
+        {
+            if (_selected.Profile is not { } profile)
+                return;
+
+            string name = tbProfileName.Text.Trim();
+            if (name == profile.Name)
+                return;
+
+            if (name.Length == 0 || IsProfileNameTaken(profile.Category, name, except: profile))
+            {
+                tbProfileName.Text = profile.Name;
+                return;
+            }
+
+            profile.Name = name;
+            PresetProfiles.Save(PresetProfiles.Catalog.Profiles);
+            FillProfilePicker();
+            updateAppliedLabel();
+        }
+
+        private static bool IsProfileNameTaken(PresetCategory category, string name, PowerProfile? except = null) =>
+            PresetProfiles.Catalog.In(category)
+                .Where(p => p.Profile is null || p.Profile != except)
+                .Any(p => string.Equals(p.Profile?.Name ?? PowerProfile.DefaultName, name, StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>"Profile 1", "Profile 2", ...: the first one the category does not use.</summary>
+        private static string UnusedProfileName(PresetCategory category)
+        {
+            string stem = LocalizationService.Get("Profile");
+            int n = 1;
+            while (IsProfileNameTaken(category, $"{stem} {n}"))
+                n++;
+            return $"{stem} {n}";
+        }
+
+        private static Models.CustomPreset CopyOf(Models.CustomPreset preset) =>
+            System.Text.Json.JsonSerializer.Deserialize<Models.CustomPreset>(
+                System.Text.Json.JsonSerializer.Serialize(preset))!;
 
         #endregion
 
@@ -1971,57 +1553,8 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         #region V-F Curve Editor (popup window)
 
-        /// <summary>
-        /// Scans Custom preset slots on disk for any non-zero V-F curve offsets and activates the first one found.
-        /// Called on startup so that _vfActivePreset is set even when the curve editor
-        /// was last used in a previous app session.
-        /// </summary>
-        private void detectAndActivateVfCurve()
-        {
-            if (_vfActivePreset >= 0) return; // Already active from this session.
-
-            // Restore the last active custom preset slot from settings for the active mode
-            _customPresetSlot = ActivePresetSlot;
-            if (_customPresetSlot < 0 || _customPresetSlot >= Models.CustomPreset.MaxSlots)
-                _customPresetSlot = 0;
-
-            var presets = Models.CustomPresetStore.Load(ActivePresetMode);
-
-            // Check the active slot first — if it has a V-F curve, activate it and stop.
-            if (_customPresetSlot < presets.Length && presets[_customPresetSlot].VfCurveOffsets.Count > 0)
-            {
-                _vfActivePreset = 0;
-                DebugLog($"V-F curve active on current slot {_customPresetSlot + 1} (mode={ActivePresetMode})");
-                return;
-            }
-
-            // Only auto-switch to another slot if the current slot is empty (no HasChanges).
-            // This avoids stealing the slot away from a preset that has fan/VF settings but no V-F curve.
-            if (!presets[_customPresetSlot].HasChanges)
-            {
-                for (int i = 0; i < presets.Length; i++)
-                {
-                    if (presets[i].VfCurveOffsets.Count > 0)
-                    {
-                        _vfActivePreset = 0;
-                        _customPresetSlot = i;
-                        DebugLog($"V-F curve auto-detected on Custom preset slot {i + 1} (mode={ActivePresetMode})");
-                        return;
-                    }
-                }
-            }
-        }
-
-        /// <summary> True when the active Custom preset slot has V-F curve offsets. </summary>
-        private bool VfCurveActive
-        {
-            get
-            {
-                var presets = Models.CustomPresetStore.Load(ActivePresetMode);
-                int slot = _customPresetSlot;
-                return slot >= 0 && slot < presets.Length && presets[slot].VfCurveOffsets.Count > 0;
-            }
-        }
+        /// <summary> True when the edited half of the shown profile has V-F curve offsets. </summary>
+        private bool VfCurveActive => EditedSettings?.VfCurveOffsets.Count > 0;
 
         private void btnVfCurve_Click(object sender, RoutedEventArgs e)
         {
@@ -2033,19 +1566,22 @@ namespace Uniwill_Control_Utility.Views.Pages
                 return;
             }
 
-            // Load V-F curve offsets from the active Custom preset slot
-            var presets = Models.CustomPresetStore.Load(ActivePresetMode);
-            Dictionary<int, int>? offsets = null;
-            if (_customPresetSlot >= 0 && _customPresetSlot < presets.Length)
-            {
-                var vfOffsets = presets[_customPresetSlot].VfCurveOffsets;
-                if (vfOffsets.Count > 0)
-                    offsets = new Dictionary<int, int>(vfOffsets);
-            }
+            if (EditedSettings is not { } edited)
+                return;
+
+            // The editor saves into the half it was opened on, even if the page moves on.
+            PowerProfile profile = _selected.Profile!;
+            CoolingVariant variant = _editedVariant;
+            Dictionary<int, int>? offsets = edited.VfCurveOffsets.Count > 0
+                ? new Dictionary<int, int>(edited.VfCurveOffsets)
+                : null;
 
             // Open non-modal curve editor window — user can interact with both windows.
-            // The editor auto-saves to the active Custom preset slot.
-            _vfEditorWindow = new Views.Windows.VfCurveEditorWindow(offsets, _customPresetSlot, ActivePresetMode);
+            _vfEditorWindow = new Views.Windows.VfCurveEditorWindow(offsets, saved =>
+            {
+                profile.For(variant).VfCurveOffsets = saved;
+                PresetProfiles.Save(PresetProfiles.Catalog.Profiles);
+            });
             _vfEditorWindow.Owner = Application.Current.MainWindow;
             _vfEditorWindow.Closed += (_, _) => _vfEditorWindow = null;
             _vfEditorWindow.CurveChanged += (_, _) =>
@@ -2057,93 +1593,6 @@ namespace Uniwill_Control_Utility.Views.Pages
         }
 
         #endregion
-
-        #region Fan Curve Mapping
-
-        /// <summary>
-        /// Applies a Custom fan curve from saved FanControlSettings to the EC.
-        /// Used when switching to the Custom power profile.
-        /// </summary>
-        private async Task ApplyCustomFanCurveFromSettingsAsync(FanControlSettings settings)
-        {
-            if (_deviceApplier is null) return;
-
-            if (settings.UnifiedMode)
-            {
-                // Unified mode — apply the unified curve
-                int[]? customDuties = null;
-                string presetName = settings.UnifiedPreset;
-
-                if (presetName == "Custom" && settings.UnifiedDuties?.Length == 11)
-                {
-                    customDuties = settings.UnifiedDuties;
-                    presetName = "Custom";
-                }
-
-                await _deviceApplier.ApplyEcFanFromPresetAsync(
-                    unifiedMode: true,
-                    presetName: presetName,
-                    customDuties: customDuties,
-                    cpuPresetDuties: null,
-                    gpuPresetDuties: null,
-                    cpuTemps: settings.UnifiedTempThresholds);
-
-                DebugLog($"ApplyCustomFanCurveFromSettings: Unified {presetName} applied");
-            }
-            else
-            {
-                // Split mode — apply separate CPU/GPU curves
-                int[]? cpuDuties = null;
-                int[]? gpuDuties = null;
-
-                if (settings.CpuPreset == "Custom" && settings.CpuDuties?.Length == 11)
-                    cpuDuties = settings.CpuDuties;
-                if (settings.GpuPreset == "Custom" && settings.GpuDuties?.Length == 11)
-                    gpuDuties = settings.GpuDuties;
-
-                // For split mode, use the CPU preset name as the base
-                await _deviceApplier.ApplyEcFanFromPresetAsync(
-                    unifiedMode: false,
-                    presetName: settings.CpuPreset,
-                    customDuties: null,
-                    cpuPresetDuties: cpuDuties,
-                    gpuPresetDuties: gpuDuties,
-                    cpuTemps: settings.CpuTempThresholds,
-                    gpuTemps: settings.GpuTempThresholds);
-
-                DebugLog($"ApplyCustomFanCurveFromSettings: Split CPU={settings.CpuPreset} GPU={settings.GpuPreset} applied");
-            }
-        }
-
-        /// <summary>
-        /// Applies a fan curve preset to the EC from a power profile switch.
-        /// Maps profile names to fan presets: Office→Silent, Gaming→Balanced, Turbo→Performance.
-        /// </summary>
-        private async Task ApplyFanCurveFromPresetAsync(string fanPresetName)
-        {
-            if (_deviceApplier is null) return;
-
-            DebugLog($"ApplyFanCurveFromPreset: {fanPresetName}");
-
-            // Update the FanControlSettings so the Fan Control page shows the correct preset
-            var settings = FanControlSettingsService.Load();
-            settings.UnifiedMode = true;
-            settings.UnifiedPreset = fanPresetName;
-            FanControlSettingsService.Save(settings);
-
-            // Apply to EC immediately via DeviceApplier
-            await _deviceApplier.ApplyEcFanFromPresetAsync(
-                unifiedMode: true,
-                presetName: fanPresetName,
-                customDuties: null,
-                cpuPresetDuties: null,
-                gpuPresetDuties: null);
-
-            DebugLog($"ApplyFanCurveFromPreset: {fanPresetName} applied to EC");
-        }
-
-        #endregion
-
         #region GPU power ceiling override (Extra GPU power)
 
         // The state comes from the engine: the display-driver key is HKLM and the
@@ -2459,8 +1908,8 @@ namespace Uniwill_Control_Utility.Views.Pages
         /// <summary>
         /// The unlock writes the EC's cTGP offset from its target, so the TGP slider follows that
         /// target: the slider is the owner's model of the EC, and a card that reads 200 W while
-        /// the EC runs 225 W is wrong about the machine. Nothing is saved here — the slot is only
-        /// rewritten by Save, Clear and the slot switch (SaveCustomPreset), and the applied-
+        /// the EC runs 225 W is wrong about the machine. Nothing is saved here — a profile is only
+        /// rewritten by Save, Apply and leaving it (SaveEditedProfile), and the applied-
         /// profile readout keeps the preset's own TGP — so a sync never stamps a preset.
         /// </summary>
         private void ShowUnlockTarget(int milliwatts)
@@ -2578,12 +2027,12 @@ namespace Uniwill_Control_Utility.Views.Pages
                 // cooldown), or a poll lands on a dead NVML handle and kills the process.
                 UCU.Contracts.Capabilities.IGpuTuningCapability tuning = _gpuTuning;
 
-                // The unlock aims at the TGP the page would apply: a Custom preset's slider
-                // is the owner's intention, while a stock preset hands its TGP to the
+                // The unlock aims at the TGP the page would apply: a profile's slider
+                // is the owner's intention, while a Default hands its TGP to the
                 // firmware, so the engine's measured target stands there. The engine accepts
                 // the stock ceiling up to its tier ceiling, so 200 W is a target too — below
                 // the stock ceiling the preset carries none and the old target stands.
-                int? targetTgp = _currentProfile == "Custom"
+                int? targetTgp = IsEditingProfile
                     ? GpuUnlockVerdict.UnlockTarget((int)Math.Round(sdNvPower.Value * 1000))
                     : null;
 
