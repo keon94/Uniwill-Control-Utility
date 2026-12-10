@@ -60,6 +60,7 @@ namespace Uniwill_Control_Utility.Views.Windows
         // Debounce for the tray-icon left click â€” the shell can send the LBUTTONDOWN
         // message twice per click (press + release).
         private DateTime _lastTrayIconClick;
+        private readonly Services.TaskbarRestartWatcher _taskbarWatcher = new();
         public static bool IsPageSelected(Type pageType) =>
             _mainWindowNav?.SelectedItem is INavigationViewItem item && item.TargetPageType == pageType;
 
@@ -99,13 +100,33 @@ namespace Uniwill_Control_Utility.Views.Windows
 
             Instance = this;
 
-            // Ensure tray icon is visible
+            // Ensure tray icon is visible, and put it back whenever Explorer starts again.
             niTray.Visibility = Visibility.Visible;
+            _taskbarWatcher.TaskbarCreated += (_, _) => RegisterTrayIconAgain();
 
             // The title-bar hand-over button belongs to the mini-tray; drop it before the
             // window is ever shown when the quick-controls pop-up is switched off.
             ApplyTrayHandoverVisibility();
 
+        }
+
+        /// <summary>
+        /// A new Explorer has an empty notification area: drop the icon's stale registration
+        /// and add it again, or a tray-only UCU has no way back to its window.
+        /// </summary>
+        private void RegisterTrayIconAgain()
+        {
+            try
+            {
+                if (niTray.IsRegistered)
+                    niTray.Unregister();
+                niTray.Register();
+                Scripts.Misc.DiagnosticLogger.LogInfo($"[Tray] Explorer restarted: tray icon added again (registered={niTray.IsRegistered})");
+            }
+            catch (Exception ex)
+            {
+                Scripts.Misc.DiagnosticLogger.LogError(ex, "[Tray] could not add the tray icon again after an Explorer restart");
+            }
         }
 
         /// <summary>Toggles the compact quick-control widget when the tray icon is left-clicked.</summary>
