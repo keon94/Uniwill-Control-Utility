@@ -420,6 +420,7 @@
   "When": "Ne zaman",
   "When the app is entered": "Uygulama ön plana geldiğinde",
   "When the app is exited": "Uygulama ön plandan çıktığında",
+  "Windows did not shut down cleanly, so UCU started in {0} instead of {1}.": "Windows düzgün kapanmadı, bu nedenle UCU {1} yerine {0} ile başlatıldı.",
   "Working…": "Çalışıyor…",
   "Your saved fan curve is not in use while a built-in preset is active. It comes back when you apply a Custom preset.": "Yerleşik bir profil etkinken kayıtlı fan eğriniz kullanılmaz. Özel bir profil uyguladığınızda geri döner.",
   "app {0}: {1}": "uygulama {0}: {1}",

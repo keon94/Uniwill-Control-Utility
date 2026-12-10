@@ -388,7 +388,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 btnStart.IsEnabled = true;
                 btnSave.IsEnabled = true;
 
-                if (Settings.Default.isStartAdpative && !start) await ToggleAdaptiveMode();
+                if (Settings.Default.isStartAdpative && !start && !CrashRecovery.Active) await ToggleAdaptiveMode();
             }
             catch (Exception ex)
             {

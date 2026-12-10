@@ -420,6 +420,7 @@
   "When": "Quando",
   "When the app is entered": "Quando a aplicação entra em primeiro plano",
   "When the app is exited": "Quando a aplicação sai do primeiro plano",
+  "Windows did not shut down cleanly, so UCU started in {0} instead of {1}.": "O Windows não encerrou corretamente, por isso o UCU iniciou em {0} em vez de {1}.",
   "Working…": "A processar…",
   "Your saved fan curve is not in use while a built-in preset is active. It comes back when you apply a Custom preset.": "A sua curva de ventoinhas guardada não está em uso enquanto um perfil integrado estiver ativo. Volta quando aplicar um perfil Personalizado.",
   "app {0}: {1}": "aplicação {0}: {1}",

@@ -420,6 +420,7 @@
   "When": "条件",
   "When the app is entered": "アプリがフォアグラウンドになった時",
   "When the app is exited": "アプリがフォアグラウンドでなくなった時",
+  "Windows did not shut down cleanly, so UCU started in {0} instead of {1}.": "Windows が正常にシャットダウンされなかったため、UCU は {1} ではなく {0} で起動しました。",
   "Working…": "処理中…",
   "Your saved fan curve is not in use while a built-in preset is active. It comes back when you apply a Custom preset.": "組み込みプリセットが有効な間、保存したファンカーブは使用されません。カスタムプリセットを適用すると戻ります。",
   "app {0}: {1}": "アプリ {0}: {1}",

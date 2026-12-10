@@ -420,6 +420,7 @@
   "When": "Wenn",
   "When the app is entered": "Wenn die App aufgerufen wird",
   "When the app is exited": "Wenn die App verlassen wird",
+  "Windows did not shut down cleanly, so UCU started in {0} instead of {1}.": "Windows wurde nicht ordnungsgemäß heruntergefahren, daher startete UCU in {0} statt in {1}.",
   "Working…": "Arbeitet…",
   "Your saved fan curve is not in use while a built-in preset is active. It comes back when you apply a Custom preset.": "Ihre gespeicherte Lüfterkurve wird nicht verwendet, solange ein integriertes Profil aktiv ist. Sie kehrt zurück, sobald Sie ein benutzerdefiniertes Profil anwenden.",
   "app {0}: {1}": "App {0}: {1}",

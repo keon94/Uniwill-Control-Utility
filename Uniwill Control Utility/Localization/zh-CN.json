@@ -420,6 +420,7 @@
   "When": "当",
   "When the app is entered": "应用进入前台时",
   "When the app is exited": "应用离开前台时",
+  "Windows did not shut down cleanly, so UCU started in {0} instead of {1}.": "Windows 未正常关机，因此 UCU 以 {0} 启动，而不是 {1}。",
   "Working…": "正在处理…",
   "Your saved fan curve is not in use while a built-in preset is active. It comes back when you apply a Custom preset.": "内置预设启用期间，你保存的风扇曲线不会被使用。应用自定义预设后会恢复。",
   "app {0}: {1}": "应用 {0}：{1}",

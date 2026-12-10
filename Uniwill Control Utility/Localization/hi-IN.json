@@ -420,6 +420,7 @@
   "When": "जब",
   "When the app is entered": "जब ऐप सामने आए",
   "When the app is exited": "जब ऐप सामने से हटे",
+  "Windows did not shut down cleanly, so UCU started in {0} instead of {1}.": "Windows ठीक से बंद नहीं हुआ, इसलिए UCU {1} के बजाय {0} में शुरू हुआ।",
   "Working…": "काम हो रहा है…",
   "Your saved fan curve is not in use while a built-in preset is active. It comes back when you apply a Custom preset.": "जब तक कोई अंतर्निहित प्रीसेट सक्रिय है, आपका सहेजा गया फ़ैन कर्व उपयोग नहीं होता। कस्टम प्रीसेट लागू करने पर यह वापस आ जाता है।",
   "app {0}: {1}": "ऐप {0}: {1}",

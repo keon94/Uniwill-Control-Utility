@@ -72,6 +72,17 @@ Detailed stages:
 5. **Main-window initialization.** `MainWindow.Loaded` applies persisted profile/keyboard/light-bar/EC-fan/battery state — through the capability proxies, so an engine that is missing mid-startup degrades those pages instead of crashing. When relaunched by the supervisor (`--from-guardian`) the startup overlay is suppressed and the window opens minimized to the tray.
 6. **Deferred tasks.** `EngineLifecycle.EnsureAsync`, legacy scheduled-task migration (below), device auto-connect, Adaptive override flags, update/PawnIO checks, game scan, prerequisite dialog.
 
+### Safe start after a crash
+
+If Windows went down uncleanly before this boot, the startup restore does not re-apply the saved preset. An unclean shutdown is a bugcheck, a hang reset or a power cut, and this boot logs Kernel-Power event 41 for it. `CrashRecovery` reads that event, and `MainWindow.FallBackToSafePresetAfterCrash` then:
+
+- makes **Office (Default)** the saved preset, so it is what the restore applies. That is the firmware's Office mode with the stock CPU curve: Curve Optimizer goes back to 0.
+- clears the power contract, so the guardian does not heal custom limits back.
+- skips the Adaptive Mode auto-start for this session.
+- shows a toast naming the preset it replaced.
+
+A tuned preset is the likeliest cause of a crash, and re-applying it at every boot turned one crash into a boot loop on 2026-12-10. Each crash is handled once: `crash_recovery_handled.txt` in `%LOCALAPPDATA%\UCU` holds the event's record id, so a relaunch later in the same boot keeps whatever preset the owner picked since.
+
 ### Startup budgets
 
 The deferred tasks probe resources outside the app's control, and each is bounded so the splash cannot be held by one slow resource:

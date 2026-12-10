@@ -420,6 +420,7 @@
   "When": "เมื่อ",
   "When the app is entered": "เมื่อแอปขึ้นด้านหน้า",
   "When the app is exited": "เมื่อแอปหลุดจากด้านหน้า",
+  "Windows did not shut down cleanly, so UCU started in {0} instead of {1}.": "Windows ไม่ได้ปิดเครื่องอย่างถูกต้อง UCU จึงเริ่มใน {0} แทน {1}",
   "Working…": "กำลังทำงาน…",
   "Your saved fan curve is not in use while a built-in preset is active. It comes back when you apply a Custom preset.": "เส้นโค้งพัดลมที่บันทึกไว้จะไม่ถูกใช้ขณะพรีเซ็ตในตัวทำงานอยู่ จะกลับมาเมื่อคุณใช้พรีเซ็ตแบบกำหนดเอง",
   "app {0}: {1}": "แอป {0}: {1}",
