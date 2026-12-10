@@ -73,7 +73,7 @@ Control loops remain single-owner; manual pages and Adaptive Mode use override f
 
 ## Reconnect behavior
 
-Flydigi HID and Hydro UI run reconnect loops with delay arrays, cancellation, generation counters, and device-arrival wake signals; generation checks prevent stale loops from reconnecting after newer user actions. Flydigi BS1 retries GATT creation, verifies responsiveness, watches OS arrival/removal, and heartbeats every 2.5 s.
+Flydigi HID and Hydro UI run reconnect loops with delay arrays, cancellation, generation counters, and device-arrival wake signals; generation checks prevent stale loops from reconnecting after newer user actions. Hydro UI also watches Windows' own view of the cooler's link (`CoolerLinkWatch`) and attaches to a link Windows holds without a UCU session; see [Hardware integration](hardware-integration.md#hydro-ui--lct-ble-app-side). Flydigi BS1 retries GATT creation, verifies responsiveness, watches OS arrival/removal, and heartbeats every 2.5 s.
 
 ## Coordination risks
 

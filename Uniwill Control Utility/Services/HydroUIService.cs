@@ -59,7 +59,47 @@ namespace Uniwill_Control_Utility.Services
 
         private bool _userDisconnected;
         private int _isDisconnectingInt; // 0 = not disconnecting, 1 = in progress (for Interlocked.Exchange)
-        private bool _isConnecting; // True while ConnectAsync is in flight — prevents GATT callback from triggering cleanup
+        private volatile bool _isConnecting; // True while a connect holds _connectGate — prevents GATT callback from triggering cleanup
+
+        /// <summary>
+        /// One connect at a time. The reconnect loop, the advertisement watcher, the link
+        /// watch and the page can all ask at once; two interleaved connects would each
+        /// open a GattSession and leave one holding the link with no owner.
+        /// </summary>
+        private readonly SemaphoreSlim _connectGate = new(1, 1);
+        private static readonly TimeSpan ConnectGateTimeout = TimeSpan.FromSeconds(90);
+
+        /// <summary>Deadline for one GATT step (open device, open session, read characteristics, write CCCD).</summary>
+        private static readonly TimeSpan BleStepTimeout = TimeSpan.FromSeconds(10);
+
+        /// <summary>Deadline for service discovery, which may go to the device when the cache is cold.</summary>
+        private static readonly TimeSpan DiscoveryTimeout = TimeSpan.FromSeconds(20);
+
+        /// <summary>Deadline for each teardown write; the link may already be dead.</summary>
+        private static readonly TimeSpan TeardownStepTimeout = TimeSpan.FromSeconds(3);
+
+        /// <summary>
+        /// GATT services this connection opened. Windows keeps the radio link up while any
+        /// service handle is open, so a failed connect must close exactly these.
+        /// </summary>
+        private readonly List<GattDeviceService> _openServices = new();
+
+        /* ------------------------------------------------------------------ */
+        /*  Held-link attach (Windows holds the link, UCU holds no session)      */
+        /* ------------------------------------------------------------------ */
+
+        private readonly CoolerLinkWatch _linkWatch = new();
+        private int _heldLinkAttempts; // per link-up episode; reset when the link drops or a connect succeeds
+
+        /// <summary>Attach tries per link-up episode before UCU waits for the link to drop.</summary>
+        private const int MaxHeldLinkAttempts = 3;
+
+        /// <summary>
+        /// Pause after a failed connect before checking the link again: if this process was
+        /// the one holding it, the cleanup lets it drop within this time and the cooler
+        /// starts advertising, which the advertisement watcher handles instead.
+        /// </summary>
+        private static readonly TimeSpan HeldLinkRecheckDelay = TimeSpan.FromSeconds(5);
 
         /* ------------------------------------------------------------------ */
         /*  Pending device watcher (auto-connect when the cooler powers on)     */
@@ -134,6 +174,7 @@ namespace Uniwill_Control_Utility.Services
                 if (state != WatercoolerConnectionState.Scanning)
                     AttachedChanged?.Invoke(this, EventArgs.Empty);
             };
+            _linkWatch.LinkChanged += OnOsLinkChanged;
         }
 
         string Cooling.ILiquidCooler.Name =>
@@ -389,16 +430,39 @@ namespace Uniwill_Control_Utility.Services
         /// </summary>
         public async Task<bool> ConnectAsync(string deviceAddress)
         {
+            bool connected = false;
+            if (!await _connectGate.WaitAsync(ConnectGateTimeout))
+            {
+                Log.Warning("[WaterCooler] Connect skipped: another connect has held the gate for {Seconds} s",
+                    ConnectGateTimeout.TotalSeconds);
+                return false;
+            }
+
             _isConnecting = true;
             try
             {
-                return await ConnectAsyncCore(deviceAddress);
+                // A connect that waited may find the same cooler already connected by the
+                // one before it (reconnect loop and watcher firing together).
+                if (IsConnected && SameAddress(deviceAddress, _settings.LastDeviceAddress))
+                    return connected = true;
+
+                connected = await ConnectAsyncCore(deviceAddress);
+                return connected;
             }
             finally
             {
                 _isConnecting = false;
+                _connectGate.Release();
+
+                if (connected)
+                    Interlocked.Exchange(ref _heldLinkAttempts, 0);
+                else
+                    ScheduleHeldLinkRecheck();
             }
         }
+
+        private static bool SameAddress(string? a, string? b) =>
+            string.Equals(NormalizeAddress(a), NormalizeAddress(b), StringComparison.OrdinalIgnoreCase);
 
         private async Task<bool> ConnectAsyncCore(string deviceAddress)
         {
@@ -418,23 +482,33 @@ namespace Uniwill_Control_Utility.Services
                 await Task.Delay(500);
             }
 
+            ulong bluetoothAddress = ulong.Parse(deviceAddress.Replace(":", ""));
+
             for (int attempt = 1; attempt <= maxRetries; attempt++)
             {
                 try
                 {
-                    _device = await BluetoothLEDevice.FromBluetoothAddressAsync(
-                        ulong.Parse(deviceAddress.Replace(":", "")));
-                    if (_device == null)
+                    // Every GATT step has a deadline (BleStep): a step that never returns
+                    // would keep this session, and with it the cooler's link, open with
+                    // no owner, and the cooler stops advertising while it is connected.
+                    var device = await BleStep.RunAsync(
+                        ct => BluetoothLEDevice.FromBluetoothAddressAsync(bluetoothAddress).AsTask(ct),
+                        BleStepTimeout, "Opening the cooler");
+                    _device = device;
+                    if (device == null)
                     {
                         Log.Warning("[WaterCooler] Connect attempt {Attempt}: FromBluetoothAddressAsync returned null for {Address}",
                             attempt, deviceAddress);
                         return false;
                     }
 
-                    Debug.WriteLine($"[WaterCooler] Device acquired, ConnectionStatus={_device.ConnectionStatus}");
+                    Log.Information("[WaterCooler] Connect attempt {Attempt}: device acquired, Windows reports the link {Status}",
+                        attempt, device.ConnectionStatus);
 
                     // Create a GattSession for explicit connection lifecycle control.
-                    _gattSession = await GattSession.FromDeviceIdAsync(BluetoothDeviceId.FromId(_device.DeviceId));
+                    _gattSession = await BleStep.RunAsync(
+                        ct => GattSession.FromDeviceIdAsync(BluetoothDeviceId.FromId(device.DeviceId)).AsTask(ct),
+                        BleStepTimeout, "Opening the GATT session");
 
                     // MaintainConnection=true is what asks Windows to hold — and INITIATE —
                     // the BLE link. After hibernation resume the cooler advertises but is NOT
@@ -456,14 +530,22 @@ namespace Uniwill_Control_Utility.Services
                     _sessionClosedTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                     _gattSession.SessionStatusChanged += OnGattSessionStatusChanged;
 
-                    // Discover services — use GetGattServicesAsync to get ALL services so we can close them all on disconnect.
-                    var services = await _device.GetGattServicesForUuidAsync(new Guid(NordicUart.ServiceUuid));
+                    // Discover the UART service. Each service handle opened here is kept in
+                    // _openServices so a failed connect can close it (an open handle keeps the link up).
+                    var services = await BleStep.RunAsync(
+                        ct => device.GetGattServicesForUuidAsync(new Guid(NordicUart.ServiceUuid)).AsTask(ct),
+                        DiscoveryTimeout, "Finding the UART service");
+                    if (services.Status != GattCommunicationStatus.Success)
+                        Log.Warning("[WaterCooler] Connect attempt {Attempt}: UART service discovery returned {Status}",
+                            attempt, services.Status);
+                    _openServices.AddRange(services.Services);
 
                     foreach (var deviceService in services.Services)
                     {
                         // Find TX characteristic (write commands to device)
-                        var txResults = await deviceService.GetCharacteristicsForUuidAsync(
-                            new Guid(NordicUart.CharacteristicTx));
+                        var txResults = await BleStep.RunAsync(
+                            ct => deviceService.GetCharacteristicsForUuidAsync(new Guid(NordicUart.CharacteristicTx)).AsTask(ct),
+                            BleStepTimeout, "Finding the TX characteristic");
 
                         foreach (var characteristic in txResults.Characteristics)
                         {
@@ -475,16 +557,19 @@ namespace Uniwill_Control_Utility.Services
                         }
 
                         // Find RX characteristic (read notifications from device)
-                        var rxResults = await deviceService.GetCharacteristicsForUuidAsync(
-                            new Guid(NordicUart.CharacteristicRx));
+                        var rxResults = await BleStep.RunAsync(
+                            ct => deviceService.GetCharacteristicsForUuidAsync(new Guid(NordicUart.CharacteristicRx)).AsTask(ct),
+                            BleStepTimeout, "Finding the RX characteristic");
 
                         foreach (var characteristic in rxResults.Characteristics)
                         {
                             if ((characteristic.CharacteristicProperties & GattCharacteristicProperties.Notify) != 0)
                             {
                                 _rxCharacteristic = characteristic;
-                                var status = await _rxCharacteristic.WriteClientCharacteristicConfigurationDescriptorAsync(
-                                    GattClientCharacteristicConfigurationDescriptorValue.Notify);
+                                var status = await BleStep.RunAsync(
+                                    ct => characteristic.WriteClientCharacteristicConfigurationDescriptorAsync(
+                                        GattClientCharacteristicConfigurationDescriptorValue.Notify).AsTask(ct),
+                                    BleStepTimeout, "Subscribing to cooler notifications");
                                 if (status == GattCommunicationStatus.Success)
                                     _rxCharacteristic.ValueChanged += OnRxValueChanged;
                                 break;
@@ -495,7 +580,7 @@ namespace Uniwill_Control_Utility.Services
                     if (_txCharacteristic != null)
                     {
                         // Resolve and store the human-readable device name
-                        string bleName = _device.Name ?? string.Empty;
+                        string bleName = device.Name ?? string.Empty;
                         ConnectedDeviceName = ResolveDeviceName(bleName);
 
                         // Store detected device model
@@ -508,6 +593,7 @@ namespace Uniwill_Control_Utility.Services
                         // Stop any background reconnection mechanisms — we're connected now.
                         StopReconnectLoop();
                         StopPendingDeviceWatcher();
+                        _linkWatch.Stop();
 
                         // Query firmware version (raw "sw" bytes, no framing)
                         _ = Task.Run(async () =>
@@ -528,23 +614,48 @@ namespace Uniwill_Control_Utility.Services
 
                     // Clean up if we got here (device opened but no TX characteristic)
                     Log.Warning("[WaterCooler] Connect attempt {Attempt}: device opened (ConnectionStatus={Status}) but no TX characteristic found",
-                        attempt, _device.ConnectionStatus);
+                        attempt, device.ConnectionStatus);
                     await CleanupAfterFailedConnectAsync();
                     return false;
                 }
-                catch (Exception ex) when (attempt < maxRetries)
+                catch (Exception ex)
                 {
                     Log.Warning("[WaterCooler] Connect attempt {Attempt}/{MaxRetries} failed: {Message}",
                         attempt, maxRetries, ex.Message);
-                    StatusChanged?.Invoke(this, $"Connection attempt {attempt} failed ({ex.Message}), retrying...");
 
-                    // Clean up partial state before retry
+                    // Always release what this attempt opened, the last attempt too: a
+                    // half-open session left behind keeps the link up with no owner.
                     await CleanupAfterFailedConnectAsync();
+
+                    if (attempt == maxRetries)
+                    {
+                        StatusChanged?.Invoke(this, $"Connection failed ({ex.Message})");
+                        return false;
+                    }
+
+                    StatusChanged?.Invoke(this, $"Connection attempt {attempt} failed ({ex.Message}), retrying...");
                     await Task.Delay(1000);
                 }
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Closes the GATT service handles this connection opened. Windows keeps the
+        /// radio link up while any of them is open.
+        /// </summary>
+        private void ReleaseOpenServices()
+        {
+            foreach (var service in _openServices)
+            {
+                try { service.Dispose(); }
+                catch
+                {
+                    // Already closed with the link
+                }
+            }
+            _openServices.Clear();
         }
 
         /// <summary>
@@ -556,8 +667,15 @@ namespace Uniwill_Control_Utility.Services
             // Unsubscribe RX if it was set up
             if (_rxCharacteristic != null)
             {
-                _rxCharacteristic.ValueChanged -= OnRxValueChanged;
-                try { await _rxCharacteristic.WriteClientCharacteristicConfigurationDescriptorAsync(GattClientCharacteristicConfigurationDescriptorValue.None); }
+                var rx = _rxCharacteristic;
+                rx.ValueChanged -= OnRxValueChanged;
+                try
+                {
+                    await BleStep.RunAsync(
+                        ct => rx.WriteClientCharacteristicConfigurationDescriptorAsync(
+                            GattClientCharacteristicConfigurationDescriptorValue.None).AsTask(ct),
+                        TeardownStepTimeout, "Unsubscribing from cooler notifications");
+                }
                 catch
                 {
                     // Unsubscribe failed during cleanup; continue disposing remaining resources
@@ -565,12 +683,26 @@ namespace Uniwill_Control_Utility.Services
                 _rxCharacteristic = null;
             }
 
+            // Close the service handles: any one left open keeps the radio link up.
+            ReleaseOpenServices();
+
             // Dispose GattSession and wait for radio link to close
             if (_gattSession != null)
             {
                 _gattSession.SessionStatusChanged -= OnGattSessionStatusChanged;
                 var staleSession = _gattSession;
                 _gattSession = null;
+                try
+                {
+                    // MaintainConnection=true asks Windows to hold the link; drop that
+                    // request before disposing, the same way DisconnectAsync does.
+                    if (staleSession.CanMaintainConnection)
+                        staleSession.MaintainConnection = false;
+                }
+                catch
+                {
+                    // Session already closed; dispose below still releases it
+                }
                 try { staleSession.Dispose(); }
                 catch
                 {
@@ -605,14 +737,33 @@ namespace Uniwill_Control_Utility.Services
                 return;
             }
 
+            try
+            {
+                await DisconnectCoreAsync();
+            }
+            finally
+            {
+                // Allow future disconnect calls even when teardown threw: a flag stuck at 1
+                // would skip every later disconnect, and with it the reconnect start.
+                _isDisconnectingInt = 0;
+            }
+        }
+
+        private async Task DisconnectCoreAsync()
+        {
             Debug.WriteLine("[WaterCooler] DisconnectAsync called");
+
+            // Each teardown write has a deadline: after a radio or driver reset the link
+            // can be dead, and an unanswered write would stall the reconnect behind it.
 
             // --- Step 1: Send reset command (matches Python reference) ---
             if (_txCharacteristic != null)
             {
                 try
                 {
-                    await WriteResetCommandAsync();
+                    await BleStep.RunAsync(
+                        async _ => { await WriteResetCommandAsync(); return true; },
+                        TeardownStepTimeout, "Sending the cooler reset");
                     await Task.Delay(500);
                 }
                 catch (Exception ex) { Debug.WriteLine($"[WaterCooler] Reset command failed: {ex.Message}"); }
@@ -621,11 +772,14 @@ namespace Uniwill_Control_Utility.Services
             // --- Step 2: Unsubscribe from RX notifications ---
             if (_rxCharacteristic != null)
             {
-                _rxCharacteristic.ValueChanged -= OnRxValueChanged;
+                var rx = _rxCharacteristic;
+                rx.ValueChanged -= OnRxValueChanged;
                 try
                 {
-                    await _rxCharacteristic.WriteClientCharacteristicConfigurationDescriptorAsync(
-                        GattClientCharacteristicConfigurationDescriptorValue.None);
+                    await BleStep.RunAsync(
+                        ct => rx.WriteClientCharacteristicConfigurationDescriptorAsync(
+                            GattClientCharacteristicConfigurationDescriptorValue.None).AsTask(ct),
+                        TeardownStepTimeout, "Unsubscribing from cooler notifications");
                 }
                 catch (Exception ex) { Debug.WriteLine($"[WaterCooler] CCCD disable failed: {ex.Message}"); }
             }
@@ -635,11 +789,17 @@ namespace Uniwill_Control_Utility.Services
             // Disposing BluetoothLEDevice only releases OUR reference — Windows keeps the
             // underlying connection alive if any GattDeviceService handles are still open.
             // Closing them explicitly forces the OS to tear down the BLE link NOW, not on process exit.
-            if (_device != null)
+            // The handles this connection opened are closed first; the full list then
+            // catches any other service object that was handed out.
+            ReleaseOpenServices();
+            var deviceForServices = _device;
+            if (deviceForServices != null)
             {
                 try
                 {
-                    var services = await _device.GetGattServicesAsync();
+                    var services = await BleStep.RunAsync(
+                        ct => deviceForServices.GetGattServicesAsync(BluetoothCacheMode.Cached).AsTask(ct),
+                        TeardownStepTimeout, "Listing GATT services to close");
                     foreach (var service in services.Services)
                     {
                         Debug.WriteLine($"[WaterCooler] Closing GATT service {service.Uuid}");
@@ -695,7 +855,15 @@ namespace Uniwill_Control_Utility.Services
             // Stop meter polling on disconnect
             StopMeterPolling();
 
-            ConnectionStateChanged?.Invoke(this, WatercoolerConnectionState.Disconnected);
+            try
+            {
+                ConnectionStateChanged?.Invoke(this, WatercoolerConnectionState.Disconnected);
+            }
+            catch (Exception ex)
+            {
+                // A failing subscriber must not cost the reconnect below.
+                Log.Warning("[WaterCooler] A disconnect subscriber failed: {Error}", ex.Message);
+            }
 
             // Start background reconnection loop if this wasn't a user-initiated disconnect.
             // This handles cases where the BLE link drops unexpectedly (e.g., Bluetooth
@@ -712,9 +880,6 @@ namespace Uniwill_Control_Utility.Services
 
             // Stop Smart Mode on disconnect — it can't operate without a live link.
             StopSmartMode();
-
-            // Allow future disconnect calls now that this one has completed.
-            _isDisconnectingInt = 0;
         }
 
         /// <summary>
@@ -727,6 +892,7 @@ namespace Uniwill_Control_Utility.Services
             _userDisconnected = true;
             StopReconnectLoop();
             StopPendingDeviceWatcher();
+            _linkWatch.Stop();
         }
 
         /// <summary>
@@ -893,6 +1059,15 @@ namespace Uniwill_Control_Utility.Services
         /// </summary>
         public void StartPendingDeviceWatcher()
         {
+            if (!IsPendingWatcherEligible())
+                return;
+
+            // A cooler whose link Windows already holds does not advertise, so the
+            // advertisement watcher alone would wait for it forever. The link watch
+            // covers that case (idempotent; it keeps running until a connect succeeds).
+            if (ulong.TryParse(NormalizeAddress(_settings.LastDeviceAddress), out ulong address))
+                _ = _linkWatch.StartAsync(address);
+
             lock (_pendingWatcherLock)
             {
                 if (_pendingWatcherCts != null)
@@ -1123,6 +1298,72 @@ namespace Uniwill_Control_Utility.Services
             {
                 Interlocked.Exchange(ref _pendingWatcherConnectInProgress, 0);
             }
+        }
+
+        #endregion
+
+        #region Held-Link Attach
+
+        /// <summary>
+        /// Windows' view of the cooler's link changed. Up with no UCU session means the
+        /// link is held without an owner here (field case: after a UCU relaunch the
+        /// cooler sat connected with UCU never attaching, until Bluetooth was restarted
+        /// by hand). Down starts a fresh episode: the cooler advertises again and gets
+        /// new attach tries next time the link comes up.
+        /// </summary>
+        private void OnOsLinkChanged(object? sender, bool up)
+        {
+            if (!up)
+            {
+                Interlocked.Exchange(ref _heldLinkAttempts, 0);
+                return;
+            }
+
+            TryAttachHeldLink();
+        }
+
+        /// <summary>
+        /// Attaches to a link Windows holds while UCU has no session, a bounded number of
+        /// times per link-up episode. Each failed try releases everything it opened, so if
+        /// this process was the one holding the link it now drops and the cooler advertises.
+        /// </summary>
+        private void TryAttachHeldLink()
+        {
+            if (!_linkWatch.IsLinkUp || !IsPendingWatcherEligible() || _isConnecting)
+                return;
+
+            if (Interlocked.Exchange(ref _pendingWatcherConnectInProgress, 1) == 1)
+                return;
+
+            int attempt = Interlocked.Increment(ref _heldLinkAttempts);
+            if (attempt > MaxHeldLinkAttempts)
+            {
+                Interlocked.Exchange(ref _pendingWatcherConnectInProgress, 0);
+                if (attempt == MaxHeldLinkAttempts + 1)
+                {
+                    Log.Warning("[WaterCooler] Windows holds the cooler's link but {Tries} attach tries failed; " +
+                        "waiting for the link to drop, then the cooler's advertising reconnects it", MaxHeldLinkAttempts);
+                }
+                return;
+            }
+
+            Log.Warning("[WaterCooler] Windows holds the cooler's link but UCU has no session; attaching (try {Attempt}/{Max})",
+                attempt, MaxHeldLinkAttempts);
+            _ = ConnectPendingDeviceAsync();
+        }
+
+        /// <summary>
+        /// After a failed connect, looks at the link once more when it has had time to
+        /// drop. A link still up then is held elsewhere and gets the next attach try; the
+        /// link watch raises no new event for a link that simply stays up.
+        /// </summary>
+        private void ScheduleHeldLinkRecheck()
+        {
+            if (!IsPendingWatcherEligible())
+                return;
+
+            _ = Task.Delay(HeldLinkRecheckDelay).ContinueWith(
+                _ => TryAttachHeldLink(), TaskScheduler.Default);
         }
 
         #endregion
@@ -2199,6 +2440,8 @@ namespace Uniwill_Control_Utility.Services
             StopSmartMode();
             StopReconnectLoop();
             StopPendingDeviceWatcher();
+            _linkWatch.LinkChanged -= OnOsLinkChanged;
+            _linkWatch.Dispose();
 
             // Fire-and-forget disconnect to avoid deadlock on UI thread
             _ = DisconnectAsync().ContinueWith(t =>
