@@ -420,6 +420,7 @@
   "When": "Коли",
   "When the app is entered": "Коли програма виходить на передній план",
   "When the app is exited": "Коли програма йде з переднього плану",
+  "Windows did not shut down cleanly, so UCU started in {0} instead of {1}.": "Windows завершив роботу некоректно, тому UCU запущено в {0} замість {1}.",
   "Working…": "Виконується…",
   "Your saved fan curve is not in use while a built-in preset is active. It comes back when you apply a Custom preset.": "Збережена крива вентиляторів не використовується, поки активний вбудований профіль. Вона повертається після застосування користувацького профілю.",
   "app {0}: {1}": "програма {0}: {1}",

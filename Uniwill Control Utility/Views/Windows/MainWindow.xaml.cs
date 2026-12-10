@@ -470,10 +470,34 @@ namespace Uniwill_Control_Utility.Views.Windows
             Services.GpuClockSettle.ScheduleAfterStartup();
         }
 
+        /// <summary>
+        /// After an unclean shutdown (<see cref="Services.CrashRecovery"/>), makes the saved
+        /// preset Office (Default) before the restore applies it, and drops any power values
+        /// the guardian would heal back. Returns the preset it replaced, or null when this
+        /// start is not a crash recovery.
+        /// </summary>
+        private static string? FallBackToSafePresetAfterCrash()
+        {
+            if (!Services.CrashRecovery.Begin())
+                return null;
+
+            string saved = Settings.Default.presetProfile;
+            string savedName = PresetProfiles.Resolve(saved)?.DisplayName ?? saved;
+            Settings.Default.presetProfile = Services.CrashRecovery.SafePresetKey;
+            Settings.Default.Save();
+            Services.PowerContractStore.ClearAll();
+
+            Scripts.Misc.DiagnosticLogger.LogWarning(
+                $"[CrashRecovery] Windows did not shut down cleanly: starting in {Services.CrashRecovery.SafePresetKey} instead of '{savedName}', Adaptive Mode not auto-started");
+            return savedName;
+        }
+
         private static async Task ApplyOnStartCore()
         {
             try
             {
+                string? interruptedPreset = FallBackToSafePresetAfterCrash();
+
                 // Every preset re-applies at startup (the "Apply on startup" option is gone):
                 // a relaunch must never leave the EC running the previous session's values
                 // while the UI claims the saved preset. Defaults, profiles and an older
@@ -492,7 +516,11 @@ namespace Uniwill_Control_Utility.Views.Windows
                         await bootArbiter.RequestAsync(PresetIntentSource.BootRestore, savedPreset.Key);
                     else
                         await PresetProfileApplier.ApplyProfileAsync(savedPreset.Key, savedPreset.DisplayName, startup: true);
-                    ToastNotification.ShowToastNotification(LocalizationService.Format("{0} Applied", savedPreset.DisplayName), accent: savedPreset.DisplayName);
+                    ToastNotification.ShowToastNotification(
+                        interruptedPreset is null
+                            ? LocalizationService.Format("{0} Applied", savedPreset.DisplayName)
+                            : LocalizationService.Format("Windows did not shut down cleanly, so UCU started in {0} instead of {1}.", savedPreset.DisplayName, interruptedPreset),
+                        accent: savedPreset.DisplayName);
                     return;
                 }
 
@@ -2171,7 +2199,8 @@ namespace Uniwill_Control_Utility.Views.Windows
             // timer never starts and Adaptive Mode doesn't activate on app launch.
             // Set isAdaptiveModeRunning synchronously so other pages (Flydigi) can detect
             // the override state before ToggleAdaptiveMode() completes its async work.
-            if (Settings.Default.isStartAdpative)
+            // Not after a crash: Adaptive Mode would re-apply a game's tuning over the safe preset.
+            if (Settings.Default.isStartAdpative && !Services.CrashRecovery.Active)
             {
                 Settings.Default.isAdaptiveModeRunning = true;
                 Settings.Default.Save();

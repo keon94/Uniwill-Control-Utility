@@ -420,6 +420,7 @@
   "When": "Kada",
   "When the app is entered": "Kad aplikacija dođe u prvi plan",
   "When the app is exited": "Kad aplikacija ode iz prvog plana",
+  "Windows did not shut down cleanly, so UCU started in {0} instead of {1}.": "Windows se nije ispravno isključio, pa je UCU pokrenut u {0} umjesto {1}.",
   "Working…": "Radim…",
   "Your saved fan curve is not in use while a built-in preset is active. It comes back when you apply a Custom preset.": "Spremljena krivulja ventilatora ne koristi se dok je aktivan ugrađeni profil. Vraća se kada primijenite prilagođeni profil.",
   "app {0}: {1}": "aplikacija {0}: {1}",

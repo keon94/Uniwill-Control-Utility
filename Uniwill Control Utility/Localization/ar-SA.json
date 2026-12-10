@@ -420,6 +420,7 @@
   "When": "عندما",
   "When the app is entered": "عندما ينتقل التطبيق إلى المقدمة",
   "When the app is exited": "عندما يغادر التطبيق المقدمة",
+  "Windows did not shut down cleanly, so UCU started in {0} instead of {1}.": "لم يتم إيقاف تشغيل Windows بشكل سليم، لذا بدأ UCU في {0} بدلاً من {1}.",
   "Working…": "قيد العمل…",
   "Your saved fan curve is not in use while a built-in preset is active. It comes back when you apply a Custom preset.": "منحنى المراوح المحفوظ غير مستخدم أثناء تفعيل إعداد مدمج. يعود عند تطبيق إعداد مخصص.",
   "app {0}: {1}": "التطبيق {0}: {1}",

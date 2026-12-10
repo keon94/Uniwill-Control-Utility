@@ -420,6 +420,7 @@
   "When": "Wanneer",
   "When the app is entered": "Wanneer de app naar de voorgrond gaat",
   "When the app is exited": "Wanneer de app de voorgrond verlaat",
+  "Windows did not shut down cleanly, so UCU started in {0} instead of {1}.": "Windows is niet correct afgesloten, dus UCU is gestart in {0} in plaats van {1}.",
   "Working…": "Bezig…",
   "Your saved fan curve is not in use while a built-in preset is active. It comes back when you apply a Custom preset.": "Je opgeslagen ventilatorcurve wordt niet gebruikt zolang een ingebouwd profiel actief is. Hij komt terug zodra je een aangepast profiel toepast.",
   "app {0}: {1}": "app {0}: {1}",

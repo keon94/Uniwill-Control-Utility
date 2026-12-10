@@ -420,6 +420,7 @@
   "When": "Kapag",
   "When the app is entered": "Kapag pumasok ang app sa harapan",
   "When the app is exited": "Kapag lumabas ang app sa harapan",
+  "Windows did not shut down cleanly, so UCU started in {0} instead of {1}.": "Hindi maayos na nag-shut down ang Windows, kaya nagsimula ang UCU sa {0} sa halip na {1}.",
   "Working…": "Ginagawa…",
   "Your saved fan curve is not in use while a built-in preset is active. It comes back when you apply a Custom preset.": "Hindi ginagamit ang naka-save mong fan curve habang aktibo ang built-in na preset. Babalik ito kapag nag-apply ka ng Custom na preset.",
   "app {0}: {1}": "app {0}: {1}",

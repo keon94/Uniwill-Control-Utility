@@ -420,6 +420,7 @@
   "When": "Apabila",
   "When the app is entered": "Apabila aplikasi masuk latar hadapan",
   "When the app is exited": "Apabila aplikasi keluar latar hadapan",
+  "Windows did not shut down cleanly, so UCU started in {0} instead of {1}.": "Windows tidak ditutup dengan betul, jadi UCU dimulakan dalam {0} dan bukan {1}.",
   "Working…": "Bekerja…",
   "Your saved fan curve is not in use while a built-in preset is active. It comes back when you apply a Custom preset.": "Lengkung kipas yang disimpan tidak digunakan semasa pratetap terbina dalam aktif. Ia kembali apabila anda menggunakan pratetap Tersuai.",
   "app {0}: {1}": "aplikasi {0}: {1}",

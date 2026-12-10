@@ -420,6 +420,7 @@
   "When": "조건",
   "When the app is entered": "앱이 포그라운드가 될 때",
   "When the app is exited": "앱이 포그라운드에서 벗어날 때",
+  "Windows did not shut down cleanly, so UCU started in {0} instead of {1}.": "Windows가 정상적으로 종료되지 않아 UCU가 {1} 대신 {0}(으)로 시작되었습니다.",
   "Working…": "작업 중…",
   "Your saved fan curve is not in use while a built-in preset is active. It comes back when you apply a Custom preset.": "기본 제공 프리셋이 활성화된 동안에는 저장된 팬 커브가 사용되지 않습니다. 사용자 지정 프리셋을 적용하면 다시 돌아옵니다.",
   "app {0}: {1}": "앱 {0}: {1}",

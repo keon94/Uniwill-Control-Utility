@@ -420,6 +420,7 @@
   "When": "Pryd",
   "When the app is entered": "Pan ddaw'r app i'r blaendir",
   "When the app is exited": "Pan fydd yr app yn gadael y blaendir",
+  "Windows did not shut down cleanly, so UCU started in {0} instead of {1}.": "Ni chaeodd Windows yn lân, felly dechreuodd UCU yn {0} yn lle {1}.",
   "Working…": "Yn gweithio…",
   "Your saved fan curve is not in use while a built-in preset is active. It comes back when you apply a Custom preset.": "Nid yw eich cromlin ffan wedi'i chadw yn cael ei defnyddio tra bo rhagosodiad adeiledig yn weithredol. Mae'n dychwelyd pan fyddwch yn cymhwyso rhagosodiad Cyfaddas.",
   "app {0}: {1}": "ap {0}: {1}",
