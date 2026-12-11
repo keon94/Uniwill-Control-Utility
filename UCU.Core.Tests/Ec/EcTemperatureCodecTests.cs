@@ -11,9 +11,9 @@ public sealed class EcTemperatureCodecTests
 
         Assert.Equal(EcTemperatureCodec.TableLength, up.Length);
         Assert.Equal(0, up[0]);
-        Assert.Equal(56, up[1]);
-        Assert.Equal(61, up[2]);
-        Assert.Equal(96, up[9]);
+        Assert.Equal(31, up[1]);
+        Assert.Equal(39, up[2]);
+        Assert.Equal(95, up[9]);
         Assert.Equal(98, up[10]);
     }
 
@@ -44,8 +44,8 @@ public sealed class EcTemperatureCodecTests
     {
         byte[] down = EcTemperatureCodec.ToEcTempDown(EcTemperatureCodec.DefaultTemperatureSteps);
 
-        Assert.Equal(54, down[1]);
-        Assert.Equal(94, down[9]);
+        Assert.Equal(29, down[1]);
+        Assert.Equal(93, down[9]);
         Assert.Equal(96, down[10]);
     }
 
@@ -107,9 +107,9 @@ public sealed class EcTemperatureCodecTests
     }
 
     [Fact]
-    public void DefaultTemperatureSteps_AreTheXmgNinePointScale()
+    public void DefaultTemperatureSteps_ControlTheFansFrom30C()
     {
-        Assert.Equal(new[] { 0, 55, 60, 65, 70, 75, 80, 85, 90, 95, 97 },
+        Assert.Equal(new[] { 0, 30, 38, 46, 54, 62, 70, 78, 86, 94, 97 },
             EcTemperatureCodec.DefaultTemperatureSteps);
     }
 }

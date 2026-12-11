@@ -32,12 +32,13 @@ namespace UCU.Core.Ec
         public const int MaxThresholdCelsius = 255;
 
         /// <summary>
-        /// Default temperature steps (degrees Celsius), the XMG Control Center
-        /// 9-point scale with an OFF zone in front and an overflow zone behind.
-        /// Index 0 = fan off, indices 1-9 = 55..95 in 5°C steps, index 10 = 97.
+        /// Default temperature steps (degrees Celsius): an OFF zone in front, nine steps
+        /// that control the fans from 30 °C, and an overflow zone behind. Index 0 = fan
+        /// off, indices 1-9 = 30..94 in 8 °C steps, index 10 = 97. (XMG Control Center's
+        /// scale, used before, started at 55 °C.)
         /// </summary>
         public static int[] DefaultTemperatureSteps { get; } =
-            { 0, 55, 60, 65, 70, 75, 80, 85, 90, 95, 97 };
+            { 0, 30, 38, 46, 54, 62, 70, 78, 86, 94, 97 };
 
         /// <summary>
         /// Builds the <c>temp_up</c> array: 0 for zone 0, step + 1 for zones 1-10,

@@ -67,6 +67,18 @@ namespace Uniwill_Control_Utility.Models
         public int[]? UnifiedTempThresholds { get; set; }
 
         /// <summary>
+        /// Brings loaded settings into the current shape: thresholds saved at the previous
+        /// default take the current one (see <see cref="EcFanCurve.UpgradeDefaultTemperatures"/>).
+        /// Idempotent; it never writes.
+        /// </summary>
+        public void Normalize()
+        {
+            CpuTempThresholds = EcFanCurve.UpgradeDefaultTemperatures(CpuTempThresholds);
+            GpuTempThresholds = EcFanCurve.UpgradeDefaultTemperatures(GpuTempThresholds);
+            UnifiedTempThresholds = EcFanCurve.UpgradeDefaultTemperatures(UnifiedTempThresholds);
+        }
+
+        /// <summary>
         /// Whether Smart Fan Mode is enabled (software polling loop that drives both fans
         /// from a single temperature source). When true, both fans react to the same sensor
         /// as defined by EcSmartFanTempSource.

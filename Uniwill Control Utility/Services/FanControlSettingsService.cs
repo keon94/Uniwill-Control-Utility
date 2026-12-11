@@ -28,7 +28,9 @@ namespace Uniwill_Control_Utility.Services
                 if (File.Exists(SettingsFile))
                 {
                     var json = File.ReadAllText(SettingsFile);
-                    return JsonConvert.DeserializeObject<FanControlSettings>(json) ?? new FanControlSettings();
+                    var settings = JsonConvert.DeserializeObject<FanControlSettings>(json) ?? new FanControlSettings();
+                    settings.Normalize();
+                    return settings;
                 }
             }
             catch

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UCU.Contracts;
+using UCU.Core.Ec;
 
 namespace Uniwill_Control_Utility.Models
 {
@@ -10,31 +11,41 @@ namespace Uniwill_Control_Utility.Models
     /// Per XMG Control Center UserFanTables JSON:
     ///   - The EC has 16 slots (IDs 0-15), but only 0-10 are active (11 points).
     ///   - ID 0: always Duty=0 (fan off below threshold).
-    ///   - IDs 1-10: user-editable, spanning ~54-97 °C.
+    ///   - IDs 1-10: user-editable temperature thresholds, 30-97 °C by default.
     ///   - IDs 11-15: padded with 255 (inactive/reserved).
     ///   - Each point has UpT (ramp up), DownT (ramp down for hysteresis), and Duty (0-255, 255 = sentinel).
     /// </summary>
     public class EcFanCurve
     {
         /// <summary>
-        /// Default temperature labels for the 11 EC zones (IDs 0-10) — CPU fan curve.
-        /// Index 0 = below threshold (fan off, always 0% duty).
-        /// Indices 1-9 = XMG Control Center 9-point scale (55-95 in 5°C steps).
-        /// Index 10 = high-temp overflow (97°C).
+        /// The default temperature thresholds of the 11 EC zones (IDs 0-10), and what "Reset
+        /// to Default" restores: the engine's own default, so the page shows what the EC uses.
+        /// Zone 0 is below the curve (fan off, always 0% duty); zones 1-9 step 8 °C from 30 to
+        /// 94 °C, so the curve is controlled from 30 °C; zone 10 is the overflow (97 °C).
         /// </summary>
-        public static readonly int[] CpuTemperatures = { 0, 55, 60, 65, 70, 75, 80, 85, 90, 95, 97 };
+        public static readonly int[] DefaultTemperatures = EcTemperatureCodec.DefaultTemperatureSteps;
+
+        /// <summary>The CPU fan curve's default thresholds: <see cref="DefaultTemperatures"/>.</summary>
+        public static readonly int[] CpuTemperatures = DefaultTemperatures;
+
+        /// <summary>The GPU fan curve's default thresholds: <see cref="DefaultTemperatures"/>.</summary>
+        public static readonly int[] GpuTemperatures = DefaultTemperatures;
 
         /// <summary>
-        /// Default temperature labels for the 11 EC zones (IDs 0-10) — GPU fan curve.
-        /// Same 9-point scale as CPU (XMG Control Center default).
+        /// The default before thresholds started at 30 °C: XMG Control Center's 9-point scale,
+        /// 55-95 °C in 5 °C steps plus the 97 °C overflow.
         /// </summary>
-        public static readonly int[] GpuTemperatures = { 0, 55, 60, 65, 70, 75, 80, 85, 90, 95, 97 };
+        private static readonly int[] PreviousDefaultTemperatures = { 0, 55, 60, 65, 70, 75, 80, 85, 90, 95, 97 };
 
         /// <summary>
-        /// The "Reset to Default" temperature thresholds — XMG Control Center 9-point scale.
-        /// Zone 0 is OFF, zone 10 is overflow.
+        /// Thresholds as they should be read: a saved copy of the previous default becomes the
+        /// current default, since it was only the default stored alongside a curve, never a
+        /// choice. Anything else, null included, is returned as it is.
         /// </summary>
-        public static readonly int[] DefaultTemperatures = { 0, 55, 60, 65, 70, 75, 80, 85, 90, 95, 97 };
+        public static int[]? UpgradeDefaultTemperatures(int[]? saved) =>
+            saved is not null && saved.AsSpan().SequenceEqual(PreviousDefaultTemperatures)
+                ? (int[])DefaultTemperatures.Clone()
+                : saved;
 
         /// <summary>Duty percentage (0-100) for each zone index 0-10. Index 0 is always 0.</summary>
         public List<int> Duties { get; set; } = new();
@@ -100,8 +111,8 @@ namespace Uniwill_Control_Utility.Models
 
         #region Presets
         /// Each preset has 11 duty values for zones 0-10.
-        /// Zone 0 is always 0 (fan off below ~52°C).
-        /// Zones 1-10 map to temps 54-97°C.
+        /// Zone 0 is always 0 (fan off below zone 1's threshold).
+        /// Zones 1-10 map to the thresholds, 30-97 °C by default.
 
         public static EcFanCurve CreateSilent() => new()
         {
