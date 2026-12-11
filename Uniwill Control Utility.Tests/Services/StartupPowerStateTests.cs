@@ -39,18 +39,17 @@ public sealed class StartupPowerStateTests
     }
 
     [Fact]
-    public void Helper_ReadsTheLineOnce_ForBothSettings()
+    public void Helper_ReadsTheSourceOnce_ForBothSettings()
     {
         string source = ReadMainWindow();
         int start = source.IndexOf("private static async Task ApplyPowerStateSettingsOnStartAsync()", StringComparison.Ordinal);
         Assert.True(start >= 0);
         string helper = source.Substring(start, source.IndexOf("\n        }", start, StringComparison.Ordinal) - start);
 
-        Assert.Equal(1, Count(helper, "SystemInformation.PowerStatus"));
-        Assert.Contains("Settings.Default.GpuPowerSavingBattery", helper, StringComparison.Ordinal);
-        Assert.Contains("Settings.Default.GpuPowerSavingPluggedIn", helper, StringComparison.Ordinal);
-        Assert.Contains("Settings.Default.RefreshRateBattery", helper, StringComparison.Ordinal);
-        Assert.Contains("Settings.Default.RefreshRatePluggedIn", helper, StringComparison.Ordinal);
+        Assert.Equal(1, Count(helper, "PowerSource.ReadAsync()"));
+        Assert.Contains("PowerStateSettings.For(source)", helper, StringComparison.Ordinal);
+        Assert.Contains("choices.GpuPowerSaving", helper, StringComparison.Ordinal);
+        Assert.Contains("choices.RefreshRateHz", helper, StringComparison.Ordinal);
     }
 
     private static string StartupCore()

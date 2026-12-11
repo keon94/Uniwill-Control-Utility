@@ -17,6 +17,7 @@ using Uniwill_Control_Utility.Services;
 using Uniwill_Control_Utility.Views.Windows;
 using UCU.Contracts.Capabilities;
 using UCU.Core.Ec;
+using UCU.Core.Power;
 using UCU.Core.Supervision;
 
 namespace Uniwill_Control_Utility.Views.Pages
@@ -36,11 +37,13 @@ namespace Uniwill_Control_Utility.Views.Pages
             PopulateComboBox(cbxCharge, KeepCurrentLabel);
             PopulateComboBox(cbxDischarge, KeepCurrentLabel);
             PopulateComboBox(cbxResume);
+            PopulateUsbCPresetComboBox();
 
             // Restore saved selections — resets to None if the saved preset is from the wrong mode pool.
             getAcPreset(Settings.Default.acPreset);
             getDcPreset(Settings.Default.dcPreset);
             getResumePreset(Settings.Default.resumePreset);
+            getUsbCPreset(Settings.Default.usbcPreset);
 
             // Populate GPU Power Saving ComboBoxes
             PopulateGpuPowerSavingComboBoxes();
@@ -48,11 +51,13 @@ namespace Uniwill_Control_Utility.Views.Pages
             // Restore GPU Power Saving selections from settings
             setGpuPowerSavingBattery(Settings.Default.GpuPowerSavingBattery);
             setGpuPowerSavingPluggedIn(Settings.Default.GpuPowerSavingPluggedIn);
+            SelectGpuPowerSavingMode(cbxGpuPowerSavingUsbC, Settings.Default.GpuPowerSavingUsbC);
 
             // Populate internal-panel refresh-rate ComboBoxes and restore selections
             PopulateRefreshRateComboBoxes();
             setRefreshRateBattery(Settings.Default.RefreshRateBattery);
             setRefreshRatePluggedIn(Settings.Default.RefreshRatePluggedIn);
+            SelectRefreshRateHz(cbxRefreshRateUsbC, Settings.Default.RefreshRateUsbC);
             UpdateRefreshRateVisibility();
 
             // Power Guardian toggles (U-107): persisted rows, defaults OFF.
@@ -339,6 +344,8 @@ namespace Uniwill_Control_Utility.Views.Pages
         {
             PopulateGpuPowerSavingComboBox(cbxGpuPowerSavingBattery);
             PopulateGpuPowerSavingComboBox(cbxGpuPowerSavingPluggedIn);
+            PopulateGpuPowerSavingComboBox(cbxGpuPowerSavingUsbC);
+            cbxGpuPowerSavingUsbC.Items.Insert(0, SameAsPluggedInItem(PowerStateSettings.SameAsAc));
 
             // Check if we're in Hybrid mode and show/hide cards accordingly
             UpdateGpuPowerSavingVisibility();
@@ -366,52 +373,57 @@ namespace Uniwill_Control_Utility.Views.Pages
             RowGpuPowerSavingBattery.Visibility = visibility;
             SeparatorGpuPluggedIn.Visibility = visibility;
             RowGpuPowerSavingPluggedIn.Visibility = visibility;
+            SeparatorGpuUsbC.Visibility = visibility;
+            RowGpuPowerSavingUsbC.Visibility = visibility;
         }
 
         private void cbxGpuPowerSavingBattery_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (!setup) return;
-
-            int mode = SelectedGpuPowerSavingMode(cbxGpuPowerSavingBattery);
-            Settings.Default.GpuPowerSavingBattery = mode;
-            Settings.Default.Save();
-
-            // Apply immediately if currently on battery ("No change" never applies)
-            var powerStatus = System.Windows.Forms.SystemInformation.PowerStatus;
-            if (mode != (int)GpuPowerSavingMode.NoChange
-                && powerStatus.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Offline)
-            {
-                _ = GpuPowerSaving.ApplyAsync((GpuPowerSavingMode)mode);
-            }
+            SaveGpuPowerSaving(mode => Settings.Default.GpuPowerSavingBattery = mode,
+                SelectedGpuPowerSavingMode(cbxGpuPowerSavingBattery));
         }
 
         private void cbxGpuPowerSavingPluggedIn_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (!setup) return;
+            SaveGpuPowerSaving(mode => Settings.Default.GpuPowerSavingPluggedIn = mode,
+                SelectedGpuPowerSavingMode(cbxGpuPowerSavingPluggedIn));
+        }
 
-            int mode = SelectedGpuPowerSavingMode(cbxGpuPowerSavingPluggedIn);
-            Settings.Default.GpuPowerSavingPluggedIn = mode;
+        private void cbxGpuPowerSavingUsbC_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!setup) return;
+            SaveGpuPowerSaving(mode => Settings.Default.GpuPowerSavingUsbC = mode,
+                SelectedGpuPowerSavingMode(cbxGpuPowerSavingUsbC));
+        }
+
+        /// <summary>
+        /// Saves one GPU-preference row and, when that changes what the current power source
+        /// resolves to, applies it at once ("No change" never applies). Editing another
+        /// source's row leaves the GPU alone.
+        /// </summary>
+        private static void SaveGpuPowerSaving(Action<int> save, int mode)
+        {
+            PowerSourceKind source = PowerSource.LastKnown();
+            int before = PowerStateSettings.For(source).GpuPowerSaving;
+            save(mode);
             Settings.Default.Save();
 
-            // Apply immediately if currently plugged in ("No change" never applies)
-            var powerStatus = System.Windows.Forms.SystemInformation.PowerStatus;
-            if (mode != (int)GpuPowerSavingMode.NoChange
-                && powerStatus.PowerLineStatus != System.Windows.Forms.PowerLineStatus.Offline)
-            {
-                _ = GpuPowerSaving.ApplyAsync((GpuPowerSavingMode)mode);
-            }
+            int now = PowerStateSettings.For(source).GpuPowerSaving;
+            if (now != before && now != (int)GpuPowerSavingMode.NoChange)
+                _ = GpuPowerSaving.ApplyAsync((GpuPowerSavingMode)now);
         }
 
-        private void setGpuPowerSavingBattery(int mode)
-        {
-            int index = IndexOfGpuPowerSavingMode(cbxGpuPowerSavingBattery, mode);
-            cbxGpuPowerSavingBattery.SelectedIndex = index >= 0 ? index : 0; // Fall back to No change
-        }
+        private void setGpuPowerSavingBattery(int mode) => SelectGpuPowerSavingMode(cbxGpuPowerSavingBattery, mode);
 
-        private void setGpuPowerSavingPluggedIn(int mode)
+        private void setGpuPowerSavingPluggedIn(int mode) => SelectGpuPowerSavingMode(cbxGpuPowerSavingPluggedIn, mode);
+
+        /// <summary>Selects the item carrying <paramref name="mode"/>, or the leading item when none does.</summary>
+        private static void SelectGpuPowerSavingMode(ComboBox comboBox, int mode)
         {
-            int index = IndexOfGpuPowerSavingMode(cbxGpuPowerSavingPluggedIn, mode);
-            cbxGpuPowerSavingPluggedIn.SelectedIndex = index >= 0 ? index : 0; // Fall back to No change
+            int index = IndexOfGpuPowerSavingMode(comboBox, mode);
+            comboBox.SelectedIndex = index >= 0 ? index : 0;
         }
 
         #endregion
@@ -422,6 +434,8 @@ namespace Uniwill_Control_Utility.Views.Pages
         {
             PopulateRefreshRateComboBox(cbxRefreshRateBattery);
             PopulateRefreshRateComboBox(cbxRefreshRatePluggedIn);
+            PopulateRefreshRateComboBox(cbxRefreshRateUsbC);
+            cbxRefreshRateUsbC.Items.Insert(0, SameAsPluggedInItem(PowerStateSettings.SameAsAc));
         }
 
         /// <summary>True while the runtime mux mode is dGPU-only (unlocks the 300 Hz mode).</summary>
@@ -462,6 +476,8 @@ namespace Uniwill_Control_Utility.Views.Pages
             RowRefreshRateBattery.Visibility = Visibility.Visible;
             SeparatorRefreshRatePluggedIn.Visibility = Visibility.Visible;
             RowRefreshRatePluggedIn.Visibility = Visibility.Visible;
+            SeparatorRefreshRateUsbC.Visibility = Visibility.Visible;
+            RowRefreshRateUsbC.Visibility = Visibility.Visible;
         }
 
         private static int SelectedRefreshRateHz(ComboBox comboBox)
@@ -479,48 +495,87 @@ namespace Uniwill_Control_Utility.Views.Pages
             return -1;
         }
 
-        private void setRefreshRateBattery(int hz)
-        {
-            int index = IndexOfRefreshRateHz(cbxRefreshRateBattery, hz);
-            cbxRefreshRateBattery.SelectedIndex = index >= 0 ? index : 0; // Fall back to No change
-        }
+        private void setRefreshRateBattery(int hz) => SelectRefreshRateHz(cbxRefreshRateBattery, hz);
 
-        private void setRefreshRatePluggedIn(int hz)
+        private void setRefreshRatePluggedIn(int hz) => SelectRefreshRateHz(cbxRefreshRatePluggedIn, hz);
+
+        /// <summary>Selects the item carrying <paramref name="hz"/>, or the leading item when none does.</summary>
+        private static void SelectRefreshRateHz(ComboBox comboBox, int hz)
         {
-            int index = IndexOfRefreshRateHz(cbxRefreshRatePluggedIn, hz);
-            cbxRefreshRatePluggedIn.SelectedIndex = index >= 0 ? index : 0; // Fall back to No change
+            int index = IndexOfRefreshRateHz(comboBox, hz);
+            comboBox.SelectedIndex = index >= 0 ? index : 0;
         }
 
         private void cbxRefreshRateBattery_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (!setup) return;
-
-            int hz = SelectedRefreshRateHz(cbxRefreshRateBattery);
-            Settings.Default.RefreshRateBattery = hz;
-            Settings.Default.Save();
-
-            // Apply immediately if currently on battery
-            var powerStatus = System.Windows.Forms.SystemInformation.PowerStatus;
-            if (powerStatus.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Offline && hz > 0)
-            {
-                _ = Task.Run(() => Uniwill_Control_Utility.Scripts.Misc.Display.ApplyInternalRefreshRate(hz));
-            }
+            SaveRefreshRate(hz => Settings.Default.RefreshRateBattery = hz, SelectedRefreshRateHz(cbxRefreshRateBattery));
         }
 
         private void cbxRefreshRatePluggedIn_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (!setup) return;
+            SaveRefreshRate(hz => Settings.Default.RefreshRatePluggedIn = hz, SelectedRefreshRateHz(cbxRefreshRatePluggedIn));
+        }
 
-            int hz = SelectedRefreshRateHz(cbxRefreshRatePluggedIn);
-            Settings.Default.RefreshRatePluggedIn = hz;
+        private void cbxRefreshRateUsbC_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!setup) return;
+            SaveRefreshRate(hz => Settings.Default.RefreshRateUsbC = hz, SelectedRefreshRateHz(cbxRefreshRateUsbC));
+        }
+
+        /// <summary>
+        /// Saves one refresh-rate row and, when that changes what the current power source
+        /// resolves to, applies it at once ("No change" never applies).
+        /// </summary>
+        private static void SaveRefreshRate(Action<int> save, int hz)
+        {
+            PowerSourceKind source = PowerSource.LastKnown();
+            int before = PowerStateSettings.For(source).RefreshRateHz;
+            save(hz);
             Settings.Default.Save();
 
-            // Apply immediately if currently plugged in
-            var powerStatus = System.Windows.Forms.SystemInformation.PowerStatus;
-            if (powerStatus.PowerLineStatus != System.Windows.Forms.PowerLineStatus.Offline && hz > 0)
-            {
-                _ = Task.Run(() => Uniwill_Control_Utility.Scripts.Misc.Display.ApplyInternalRefreshRate(hz));
-            }
+            int now = PowerStateSettings.For(source).RefreshRateHz;
+            if (now != before && now > 0)
+                _ = Task.Run(() => Uniwill_Control_Utility.Scripts.Misc.Display.ApplyInternalRefreshRate(now));
+        }
+
+        #endregion
+
+        #region USB-C Power
+
+        /// <summary>The leading item on every USB-C row: use the plugged-in choice.</summary>
+        internal const string SameAsPluggedInLabel = "Same as plugged in";
+
+        private static ComboBoxItem SameAsPluggedInItem(object tag) =>
+            new() { Content = SameAsPluggedInLabel, Tag = tag };
+
+        /// <summary>"Same as plugged in", "Keep current preset", then every preset.</summary>
+        private void PopulateUsbCPresetComboBox()
+        {
+            cbxUsbC.Items.Clear();
+            cbxUsbC.Items.Add(SameAsPluggedInItem(PowerStateSettings.SameAsAcPreset));
+            PopulateComboBox(cbxUsbC, KeepCurrentLabel);
+        }
+
+        private void getUsbCPreset(string searchName) =>
+            setPresetFromSaved(cbxUsbC, searchName, val => Settings.Default.usbcPreset = val ?? PowerStateSettings.SameAsAcPreset);
+
+        private void btnUsbCLoad_Click(object sender, RoutedEventArgs e)
+        {
+            setup = false;
+            string oldPreset = Settings.Default.usbcPreset;
+            PopulateUsbCPresetComboBox();
+            getUsbCPreset(oldPreset);
+            setup = true;
+        }
+
+        private void cbxUsbC_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!setup) return;
+
+            Settings.Default.usbcPreset = SelectedPresetValue(cbxUsbC) ?? PowerStateSettings.SameAsAcPreset;
+            Settings.Default.Save();
         }
 
         #endregion
