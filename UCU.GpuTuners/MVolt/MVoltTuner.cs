@@ -2,7 +2,8 @@ namespace UCU.GpuTuners.MVolt
 {
     /// <summary>
     /// mVolt+, an NVIDIA tuning tool with a command line. It keeps named profiles per GPU in
-    /// JSON files, which are read directly; applying one runs <c>mVolt+ --profile &lt;id&gt;</c>.
+    /// JSON files, which are read directly; applying one runs <c>mVolt+ --profile &lt;id&gt;</c>
+    /// and then releases boost lock (see <see cref="MVoltClient.ApplyProfileAsync"/>).
     /// The install is looked up once per run.
     /// </summary>
     internal sealed class MVoltTuner : IExternalGpuTuner
