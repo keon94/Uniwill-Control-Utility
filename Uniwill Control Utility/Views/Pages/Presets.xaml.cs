@@ -33,6 +33,11 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private bool IsEditingProfile => _selected.Profile is not null;
 
+        // The editor holds edits not yet written to the shown profile, and an Apply is running:
+        // together with what the last apply wrote, they decide whether Save and Apply are lit.
+        private bool _editorDirty;
+        private bool _applying;
+
         // Diagnostic logging (visible in Serilog log file)
         private static void DebugLog(string message)
         {
@@ -68,6 +73,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 // Subscribe to DiagnosticLogger events so deep code (EC, NVML) posts to our UI log
                 DiagnosticLogger.OnMessage += DiagnosticLogger_OnMessage;
                 GpuTuner.Changed += OnGpuTunerChanged;
+                PresetProfileApplier.Applied += OnPresetApplied;
 
                 // The tuning cards: which ones this machine shows, the GPU power gate, and the
                 // sliders' limits. The status card's rows follow the same platform.
@@ -137,6 +143,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         {
             DiagnosticLogger.OnMessage -= DiagnosticLogger_OnMessage;
             GpuTuner.Changed -= OnGpuTunerChanged;
+            PresetProfileApplier.Applied -= OnPresetApplied;
             return Task.CompletedTask;
         }
 
@@ -242,14 +249,39 @@ namespace Uniwill_Control_Utility.Views.Pages
         }
 
         /// <summary>The user edited a value in the tuning cards: the status card follows.</summary>
-        private void tuningEditor_Edited(object? sender, EventArgs e) => updateStatus();
+        private void tuningEditor_Edited(object? sender, EventArgs e)
+        {
+            _editorDirty = true;
+            updateStatus();
+            RefreshPendingActions();
+        }
 
         /// <summary>
         /// The V-F curve editor stored a curve in the profile half it was opened on (even if the
         /// page has moved on since): store the profiles.
         /// </summary>
-        private void tuningEditor_VfCurveSaved(object? sender, EventArgs e) =>
+        private void tuningEditor_VfCurveSaved(object? sender, EventArgs e)
+        {
             PresetProfiles.Save(PresetProfiles.Catalog.Profiles);
+            RefreshPendingActions();
+        }
+
+        /// <summary>A preset was applied, from here or elsewhere (tray, automations, the button).</summary>
+        private void OnPresetApplied(object? sender, EventArgs e) =>
+            Dispatcher.InvokeAsync(RefreshPendingActions);
+
+        /// <summary>
+        /// Save and Apply are lit only while they have something to do. Save: the editor holds
+        /// edits the profile does not. Apply: the shown preset is not what the last apply wrote,
+        /// or the editor holds edits to the half that applies now.
+        /// </summary>
+        private void RefreshPendingActions()
+        {
+            bool editsApplyNow = _editorDirty && tuningEditor.ShownVariant == PresetProfiles.CurrentVariant;
+            bool notRunning = PresetProfileApplier.StampOf(_selected) != PresetProfileApplier.LastAppliedStamp;
+            btnApply.IsEnabled = !_applying && (editsApplyNow || notRunning);
+            btnSave.IsEnabled = _editorDirty;
+        }
 
         /// <summary>
         /// The status card's rows for this machine: Intel names its limits PL1/PL2 and has no
@@ -505,6 +537,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             btnSave.Visibility = editable;
             btnDeleteProfile.IsEnabled = IsEditingProfile;
             tbProfileName.Text = _selected.Profile?.Name ?? string.Empty;
+            RefreshPendingActions();
         }
 
         // Set while the picker is refilled, so the refill is not taken for a choice.
@@ -645,7 +678,8 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             PresetSelection selection = _selected;
             DebugLog($"Apply: {selection.Key} ({selection.DisplayName})");
-            btnApply.IsEnabled = false;
+            _applying = true;
+            RefreshPendingActions();
             try
             {
                 PresetArbiterResult result = await arbiter.RequestAsync(PresetIntentSource.UserInterface, selection.Key).ConfigureAwait(true);
@@ -666,7 +700,8 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
             finally
             {
-                btnApply.IsEnabled = true;
+                _applying = false;
+                RefreshPendingActions();
             }
         }
 
@@ -681,18 +716,21 @@ namespace Uniwill_Control_Utility.Views.Pages
         /// </summary>
         private void SaveEditedProfile()
         {
-            if (_selected.Profile is not { } profile || !PresetProfiles.Catalog.Profiles.Contains(profile))
-                return;
+            if (_selected.Profile is { } profile && PresetProfiles.Catalog.Profiles.Contains(profile))
+            {
+                tuningEditor.WriteShownHalf();
+                PresetProfiles.Save(PresetProfiles.Catalog.Profiles);
+                DebugLog($"Saved {_selected.DisplayName}, {tuningEditor.ShownVariant}");
+            }
 
-            tuningEditor.WriteShownHalf();
-            PresetProfiles.Save(PresetProfiles.Catalog.Profiles);
-            DebugLog($"Saved {_selected.DisplayName}, {tuningEditor.ShownVariant}");
+            _editorDirty = false;
         }
 
         private void btnSave_Click(object sender, RoutedEventArgs e)
         {
             SaveEditedProfile();
             updateStatus();
+            RefreshPendingActions();
             ShowPresetSnackbar(LocalizationService.Get("Preset saved"), _selected.DisplayName);
         }
 

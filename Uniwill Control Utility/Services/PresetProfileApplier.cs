@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Properties;
@@ -133,6 +134,24 @@ namespace Uniwill_Control_Utility.Services
         public static event EventHandler? Applied;
 
         /// <summary>
+        /// The <see cref="StampOf"/> of what the last apply wrote in full. Null before the first
+        /// one, after one that failed or skipped part of the preset, and once Adaptive Mode's
+        /// tuning ran over it: then nothing vouches for what runs.
+        /// </summary>
+        public static string? LastAppliedStamp { get; private set; }
+
+        /// <summary>
+        /// What applying <paramref name="selection"/> would write now: its key, the cooling half
+        /// that applies, and that half's values. Equal stamps write the same settings, so a
+        /// preset whose stamp is <see cref="LastAppliedStamp"/> has nothing left to apply.
+        /// </summary>
+        public static string StampOf(PresetSelection selection)
+        {
+            string values = PresetProfiles.SettingsFor(selection) is { } half ? JsonSerializer.Serialize(half) : "default";
+            return $"{selection.Key}|{PresetProfiles.CurrentVariant}|{values}";
+        }
+
+        /// <summary>
         /// Fully applies a preset: the category's firmware mode, then (for a profile) the
         /// RyzenAdj commands, V-F curve or external GPU tuner profile, EC CPU power limits (AMD APU) and fans of the
         /// current cooling half. Every preset apply ends here: the Presets page, the tray,
@@ -147,10 +166,17 @@ namespace Uniwill_Control_Utility.Services
             }
 
             LastAppliedVariant = PresetProfiles.CurrentVariant;
+            LastAppliedStamp = null;
+            string stamp = StampOf(selection);
             string display = string.IsNullOrEmpty(displayName) ? selection.DisplayName : displayName;
             try
             {
                 await ApplySelectionAsync(selection, display, startup).ConfigureAwait(false);
+
+                // A startup apply that left the clocks or the Curve Optimizer alone did not write
+                // the whole preset: a later Apply still has those to write.
+                if (!SkipsGpuClocks(startup) && !SkipsCurveOptimizer(startup))
+                    LastAppliedStamp = stamp;
             }
             finally
             {
@@ -191,9 +217,12 @@ namespace Uniwill_Control_Utility.Services
         /// profile, else the running preset's), and the EC CPU limits. The firmware mode and
         /// the fans stay the running preset's. Adaptive Mode's per-game tuning ends here.
         /// </summary>
-        public static Task ApplyTuningAsync(CustomPreset half, string display) =>
-            ApplyTuningCoreAsync(half, display, startup: false,
+        public static Task ApplyTuningAsync(CustomPreset half, string display)
+        {
+            LastAppliedStamp = null;
+            return ApplyTuningCoreAsync(half, display, startup: false,
                 half.GpuTunerProfileId ?? GpuTunerProfileOf(Settings.Default.presetProfile), announce: false);
+        }
 
         private static async Task ApplyTuningCoreAsync(CustomPreset preset, string display, bool startup, string? tunerProfileId, bool announce)
         {
