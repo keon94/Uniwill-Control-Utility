@@ -104,6 +104,7 @@ Every preset-power-mode **intent** — startup restore, sleep-resume re-apply, t
 flowchart TD
     UI[Tray / Q-key / automation / boot / resume / cooler / GPU reset] -->|RequestAsync source+profile| Gate[Serialized gate]
     Gate --> Eval[Evaluate against live state]
+    Eval -->|Its charger change was superseded| Drop0[Suppress]
     Eval -->|Boot grace: automation edge within 10 s| Drop1[Suppress]
     Eval -->|Adaptive running: edges + button yield| Drop2[Suppress]
     Eval -->|Same profile within 600 ms| Drop3[Suppress]
@@ -114,6 +115,7 @@ flowchart TD
 
 Rules, in evaluation order at the moment the gate is taken (a queued intent re-checks live uptime, the Adaptive flag, and last-applied state, so late-arriving startup noise is judged against the current clock):
 
+0. **Superseded charger change:** an AC/battery intent carries its change's token (`PowerSourceTicket.Token`). If the charger moved again while the intent queued, it is dropped, whatever the other rules say. If it moved while the apply ran, the apply finishes but is not remembered for the debounce, so the next change's preset is never taken for a duplicate.
 1. **Boot grace (10 s):** AC/battery automation edges are dropped during the first seconds after app start — Windows emits uncalibrated power-status events while the WMI battery probe settles, and those used to race the startup restore. UI clicks, the Q-key button, boot restore, resume, and Adaptive are never grace-suppressed.
 2. **Adaptive ownership:** while `isAdaptiveModeRunning`, the AC/DC edges, the physical button and the cooler and GPU-reset re-applies yield to Adaptive (the rule `QKeyButtonService` enforced locally, centralized so no writer can forget it). A UI click passes: it is the documented way to take control back.
 3. **Duplicate debounce (600 ms):** the same profile applied twice within the window applies once; a **failed** apply does not poison the state, so a retry of the same profile stays open.
