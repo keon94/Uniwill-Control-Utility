@@ -1096,6 +1096,7 @@
   "{0} preset is driving the fans": "{0} 프리셋이 팬을 제어합니다",
   "{0} profile": "{0} 프로필",
   "{0} was not found on this PC.": "이 PC에서 {0}을(를) 찾을 수 없습니다.",
+  "{0}% is one of the firmware's own limits: the firmware decides where charging restarts. The hysteresis applies to the limits in between (65, 70, 75, 85, 90, 95%).": "{0}%는 펌웨어 자체 한도입니다. 충전 재개 지점은 펌웨어가 정합니다. 히스테리시스는 그 사이 한도(65, 70, 75, 85, 90, 95%)에 적용됩니다.",
   "{0}: {1}": "{0}: {1}",
   "~3-5 mV per 1 point": "1포인트당 ~3-5 mV",
   "Version {0}": "버전 {0}",

@@ -99,7 +99,7 @@
 
                         <!-- Recharge Hysteresis: only for limits between the firmware's 60/80/100 %,
                              which the engine holds itself -->
-                        <ui:CardControl x:Name="RestartDeltaCard" Margin="0,0,0,8">
+                        <ui:CardControl x:Name="RestartDeltaCard" Margin="0,0,0,8" ToolTipService.ShowOnDisabled="True">
                             <ui:CardControl.Icon>
                                 <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE895;" FontSize="20" Margin="4,0,6,0" />
                             </ui:CardControl.Icon>

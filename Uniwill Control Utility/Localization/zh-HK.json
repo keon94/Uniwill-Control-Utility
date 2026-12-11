@@ -1096,6 +1096,7 @@
   "{0} preset is driving the fans": "目前由 {0} 預設控制風扇",
   "{0} profile": "{0} 設定檔",
   "{0} was not found on this PC.": "在此電腦上找不到 {0}。",
+  "{0}% is one of the firmware's own limits: the firmware decides where charging restarts. The hysteresis applies to the limits in between (65, 70, 75, 85, 90, 95%).": "{0}% 是韌體本身的上限：由韌體決定何時重新開始充電。回差只適用於中間的上限（65、70、75、85、90、95%）。",
   "{0}: {1}": "{0}：{1}",
   "~3-5 mV per 1 point": "每 1 點約 3-5 mV",
   "Version {0}": "版本 {0}",

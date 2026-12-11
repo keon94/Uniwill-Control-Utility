@@ -1096,6 +1096,7 @@
   "{0} preset is driving the fans": "Das Profil {0} steuert die Lüfter",
   "{0} profile": "{0}-Profil",
   "{0} was not found on this PC.": "{0} wurde auf diesem PC nicht gefunden.",
+  "{0}% is one of the firmware's own limits: the firmware decides where charging restarts. The hysteresis applies to the limits in between (65, 70, 75, 85, 90, 95%).": "{0} % ist eines der eigenen Limits der Firmware: Sie entscheidet, wo das Laden wieder beginnt. Die Hysterese gilt für die Limits dazwischen (65, 70, 75, 85, 90, 95 %).",
   "{0}: {1}": "{0}: {1}",
   "~3-5 mV per 1 point": "~3-5 mV pro 1 Punkt",
   "Version {0}": "Version {0}",

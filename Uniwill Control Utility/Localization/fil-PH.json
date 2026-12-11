@@ -1096,6 +1096,7 @@
   "{0} preset is driving the fans": "Ang preset na {0} ang nagpapatakbo ng mga fan",
   "{0} profile": "{0} profile",
   "{0} was not found on this PC.": "Hindi nahanap ang {0} sa PC na ito.",
+  "{0}% is one of the firmware's own limits: the firmware decides where charging restarts. The hysteresis applies to the limits in between (65, 70, 75, 85, 90, 95%).": "Ang {0}% ay isa sa sariling limit ng firmware: ang firmware ang nagpapasya kung saan muling magcha-charge. Ang hysteresis ay para sa mga limit sa pagitan (65, 70, 75, 85, 90, 95%).",
   "{0}: {1}": "{0}: {1}",
   "~3-5 mV per 1 point": "~3-5 mV bawat 1 punto",
   "Version {0}": "Bersyon {0}",
