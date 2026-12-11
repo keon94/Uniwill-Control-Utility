@@ -64,15 +64,11 @@ mVolt+ keeps one JSON file per GPU, named after the VBIOS and the PCI identity. 
 
 ### Applying (`MVoltClient`)
 
-UCU starts `mVolt+ --profile <id>` "as administrator" (shell `runas`, no window) and waits up to 60 s for it to exit. It then runs `mVolt+ --boost-lock off` the same way.
-
-- A profile can carry boost lock (`clock_lock.boost`), which holds the GPU at its top clock even when idle. A preset sets clocks and power, never that lock.
-- mVolt+ won't combine `--profile` with a direct control, so the release is a second call.
-- The release runs on every apply, so it also turns off a boost lock set in mVolt+'s own window.
+UCU starts `mVolt+ --profile <id>` "as administrator" (shell `runas`, no window) and waits up to 60 s for it to exit.
 
 - An elevated UCU, which is how it normally runs, starts it directly with no prompt.
 - An unelevated UCU gets Windows' own consent prompt; declining it is a failed apply.
 - Applies are serialized, so two presets never race on the GPU.
-- Success is exit code 0 from both calls. Any other code, or no exit within 60 s, is a failed apply. The failure names the call that failed.
+- Success is exit code 0. Any other code, or no exit within 60 s, is a failed apply.
 
 It runs whatever file is at the located path, so mVolt+ should be installed where only trusted software can write.
