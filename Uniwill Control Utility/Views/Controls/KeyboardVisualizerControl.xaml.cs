@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -24,6 +25,12 @@ namespace Uniwill_Control_Utility.Views.Controls
         /// Raised when keys are selected (single or multi-select).
         /// </summary>
         public event Action<IList<int>>? KeysSelected;
+
+        /// <summary>
+        /// Raised whenever the selection changes: a click, <see cref="SelectAll"/> or
+        /// <see cref="ClearSelection"/>.
+        /// </summary>
+        public event EventHandler? SelectionChanged;
 
         public KeyboardVisualizerControl()
         {
@@ -113,6 +120,17 @@ namespace Uniwill_Control_Utility.Views.Controls
             // Fire event with selected zone indices
             var selected = GetSelectedZoneIndices();
             KeysSelected?.Invoke(selected);
+            SelectionChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>
+        /// True when painting the selected keys <paramref name="color"/> would change one,
+        /// so an Apply has something to do.
+        /// </summary>
+        public bool SelectionDiffersFrom(Color color)
+        {
+            EnsureBuilt();
+            return _zoneControls.Values.Any(c => c.IsSelected && c.ZoneColor != color);
         }
 
         /// <summary>
@@ -139,6 +157,7 @@ namespace Uniwill_Control_Utility.Views.Controls
             EnsureBuilt();
             foreach (var c in _zoneControls.Values)
                 c.IsSelected = false;
+            SelectionChanged?.Invoke(this, EventArgs.Empty);
         }
 
         /// <summary>
@@ -202,6 +221,7 @@ namespace Uniwill_Control_Utility.Views.Controls
             EnsureBuilt();
             foreach (var c in _zoneControls.Values)
                 c.IsSelected = true;
+            SelectionChanged?.Invoke(this, EventArgs.Empty);
         }
 
         /// <summary>

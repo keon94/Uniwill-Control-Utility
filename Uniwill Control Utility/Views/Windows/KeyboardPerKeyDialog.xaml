@@ -73,9 +73,11 @@
                                              Grid.Column="1"
                                              Margin="0,0,12,0"
                                              SelectedColor="Black"
-                                             ColorChangedContinuous="_colorPicker_ColorChanged" />
+                                             ColorChangedContinuous="_colorPicker_ColorChanged"
+                                             ColorChangedDelayed="_colorPicker_ColorChanged" />
 
                 <ui:Button x:Name="_applyBtn"
+                           IsEnabled="False"
                            Grid.Column="2"
                            Appearance="Primary"
                            Content="Apply"
