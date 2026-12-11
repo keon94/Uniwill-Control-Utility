@@ -100,7 +100,7 @@
 | About | Update controls, third-party libraries, and the one-click diagnostics bundle. |
 | Fan Control | EC curves, turbo, split/unified modes, smart fan mode. |
 | Keyboard / Light Bar | HID per-key editor + EC effects. |
-| Battery | Charge modes (engine verbs) and telemetry. |
+| Battery | Charge limits (any 5 % step, engine-held between the firmware modes) and telemetry. |
 | Flydigi Cooler / Watercooler | HID/BLE devices, fan/RGB/curve control. |
 | Overlay Settings | Overlay metrics, appearance, placement, hotkeys. |
 | Settings | Preferences, update controls, autostart, backup/import, diagnostics, system details. |

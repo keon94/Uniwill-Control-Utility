@@ -39,6 +39,36 @@ shows is **derived** (read-only) in `EcBatteryCodec`:
 - `ValidateThresholds(up, down)` pins the contract: up in `60..100`, down in `55..100`,
   down strictly below up. Every derived pair satisfies it by construction.
 
+The HYDROC-16 G2 (project id `0x1A`, read-only probe 2026-12-10) agrees: `0x07C9` and
+`0x07D0` both read `0`. The mainline Linux `uniwill-laptop` driver has the same split: a
+percent end-threshold at `0x07B9` only on the models it lists for it, and the `0x07A6`
+profile on the rest. Neither has a way to discharge on AC.
+
+## Limits between the modes — engine-held
+
+Any limit on the 5 % grid from 60 to 100 is held by switching between the two modes around
+it (`UCU.Core\Ec\ChargeLimitPolicy`): the mode above it charges, the mode below it holds.
+Above its ceiling a mode only stops charging; it does not drain the battery: the G2 kept 100 %
+for 22 h on the 80 % mode, with the charger powering the laptop (Windows: on AC, neither
+charging nor discharging). So at the limit the charge stays where it is.
+
+- **At or above the limit:** the hold mode. **At or below `limit - hysteresis`:** the charge
+  mode. **In between:** the current mode stays, which is the hysteresis (2, 3, 5, 8 or 10 points,
+  default 5).
+- **60, 80 and 100 %** are simply their mode; they restart charging where the firmware does,
+  so the hysteresis does not apply to them.
+- **Who runs it:** `UCU.Engine\Charging`, from boot and without the app. `ChargeLimitService` ticks every 30 s
+  (charging is at most ~1 %/min, so the overshoot stays under 1 %), and parks the hold mode
+  on suspend (`PowerRegisterSuspendResumeNotification`) and on service stop, because nothing
+  watches the battery then: a battery below the hold mode's ceiling charges only to that
+  ceiling while asleep or off.
+- **Where the limit lives:** `charge-limit.json` beside the engine log
+  (`%ProgramData%\UCU\engine`), sent by `battery.set_charge_limit`; the app keeps its copy in
+  `ChargeLimitPercent` / `ChargeRestartDelta` (an unset percent comes from the old
+  `BatteryMode`) and sends it again at startup and after a resume.
+- A direct `battery.set_mode` (an app from before this) clears the held limit, so the two
+  never fight.
+
 ## Charge gate — `0x0742` bit 4 (read-only)
 
 Bit 4 (`0x10`) marks an active charge gate: charging is held at the ceiling. The same
@@ -60,8 +90,10 @@ writes this register.
 
 ## Capability surface
 
-`battery.get_mode` / `battery.set_mode` (the legacy 100/80/60 path), plus the U-103
-read-only verbs `battery.get_gate_status`, `battery.get_thresholds`,
+`battery.set_charge_limit` (any 5 % limit, above), `battery.get_mode` / `battery.set_mode`
+(the firmware modes alone), plus the U-103
+read-only verbs `battery.get_gate_status`, `battery.get_thresholds` (the held limit's own
+pair when one is held),
 `battery.get_platform_override`. An engine predating them answers `UnsupportedVerb`, and
 the app hides the status rows; EC-absent machines keep the page's unavailable card.
 Refusals: a mode outside 0-2 is `InvalidValue` (the codec validator) with the register

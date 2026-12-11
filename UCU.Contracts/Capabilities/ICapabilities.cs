@@ -187,6 +187,12 @@ namespace UCU.Contracts.Capabilities
 
         Task SetModeAsync(int mode, CancellationToken cancellationToken = default);
 
+        /// <summary>
+        /// Hands the charge limit to the engine, which keeps it (across app restarts and
+        /// reboots) and holds the battery there. Supersedes <see cref="SetModeAsync"/>.
+        /// </summary>
+        Task SetChargeLimitAsync(ChargeLimitDto limit, CancellationToken cancellationToken = default);
+
         /// <summary>Live charge-gate state: true while the EC gates charging (battery at its ceiling).</summary>
         Task<bool> GetGateStatusAsync(CancellationToken cancellationToken = default);
 

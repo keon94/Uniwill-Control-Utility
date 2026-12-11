@@ -360,6 +360,9 @@ namespace UCU.Client
         public Task SetModeAsync(int mode, CancellationToken cancellationToken = default) =>
             _client.InvokeAsync(EngineVerbs.Battery.SetMode, new BatteryModeDto { Mode = mode }, cancellationToken);
 
+        public Task SetChargeLimitAsync(ChargeLimitDto limit, CancellationToken cancellationToken = default) =>
+            _client.InvokeAsync(EngineVerbs.Battery.SetChargeLimit, limit, cancellationToken);
+
         public Task<bool> GetGateStatusAsync(CancellationToken cancellationToken = default) =>
             _client.InvokeAsync<bool>(EngineVerbs.Battery.GetGateStatus, cancellationToken);
 
