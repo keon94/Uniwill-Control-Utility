@@ -195,6 +195,7 @@ namespace UCU.Contracts
             public const string GetGateStatus = "battery.get_gate_status";
             public const string GetThresholds = "battery.get_thresholds";
             public const string GetPlatformOverride = "battery.get_platform_override";
+            public const string GetPowerSource = "battery.get_power_source";
         }
 
         /// <summary>

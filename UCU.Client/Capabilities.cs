@@ -371,6 +371,10 @@ namespace UCU.Client
 
         public Task<bool> GetPlatformOverrideAsync(CancellationToken cancellationToken = default) =>
             _client.InvokeAsync<bool>(EngineVerbs.Battery.GetPlatformOverride, cancellationToken);
+
+        public async Task<UCU.Core.Power.PowerSourceKind> GetPowerSourceAsync(CancellationToken cancellationToken = default) =>
+            // The wire carries the kind as an int (the registered JSON context has no enum).
+            (UCU.Core.Power.PowerSourceKind)await _client.InvokeAsync<int>(EngineVerbs.Battery.GetPowerSource, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Telemetry verb proxies, including raw register access.</summary>

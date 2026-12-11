@@ -201,6 +201,9 @@ namespace UCU.Contracts.Capabilities
 
         /// <summary>True while a platform override is pinned on the EC (a tool spoofs the platform; modes apply non-naively).</summary>
         Task<bool> GetPlatformOverrideAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>What powers the machine: battery, the barrel adapter or USB-C, as the EC reports it.</summary>
+        Task<UCU.Core.Power.PowerSourceKind> GetPowerSourceAsync(CancellationToken cancellationToken = default);
     }
 
     /// <summary>

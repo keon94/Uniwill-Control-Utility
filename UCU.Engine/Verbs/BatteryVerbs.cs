@@ -72,6 +72,9 @@ namespace UCU.Engine
 
             add(EngineVerbs.Battery.GetPlatformOverride, (p, ct) =>
                 Task.FromResult<object?>(gate.Acquire().GetBatteryPlatformOverride()));
+
+            add(EngineVerbs.Battery.GetPowerSource, (p, ct) =>
+                Task.FromResult<object?>((int)gate.Acquire().ReadPowerSource()));
         }
     }
 }
