@@ -1359,8 +1359,8 @@ namespace Uniwill_Control_Utility.Views.Pages
             // carries the same state on itself.
             bool usable = applied && bounded && !_railLimitsBusy;
             spRailControls.IsEnabled = usable;
-            btnRailApply.IsEnabled = usable;
             btnRailApply.Opacity = usable ? 1.0 : 0.5;
+            RefreshRailApply();
 
             string? refusal = _railLimitsError ?? rails?.Reason;
             tbRailReason.Text = RomReasonLine(refusal);
@@ -1447,7 +1447,24 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             _railLimitsNote = null;
             UpdateRailReadouts();
+            RefreshRailApply();
         }
+
+        /// <summary>Apply limits is lit only while the rows are usable and a slider moved.</summary>
+        private void RefreshRailApply() =>
+            btnRailApply.IsEnabled = spRailControls.IsEnabled && RailSlidersMoved();
+
+        /// <summary>
+        /// A slider stands somewhere other than what the driver carries now, compared at the
+        /// precision each row shows and writes.
+        /// </summary>
+        private bool RailSlidersMoved() => _railLimits is { } rails
+            && (Moved(sdRailNvvdd, rails.NvvddMilliamps, 0)
+                || Moved(sdRailMsvdd, rails.MsvddMilliamps, 0)
+                || Moved(sdRailBoardInput, rails.BoardInputMilliamps, 3));
+
+        private static bool Moved(Slider slider, int? current, int decimals) =>
+            current is not int value || Quantize(slider.Value, decimals) != Quantize(value, decimals);
 
         private async void btnRailApply_Click(object sender, RoutedEventArgs e) => await ApplyRailLimitsAsync();
 
