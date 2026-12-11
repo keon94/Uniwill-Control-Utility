@@ -351,11 +351,14 @@ namespace Uniwill_Control_Utility.Services
             // the hardware is capped by the firmware either way, but the app would
             // keep claiming the AC values (field, 2026-11-02). Re-request the saved
             // preset on the edge unless the user's own AC/DC automation owns it.
-            _ = ReapplyPresetForPowerEdgeAsync(online);
+            // The ticket is the one the AC/DC automation shares: a newer change drops
+            // this re-apply if it is still queued.
+            _ = ReapplyPresetForPowerEdgeAsync(PowerSource.Changes.Observe(online));
         }
 
-        private static async Task ReapplyPresetForPowerEdgeAsync(bool online)
+        private static async Task ReapplyPresetForPowerEdgeAsync(UCU.Core.Power.PowerSourceTicket change)
         {
+            bool online = change.OnAc;
             try
             {
                 // An AC/DC automation re-applies its own choice on this edge; two
@@ -385,6 +388,9 @@ namespace Uniwill_Control_Utility.Services
                 if (arbiter is null)
                     return;
 
+                if (!PowerSource.StillHolds(change, "preset re-apply"))
+                    return;
+
                 Serilog.Log.Information(
                     "[Power] {Edge}: re-applying '{Profile}' so the battery envelope takes effect",
                     online ? "AC connected" : "on battery",
@@ -392,7 +398,8 @@ namespace Uniwill_Control_Utility.Services
 
                 await arbiter.RequestAsync(
                     online ? PresetIntentSource.AutomationAc : PresetIntentSource.AutomationBattery,
-                    profile).ConfigureAwait(false);
+                    profile,
+                    change.Token).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -416,11 +423,12 @@ namespace Uniwill_Control_Utility.Services
 
         private static bool SystemInformationPowerLineOnline()
         {
-            // WinForms' cached poll (SystemInformation), not a WMI probe:
-            // the edge handler must never park on a device query (the LHM
-            // storage-park class of bug).
-            return System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus
-                == System.Windows.Forms.PowerLineStatus.Online;
+            // WinForms' SystemInformation (a kernel read), not a WMI probe: the
+            // edge handler must never park on a device query (the LHM
+            // storage-park class of bug). The same reading as the AC/DC
+            // automation's (Unknown counts as AC), so the two never disagree on
+            // which change they share.
+            return !PowerSource.IsOnBattery();
         }
 
         #endregion

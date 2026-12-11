@@ -1286,6 +1286,22 @@ namespace Uniwill_Control_Utility.Views.Windows
 
         public static void GetBatteryStatus()
         {
+            if (ReadBatteryStatus() is ushort status)
+                statuscode = status;
+        }
+
+        /// <summary>True for the battery status codes the AC/DC automation treats as plugged in.</summary>
+        private static bool IsAcStatus(ushort status) =>
+            status == BatteryStatusAc || status == BatteryStatusCritical
+            || status == BatteryStatusCharging || status == BatteryStatusNoSystemBattery;
+
+        /// <summary>
+        /// The battery status code for the line as it reads now; null when it cannot be read.
+        /// A return value, not the shared <see cref="statuscode"/>: two charger handlers in
+        /// flight each need their own reading.
+        /// </summary>
+        private static ushort? ReadBatteryStatus()
+        {
             try
             {
                 // The AC/DC decision comes from the OS power status, not from WMI's
@@ -1298,18 +1314,12 @@ namespace Uniwill_Control_Utility.Views.Windows
                 System.Windows.Forms.PowerStatus power = System.Windows.Forms.SystemInformation.PowerStatus;
 
                 if ((power.BatteryChargeStatus & System.Windows.Forms.BatteryChargeStatus.NoSystemBattery) != 0)
-                {
-                    statuscode = BatteryStatusNoSystemBattery;
-                    return;
-                }
+                    return BatteryStatusNoSystemBattery;
 
                 if (power.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Offline)
-                {
-                    statuscode = BatteryStatusDischarging;
-                    return;
-                }
+                    return BatteryStatusDischarging;
 
-                statuscode = (power.BatteryChargeStatus & System.Windows.Forms.BatteryChargeStatus.Charging) != 0
+                return (power.BatteryChargeStatus & System.Windows.Forms.BatteryChargeStatus.Charging) != 0
                     ? BatteryStatusCharging
                     : BatteryStatusAc;
             }
@@ -1317,6 +1327,7 @@ namespace Uniwill_Control_Utility.Views.Windows
             {
                 // Handle exceptions if necessary
                 DiagnosticLogger.LogError(ex, "Failed to get battery status");
+                return null;
             }
         }
 
@@ -1336,20 +1347,31 @@ namespace Uniwill_Control_Utility.Views.Windows
 
                 if (e.Mode == PowerModes.StatusChange && Settings.Default.isAdaptiveModeRunning == false)
                 {
-                    await Task.Run(() => GetBatteryStatus());
+                    // One reading per change, kept in a local, and one ticket for it. On a
+                    // quick replug (2026-12-10 22:57) the battery handler was still running
+                    // when the AC one started: it re-read the shared statuscode after its
+                    // awaits, and its dGPU disable landed 3.5 s after the AC preset. Every
+                    // step below now asks PowerSource.StillHolds first, and the handler
+                    // stops as soon as a newer change superseded it.
+                    ushort status = await Task.Run(() => ReadBatteryStatus()) ?? statuscode;
+                    statuscode = status;
+                    bool onAc = IsAcStatus(status);
+                    UCU.Core.Power.PowerSourceTicket change = PowerSource.Changes.Observe(onAc);
 
-                    if (statuscode == BatteryStatusAc || statuscode == BatteryStatusCritical
-                        || statuscode == BatteryStatusCharging || statuscode == BatteryStatusNoSystemBattery)
+                    if (onAc)
                     {
                         if (Settings.Default.EnableAutoNavigation &&
                             Settings.Default.acPreset != "None" && !string.IsNullOrEmpty(Settings.Default.acPreset))
                         {
+                            if (!PowerSource.StillHolds(change, "AC preset"))
+                                return;
+
                             Settings.Default.acCommandString = PresetProfileApplier.BuildCommandString(
                                 Views.Pages.Automations.ResolveProfileName(Settings.Default.acPreset));
                             Settings.Default.CommandString = Settings.Default.acCommandString;
                             Settings.Default.Save();
                             var acResult = await TranslatePresetAsync(Settings.Default.acCommandString, Settings.Default.acPreset,
-                                PresetIntentSource.AutomationAc);
+                                PresetIntentSource.AutomationAc, change.Token);
 
                             // Silence on suppression: a boot-grace drop of an uncalibrated
                             // startup edge must not announce "Charge Applied".
@@ -1362,27 +1384,37 @@ namespace Uniwill_Control_Utility.Views.Windows
                         if (Settings.Default.EnableAutoNavigation &&
                             Settings.Default.dcPreset != "None" && !string.IsNullOrEmpty(Settings.Default.dcPreset))
                         {
+                            if (!PowerSource.StillHolds(change, "battery preset"))
+                                return;
+
                             Settings.Default.dcCommandString = PresetProfileApplier.BuildCommandString(
                                 Views.Pages.Automations.ResolveProfileName(Settings.Default.dcPreset));
                             Settings.Default.CommandString = Settings.Default.dcCommandString;
                             Settings.Default.Save();
                             var dcResult = await TranslatePresetAsync(Settings.Default.dcCommandString, Settings.Default.dcPreset,
-                                PresetIntentSource.AutomationBattery);
+                                PresetIntentSource.AutomationBattery, change.Token);
 
                             // Silence on suppression â€” see the AC branch.
                             if (dcResult.Applied && lastAppliedState != "dc") ToastNotification.ShowToastNotification("Discharge Applied");
                             lastAppliedState = "dc";
                         }
 
-                        // Apply GPU Power Saving setting for battery
+                        // Apply GPU Power Saving setting for battery. The guard is asked again
+                        // inside, right before the PnP disable: the status reads before it
+                        // take seconds.
                         try
                         {
                             int mode = Settings.Default.GpuPowerSavingBattery;
                             if (mode != (int)GpuPowerSavingMode.NoChange)
                             {
-                                await GpuPowerSaving.ApplyAsync((GpuPowerSavingMode)mode);
+                                await GpuPowerSaving.ApplyAsync((GpuPowerSavingMode)mode,
+                                    stillWanted: () => PowerSource.StillHolds(change, "GPU power saving"));
                                 Log.Information("[Automations] GPU Power Saving applied for battery: {Mode}", (GpuPowerSavingMode)mode);
                             }
+                        }
+                        catch (OperationCanceledException)
+                        {
+                            return; // a newer power-source change owns the rest
                         }
                         catch (Exception ex)
                         {
@@ -1395,6 +1427,9 @@ namespace Uniwill_Control_Utility.Views.Windows
                             int hz = Settings.Default.RefreshRateBattery;
                             if (hz > 0)
                             {
+                                if (!PowerSource.StillHolds(change, "panel refresh rate"))
+                                    return;
+
                                 int applied = await Task.Run(() => Uniwill_Control_Utility.Scripts.Misc.Display.ApplyInternalRefreshRate(hz));
                                 Log.Information("[Automations] Internal panel refresh rate applied for battery: {Hz} Hz", applied);
                             }
@@ -1405,18 +1440,24 @@ namespace Uniwill_Control_Utility.Views.Windows
                         }
                     }
 
-                    // Apply GPU Power Saving setting for AC (plugged in)
-                    if (statuscode == BatteryStatusAc || statuscode == BatteryStatusCritical
-                        || statuscode == BatteryStatusCharging || statuscode == BatteryStatusNoSystemBattery)
+                    // Apply GPU Power Saving setting for AC (plugged in). The local onAc, not
+                    // the shared statuscode: a newer change's read must not switch this
+                    // handler to the other state's steps half-way through.
+                    if (onAc)
                     {
                         try
                         {
                             int mode = Settings.Default.GpuPowerSavingPluggedIn;
                             if (mode != (int)GpuPowerSavingMode.NoChange)
                             {
-                                await GpuPowerSaving.ApplyAsync((GpuPowerSavingMode)mode);
+                                await GpuPowerSaving.ApplyAsync((GpuPowerSavingMode)mode,
+                                    stillWanted: () => PowerSource.StillHolds(change, "GPU power saving"));
                                 Log.Information("[Automations] GPU Power Saving applied for plugged in: {Mode}", (GpuPowerSavingMode)mode);
                             }
+                        }
+                        catch (OperationCanceledException)
+                        {
+                            return; // a newer power-source change owns the rest
                         }
                         catch (Exception ex)
                         {
@@ -1429,6 +1470,9 @@ namespace Uniwill_Control_Utility.Views.Windows
                             int hz = Settings.Default.RefreshRatePluggedIn;
                             if (hz > 0)
                             {
+                                if (!PowerSource.StillHolds(change, "panel refresh rate"))
+                                    return;
+
                                 int applied = await Task.Run(() => Uniwill_Control_Utility.Scripts.Misc.Display.ApplyInternalRefreshRate(hz));
                                 Log.Information("[Automations] Internal panel refresh rate applied for plugged in: {Hz} Hz", applied);
                             }
@@ -1442,10 +1486,12 @@ namespace Uniwill_Control_Utility.Views.Windows
                     // BetterRGB streamer AC policy (OpenRevo's auto-policy):
                     // plugged in â†’ restore the 60FPS streamer; battery â†’ hardware
                     // firmware effects at the same params (0% CPU).
+                    if (!PowerSource.StillHolds(change, "lighting power policy"))
+                        return;
+
                     try
                     {
-                        bool acPlugged = statuscode == BatteryStatusAc || statuscode == BatteryStatusCritical
-                            || statuscode == BatteryStatusCharging || statuscode == BatteryStatusNoSystemBattery;
+                        bool acPlugged = onAc;
 
                         // Auto-power lighting policy (Keyboard/Light Bar pages): when a page's
                         // "auto off when unplugged" option is enabled, battery turns the lights
@@ -2132,7 +2178,8 @@ namespace Uniwill_Control_Utility.Views.Windows
             }
         }
 
-        private static async Task<PresetArbiterResult> TranslatePresetAsync(string commands, string? configuredName, PresetIntentSource source)
+        private static async Task<PresetArbiterResult> TranslatePresetAsync(
+            string commands, string? configuredName, PresetIntentSource source, CancellationToken superseded = default)
         {
             string profileName = Views.Pages.Automations.ResolveProfileName(configuredName);
             if (string.IsNullOrEmpty(profileName))
@@ -2146,7 +2193,7 @@ namespace Uniwill_Control_Utility.Views.Windows
             // Adaptive ownership, debounce) then RyzenAdj + V-F curve (Custom) + EC limits.
             var arbiter = App.GetService<PresetArbiter>();
             if (arbiter is not null)
-                return await arbiter.RequestAsync(source, profileName);
+                return await arbiter.RequestAsync(source, profileName, superseded);
 
             await PresetProfileApplier.ApplyProfileAsync(
                 profileName, PresetProfileApplier.DisplayName(profileName),
