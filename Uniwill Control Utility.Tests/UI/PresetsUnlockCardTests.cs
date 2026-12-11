@@ -36,7 +36,7 @@ public sealed class PresetsUnlockCardTests
         // writes, so its own state is set on the button and on the sliders' panel.
         Assert.Contains("bool usable = applied && bounded && !_railLimitsBusy;", rail, StringComparison.Ordinal);
         Assert.Contains("spRailControls.IsEnabled = usable;", rail, StringComparison.Ordinal);
-        Assert.Contains("btnRailApply.IsEnabled = usable;", rail, StringComparison.Ordinal);
+        Assert.Contains("RefreshRailApply();", rail, StringComparison.Ordinal);
 
         string page = ReadPresetsPage();
         Assert.DoesNotContain("spRomActionRow.IsEnabled", page, StringComparison.Ordinal);

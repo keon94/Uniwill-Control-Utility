@@ -78,7 +78,11 @@ public sealed class PresetsRailWriteTests
         string render = MethodBody(ReadPresetsPage(), "private void RenderRailLimits()");
         Assert.Contains("bool usable = applied && bounded && !_railLimitsBusy;", render, StringComparison.Ordinal);
         Assert.Contains("spRailControls.IsEnabled = usable;", render, StringComparison.Ordinal);
-        Assert.Contains("btnRailApply.IsEnabled = usable;", render, StringComparison.Ordinal);
+        Assert.Contains("RefreshRailApply();", render, StringComparison.Ordinal);
+
+        // Lit only while the rows are usable and a slider stands off the driver's value.
+        Assert.Contains("btnRailApply.IsEnabled = spRailControls.IsEnabled && RailSlidersMoved();",
+            ReadPresetsPage(), StringComparison.Ordinal);
 
         Assert.Contains("private async void btnRailApply_Click(", ReadPresetsPage(), StringComparison.Ordinal);
     }
