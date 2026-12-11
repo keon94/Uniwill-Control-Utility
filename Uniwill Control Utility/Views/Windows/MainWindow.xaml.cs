@@ -520,6 +520,11 @@ namespace Uniwill_Control_Utility.Views.Windows
             {
                 string? interruptedPreset = FallBackToSafePresetAfterCrash();
 
+                // Hardware detection runs in parallel with this restore. The command
+                // builders read the CPU family and SKU, so wait for them: an Unknown
+                // family sends only the firmware mode, with no limits and no CO.
+                await App.PlatformIdentityDetected;
+
                 // Every preset re-applies at startup (the "Apply on startup" option is gone):
                 // a relaunch must never leave the EC running the previous session's values
                 // while the UI claims the saved preset. Defaults, profiles and an older
