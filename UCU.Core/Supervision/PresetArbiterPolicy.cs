@@ -49,11 +49,6 @@ namespace UCU.Core.Supervision
         /// <summary>The same profile was applied moments ago — the apply is a no-op and a
         /// repeated SMU/EC sequence costs seconds of queued device I/O per repeat.</summary>
         SuppressDuplicate,
-        /// <summary>The power-source change that asked for this preset was superseded while
-        /// the intent queued: the charger moved again, and the newer change's own preset is
-        /// the one that applies. Running the stale one would leave the other state's preset
-        /// in place, e.g. a battery preset after AC came back.</summary>
-        SuppressSuperseded,
     }
 
     public readonly record struct PresetArbiterDecision(PresetArbiterAction Action, string Reason);
@@ -157,8 +152,6 @@ namespace UCU.Core.Supervision
         /// apply gate, not at request enqueue: a queued intent re-checks the live
         /// uptime, Adaptive flag and last-applied state, so late arrivals of startup
         /// noise are suppressed against the current clock).
-        /// <paramref name="superseded"/> is true when the power-source change behind the
-        /// intent was overtaken by a newer one while it queued; nothing outranks that.
         /// </summary>
         public static PresetArbiterDecision Evaluate(
             PresetIntentSource source,
@@ -166,13 +159,8 @@ namespace UCU.Core.Supervision
             TimeSpan uptime,
             bool adaptiveRunning,
             string? lastAppliedProfile,
-            TimeSpan? sinceLastApplied,
-            bool superseded = false)
+            TimeSpan? sinceLastApplied)
         {
-            if (superseded)
-                return new PresetArbiterDecision(PresetArbiterAction.SuppressSuperseded,
-                    "a newer power-source change superseded the one that asked for it");
-
             if (ShouldSuppressByBootGrace(source, uptime))
                 return new PresetArbiterDecision(PresetArbiterAction.SuppressBootGrace,
                     $"automation edge suppressed inside the {BootGraceWindow.TotalSeconds:0}s startup grace window (uptime {uptime.TotalSeconds:0.0}s)");

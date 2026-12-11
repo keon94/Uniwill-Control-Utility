@@ -415,7 +415,7 @@ public sealed class WatcherHubServiceTests
     private static string Fingerprint(WatcherRule r) => string.Join('|',
         r.Id, r.Name, r.Enabled, r.CooldownSeconds, (int)r.Kind,
         r.CpuTempGt, r.CpuTempLt, r.GpuTempGt, r.GpuTempLt,
-        r.CpuUsageGt, r.GpuUsageGt, r.FpsGt, r.OnAc, r.PowerSource, r.ForegroundExe,
+        r.CpuUsageGt, r.GpuUsageGt, r.FpsGt, r.OnAc, r.ForegroundExe,
         string.Join(",", r.ForegroundTargets), (int)r.EdgeKind,
         r.PowerEvent is null ? "" : (int)r.PowerEvent,
         r.ValueSource is null ? "" : (int)r.ValueSource,

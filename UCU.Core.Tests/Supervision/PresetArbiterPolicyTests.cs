@@ -24,30 +24,6 @@ public sealed class PresetArbiterPolicyTests
         TimeSpan? sinceLastApplied = null)
         => PresetArbiterPolicy.Evaluate(source, profile, uptime, adaptiveRunning, lastApplied, sinceLastApplied);
 
-    // ---- superseded power-source change ------------------------------------
-
-    [Theory]
-    [InlineData(PresetIntentSource.AutomationAc)]
-    [InlineData(PresetIntentSource.AutomationBattery)]
-    public void SupersededEdge_IsDropped_AheadOfEveryOtherRule(PresetIntentSource source)
-    {
-        var decision = PresetArbiterPolicy.Evaluate(
-            source, "Office", uptime: TimeSpan.FromMinutes(5), adaptiveRunning: false,
-            lastAppliedProfile: null, sinceLastApplied: null, superseded: true);
-
-        Assert.Equal(PresetArbiterAction.SuppressSuperseded, decision.Action);
-    }
-
-    [Fact]
-    public void NotSuperseded_LeavesTheOtherRulesAsTheyWere()
-    {
-        var decision = PresetArbiterPolicy.Evaluate(
-            PresetIntentSource.AutomationBattery, "Office", uptime: TimeSpan.FromMinutes(5), adaptiveRunning: false,
-            lastAppliedProfile: null, sinceLastApplied: null, superseded: false);
-
-        Assert.Equal(PresetArbiterAction.Apply, decision.Action);
-    }
-
     // ---- boot grace -------------------------------------------------------
 
     [Theory]

@@ -4,7 +4,6 @@ using System.Diagnostics;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
-using UCU.Core.Power;
 using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Properties;
 using Uniwill_Control_Utility.Scripts;
@@ -107,30 +106,17 @@ namespace Uniwill_Control_Utility.Services
             return string.Join(" ", parts) + " ";
         }
 
-        /// <summary>The command string of a profile half's CPU and GPU tuning. With a
-        /// <paramref name="plan"/> (a live apply on AMD), the CPU part is written for the plan's
-        /// power state; without one (the stored automation strings) it is the profile as saved.</summary>
-        private static string BuildTuningCommand(CustomPreset preset, bool startup, PresetPowerPlan? plan = null)
+        /// <summary>The command string of a profile half's CPU and GPU tuning.</summary>
+        private static string BuildTuningCommand(CustomPreset preset, bool startup)
         {
             var parts = new List<string>();
             bool external = GpuTuner.IsExternal;
             bool skipClocks = SkipsGpuClocks(startup) || external;
             bool vfCurveActive = preset.VfCurveOffsets.Count > 0;
             BuildCustomCommandFromPreset(parts, preset, skipGpuPower: external || (vfCurveActive && !skipClocks),
-                skipClocks: skipClocks, skipCo: SkipsCurveOptimizer(startup), plan: plan);
+                skipClocks: skipClocks, skipCo: SkipsCurveOptimizer(startup));
             return string.Join(" ", parts) + " ";
         }
-
-        /// <summary>
-        /// The power state this apply is written for, read once before anything is written,
-        /// so the Curve Optimizer and the limits can never come from two different readings
-        /// of the line. See <see cref="PresetPowerPlan"/>.
-        /// </summary>
-        private static PresetPowerPlan PlanFor(CustomPreset preset) =>
-            PresetPowerPlan.For(
-                (int)preset.CpuSustained, (int)preset.CpuBoost,
-                onBattery: PowerSource.IsOnBattery(),
-                cpuCeiling: BatteryPowerPolicy.EnvelopeFor(Family.TYPE == Family.ProcessorType.Intel).CpuWatts);
 
         /// <summary>
         /// The external GPU tuner profile <paramref name="profileName"/> applies now (its
@@ -240,19 +226,9 @@ namespace Uniwill_Control_Utility.Services
 
         private static async Task ApplyTuningCoreAsync(CustomPreset preset, string display, bool startup, string? tunerProfileId, bool announce)
         {
-            // 1b. One power state for the whole apply (AMD APU: the parts with a Curve
-            // Optimizer and EC CPU limits). On battery past the envelope it carries the
-            // clamped limits and the stock curve instead of the profile's CO.
-            PresetPowerPlan? plan = Family.TYPE == Family.ProcessorType.Amd_Apu ? PlanFor(preset) : null;
-            if (plan is { UsesStockCurve: true })
-            {
-                Scripts.Misc.DiagnosticLogger.LogInfo(
-                    $"[Power] on battery: '{display}' asks {plan.Limits.RequestedPl1}/{plan.Limits.RequestedPl2} W, over the {plan.CpuCeiling} W envelope; applying {plan.Limits.Pl1}/{plan.Limits.Pl2} W with the stock curve (CO 0) instead of the profile's Curve Optimizer");
-            }
-
             // 2. RyzenAdj / SMU / NVIDIA commands. Awaited before any EC power write: the SMU
             // would otherwise overwrite the ceiling the EC just set.
-            string command = BuildTuningCommand(preset, startup, plan);
+            string command = BuildTuningCommand(preset, startup);
             if (announce)
                 await RyzenAdj_To_UCU.TranslateAsync(command, appliedName: display, localizeAppliedName: false);
             else
@@ -287,8 +263,8 @@ namespace Uniwill_Control_Utility.Services
             }
 
             // 4. EC CPU power limits (AMD APU only; a Default leaves them to the firmware).
-            if (plan is not null)
-                await ApplyEcCpuLimitsAsync(plan).ConfigureAwait(false);
+            if (Family.TYPE == Family.ProcessorType.Amd_Apu)
+                await ApplyEcCpuLimitsAsync((int)preset.CpuSustained, (int)preset.CpuBoost).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -314,33 +290,26 @@ namespace Uniwill_Control_Utility.Services
         }
 
         /// <summary>
-        /// Writes the plan's CPU PL1/PL2 pair to the EC, clamped to the battery envelope on DC
+        /// Writes the CPU PL1/PL2 pair to the EC, clamped to the battery envelope on DC
         /// (measured 2026-11-02, CPU + GPU loaded: Intel 30-40 W CPU / 35 W GPU, AMD 30-40 W
         /// CPU / 40 W GPU). On DC the firmware owns the limits and a request above its
         /// ceiling is refused or penalised (160 W asked -> 30 W actual), so the pair is
         /// clamped to the measured envelope and the toast says so.
-        ///
-        /// The line is read again first: the GPU step before this one can take seconds. If it
-        /// went to battery since the CO was written for AC, the clamp applies, and the stock
-        /// curve goes out before it: the profile's deep CO must never run under the clamp.
         /// </summary>
-        internal static async Task ApplyEcCpuLimitsAsync(PresetPowerPlan applied)
+        public static async Task ApplyEcCpuLimitsAsync(int pl1, int pl2)
         {
             var ec = RyzenAdj_To_UCU.EcService;
             if (ec is null)
                 return;
 
-            PresetPowerPlan plan = applied.Recheck(liveOnBattery: PowerSource.IsOnBattery());
-            if (applied.MustResetCurveFor(plan))
-            {
-                Scripts.Misc.DiagnosticLogger.LogWarning(
-                    $"[Power] the line went to battery during the apply (CO written for AC): writing the stock curve and {plan.Limits.Pl1}/{plan.Limits.Pl2} W before the EC limits");
-                await RyzenAdj_To_UCU.TranslateAsync(BuildBatteryFallbackCommand(plan, CpuTopologyReader.Read())).ConfigureAwait(false);
-            }
-
             UCU.Core.Power.BatteryPowerPolicy.Envelope envelope =
                 UCU.Core.Power.BatteryPowerPolicy.EnvelopeFor(Family.TYPE == Family.ProcessorType.Intel);
-            UCU.Core.Power.BatteryPowerPolicy.Verdict verdict = plan.Limits;
+            UCU.Core.Power.BatteryPowerPolicy.Verdict verdict =
+                UCU.Core.Power.BatteryPowerPolicy.ClampCpu(
+                    pl1, pl2,
+                    onBattery: System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus
+                               == System.Windows.Forms.PowerLineStatus.Offline,
+                    cpuCeiling: envelope.CpuWatts);
 
             if (verdict.Clamped)
             {
@@ -420,29 +389,20 @@ namespace Uniwill_Control_Utility.Services
         /// <summary>
         /// Builds RyzenAdj command parts from a CustomPreset object.
         /// </summary>
-        private static void BuildCustomCommandFromPreset(List<string> parts, CustomPreset preset, bool skipGpuPower, bool skipClocks = false, bool skipCo = false, PresetPowerPlan? plan = null)
+        private static void BuildCustomCommandFromPreset(List<string> parts, CustomPreset preset, bool skipGpuPower, bool skipClocks = false, bool skipCo = false)
         {
             if (Family.TYPE == Family.ProcessorType.Amd_Apu)
             {
-                // The plan's limits are the profile's, clamped on battery past the envelope.
-                int slowLimit = (plan?.Limits.Pl1 ?? (int)preset.CpuSustained) * 1000;
-                int fastLimit = (plan?.Limits.Pl2 ?? (int)preset.CpuBoost) * 1000;
+                int slowLimit = (int)preset.CpuSustained * 1000;
+                int fastLimit = (int)preset.CpuBoost * 1000;
                 int tjMax = (int)preset.CpuTjMax;
 
-                int limitsAt = parts.Count;
                 parts.Add($"--slow-limit={slowLimit}");
                 parts.Add($"--fast-limit={fastLimit}");
                 parts.Add($"--tctl-temp={tjMax}");
                 parts.Add($"--cHTC-temp={tjMax}");
 
-                int curveAt = parts.Count;
-                if (plan is { UsesStockCurve: true })
-                    AppendStockCurve(parts, CpuTopologyReader.Read()); // never skipped: the safer curve
-                else
-                    AppendCoCommands(parts, preset, CpuTopologyReader.Read(), skipCo);
-
-                if (plan is { OnBattery: true })
-                    MoveCurveAheadOfLimits(parts, limitsAt, curveAt);
+                AppendCoCommands(parts, preset, CpuTopologyReader.Read(), skipCo);
             }
             else if (Family.TYPE == Family.ProcessorType.Intel)
             {
@@ -536,39 +496,6 @@ namespace Uniwill_Control_Utility.Services
         /// </summary>
         internal static void AppendStockCurve(List<string> parts, CpuTopology topology) =>
             AppendCoCommands(parts, new CustomPreset { CpuCoMode = CpuCoMode.PerCcd }, topology);
-
-        /// <summary>
-        /// Moves the Curve Optimizer tokens (from <paramref name="curveAt"/> to the end) ahead of
-        /// the limit tokens that start at <paramref name="limitsAt"/>. The translator runs the
-        /// tokens in order, and on battery the power usually drops: writing the new, usually
-        /// shallower curve first keeps an AC preset's deep CO from running for the ~100 ms of
-        /// SMU writes under the lower limit.
-        /// </summary>
-        internal static void MoveCurveAheadOfLimits(List<string> parts, int limitsAt, int curveAt)
-        {
-            ArgumentNullException.ThrowIfNull(parts);
-            if (limitsAt < 0 || curveAt <= limitsAt || curveAt >= parts.Count)
-                return;
-
-            List<string> curve = parts.GetRange(curveAt, parts.Count - curveAt);
-            parts.RemoveRange(curveAt, curve.Count);
-            parts.InsertRange(limitsAt, curve);
-        }
-
-        /// <summary>
-        /// What an apply writes when the line went to battery after its CO went out for AC:
-        /// the stock curve first, then the plan's clamped SMU limits, so the CO is back at 0
-        /// before any power limit drops. The EC limits follow separately.
-        /// </summary>
-        internal static string BuildBatteryFallbackCommand(PresetPowerPlan plan, CpuTopology topology)
-        {
-            ArgumentNullException.ThrowIfNull(plan);
-            var parts = new List<string>();
-            AppendStockCurve(parts, topology);
-            parts.Add($"--slow-limit={plan.Limits.Pl1 * 1000}");
-            parts.Add($"--fast-limit={plan.Limits.Pl2 * 1000}");
-            return string.Join(" ", parts) + " ";
-        }
 
         internal static void AppendCoCommands(List<string> parts, CustomPreset preset, CpuTopology topology, bool skip = false)
         {

@@ -6,7 +6,6 @@ using System.Threading.Tasks;
 using Serilog;
 using UCU.Core.Ec;
 using UCU.Core.Ec.Generated;
-using UCU.Core.Power;
 
 namespace UCU.Hardware.Ec
 {
@@ -2791,46 +2790,6 @@ namespace UCU.Hardware.Ec
         public const ushort REG_BATTERY_PRESENT_VOLTAGE_LO = EcVault.REG_BATTERY_PRESENT_VOLTAGE_LO; // Present voltage (mV, LE u16)
         public const ushort REG_BATTERY_TEMP_LO = EcVault.REG_BATTERY_TEMP_LO; // Temperature (Kelvin*10, LE u16)
         public const ushort REG_BATTERY_CYCLE_COUNT_LO = EcVault.REG_BATTERY_CYCLE_COUNT_LO; // Cycle count (LE u16)
-        public const ushort REG_USB_C_POWER = EcVault.REG_USB_C_POWER; // USB-C source bits + power priority
-
-        /// <summary>
-        /// What powers the machine now: the battery, the barrel adapter or USB-C
-        /// (<see cref="EcPowerSourceCodec"/>). Two reads, no writes.
-        /// </summary>
-        public PowerSourceKind ReadPowerSource()
-        {
-            EnsureInitialized();
-            byte powerSource = ReadECRegister(REG_BATTERY_POWER_SOURCE);
-            byte usbCPower = ReadECRegister(REG_USB_C_POWER);
-            return EcPowerSourceCodec.Classify(powerSource, usbCPower);
-        }
-
-        /// <summary>True when a USB-C charger serves system performance first (see <see cref="EcPowerSourceCodec.IsPerformancePriority"/>).</summary>
-        public bool ReadUsbCPerformancePriority()
-        {
-            EnsureInitialized();
-            return EcPowerSourceCodec.IsPerformancePriority(ReadECRegister(REG_USB_C_POWER));
-        }
-
-        /// <summary>
-        /// Sets the USB-C power priority: a read-modify-write of bit 7 under the EC lock, so a
-        /// charger change cannot land between the read and the write. No write when the bit
-        /// already matches.
-        /// </summary>
-        public void SetUsbCPerformancePriority(bool performance)
-        {
-            EnsureInitialized();
-            lock (_lock)
-            {
-                byte current = ReadECRegister(REG_USB_C_POWER);
-                byte next = EcPowerSourceCodec.WithPerformancePriority(current, performance);
-                if (next == current)
-                    return;
-
-                WriteECInternal(REG_USB_C_POWER, next);
-                DebugLog($"[Battery] USB-C power priority: {(performance ? "performance" : "charging")} (0x{current:X2} -> 0x{next:X2})");
-            }
-        }
 
         /// <summary>
         /// Reads battery telemetry directly from EC registers (matches MechControl approach).
