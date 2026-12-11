@@ -26,5 +26,22 @@ namespace UCU.Core.Ec
             bool usbCSupplying = (usbCPowerRegister & EcVault.USB_C_POWER_USB_C_SUPPLYING) != 0;
             return usbCSupplying && !barrel ? PowerSourceKind.UsbC : PowerSourceKind.Ac;
         }
+
+        /// <summary>
+        /// The USB-C power priority, bit 7 of the USB-C power register (the Linux
+        /// uniwill-laptop driver's EC_ADDR_USB_C_POWER_PRIORITY): set, a USB-C charger serves
+        /// system performance first; clear, it charges the battery first.
+        /// </summary>
+        public static bool IsPerformancePriority(byte usbCPowerRegister) =>
+            (usbCPowerRegister & EcVault.USB_C_POWER_PRIORITY_PERFORMANCE) != 0;
+
+        /// <summary>
+        /// The register with only the priority bit set to <paramref name="performance"/>. The
+        /// other bits are the EC's live charger state and go back as they were read, as both
+        /// Linux drivers write it.
+        /// </summary>
+        public static byte WithPerformancePriority(byte usbCPowerRegister, bool performance) => performance
+            ? (byte)(usbCPowerRegister | EcVault.USB_C_POWER_PRIORITY_PERFORMANCE)
+            : (byte)(usbCPowerRegister & ~EcVault.USB_C_POWER_PRIORITY_PERFORMANCE);
     }
 }

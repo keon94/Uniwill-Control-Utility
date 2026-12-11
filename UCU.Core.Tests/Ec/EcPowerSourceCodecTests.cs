@@ -17,4 +17,14 @@ public sealed class EcPowerSourceCodecTests
     {
         Assert.Equal(expected, EcPowerSourceCodec.Classify(powerSource, usbCPower));
     }
+
+    [Theory]
+    [InlineData(0x92, false, 0x12)]   // USB-C alone: the charger bits stay
+    [InlineData(0x11, true, 0x91)]
+    [InlineData(0x81, true, 0x81)]    // already set: unchanged
+    public void WithPerformancePriority_ChangesBit7Only(byte register, bool performance, byte expected)
+    {
+        Assert.Equal(expected, EcPowerSourceCodec.WithPerformancePriority(register, performance));
+        Assert.Equal(performance, EcPowerSourceCodec.IsPerformancePriority(expected));
+    }
 }

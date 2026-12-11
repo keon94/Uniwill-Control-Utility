@@ -1212,6 +1212,15 @@ namespace Uniwill_Control_Utility.Views.Windows
             {
                 System.Diagnostics.Debug.WriteLine($"WARN | MainWindow: charge limit apply failed: {ex.Message}");
             }
+
+            try
+            {
+                await Services.UsbCPowerPrioritySettings.ApplyAsync(battery).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                Log.Information("[Startup] USB-C power priority apply failed: {Message}", ex.Message);
+            }
         }
 
         private static Models.EcFanCurve GetPresetEcCurve(string? name) => name switch
@@ -1625,7 +1634,10 @@ namespace Uniwill_Control_Utility.Views.Windows
                                 var battery = App.GetService<IBatteryCapability>();
                                 var engine = App.GetService<IEngineCapability>();
                                 if (battery != null && engine != null && await engine.IsHardwareAvailableAsync())
+                                {
                                     await Services.ChargeLimitSettings.ApplyAsync(battery).ConfigureAwait(false);
+                                    await Services.UsbCPowerPrioritySettings.ApplyAsync(battery).ConfigureAwait(false);
+                                }
                             }
                             catch (Exception ex)
                             {
