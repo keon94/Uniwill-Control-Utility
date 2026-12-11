@@ -1502,7 +1502,7 @@ namespace UCU.Hardware.Ec
             byte[] cpuDuty = EcDutyCodec.BuildDutyTable(cpuCurve.DutyPercentByZone);
             byte[] gpuDuty = EcDutyCodec.BuildDutyTable(gpuCurve.DutyPercentByZone);
 
-            // Default temperature steps from XMG Control Center (9-point scale).
+            // Default temperature steps (30-97 °C) for a curve sent without its own.
             int[] defaultTemps = EcTemperatureCodec.DefaultTemperatureSteps;
 
             byte[] finalCpuTempUp = EcTemperatureCodec.ToEcTempUp(cpuTemps ?? defaultTemps);

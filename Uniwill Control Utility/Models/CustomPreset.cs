@@ -189,8 +189,9 @@ namespace Uniwill_Control_Utility.Models
 
         /// <summary>
         /// Brings a deserialized preset into the current shape: the legacy unified bool maps
-        /// onto the mode, every offset is clamped to -50..0, and a null per-core array becomes
-        /// empty. Pure and idempotent - it runs on load and never writes.
+        /// onto the mode, every offset is clamped to -50..0, a null per-core array becomes
+        /// empty, and fan thresholds saved at the previous default take the current one. Pure
+        /// and idempotent - it runs on load and never writes.
         /// </summary>
         public void Normalize()
         {
@@ -198,6 +199,10 @@ namespace Uniwill_Control_Utility.Models
             if (CpuCoUnified)
                 CpuCoMode = CpuCoMode.Unified;
 #pragma warning restore CS0618
+
+            FanUnifiedTempThresholds = EcFanCurve.UpgradeDefaultTemperatures(FanUnifiedTempThresholds);
+            FanCpuTempThresholds = EcFanCurve.UpgradeDefaultTemperatures(FanCpuTempThresholds);
+            FanGpuTempThresholds = EcFanCurve.UpgradeDefaultTemperatures(FanGpuTempThresholds);
 
             CpuCoUnifiedValue = ClampCo(CpuCoUnifiedValue);
             CpuCoCcd0 = ClampCo(CpuCoCcd0);

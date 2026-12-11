@@ -35,10 +35,10 @@ public sealed class EcEngineFanCurveTests
         engine.ApplyFanCurve(new EcFanCurveSpec("Balanced", BalancedDuties), new EcFanCurveSpec("Silent", SilentDuties));
 
         Assert.Equal(
-            new byte[] { 0, 56, 61, 66, 71, 76, 81, 86, 91, 96, 98, 255, 255, 255, 255, 255 },
+            new byte[] { 0, 31, 39, 47, 55, 63, 71, 79, 87, 95, 98, 255, 255, 255, 255, 255 },
             transport.TableAt(EcEngine.REG_CPU_TEMP_END_TABLE));
         Assert.Equal(
-            new byte[] { 0, 54, 59, 64, 69, 74, 79, 84, 89, 94, 96, 255, 255, 255, 255, 255 },
+            new byte[] { 0, 29, 37, 45, 53, 61, 69, 77, 85, 93, 96, 255, 255, 255, 255, 255 },
             transport.TableAt(EcEngine.REG_CPU_TEMP_START_TABLE));
         Assert.Equal(
             new byte[] { 0, 60, 64, 72, 80, 94, 110, 124, 144, 168, 200, 200, 200, 200, 200, 200 },
@@ -56,7 +56,7 @@ public sealed class EcEngineFanCurveTests
             new byte[] { 0, 40, 50, 60, 76, 86, 96, 106, 116, 116, 116, 116, 116, 116, 116, 116 },
             transport.TableAt(EcEngine.REG_GPU_FAN_SPEED_TABLE));
         Assert.Equal(
-            new byte[] { 0, 56, 61, 66, 71, 76, 81, 86, 91, 96, 98, 255, 255, 255, 255, 255 },
+            new byte[] { 0, 31, 39, 47, 55, 63, 71, 79, 87, 95, 98, 255, 255, 255, 255, 255 },
             transport.TableAt(EcEngine.REG_GPU_TEMP_END_TABLE));
     }
 
