@@ -112,6 +112,15 @@ with charge state, not the charger, and are not read.
 A brick-to-USB-C swap is not clean: the line reads battery for about 4 s while the USB-C
 contract settles, and `0x07CC` flickers between `0x92` and `0x80` meanwhile.
 
+The 140 W USB-C charger cannot carry the AC presets. On 2026-12-10/11 the HYDROC-16 G2
+hard-reset four times (Kernel-Power 41, no bugcheck), each time on USB-C power with the EC
+in an AC preset's performance mode (CPU 125/150 W). Three times the laptop died 3–10 s
+after UCU applied that mode as USB-C came online. Once, the brick was pulled while the
+mode was already active. At 22:57 the USB-C supply dropped (`0x92` → `0x80`) a second
+before the reset. The USB-C preset therefore defaults to Office (Default). Pulling the
+brick while USB-C is attached is still unsafe under a performance preset, because the
+EC raises no event when USB-C is added next to the brick.
+
 Bit 7 is the only bit UCU writes, read-modify-write under the EC lock and only when it
 differs (`EcEngine.SetUsbCPerformancePriority`). The app writes it only once the owner picks
 a priority on the Battery page, then again at startup, after a resume and after every EC
