@@ -246,8 +246,9 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
         /// verification re-read in the engine); the elevated PowerShell path remains
         /// for a machine whose engine is not running. The PnP status re-read after
         /// the mutation is the verification in both routes.
+        /// <paramref name="stillWanted"/>: see <see cref="ApplyAsync"/>.
         /// </summary>
-        public static async Task<bool> DisableDgpuAsync()
+        public static async Task<bool> DisableDgpuAsync(Func<bool>? stillWanted = null)
         {
             if (GpuInteropGuard.IsBlocked) return false;
 
@@ -256,6 +257,10 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
                 // Log pre-disable status
                 var statusBefore = GetDgpuPnpStatus();
                 Log.Information("[GpuPowerSaving] Disabling dGPU, current PnP status: {Status}", statusBefore);
+
+                // The status read above runs PowerShell and takes about a second: ask again
+                // right before the mutation.
+                StopIfNoLongerWanted(stillWanted, "dGPU disable");
 
                 if (Devices != null)
                 {
@@ -303,7 +308,7 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
                 }
                 return success;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 Log.Information("[GpuPowerSaving] Failed to disable dGPU: {Message}", ex.Message);
                 return false;
@@ -315,8 +320,9 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
         /// The mutation is the engine's device verb (LocalSystem, no consent, CM API,
         /// verification re-read in the engine); the elevated PowerShell path remains
         /// for a machine whose engine is not running.
+        /// <paramref name="stillWanted"/>: see <see cref="ApplyAsync"/>.
         /// </summary>
-        public static async Task<bool> EnableDgpuAsync()
+        public static async Task<bool> EnableDgpuAsync(Func<bool>? stillWanted = null)
         {
             if (GpuInteropGuard.IsBlocked) return false;
 
@@ -325,6 +331,9 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
                 // Log pre-enable status
                 var statusBefore = GetDgpuPnpStatus();
                 Log.Information("[GpuPowerSaving] Enabling dGPU, current PnP status: {Status}", statusBefore);
+
+                // As in DisableDgpuAsync: ask again after the slow status read.
+                StopIfNoLongerWanted(stillWanted, "dGPU enable");
 
                 if (Devices != null)
                 {
@@ -372,7 +381,7 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
                 }
                 return success;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 Log.Information("[GpuPowerSaving] Failed to enable dGPU: {Message}", ex.Message);
                 return false;
@@ -425,7 +434,13 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
         /// Also sets Windows GPU preference registry for new processes.
         /// </summary>
         /// <param name="mode">The power saving mode to apply.</param>
-        public static async Task ApplyAsync(GpuPowerSavingMode mode)
+        /// <param name="stillWanted">
+        /// For the charger-change handlers: asked before anything is written and again right
+        /// before the PnP mutation. False throws <see cref="OperationCanceledException"/>,
+        /// so a battery handler's dGPU disable can no longer land after the charger came back
+        /// (2026-12-10 22:57: it landed 3.5 s after the AC preset). Null for a user's apply.
+        /// </param>
+        public static async Task ApplyAsync(GpuPowerSavingMode mode, Func<bool>? stillWanted = null)
         {
             // "No change" is a per-power-state selection only — it never touches the GPU
             // and never becomes the last-applied mode, so the Display/tray repaints stay put.
@@ -434,6 +449,8 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
                 Log.Information("[GpuPowerSaving] No change selected, skipping apply");
                 return;
             }
+
+            StopIfNoLongerWanted(stillWanted, $"mode {mode}");
 
             Log.Information("[GpuPowerSaving] Applying mode: {Mode}", mode);
 
@@ -463,7 +480,7 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
                 // Need to disable dGPU — skip if already disabled (not OK)
                 if (currentStatus == "OK")
                 {
-                    await DisableDgpuAsync();
+                    await DisableDgpuAsync(stillWanted);
                     currentStatus = GetDgpuPnpStatus();
                     pnpVerified = currentStatus != "OK";
                 }
@@ -478,7 +495,7 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
                 // Need to enable dGPU — skip if already enabled (OK)
                 if (currentStatus != "OK")
                 {
-                    await EnableDgpuAsync();
+                    await EnableDgpuAsync(stillWanted);
                     currentStatus = GetDgpuPnpStatus();
                     pnpVerified = currentStatus == "OK";
                 }
@@ -521,6 +538,17 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
                     Uniwill_Control_Utility.Services.LocalizationService.Format("GPU mode: {0}", modeName),
                     accent: modeName, category: Uniwill_Control_Utility.Scripts.Misc.ToastCategory.Display);
             }
+        }
+
+        /// <summary>Throws <see cref="OperationCanceledException"/> when the caller's change no
+        /// longer wants the apply (see <see cref="ApplyAsync"/>).</summary>
+        private static void StopIfNoLongerWanted(Func<bool>? stillWanted, string what)
+        {
+            if (stillWanted is null || stillWanted())
+                return;
+
+            Log.Information("[GpuPowerSaving] {What} not applied: the power-source change that asked for it is out of date", what);
+            throw new OperationCanceledException($"GPU power saving {what}: the power-source change is out of date");
         }
 
         /// <summary>
