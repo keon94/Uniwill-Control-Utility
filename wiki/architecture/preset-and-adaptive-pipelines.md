@@ -147,7 +147,7 @@ A game's **CPU/GPU** card is an extension of the running preset. It holds two ha
 
 The picker lists what the launcher scan finds (`Game_Manager.syncGame_Library`: Steam, Epic Games, Battle.net, GOG Galaxy, the Microsoft Store and a few emulators), plus the apps added with **Browse**.
 
-- **Browse** adds any `.exe`, and the folder button adds a folder (`AdaptiveCustomApps`, stored in `%APPDATA%\UCU\adaptive_custom_apps.json`). An `.exe` is named by the file's description, else its file name; a folder by its name. Either starts with the same preset a discovered game gets.
+- The one **Add** button adds either: pick an `.exe`, or open a folder and choose Open to add the folder (`AdaptiveCustomApps.Picked` reads the dialog's answer; the file name it returns there is a placeholder). Both are stored by `AdaptiveCustomApps` in `%APPDATA%\UCU\adaptive_custom_apps.json`. An `.exe` is named by the file's description, else its file name; a folder by its name. Either starts with the same preset a discovered game gets.
 - An added app is merged into every scan (`Game_Manager.WithCustomApps`) and wins over a scanned game of the same name, because presets are keyed by name.
 - Detection matches an added `.exe` by its full path, and an added folder by any process whose `.exe` sits in it or a subfolder. Paths are read with `QueryFullProcessImageName` (`ProcessImage`), which also works for most elevated processes. When Windows hides a path, an `.exe` falls back to its file name and a folder does not match. Added apps are never matched by a window title.
 - Discovered games keep the looser match: an install-folder or executable-name match, then a window-title fallback.

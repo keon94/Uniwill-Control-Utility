@@ -1027,27 +1027,22 @@ namespace Uniwill_Control_Utility.Views.Pages
             };
 
         /// <summary>
-        /// Adds a game or app no launcher scan finds: the owner picks its .exe (or, with the
-        /// folder button, its folder), it joins the list with a starting preset, and it is
-        /// shown for editing.
+        /// Adds a game or app no launcher scan finds, from one dialog: pick its .exe, or open a
+        /// folder and choose Open to add the folder (any .exe in it or a subfolder matches). It
+        /// joins the list with a starting preset and is shown for editing.
         /// </summary>
-        private void btnBrowseApp_Click(object sender, RoutedEventArgs e)
+        private void btnAddApp_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new Microsoft.Win32.OpenFileDialog
             {
-                CheckFileExists = true,
+                Title = LocalizationService.Get("Pick the .exe, or open its folder and choose Open"),
                 Filter = LocalizationService.Get("Programs (*.exe)|*.exe"),
+                FileName = LocalizationService.Get("Use this folder"),
+                CheckFileExists = false,
+                ValidateNames = false,
             };
-            if (dialog.ShowDialog() == true)
-                AddApp(dialog.FileName, isFolder: false);
-        }
-
-        /// <summary>Adds a folder: any .exe running from it or a subfolder is the app.</summary>
-        private void btnBrowseFolder_Click(object sender, RoutedEventArgs e)
-        {
-            var dialog = new Microsoft.Win32.OpenFolderDialog();
-            if (dialog.ShowDialog() == true)
-                AddApp(dialog.FolderName, isFolder: true);
+            if (dialog.ShowDialog() == true && AdaptiveCustomApps.Picked(dialog.FileName) is { } picked)
+                AddApp(picked.Path, picked.IsFolder);
         }
 
         private void AddApp(string path, bool isFolder)

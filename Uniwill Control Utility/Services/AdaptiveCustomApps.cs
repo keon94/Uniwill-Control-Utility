@@ -40,6 +40,25 @@ namespace Uniwill_Control_Utility.Services
         public static bool IsCustom(GameLauncherItem? item) => item?.appType is AppType or FolderType;
 
         /// <summary>
+        /// What the one Add dialog picked: an existing .exe, or a folder. The dialog is a file
+        /// picker that also takes a folder: opening a folder and choosing Open returns the
+        /// folder plus the placeholder file name, which names nothing. Null for anything else.
+        /// </summary>
+        public static (string Path, bool IsFolder)? Picked(string chosen)
+        {
+            if (File.Exists(chosen))
+                return string.Equals(System.IO.Path.GetExtension(chosen), ".exe", StringComparison.OrdinalIgnoreCase)
+                    ? (chosen, false)
+                    : null;
+
+            if (Directory.Exists(chosen))
+                return (chosen, true);
+
+            string? folder = System.IO.Path.GetDirectoryName(chosen);
+            return folder is not null && Directory.Exists(folder) ? (folder, true) : null;
+        }
+
+        /// <summary>
         /// Adds an .exe, or a folder when <paramref name="isFolder"/>, under a name none of
         /// <paramref name="takenNames"/> uses, and returns it. The same one added twice
         /// returns the existing entry.
