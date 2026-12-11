@@ -201,6 +201,15 @@ namespace UCU.Contracts.Capabilities
 
         /// <summary>True while a platform override is pinned on the EC (a tool spoofs the platform; modes apply non-naively).</summary>
         Task<bool> GetPlatformOverrideAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>What powers the machine: battery, the barrel adapter or USB-C, as the EC reports it.</summary>
+        Task<UCU.Core.Power.PowerSourceKind> GetPowerSourceAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>True when a USB-C charger serves system performance first; false, battery charging first.</summary>
+        Task<bool> GetUsbCPerformancePriorityAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>Sets the USB-C power priority (bit 7 only; the EC's other bits are kept).</summary>
+        Task SetUsbCPerformancePriorityAsync(bool performance, CancellationToken cancellationToken = default);
     }
 
     /// <summary>

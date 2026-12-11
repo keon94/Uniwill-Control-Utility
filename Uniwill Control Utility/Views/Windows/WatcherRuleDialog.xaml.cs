@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using Uniwill_Control_Utility.Properties;
 using Uniwill_Control_Utility.Services;
 using Uniwill_Control_Utility.Views.Pages;
+using UCU.Core.Power;
 using UCU.Core.Supervision;
 
 namespace Uniwill_Control_Utility.Views.Windows
@@ -113,7 +114,7 @@ namespace Uniwill_Control_Utility.Views.Windows
                 nbCpuUsageAbove.Value = rule.CpuUsageGt;
                 nbGpuUsageAbove.Value = rule.GpuUsageGt;
                 nbFpsAbove.Value = rule.FpsGt;
-                cbxPowerState.SelectedIndex = rule.OnAc is null ? 0 : (rule.OnAc.Value ? 1 : 2);
+                cbxPowerState.SelectedIndex = PowerStateIndex(rule);
                 txtForegroundContains.Text = rule.ForegroundExe ?? string.Empty;
 
                 txtTargetApps.Text = string.Join(", ", rule.ForegroundTargets);
@@ -217,8 +218,13 @@ namespace Uniwill_Control_Utility.Views.Windows
                 CpuUsageGt = Threshold(nbCpuUsageAbove),
                 GpuUsageGt = Threshold(nbGpuUsageAbove),
                 FpsGt = Threshold(nbFpsAbove),
-                OnAc = cbxPowerState.SelectedIndex == 0 ? null
-                     : cbxPowerState.SelectedIndex == 1 ? true : false,
+                OnAc = cbxPowerState.SelectedIndex switch { 1 => true, 2 => false, _ => null },
+                PowerSource = cbxPowerState.SelectedIndex switch
+                {
+                    3 => PowerSourceKind.Ac,
+                    4 => PowerSourceKind.UsbC,
+                    _ => null,
+                },
                 ForegroundExe = NullIfEmpty(txtForegroundContains.Text),
                 ForegroundTargets = (txtTargetApps.Text ?? string.Empty)
                     .Split(new[] { ',', ';', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries)
@@ -278,6 +284,20 @@ namespace Uniwill_Control_Utility.Views.Windows
 
             return rule;
         }
+
+        /// <summary>
+        /// The power-state row for a saved rule, index-parallel with
+        /// <see cref="WatcherVocabulary.PowerStateNames"/>: any, any charger, battery,
+        /// the power adapter, USB-C.
+        /// </summary>
+        private static int PowerStateIndex(WatcherRule rule) => (rule.OnAc, rule.PowerSource) switch
+        {
+            (true, _) => 1,
+            (false, _) or (_, PowerSourceKind.Battery) => 2,
+            (_, PowerSourceKind.Ac) => 3,
+            (_, PowerSourceKind.UsbC) => 4,
+            _ => 0,
+        };
 
         private static int? Threshold(Wpf.Ui.Controls.NumberBox box) =>
             box.Value is double v ? (int)Math.Round(v) : (int?)null;

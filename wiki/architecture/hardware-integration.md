@@ -63,7 +63,7 @@ The device-switch verbs (U-108) ride the shared-byte discipline. AC recovery is 
 
 ## AMD CPU path (app-side)
 
-The AMD backend loads PawnIO modules from the app's `Assets/AMD/PawnIO` (the `.bin` files stay in the app root where the RyzenSmu loader resolves them) and uses a mailbox abstraction to talk to the Ryzen SMU. `Family.setCpuFamily()` selects the processor family and command mapping. Profile commands apply sustained/fast power limits, thermal limits, Curve Optimizer offsets and other inherited UXTU operations. The shared Ryzen access layer is deinitialized on shutdown.
+The AMD backend loads PawnIO modules from the app's `Assets/AMD/PawnIO` (the `.bin` files stay in the app root where the RyzenSmu loader resolves them) and uses a mailbox abstraction to talk to the Ryzen SMU. `Family.setCpuFamily()` selects the processor family and command mapping. It runs once per process inside `App.PlatformIdentityDetected` (with `LaptopDetector` and `SkuResolver`); the startup preset restore awaits that task, because it runs in parallel with hardware detection and an Unknown family sends no CPU limits or Curve Optimizer. Profile commands apply sustained/fast power limits, thermal limits, Curve Optimizer offsets and other inherited UXTU operations. The shared Ryzen access layer is deinitialized on shutdown.
 
 ## Intel CPU path (app-side)
 

@@ -60,9 +60,8 @@ namespace Uniwill_Control_Utility.Services
         private DateTime _nextDiffPollUtc;
         private List<WatcherRule> _rules = new();
 
-        // AC line memory: PowerModeChanged StatusChange fires with the new
-        // state; the edge is the transition from the remembered one.
-        private bool? _lastAcOnline;
+        // The power-source changes, from the one shared listener (null in the test seam).
+        private PowerSourceMonitor? _powerSource;
 
         public WatcherHubService(
             WatcherStore store,
@@ -71,7 +70,8 @@ namespace Uniwill_Control_Utility.Services
             IPowerCapability power,
             IFanCapability fan,
             IGpuMuxCapability mux,
-            PresetArbiter arbiter)
+            PresetArbiter arbiter,
+            PowerSourceMonitor powerSource)
             : this(
                 store,
                 observe: () => Observe(hardware, fps),
@@ -80,6 +80,7 @@ namespace Uniwill_Control_Utility.Services
                 clock: () => DateTime.UtcNow)
         {
             _fps = fps;
+            _powerSource = powerSource;
         }
 
         /// <summary>Test seam: observed telemetry, verb readbacks, foreground
@@ -113,7 +114,8 @@ namespace Uniwill_Control_Utility.Services
             _store.Load();
             ReloadRules();
 
-            SystemEvents.PowerModeChanged += OnPowerModeChanged;
+            if (_powerSource is not null)
+                _powerSource.Changed += OnPowerSourceChanged;
             SystemEvents.SessionSwitch += OnSessionSwitch;
 
             _cancellation = new CancellationTokenSource();
@@ -123,7 +125,8 @@ namespace Uniwill_Control_Utility.Services
 
         public Task StopAsync(CancellationToken cancellationToken)
         {
-            SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+            if (_powerSource is not null)
+                _powerSource.Changed -= OnPowerSourceChanged;
             SystemEvents.SessionSwitch -= OnSessionSwitch;
 
             _cancellation?.Cancel();
@@ -329,17 +332,14 @@ namespace Uniwill_Control_Utility.Services
 
         #region OS events
 
-        private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+        private void OnPowerSourceChanged(object? sender, PowerSourceChange e)
         {
-            if (e.Mode != PowerModes.StatusChange)
+            // The watcher's AC events and the envelope re-apply follow the line only: a swap
+            // between the two chargers changes neither the battery clamp nor "on AC".
+            if (!e.IsLineEdge)
                 return;
 
-            bool online = SystemInformationPowerLineOnline();
-            bool? previous = _lastAcOnline;
-            _lastAcOnline = online;
-            if (previous is null || previous == online)
-                return;
-
+            bool online = e.Ticket.OnAc;
             WatcherPowerEventKind edge = online
                 ? WatcherPowerEventKind.AcConnected
                 : WatcherPowerEventKind.AcDisconnected;
@@ -351,11 +351,14 @@ namespace Uniwill_Control_Utility.Services
             // the hardware is capped by the firmware either way, but the app would
             // keep claiming the AC values (field, 2026-11-02). Re-request the saved
             // preset on the edge unless the user's own AC/DC automation owns it.
-            _ = ReapplyPresetForPowerEdgeAsync(online);
+            // The ticket is the one the AC/DC automation shares: a newer change drops
+            // this re-apply if it is still queued.
+            _ = ReapplyPresetForPowerEdgeAsync(e.Ticket);
         }
 
-        private static async Task ReapplyPresetForPowerEdgeAsync(bool online)
+        private static async Task ReapplyPresetForPowerEdgeAsync(UCU.Core.Power.PowerSourceTicket change)
         {
+            bool online = change.OnAc;
             try
             {
                 // An AC/DC automation re-applies its own choice on this edge; two
@@ -366,12 +369,8 @@ namespace Uniwill_Control_Utility.Services
                 // automation applies nothing, so returning here would leave the
                 // preset on its AC values after unplugging - the exact gap this
                 // hook exists to close (found in review, 2026-11-02).
-                string edgePreset = online
-                    ? Properties.Settings.Default.acPreset
-                    : Properties.Settings.Default.dcPreset;
                 bool automationOwnsEdge = Properties.Settings.Default.EnableAutoNavigation
-                    && !string.IsNullOrEmpty(edgePreset)
-                    && !string.Equals(edgePreset, "None", StringComparison.OrdinalIgnoreCase);
+                    && PowerStateSettings.For(change.Source).HasPreset;
                 if (automationOwnsEdge)
                     return;
 
@@ -385,6 +384,9 @@ namespace Uniwill_Control_Utility.Services
                 if (arbiter is null)
                     return;
 
+                if (!PowerSource.StillHolds(change, "preset re-apply"))
+                    return;
+
                 Serilog.Log.Information(
                     "[Power] {Edge}: re-applying '{Profile}' so the battery envelope takes effect",
                     online ? "AC connected" : "on battery",
@@ -392,7 +394,8 @@ namespace Uniwill_Control_Utility.Services
 
                 await arbiter.RequestAsync(
                     online ? PresetIntentSource.AutomationAc : PresetIntentSource.AutomationBattery,
-                    profile).ConfigureAwait(false);
+                    profile,
+                    change.Token).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -416,11 +419,12 @@ namespace Uniwill_Control_Utility.Services
 
         private static bool SystemInformationPowerLineOnline()
         {
-            // WinForms' cached poll (SystemInformation), not a WMI probe:
-            // the edge handler must never park on a device query (the LHM
-            // storage-park class of bug).
-            return System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus
-                == System.Windows.Forms.PowerLineStatus.Online;
+            // WinForms' SystemInformation (a kernel read), not a WMI probe: the
+            // edge handler must never park on a device query (the LHM
+            // storage-park class of bug). The same reading as the AC/DC
+            // automation's (Unknown counts as AC), so the two never disagree on
+            // which change they share.
+            return !PowerSource.IsOnBattery();
         }
 
         #endregion
@@ -441,7 +445,9 @@ namespace Uniwill_Control_Utility.Services
                 GpuUsagePct: (int)Math.Round(snap.GpuUsage),
                 Fps: fps.Latest.Fps,
                 IsOnAc: SystemInformationPowerLineOnline(),
-                ForegroundExe: "");
+                ForegroundExe: "",
+                // The monitor's last reading: the charger type comes from events, not a read per tick.
+                Source: PowerSource.LastKnown());
         }
 
         /// <summary>

@@ -72,6 +72,19 @@ namespace UCU.Engine
 
             add(EngineVerbs.Battery.GetPlatformOverride, (p, ct) =>
                 Task.FromResult<object?>(gate.Acquire().GetBatteryPlatformOverride()));
+
+            add(EngineVerbs.Battery.GetPowerSource, (p, ct) =>
+                Task.FromResult<object?>((int)gate.Acquire().ReadPowerSource()));
+
+            add(EngineVerbs.Battery.GetUsbCPerformancePriority, (p, ct) =>
+                Task.FromResult<object?>(gate.Acquire().ReadUsbCPerformancePriority()));
+
+            add(EngineVerbs.Battery.SetUsbCPerformancePriority, (p, ct) =>
+            {
+                BoolValueDto v = EngineSerializer.BindParams<BoolValueDto>(p);
+                gate.Acquire().SetUsbCPerformancePriority(v.Value);
+                return Task.FromResult<object?>(null);
+            });
         }
     }
 }

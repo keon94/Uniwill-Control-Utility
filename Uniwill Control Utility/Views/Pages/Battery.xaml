@@ -120,6 +120,28 @@
                                       SelectionChanged="ChargeLimit_SelectionChanged" />
                         </ui:CardControl>
 
+                        <!-- USB-C Power Priority (EC 0x07CC bit 7): written only once the owner picks one -->
+                        <ui:CardControl Margin="0,0,0,8">
+                            <ui:CardControl.Icon>
+                                <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE88E;" FontSize="20" Margin="4,0,6,0" />
+                            </ui:CardControl.Icon>
+                            <ui:CardControl.Header>
+                                <StackPanel>
+                                    <ui:TextBlock FontTypography="Body" Text="USB-C Power Priority" />
+                                    <ui:TextBlock Margin="0,2,0,0"
+                                                   FontTypography="Caption"
+                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                   Text="What a USB-C charger serves first. Set only once you pick one, then again after each charger change and resume."
+                                                   TextWrapping="Wrap" />
+                                </StackPanel>
+                            </ui:CardControl.Header>
+                            <ComboBox x:Name="cbUsbCPriority"
+                                      Width="180"
+                                      HorizontalAlignment="Right"
+                                      VerticalAlignment="Center"
+                                      SelectionChanged="UsbCPriority_SelectionChanged" />
+                        </ui:CardControl>
+
 
                         <!-- Battery Telemetry CardExpander -->
                         <ui:CardExpander Margin="0,0,0,8"
