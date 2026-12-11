@@ -215,6 +215,18 @@ namespace UCU.Contracts
     }
 
     /// <summary>
+    /// A charge limit on the 5 % grid (60..100) and how far below it charging restarts.
+    /// 60, 80 and 100 are firmware modes; the engine holds any other limit by switching
+    /// between the modes around it.
+    /// </summary>
+    public sealed record ChargeLimitDto
+    {
+        public int TargetPercent { get; init; }
+
+        public int RestartDelta { get; init; }
+    }
+
+    /// <summary>
     /// The charge-threshold pair the current charging mode implies (U-103). A
     /// READ-ONLY view: the lab-box probe (2026-10-30, docs\acpi\BatteryDiagnostic)
     /// refuted the open-revo chassis' explicit threshold registers on this family

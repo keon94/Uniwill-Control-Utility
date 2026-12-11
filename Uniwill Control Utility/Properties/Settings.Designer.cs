@@ -825,6 +825,30 @@ namespace Uniwill_Control_Utility.Properties {
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("0")]
+        public int ChargeLimitPercent {
+            get {
+                return ((int)(this["ChargeLimitPercent"]));
+            }
+            set {
+                this["ChargeLimitPercent"] = value;
+            }
+        }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("5")]
+        public int ChargeRestartDelta {
+            get {
+                return ((int)(this["ChargeRestartDelta"]));
+            }
+            set {
+                this["ChargeRestartDelta"] = value;
+            }
+        }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("0")]
         public int LightBarEffectIndex {
             get {
                 return ((int)(this["LightBarEffectIndex"]));

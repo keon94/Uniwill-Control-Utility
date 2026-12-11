@@ -238,7 +238,8 @@ RGB light bar control with multiple effects and color options.
 
 Battery charging management and live telemetry from the EC.
 
-- **Charging Limit** — Set maximum charge to 100%, 80%, or 60% to extend battery lifespan
+- **Charging Limit** — Stop charging at any level from 60% to 100% in 5% steps to extend battery lifespan. 60, 80 and 100% are the firmware's own limits; the engine holds the levels in between, from boot and without the app
+- **Recharge Hysteresis** — How far below the limit the battery may drop before charging starts again (default 5%)
 - **Live telemetry** (polled every 5 seconds):
   - State of charge, battery health (remaining vs. design capacity)
   - Temperature, cycle count, present voltage, charge/discharge rate

@@ -110,7 +110,7 @@ namespace Uniwill_Control_Utility.Services
         public int BatteryTimeRemainingMinutes { get; init; }
         public int BatteryHealthPercent { get; init; }
         public int BatteryTemperatureC { get; init; }
-        public int BatteryChargeLimit { get; init; } // 0 = 100%, 1 = 80%, 2 = 60%
+        public int BatteryChargeLimit { get; init; } // percent; 0 = not read yet
     }
 
     internal readonly record struct HardwareSensorReading(

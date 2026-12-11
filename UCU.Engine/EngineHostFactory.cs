@@ -127,6 +127,13 @@ namespace UCU.Engine
                 services.AddHostedService<EngineWatchdog>();
         // Keeps the EC activated (0x0741 bit 0) and re-initialises it after a resume.
         services.AddHostedService<EcSupervisionService>();
+
+                // Holds the owner's charge limit between the EC's three charging modes,
+                // from boot and without the app; the limit lives beside the engine log.
+                services.AddSingleton(new Charging.ChargeLimitStore(
+                    Path.Combine(EnginePaths.ResolveLogDirectory(options, isService), "charge-limit.json")));
+                services.AddSingleton<Charging.ChargeLimitController>();
+                services.AddHostedService<Charging.ChargeLimitService>();
                 services.AddHostedService<AppSupervision>();
 
                 // Service mode only: the app-contract DACL asserted from inside the

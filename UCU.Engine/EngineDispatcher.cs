@@ -32,12 +32,12 @@ namespace UCU.Engine
             IAmdSmuService smu, IIntelMsrService msr, IMiniLedService miniLed,
             IOemTakeoverService oemTakeover, UCU.Hardware.Gpu.IGpuTuningService gpuTuning,
             UCU.Hardware.Gpu.IGpuRomOverrideService gpuRomOverrides,
-            EcRawWriteGuard rawWriteGuard, EngineRuntimeOptions options)
+            EcRawWriteGuard rawWriteGuard, EngineRuntimeOptions options, Charging.ChargeLimitController chargeLimit)
         {
             _gate = gate;
             _queues = queues;
             _appExit = appExit;
-            _handlers = BuildHandlers(gate, appExit, metrics, devices, nvram, smu, msr, miniLed, oemTakeover, gpuTuning, gpuRomOverrides, rawWriteGuard, options.RtssLaunchOverride);
+            _handlers = BuildHandlers(gate, appExit, metrics, devices, nvram, smu, msr, miniLed, oemTakeover, gpuTuning, gpuRomOverrides, rawWriteGuard, options.RtssLaunchOverride, chargeLimit);
         }
 
         public IReadOnlyCollection<string> Verbs => _handlers.Keys;
@@ -109,7 +109,7 @@ namespace UCU.Engine
             IPnpDeviceService devices, IFwNvramService nvram, IAmdSmuService smu, IIntelMsrService msr,
             IMiniLedService miniLed, IOemTakeoverService oem, UCU.Hardware.Gpu.IGpuTuningService gpuTuning,
             UCU.Hardware.Gpu.IGpuRomOverrideService gpuRomOverrides,
-            EcRawWriteGuard rawWriteGuard, Func<string, bool>? rtssLaunch)
+            EcRawWriteGuard rawWriteGuard, Func<string, bool>? rtssLaunch, Charging.ChargeLimitController chargeLimit)
         {
             var handlers = new Dictionary<string, VerbHandler>(StringComparer.Ordinal);
 
@@ -119,7 +119,7 @@ namespace UCU.Engine
             PowerVerbs.Register(Add, gate, gpuRomOverrides);
             MuxVerbs.Register(Add, gate);
             KeyboardVerbs.Register(Add, gate);
-            BatteryVerbs.Register(Add, gate);
+            BatteryVerbs.Register(Add, gate, chargeLimit);
             DeviceVerbs.Register(Add, devices, miniLed);
             NvramVerbs.Register(Add, nvram, rawWriteGuard);
             CpuVerbs.Register(Add, smu, msr);

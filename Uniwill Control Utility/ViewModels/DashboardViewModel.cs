@@ -391,7 +391,7 @@ namespace Uniwill_Control_Utility.ViewModels
                     // (The actual EC write happens in MainWindow.mainWindow_Loaded.)
                     try
                     {
-                        _batteryChargeLimit = Properties.Settings.Default.BatteryMode;
+                        _batteryChargeLimit = Services.ChargeLimitSettings.Current.TargetPercent;
                     }
                     catch { /* settings read failed */ }
                 }
