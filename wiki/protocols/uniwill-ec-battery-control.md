@@ -91,7 +91,7 @@ firmware-side or third-party tool spoofed the platform. `battery.get_platform_ov
 surfaces it and the Battery page shows the notice row only while it is set. UCU never
 writes this register.
 
-## Power source — `0x0490` and `0x07CC` (read-only here)
+## Power source — `0x0490` and `0x07CC`
 
 Bit 0 of `0x0490` is AC (any charger). Which charger comes from the low bits of `0x07CC`,
 probe evidence from one HYDROC-16 G2 on 2026-12-10 (five plug runs, not in any driver):
@@ -112,10 +112,18 @@ with charge state, not the charger, and are not read.
 A brick-to-USB-C swap is not clean: the line reads battery for about 4 s while the USB-C
 contract settles, and `0x07CC` flickers between `0x92` and `0x80` meanwhile.
 
+Bit 7 is the only bit UCU writes, read-modify-write under the EC lock and only when it
+differs (`EcEngine.SetUsbCPerformancePriority`). The app writes it only once the owner picks
+a priority on the Battery page, then again at startup, after a resume and after every EC
+charger event. Both Linux drivers restore it on resume, and TUXEDO's also restores it on
+the adapter-change event (`0xAB`). The firmware's own value read `1` (performance) on this
+machine in every state.
+
 ## Capability surface
 
 `battery.set_charge_limit` (any 5 % limit, above), `battery.get_mode` / `battery.set_mode`
-(the firmware modes alone), `battery.get_power_source` (above), plus the U-103
+(the firmware modes alone), `battery.get_power_source` and `battery.get_usb_c_performance_priority` /
+`battery.set_usb_c_performance_priority` (above), plus the U-103
 read-only verbs `battery.get_gate_status`, `battery.get_thresholds` (the held limit's own
 pair when one is held),
 `battery.get_platform_override`. An engine predating them answers `UnsupportedVerb`, and

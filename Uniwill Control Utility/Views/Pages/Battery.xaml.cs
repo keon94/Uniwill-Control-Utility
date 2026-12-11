@@ -43,6 +43,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         {
             InitializeComponent();
             FillChargeLimitChoices();
+            FillUsbCPriorityChoices();
 
             _refreshTimer.Tick += OnRefreshTimerTick;
 
@@ -117,6 +118,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             BatteryUnavailable.Visibility = Visibility.Collapsed;
 
             ShowChargeLimit(ChargeLimitSettings.Current);
+            SelectByTag(cbUsbCPriority, UsbCPowerPrioritySettings.Current);
 
             // Sync UI and restart timer.
             await RefreshAllAsync().ConfigureAwait(true);
@@ -159,6 +161,33 @@ namespace Uniwill_Control_Utility.Views.Pages
                 ? LocalizationService.Format(
                     "{0}% is one of the firmware's own limits: the firmware decides where charging restarts. The hysteresis applies to the limits in between (65, 70, 75, 85, 90, 95%).", limit.TargetPercent)
                 : null;
+        }
+
+        private void FillUsbCPriorityChoices()
+        {
+            cbUsbCPriority.Items.Add(new ComboBoxItem { Content = "Firmware's choice", Tag = UsbCPowerPrioritySettings.FirmwareChoice });
+            cbUsbCPriority.Items.Add(new ComboBoxItem { Content = "Battery charging", Tag = UsbCPowerPrioritySettings.Charging });
+            cbUsbCPriority.Items.Add(new ComboBoxItem { Content = "Performance", Tag = UsbCPowerPrioritySettings.Performance });
+        }
+
+        /// <summary>
+        /// Saves and sends the owner's pick. Going back to the firmware's choice writes nothing:
+        /// the bit stays as last set until the firmware resets it (a restart).
+        /// </summary>
+        private async void UsbCPriority_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!_isLoaded || cbUsbCPriority.SelectedItem is not ComboBoxItem { Tag: int choice })
+                return;
+
+            try
+            {
+                UsbCPowerPrioritySettings.Save(choice);
+                await UsbCPowerPrioritySettings.ApplyAsync(_battery!).ConfigureAwait(true);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[Battery] USB-C power priority apply failed: {ex.Message}");
+            }
         }
 
         private static void SelectByTag(ComboBox box, int value)

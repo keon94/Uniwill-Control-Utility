@@ -375,6 +375,12 @@ namespace UCU.Client
         public async Task<UCU.Core.Power.PowerSourceKind> GetPowerSourceAsync(CancellationToken cancellationToken = default) =>
             // The wire carries the kind as an int (the registered JSON context has no enum).
             (UCU.Core.Power.PowerSourceKind)await _client.InvokeAsync<int>(EngineVerbs.Battery.GetPowerSource, cancellationToken).ConfigureAwait(false);
+
+        public Task<bool> GetUsbCPerformancePriorityAsync(CancellationToken cancellationToken = default) =>
+            _client.InvokeAsync<bool>(EngineVerbs.Battery.GetUsbCPerformancePriority, cancellationToken);
+
+        public Task SetUsbCPerformancePriorityAsync(bool performance, CancellationToken cancellationToken = default) =>
+            _client.InvokeAsync(EngineVerbs.Battery.SetUsbCPerformancePriority, new BoolValueDto { Value = performance }, cancellationToken);
     }
 
     /// <summary>Telemetry verb proxies, including raw register access.</summary>

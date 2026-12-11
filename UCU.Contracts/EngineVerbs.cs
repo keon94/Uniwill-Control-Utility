@@ -196,6 +196,8 @@ namespace UCU.Contracts
             public const string GetThresholds = "battery.get_thresholds";
             public const string GetPlatformOverride = "battery.get_platform_override";
             public const string GetPowerSource = "battery.get_power_source";
+            public const string GetUsbCPerformancePriority = "battery.get_usb_c_performance_priority";
+            public const string SetUsbCPerformancePriority = "battery.set_usb_c_performance_priority";
         }
 
         /// <summary>

@@ -152,10 +152,29 @@ namespace Uniwill_Control_Utility.Services
                     Log.Information("[Power] source: {Previous} -> {Source} ({Trigger})", previous?.ToString() ?? "unknown", source, trigger);
 
                 Changed?.Invoke(this, new PowerSourceChange(ticket, previous, trigger));
+
+                if (trigger == PowerSourceTrigger.Charger)
+                    await ReapplyUsbCPowerPriorityAsync().ConfigureAwait(false);
             }
             catch (Exception ex)
             {
                 Log.Warning(ex, "[Power] power-source reading failed");
+            }
+        }
+
+        /// <summary>
+        /// The owner's USB-C power priority after a charger change, as the TUXEDO driver does on
+        /// the same event: the EC may not keep it across one. Nothing is written without a choice.
+        /// </summary>
+        private async Task ReapplyUsbCPowerPriorityAsync()
+        {
+            try
+            {
+                await UsbCPowerPrioritySettings.ApplyAsync(_battery).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                Log.Debug("[Power] USB-C power priority re-apply failed: {Message}", ex.Message);
             }
         }
 

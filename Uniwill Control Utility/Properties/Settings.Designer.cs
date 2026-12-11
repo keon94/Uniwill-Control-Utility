@@ -1059,6 +1059,15 @@ namespace Uniwill_Control_Utility.Properties {
             get { return ((int)(this["RefreshRateUsbC"])); }
             set { this["RefreshRateUsbC"] = value; }
         }
+
+        // USB-C power priority: -1 = the firmware's (never written), 0 = charging, 1 = performance.
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("-1")]
+        public int UsbCPowerPriority {
+            get { return ((int)(this["UsbCPowerPriority"])); }
+            set { this["UsbCPowerPriority"] = value; }
+        }
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("0")]
