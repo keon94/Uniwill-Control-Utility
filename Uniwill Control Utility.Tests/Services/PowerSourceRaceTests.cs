@@ -106,13 +106,19 @@ public sealed class PowerSourceRaceTests
         // The monitor's ticket, not a reading of its own.
         Assert.Contains("PowerSourceTicket change = e.Ticket;", handler, StringComparison.Ordinal);
         Assert.DoesNotContain("PowerSource.Changes.Observe(", handler, StringComparison.Ordinal);
-        // The shared static is never re-read to choose a branch after an await.
+        // The shared static is never re-read to choose a branch after an await, and the
+        // source's choices are read once.
         Assert.DoesNotContain("statuscode ==", handler, StringComparison.Ordinal);
-        // Both presets queue with the change's token; both GPU steps carry the guard.
-        Assert.Contains("PresetIntentSource.AutomationAc, change.Token", handler, StringComparison.Ordinal);
-        Assert.Contains("PresetIntentSource.AutomationBattery, change.Token", handler, StringComparison.Ordinal);
-        Assert.Equal(2, Count(handler, "stillWanted: () => PowerSource.StillHolds(change, \"GPU power saving\")"));
-        Assert.Equal(2, Count(handler, "catch (OperationCanceledException)"));
+        Assert.Equal(1, Count(handler, "PowerStateSettings.For(change.Source)"));
+
+        // Its steps: the preset queues with the change's token; the GPU step carries the guard.
+        string steps = Section(
+            ReadAppFile("Views", "Windows", "MainWindow.xaml.cs"),
+            "private static async Task<bool> ApplyAutomationPresetAsync",
+            "private static async Task<bool> ApplyRefreshRateAsync");
+        Assert.Contains("TranslatePresetAsync(Settings.Default.CommandString, choices.Preset, intent, change.Token)", steps, StringComparison.Ordinal);
+        Assert.Equal(1, Count(steps, "stillWanted: () => PowerSource.StillHolds(change, \"GPU power saving\")"));
+        Assert.Equal(1, Count(steps, "catch (OperationCanceledException)"));
     }
 
     [Fact]

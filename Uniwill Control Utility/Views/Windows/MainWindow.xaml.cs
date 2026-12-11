@@ -40,6 +40,7 @@ using MessageBox = System.Windows.Forms.MessageBox;
 using Settings = Uniwill_Control_Utility.Properties.Settings;
 using UCU.Contracts.Capabilities;
 using UCU.Core.Supervision;
+using UCU.Core.Power;
 
 namespace Uniwill_Control_Utility.Views.Windows
 {
@@ -563,48 +564,25 @@ namespace Uniwill_Control_Utility.Views.Windows
                 if (Settings.Default.CommandString != null && Settings.Default.CommandString != "")
                 {
                     await Task.Run(() => GetBatteryStatus());
+                    PowerSourceKind source = await PowerSource.ReadAsync();
+                    PowerStateSettings choices = PowerStateSettings.For(source);
 
-                    if (statuscode == BatteryStatusAc || statuscode == BatteryStatusCritical
-                        || statuscode == BatteryStatusCharging || statuscode == BatteryStatusNoSystemBattery)
+                    if (Settings.Default.EnableAutoNavigation && choices.HasPreset)
                     {
-                        if (Settings.Default.EnableAutoNavigation &&
-                            Settings.Default.acPreset != "None" && !string.IsNullOrEmpty(Settings.Default.acPreset))
-                        {
-                            Settings.Default.acCommandString = PresetProfileApplier.BuildCommandString(
-                                Views.Pages.Automations.ResolveProfileName(Settings.Default.acPreset));
-                            Settings.Default.CommandString = Settings.Default.acCommandString;
-                            Settings.Default.Save();
-                            // Startup restore of the AC selection: BootRestore, not an
-                            // automation edge â€” the boot grace must not swallow it.
-                            await TranslatePresetAsync(Settings.Default.acCommandString, Settings.Default.acPreset,
-                                PresetIntentSource.BootRestore);
-                            ToastNotification.ShowToastNotification("Charge Applied");
-                        }
-                        else
-                        {
-                            await RyzenAdj_To_UCU.TranslateAsync(StartupCommandWithoutGatedOffsets(Settings.Default.CommandString));
-                            ToastNotification.ShowToastNotification("Settings Reapplied");
-                        }
+                        Settings.Default.CommandString = PresetProfileApplier.BuildCommandString(
+                            Views.Pages.Automations.ResolveProfileName(choices.Preset));
+                        Settings.Default.Save();
+                        // Startup restore of the source's selection: BootRestore, not an
+                        // automation edge; the boot grace must not swallow it.
+                        await TranslatePresetAsync(Settings.Default.CommandString, choices.Preset,
+                            PresetIntentSource.BootRestore);
+                        ToastNotification.ShowToastNotification(
+                            source == PowerSourceKind.Battery ? "Discharge Applied" : "Charge Applied");
                     }
                     else
                     {
-                        if (Settings.Default.EnableAutoNavigation &&
-                            Settings.Default.dcPreset != "None" && !string.IsNullOrEmpty(Settings.Default.dcPreset))
-                        {
-                            Settings.Default.dcCommandString = PresetProfileApplier.BuildCommandString(
-                                Views.Pages.Automations.ResolveProfileName(Settings.Default.dcPreset));
-                            Settings.Default.CommandString = Settings.Default.dcCommandString;
-                            Settings.Default.Save();
-                            // Startup restore of the DC selection â€” BootRestore (see AC branch).
-                            await TranslatePresetAsync(Settings.Default.dcCommandString, Settings.Default.dcPreset,
-                                PresetIntentSource.BootRestore);
-                            ToastNotification.ShowToastNotification("Discharge Applied");
-                        }
-                        else
-                        {
-                            await RyzenAdj_To_UCU.TranslateAsync(StartupCommandWithoutGatedOffsets(Settings.Default.CommandString));
-                            ToastNotification.ShowToastNotification("Settings Reapplied");
-                        }
+                        await RyzenAdj_To_UCU.TranslateAsync(StartupCommandWithoutGatedOffsets(Settings.Default.CommandString));
+                        ToastNotification.ShowToastNotification("Settings Reapplied");
                     }
                 }
 
@@ -620,74 +598,76 @@ namespace Uniwill_Control_Utility.Views.Windows
         }
 
         /// <summary>
-        /// The Automations page's per-power-state choices for the state the machine starts in:
-        /// GPU power saving and the internal panel's refresh rate ("No change" skips either).
-        /// Every startup path ends here, the saved-preset restore included. One reading of the
-        /// line serves both, so they cannot be applied for two different states.
+        /// The Automations page's choices for the source the machine starts on: GPU power
+        /// saving and the internal panel's refresh rate ("No change" skips either). Every
+        /// startup path ends here, the saved-preset restore included. One reading of the
+        /// source serves both, so they cannot be applied for two different sources.
         /// </summary>
         private static async Task ApplyPowerStateSettingsOnStartAsync()
         {
-            bool onBattery;
+            PowerSourceKind source;
             try
             {
-                onBattery = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus
-                    == System.Windows.Forms.PowerLineStatus.Offline;
+                source = await PowerSource.ReadAsync();
             }
             catch (Exception ex)
             {
-                Log.Warning("[Startup] Power line unreadable, per-state GPU power saving and refresh rate not applied: {Message}", ex.Message);
+                Log.Warning("[Startup] Power source unreadable, per-source GPU power saving and refresh rate not applied: {Message}", ex.Message);
                 return;
             }
 
-            // GPU power saving for the current power state
+            PowerStateSettings choices = PowerStateSettings.For(source);
+            await ApplyGpuPowerSavingNowAsync(choices.GpuPowerSaving, "[Startup]");
+            await ApplyRefreshRateNowAsync(choices.RefreshRateHz, "[Startup]");
+        }
+
+        /// <summary>
+        /// GPU power saving outside a charger change (startup, resume). "No change" skips it.
+        /// After the PnP swap LHM is reset so it re-probes which GPU is live.
+        /// </summary>
+        private static async Task ApplyGpuPowerSavingNowAsync(int mode, string logTag)
+        {
+            if (mode == (int)GpuPowerSavingMode.NoChange)
+                return;
+
             try
             {
-                int mode = onBattery
-                    ? Settings.Default.GpuPowerSavingBattery
-                    : Settings.Default.GpuPowerSavingPluggedIn;
-                if (mode != (int)GpuPowerSavingMode.NoChange)
-                {
-                    await GpuPowerSaving.ApplyAsync((GpuPowerSavingMode)mode).ConfigureAwait(false);
-                    Log.Information("[Startup] GPU Power Saving applied: {Mode}", (GpuPowerSavingMode)mode);
+                await GpuPowerSaving.ApplyAsync((GpuPowerSavingMode)mode).ConfigureAwait(false);
+                Log.Information("{Tag} GPU Power Saving applied: {Mode}", logTag, (GpuPowerSavingMode)mode);
 
-                    // Reset LHM so it re-probes GPU availability after the PnP hotswap.
-                    // This ensures the dashboard shows the correct active GPU (iGPU fallback).
-                    try
-                    {
-                        var monitoring = App.GetService<IHardwareMonitoringService>();
-                        monitoring?.ResetComputer();
-                    }
-                    catch { /* non-critical */ }
+                try
+                {
+                    App.GetService<IHardwareMonitoringService>()?.ResetComputer();
                 }
+                catch { /* non-critical */ }
             }
             catch (Exception ex)
             {
-                Log.Information("[Startup] GPU Power Saving apply failed: {Message}", ex.Message);
-            }
-
-            // Internal-panel refresh rate for the current power state (0 = off)
-            try
-            {
-                int hz = onBattery
-                    ? Settings.Default.RefreshRateBattery
-                    : Settings.Default.RefreshRatePluggedIn;
-                if (hz > 0)
-                {
-                    int applied = await Task.Run(() => Uniwill_Control_Utility.Scripts.Misc.Display.ApplyInternalRefreshRate(hz));
-                    if (applied == hz)
-                        Log.Information("[Startup] Internal panel refresh rate applied: {Hz} Hz", applied);
-                    else if (applied == 0)
-                        Log.Information("[Startup] Internal panel detached; refresh rate {Hz} Hz not applied", hz);
-                    else
-                        Log.Warning("[Startup] Internal panel refresh rate {Hz} Hz did not take: the panel reads {Applied} Hz", hz, applied);
-                }
-            }
-            catch (Exception ex)
-            {
-                Log.Warning("[Startup] Internal panel refresh rate apply failed: {Message}", ex.Message);
+                Log.Information("{Tag} GPU Power Saving apply failed: {Message}", logTag, ex.Message);
             }
         }
 
+        /// <summary>The internal panel's refresh rate outside a charger change (startup, resume); 0 skips it.</summary>
+        private static async Task ApplyRefreshRateNowAsync(int hz, string logTag)
+        {
+            if (hz <= 0)
+                return;
+
+            try
+            {
+                int applied = await Task.Run(() => Uniwill_Control_Utility.Scripts.Misc.Display.ApplyInternalRefreshRate(hz));
+                if (applied == hz)
+                    Log.Information("{Tag} Internal panel refresh rate applied: {Hz} Hz", logTag, applied);
+                else if (applied == 0)
+                    Log.Information("{Tag} Internal panel detached; refresh rate {Hz} Hz not applied", logTag, hz);
+                else
+                    Log.Warning("{Tag} Internal panel refresh rate {Hz} Hz did not take: the panel reads {Applied} Hz", logTag, hz, applied);
+            }
+            catch (Exception ex)
+            {
+                Log.Warning("{Tag} Internal panel refresh rate apply failed: {Message}", logTag, ex.Message);
+            }
+        }
         /// <summary>Re-applies keyboard RGB after system resume (HID device loses state after hibernate).</summary>
         private void ApplyKeyboardOnResume()
         {
@@ -1389,131 +1369,14 @@ namespace Uniwill_Control_Utility.Views.Windows
                 statuscode = await Task.Run(() => ReadBatteryStatus()) ?? statuscode;
                 UCU.Core.Power.PowerSourceTicket change = e.Ticket;
                 bool onAc = change.OnAc;
+                PowerStateSettings choices = PowerStateSettings.For(change.Source);
 
-                if (onAc)
-                {
-                    if (Settings.Default.EnableAutoNavigation &&
-                        Settings.Default.acPreset != "None" && !string.IsNullOrEmpty(Settings.Default.acPreset))
-                    {
-                        if (!PowerSource.StillHolds(change, "AC preset"))
-                            return;
-
-                        Settings.Default.acCommandString = PresetProfileApplier.BuildCommandString(
-                            Views.Pages.Automations.ResolveProfileName(Settings.Default.acPreset));
-                        Settings.Default.CommandString = Settings.Default.acCommandString;
-                        Settings.Default.Save();
-                        var acResult = await TranslatePresetAsync(Settings.Default.acCommandString, Settings.Default.acPreset,
-                            PresetIntentSource.AutomationAc, change.Token);
-
-                        // Silence on suppression: a boot-grace drop of an uncalibrated
-                        // startup edge must not announce "Charge Applied".
-                        if (acResult.Applied && lastAppliedState != "ac") ToastNotification.ShowToastNotification("Charge Applied");
-                        lastAppliedState = "ac";
-                    }
-                }
-                else
-                {
-                    if (Settings.Default.EnableAutoNavigation &&
-                        Settings.Default.dcPreset != "None" && !string.IsNullOrEmpty(Settings.Default.dcPreset))
-                    {
-                        if (!PowerSource.StillHolds(change, "battery preset"))
-                            return;
-
-                        Settings.Default.dcCommandString = PresetProfileApplier.BuildCommandString(
-                            Views.Pages.Automations.ResolveProfileName(Settings.Default.dcPreset));
-                        Settings.Default.CommandString = Settings.Default.dcCommandString;
-                        Settings.Default.Save();
-                        var dcResult = await TranslatePresetAsync(Settings.Default.dcCommandString, Settings.Default.dcPreset,
-                            PresetIntentSource.AutomationBattery, change.Token);
-
-                        // Silence on suppression â€” see the AC branch.
-                        if (dcResult.Applied && lastAppliedState != "dc") ToastNotification.ShowToastNotification("Discharge Applied");
-                        lastAppliedState = "dc";
-                    }
-
-                    // Apply GPU Power Saving setting for battery. The guard is asked again
-                    // inside, right before the PnP disable: the status reads before it
-                    // take seconds.
-                    try
-                    {
-                        int mode = Settings.Default.GpuPowerSavingBattery;
-                        if (mode != (int)GpuPowerSavingMode.NoChange)
-                        {
-                            await GpuPowerSaving.ApplyAsync((GpuPowerSavingMode)mode,
-                                stillWanted: () => PowerSource.StillHolds(change, "GPU power saving"));
-                            Log.Information("[Automations] GPU Power Saving applied for battery: {Mode}", (GpuPowerSavingMode)mode);
-                        }
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        return; // a newer power-source change owns the rest
-                    }
-                    catch (Exception ex)
-                    {
-                        Log.Information("[Automations] GPU Power Saving battery apply failed: {Message}", ex.Message);
-                    }
-
-                    // Apply internal-panel refresh rate for battery (0 = off)
-                    try
-                    {
-                        int hz = Settings.Default.RefreshRateBattery;
-                        if (hz > 0)
-                        {
-                            if (!PowerSource.StillHolds(change, "panel refresh rate"))
-                                return;
-
-                            int applied = await Task.Run(() => Uniwill_Control_Utility.Scripts.Misc.Display.ApplyInternalRefreshRate(hz));
-                            Log.Information("[Automations] Internal panel refresh rate applied for battery: {Hz} Hz", applied);
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        Log.Warning("[Automations] Internal panel refresh rate battery apply failed: {Message}", ex.Message);
-                    }
-                }
-
-                // Apply GPU Power Saving setting for AC (plugged in). The local onAc, not
-                // the shared statuscode: a newer change's read must not switch this
-                // handler to the other state's steps half-way through.
-                if (onAc)
-                {
-                    try
-                    {
-                        int mode = Settings.Default.GpuPowerSavingPluggedIn;
-                        if (mode != (int)GpuPowerSavingMode.NoChange)
-                        {
-                            await GpuPowerSaving.ApplyAsync((GpuPowerSavingMode)mode,
-                                stillWanted: () => PowerSource.StillHolds(change, "GPU power saving"));
-                            Log.Information("[Automations] GPU Power Saving applied for plugged in: {Mode}", (GpuPowerSavingMode)mode);
-                        }
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        return; // a newer power-source change owns the rest
-                    }
-                    catch (Exception ex)
-                    {
-                        Log.Information("[Automations] GPU Power Saving plugged-in apply failed: {Message}", ex.Message);
-                    }
-
-                    // Apply internal-panel refresh rate for plugged in (0 = off)
-                    try
-                    {
-                        int hz = Settings.Default.RefreshRatePluggedIn;
-                        if (hz > 0)
-                        {
-                            if (!PowerSource.StillHolds(change, "panel refresh rate"))
-                                return;
-
-                            int applied = await Task.Run(() => Uniwill_Control_Utility.Scripts.Misc.Display.ApplyInternalRefreshRate(hz));
-                            Log.Information("[Automations] Internal panel refresh rate applied for plugged in: {Hz} Hz", applied);
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        Log.Warning("[Automations] Internal panel refresh rate plugged-in apply failed: {Message}", ex.Message);
-                    }
-                }
+                if (!await ApplyAutomationPresetAsync(choices, change))
+                    return;
+                if (!await ApplyGpuPowerSavingAsync(choices.GpuPowerSaving, change))
+                    return;
+                if (!await ApplyRefreshRateAsync(choices.RefreshRateHz, change))
+                    return;
 
                 // BetterRGB streamer AC policy (OpenRevo's auto-policy):
                 // plugged in â†’ restore the 60FPS streamer; battery â†’ hardware
@@ -1546,7 +1409,82 @@ namespace Uniwill_Control_Utility.Views.Windows
         }
 
         static string lastAppliedState = "";
-      private async void HandlePowerModeChange(object sender, PowerModeChangedEventArgs e)
+
+        /// <summary>
+        /// The source's preset, when automation is on and the row names one. False when a
+        /// newer power-source change superseded this one.
+        /// </summary>
+        private static async Task<bool> ApplyAutomationPresetAsync(PowerStateSettings choices, UCU.Core.Power.PowerSourceTicket change)
+        {
+            if (!Settings.Default.EnableAutoNavigation || !choices.HasPreset)
+                return true;
+            if (!PowerSource.StillHolds(change, "automation preset"))
+                return false;
+
+            Settings.Default.CommandString = PresetProfileApplier.BuildCommandString(
+                Views.Pages.Automations.ResolveProfileName(choices.Preset));
+            Settings.Default.Save();
+            PresetIntentSource intent = change.OnAc ? PresetIntentSource.AutomationAc : PresetIntentSource.AutomationBattery;
+            var result = await TranslatePresetAsync(Settings.Default.CommandString, choices.Preset, intent, change.Token);
+
+            // Silence on suppression: a boot-grace drop of an uncalibrated startup edge
+            // must not announce "Charge Applied".
+            string state = change.Source.ToString();
+            if (result.Applied && lastAppliedState != state)
+                ToastNotification.ShowToastNotification(change.OnAc ? "Charge Applied" : "Discharge Applied");
+            lastAppliedState = state;
+            return true;
+        }
+
+        /// <summary>
+        /// The source's GPU preference ("No change" skips it). The guard is asked again
+        /// inside, right before the PnP mutation: the status reads before it take seconds.
+        /// False when a newer power-source change superseded this one.
+        /// </summary>
+        private static async Task<bool> ApplyGpuPowerSavingAsync(int mode, UCU.Core.Power.PowerSourceTicket change)
+        {
+            if (mode == (int)GpuPowerSavingMode.NoChange)
+                return true;
+
+            try
+            {
+                await GpuPowerSaving.ApplyAsync((GpuPowerSavingMode)mode,
+                    stillWanted: () => PowerSource.StillHolds(change, "GPU power saving"));
+                Log.Information("[Automations] GPU Power Saving applied for {Source}: {Mode}", change.Source, (GpuPowerSavingMode)mode);
+            }
+            catch (OperationCanceledException)
+            {
+                return false; // a newer power-source change owns the rest
+            }
+            catch (Exception ex)
+            {
+                Log.Information("[Automations] GPU Power Saving apply for {Source} failed: {Message}", change.Source, ex.Message);
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// The source's internal-panel refresh rate (0 skips it). False when a newer
+        /// power-source change superseded this one.
+        /// </summary>
+        private static async Task<bool> ApplyRefreshRateAsync(int hz, UCU.Core.Power.PowerSourceTicket change)
+        {
+            if (hz <= 0)
+                return true;
+            if (!PowerSource.StillHolds(change, "panel refresh rate"))
+                return false;
+
+            try
+            {
+                int applied = await Task.Run(() => Uniwill_Control_Utility.Scripts.Misc.Display.ApplyInternalRefreshRate(hz));
+                Log.Information("[Automations] Internal panel refresh rate applied for {Source}: {Hz} Hz", change.Source, applied);
+            }
+            catch (Exception ex)
+            {
+                Log.Warning("[Automations] Internal panel refresh rate apply for {Source} failed: {Message}", change.Source, ex.Message);
+            }
+            return true;
+        }      private async void HandlePowerModeChange(object sender, PowerModeChangedEventArgs e)
         {
             try
             {
@@ -1694,40 +1632,16 @@ namespace Uniwill_Control_Utility.Views.Windows
                                 Debug.WriteLine($"[Resume] Battery re-apply failed: {ex.Message}");
                             }
 
-                            // Re-apply GPU Power Saving based on current power state
+                            // Re-apply GPU power saving and the panel rate for the current source
                             try
                             {
-                                var powerStatus = System.Windows.Forms.SystemInformation.PowerStatus;
-                                int mode = (powerStatus.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Offline)
-                                    ? Settings.Default.GpuPowerSavingBattery
-                                    : Settings.Default.GpuPowerSavingPluggedIn;
-                                if (mode != (int)GpuPowerSavingMode.NoChange)
-                                {
-                                    await GpuPowerSaving.ApplyAsync((GpuPowerSavingMode)mode);
-                                    Log.Information("[Resume] GPU Power Saving re-applied: {Mode}", (GpuPowerSavingMode)mode);
-                                }
+                                PowerStateSettings choices = PowerStateSettings.For(await PowerSource.ReadAsync());
+                                await ApplyGpuPowerSavingNowAsync(choices.GpuPowerSaving, "[Resume]");
+                                await ApplyRefreshRateNowAsync(choices.RefreshRateHz, "[Resume]");
                             }
                             catch (Exception ex)
                             {
-                                Debug.WriteLine($"[Resume] GPU Power Saving re-apply failed: {ex.Message}");
-                            }
-
-                            // Re-apply internal-panel refresh rate for the current power state (0 = off)
-                            try
-                            {
-                                var powerStatus = System.Windows.Forms.SystemInformation.PowerStatus;
-                                int hz = (powerStatus.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Offline)
-                                    ? Settings.Default.RefreshRateBattery
-                                    : Settings.Default.RefreshRatePluggedIn;
-                                if (hz > 0)
-                                {
-                                    int applied = await Task.Run(() => Uniwill_Control_Utility.Scripts.Misc.Display.ApplyInternalRefreshRate(hz));
-                                    Log.Information("[Resume] Internal panel refresh rate re-applied: {Hz} Hz", applied);
-                                }
-                            }
-                            catch (Exception ex)
-                            {
-                                Debug.WriteLine($"[Resume] Internal panel refresh rate re-apply failed: {ex.Message}");
+                                Log.Warning("[Resume] Power source unreadable, GPU power saving and refresh rate not re-applied: {Message}", ex.Message);
                             }
 
                             // Re-apply Fan Control EC duties or restart Smart Fan Mode.

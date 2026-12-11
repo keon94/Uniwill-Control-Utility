@@ -369,12 +369,8 @@ namespace Uniwill_Control_Utility.Services
                 // automation applies nothing, so returning here would leave the
                 // preset on its AC values after unplugging - the exact gap this
                 // hook exists to close (found in review, 2026-11-02).
-                string edgePreset = online
-                    ? Properties.Settings.Default.acPreset
-                    : Properties.Settings.Default.dcPreset;
                 bool automationOwnsEdge = Properties.Settings.Default.EnableAutoNavigation
-                    && !string.IsNullOrEmpty(edgePreset)
-                    && !string.Equals(edgePreset, "None", StringComparison.OrdinalIgnoreCase);
+                    && PowerStateSettings.For(change.Source).HasPreset;
                 if (automationOwnsEdge)
                     return;
 

@@ -1035,6 +1035,30 @@ namespace Uniwill_Control_Utility.Properties {
             set { this["RefreshRatePluggedIn"] = value; }
         }
 
+        // USB-C power: each defaults to "Same as AC" (-1, or an empty preset).
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string usbcPreset {
+            get { return ((string)(this["usbcPreset"])); }
+            set { this["usbcPreset"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("-1")]
+        public int GpuPowerSavingUsbC {
+            get { return ((int)(this["GpuPowerSavingUsbC"])); }
+            set { this["GpuPowerSavingUsbC"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("-1")]
+        public int RefreshRateUsbC {
+            get { return ((int)(this["RefreshRateUsbC"])); }
+            set { this["RefreshRateUsbC"] = value; }
+        }
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("0")]

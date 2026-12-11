@@ -65,6 +65,7 @@ namespace Uniwill_Control_Utility.Services
         {
             SystemEvents.PowerModeChanged += OnPowerModeChanged;
             _ecEvents = StartEcEvents();
+            _ = ReadFirstAsync();
             return Task.CompletedTask;
         }
 
@@ -97,6 +98,25 @@ namespace Uniwill_Control_Utility.Services
             {
                 Log.Debug("[Power] charger type unreadable, treating line power as AC: {Message}", ex.Message);
                 return PowerSourceKind.Ac;
+            }
+        }
+
+        /// <summary>
+        /// The source at startup, so the first change has one to compare with and the
+        /// Automations page knows the charger before any event. A change that arrived
+        /// meanwhile has the newer reading and wins.
+        /// </summary>
+        private async Task ReadFirstAsync()
+        {
+            try
+            {
+                PowerSourceKind source = await ReadAsync().ConfigureAwait(false);
+                if (PowerSource.Changes.Current is null)
+                    PowerSource.Changes.Observe(source);
+            }
+            catch (Exception ex)
+            {
+                Log.Debug("[Power] first power-source reading failed: {Message}", ex.Message);
             }
         }
 
