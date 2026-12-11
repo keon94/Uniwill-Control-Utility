@@ -210,7 +210,8 @@ namespace Uniwill_Control_Utility.Services
 
         /// <summary>
         /// Runs the detection once at application startup.
-        /// Call after Family.setCpuFamily() so the CPU vendor is known.
+        /// Call after Family.setCpuFamily() so the CPU vendor is known
+        /// (App.PlatformIdentityDetected runs both, in that order).
         /// </summary>
         public static void Initialize()
         {

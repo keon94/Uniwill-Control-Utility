@@ -1033,18 +1033,48 @@ namespace Uniwill_Control_Utility
                 DispatcherPriority.Render);
         }
 
+        private static readonly Lazy<Task> _platformIdentity =
+            new(() => Task.Run(DetectPlatformIdentity), LazyThreadSafetyMode.ExecutionAndPublication);
+
+        /// <summary>
+        /// The CPU family, laptop model and SKU, detected once per process. Every
+        /// caller awaits the same run, and the first one starts it.
+        ///
+        /// The startup preset restore runs in parallel with hardware detection, so it
+        /// awaits this before it builds a command. Without it the restore read
+        /// <see cref="Family.TYPE"/> as Unknown on every launch and sent no SMU limits,
+        /// no Curve Optimizer and no EC CPU limits, only the firmware mode (field,
+        /// 2026-12-10). That included a Default's stock-curve CO reset, which crash
+        /// recovery relies on.
+        /// </summary>
+        internal static Task PlatformIdentityDetected => _platformIdentity.Value;
+
+        // Never faults: a failure here must not cancel the restore that awaits it.
+        // The applier still logs a family it cannot build for.
+        private static void DetectPlatformIdentity()
+        {
+            try
+            {
+                Family.setCpuFamily();
+                LaptopDetector.Initialize();
+                SkuResolver.Initialize();
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "Failed to detect the platform identity");
+            }
+        }
+
         private static async Task DetectHardwareAsync(IHardwareMonitoringService monitoring)
         {
             try
             {
                 // Run WMI detection and LHM init in parallel so the total wait
                 // is max(WMI, LHM) rather than their sum.
-                var wmiTask = Task.Run(() =>
+                var wmiTask = Task.Run(async () =>
                 {
-                    Family.setCpuFamily();
-                    LaptopDetector.Initialize();
+                    await PlatformIdentityDetected;
                     HasMiniLEDPanel = PanelDatabase.IsMiniLED();
-                    SkuResolver.Initialize();
                     PrefetchSystemInfo();
                 });
 
