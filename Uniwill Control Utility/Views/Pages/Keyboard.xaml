@@ -1297,6 +1297,7 @@
                                                  SelectedColor="White"
                                                  ColorChangedDelayed="_colorPicker_ColorChangedDelayed" />
                     <ui:Button x:Name="_applyBtn"
+                               IsEnabled="False"
                                Appearance="Primary"
                                Content="Apply"
                                Click="Apply_Click" />

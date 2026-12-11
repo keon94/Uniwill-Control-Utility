@@ -159,7 +159,9 @@ namespace Uniwill_Control_Utility.Views.Pages
             KeyboardSettingsService.SettingsChanged += OnKeyboardSettingsChangedExternally;
 
             _visualizer.KeysSelected += OnKeysSelected;
+            _visualizer.SelectionChanged += OnSelectionChanged;
             _visualizer.RefreshLayout();
+            RefreshApplyButton();
             UpdateEffectUi();
             UpdateEffectUi();
             UpdateDirectionButtons();
@@ -367,6 +369,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         private void Page_Unloaded(object sender, RoutedEventArgs e)
         {
             _visualizer.KeysSelected -= OnKeysSelected;
+            _visualizer.SelectionChanged -= OnSelectionChanged;
             // Keep HID handle open across navigation — disposing it causes
             // the handle to be lost on return navigation, breaking all keyboard control.
 
@@ -1770,6 +1773,15 @@ namespace Uniwill_Control_Utility.Views.Pages
             _statusText.Text = $"{indices.Count} key{(indices.Count > 1 ? "s" : "")} selected. Pick a color and click Apply.";
         }
 
+        private void OnSelectionChanged(object? sender, EventArgs e) => RefreshApplyButton();
+
+        /// <summary>
+        /// Apply only has something to do while a selected key would change color: with no
+        /// selection, or one already in the picker's color, it stays dimmed.
+        /// </summary>
+        private void RefreshApplyButton() =>
+            _applyBtn.IsEnabled = _visualizer.IsEnabled && _visualizer.SelectionDiffersFrom(_colorPicker.SelectedColor);
+
         private void LoadPerKeyColors()
         {
             // Use _settings if available, otherwise read from disk. This handles
@@ -2703,7 +2715,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             _clearSelectBtn.IsEnabled = enabled;
             _fillAllBtn.IsEnabled = enabled;
             _colorPicker.IsEnabled = enabled;
-            _applyBtn.IsEnabled = enabled;
+            RefreshApplyButton();
         }
 
         private void _colorPicker_ColorChangedDelayed(object sender, EventArgs e)
@@ -2711,6 +2723,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             // Push the current picker color to all visualizer zones so hover and
             // selection overlays use the right color.
             _visualizer.SetPickerBrush(new SolidColorBrush(_colorPicker.SelectedColor));
+            RefreshApplyButton();
         }
 
         #endregion

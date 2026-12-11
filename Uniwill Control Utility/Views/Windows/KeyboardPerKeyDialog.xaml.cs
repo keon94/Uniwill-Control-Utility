@@ -40,6 +40,7 @@ namespace Uniwill_Control_Utility.Views.Windows
         {
             InitializeComponent();
             Loaded += KeyboardPerKeyDialog_Loaded;
+            _visualizer.SelectionChanged += (_, _) => RefreshApplyButton();
 
             // Build a Color dictionary for the visualizer from the initial colors.
             var mediaColors = new Dictionary<int, Color>();
@@ -147,6 +148,14 @@ namespace Uniwill_Control_Utility.Views.Windows
             // Push the current picker color to all visualizer zones so hover and
             // selection overlays use the right color.
             _visualizer.SetPickerBrush(new SolidColorBrush(_colorPicker.SelectedColor));
+            RefreshApplyButton();
         }
+
+        /// <summary>
+        /// Apply only has something to do while a selected key would change color: with no
+        /// selection, or one already in the picker's color, it stays dimmed.
+        /// </summary>
+        private void RefreshApplyButton() =>
+            _applyBtn.IsEnabled = _visualizer.SelectionDiffersFrom(_colorPicker.SelectedColor);
     }
 }
