@@ -20,23 +20,23 @@ namespace UCU.GpuTuners.MVolt
 
         public MVoltClient(MVoltInstallation installation) => _installation = installation;
 
-        /// <summary>Runs <c>mVolt+ --profile &lt;id&gt;</c> and waits for it to exit successfully.</summary>
+        /// <summary>
+        /// Runs <c>mVolt+ --profile &lt;id&gt;</c>, then <c>--boost-lock off</c>, each waited for.
+        /// A profile can carry boost lock, which holds the GPU at its top clock even when idle;
+        /// a preset sets clocks and power, never that lock. mVolt+ takes the two as separate
+        /// calls: a profile cannot be combined with direct controls.
+        /// </summary>
         public async Task<GpuTunerApplyResult> ApplyProfileAsync(GpuTunerProfile profile, CancellationToken ct)
         {
             await ApplyGate.WaitAsync(ct).ConfigureAwait(false);
             try
             {
-                using Process? process = StartElevated($"--profile {profile.Id}", out string notStarted);
-                if (process == null)
-                    return Failed(notStarted);
+                string? failure = await RunElevatedAsync($"--profile {profile.Id}", ct).ConfigureAwait(false)
+                    ?? await RunElevatedAsync("--boost-lock off", ct).ConfigureAwait(false);
 
-                int? exitCode = await WaitForExitAsync(process, ct).ConfigureAwait(false);
-                return exitCode switch
-                {
-                    0 => new GpuTunerApplyResult(GpuTunerApplyStatus.Applied, profile.Name),
-                    { } code => Failed($"exit code {code}"),
-                    null => Failed($"no exit within {ApplyTimeout.TotalSeconds:F0} s"),
-                };
+                return failure is null
+                    ? new GpuTunerApplyResult(GpuTunerApplyStatus.Applied, profile.Name)
+                    : new GpuTunerApplyResult(GpuTunerApplyStatus.Failed, failure);
             }
             finally
             {
@@ -44,7 +44,21 @@ namespace UCU.GpuTuners.MVolt
             }
         }
 
-        private static GpuTunerApplyResult Failed(string why) => new(GpuTunerApplyStatus.Failed, why);
+        /// <summary>Runs one mVolt+ command elevated; null when it exited with 0, else why not.</summary>
+        private async Task<string?> RunElevatedAsync(string arguments, CancellationToken ct)
+        {
+            using Process? process = StartElevated(arguments, out string notStarted);
+            if (process == null)
+                return $"{arguments}: {notStarted}";
+
+            int? exitCode = await WaitForExitAsync(process, ct).ConfigureAwait(false);
+            return exitCode switch
+            {
+                0 => null,
+                { } code => $"{arguments}: exit code {code}",
+                null => $"{arguments}: no exit within {ApplyTimeout.TotalSeconds:F0} s",
+            };
+        }
 
         /// <summary>Starts mVolt+ "as administrator" with no window; null, and why, when it did not start.</summary>
         private Process? StartElevated(string arguments, out string notStarted)
