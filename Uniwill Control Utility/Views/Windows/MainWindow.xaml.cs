@@ -543,6 +543,12 @@ namespace Uniwill_Control_Utility.Views.Windows
                             ? LocalizationService.Format("{0} Applied", savedPreset.DisplayName)
                             : LocalizationService.Format("Windows did not shut down cleanly, so UCU started in {0} instead of {1}.", savedPreset.DisplayName, interruptedPreset),
                         accent: savedPreset.DisplayName);
+
+                    // The per-power-state choices apply on this path too. Returning before
+                    // them left the panel and the dGPU as Windows restored them until the
+                    // next charger change or resume (2026-12-10: 60 Hz on AC after a launch
+                    // with "plugged in" set to 240 Hz).
+                    await ApplyPowerStateSettingsOnStartAsync();
                     return;
                 }
 
@@ -598,54 +604,80 @@ namespace Uniwill_Control_Utility.Views.Windows
                 // Keyboard RGB startup apply moved to mainWindow_Loaded (AsyncApplyKeyboardOnStart)
                 // so it fires regardless of whether the app starts minimized to tray.
 
-                // Apply GPU Power Saving based on current power state
-                try
-                {
-                    var powerStatus = System.Windows.Forms.SystemInformation.PowerStatus;
-                    int mode = (powerStatus.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Offline)
-                        ? Settings.Default.GpuPowerSavingBattery
-                        : Settings.Default.GpuPowerSavingPluggedIn;
-                    if (mode != (int)GpuPowerSavingMode.NoChange)
-                    {
-                        await GpuPowerSaving.ApplyAsync((GpuPowerSavingMode)mode);
-                        Log.Information("[Startup] GPU Power Saving applied: {Mode}", (GpuPowerSavingMode)mode);
-
-                        // Reset LHM so it re-probes GPU availability after the PnP hotswap.
-                        // This ensures the dashboard shows the correct active GPU (iGPU fallback).
-                        try
-                        {
-                            var monitoring = App.GetService<IHardwareMonitoringService>();
-                            monitoring?.ResetComputer();
-                        }
-                        catch { /* non-critical */ }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Log.Information("[Startup] GPU Power Saving apply failed: {Message}", ex.Message);
-                }
-
-                // Apply internal-panel refresh rate for the current power state (0 = off)
-                try
-                {
-                    var powerStatus = System.Windows.Forms.SystemInformation.PowerStatus;
-                    int hz = (powerStatus.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Offline)
-                        ? Settings.Default.RefreshRateBattery
-                        : Settings.Default.RefreshRatePluggedIn;
-                    if (hz > 0)
-                    {
-                        int applied = await Task.Run(() => Uniwill_Control_Utility.Scripts.Misc.Display.ApplyInternalRefreshRate(hz));
-                        Log.Information("[Startup] Internal panel refresh rate applied: {Hz} Hz", applied);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Log.Warning("[Startup] Internal panel refresh rate apply failed: {Message}", ex.Message);
-                }
+                await ApplyPowerStateSettingsOnStartAsync();
             }
             catch (Exception ex)
             {
                 Log.Logger.Error(ex, "Failed to apply settings on start");
+            }
+        }
+
+        /// <summary>
+        /// The Automations page's per-power-state choices for the state the machine starts in:
+        /// GPU power saving and the internal panel's refresh rate ("No change" skips either).
+        /// Every startup path ends here, the saved-preset restore included. One reading of the
+        /// line serves both, so they cannot be applied for two different states.
+        /// </summary>
+        private static async Task ApplyPowerStateSettingsOnStartAsync()
+        {
+            bool onBattery;
+            try
+            {
+                onBattery = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus
+                    == System.Windows.Forms.PowerLineStatus.Offline;
+            }
+            catch (Exception ex)
+            {
+                Log.Warning("[Startup] Power line unreadable, per-state GPU power saving and refresh rate not applied: {Message}", ex.Message);
+                return;
+            }
+
+            // GPU power saving for the current power state
+            try
+            {
+                int mode = onBattery
+                    ? Settings.Default.GpuPowerSavingBattery
+                    : Settings.Default.GpuPowerSavingPluggedIn;
+                if (mode != (int)GpuPowerSavingMode.NoChange)
+                {
+                    await GpuPowerSaving.ApplyAsync((GpuPowerSavingMode)mode).ConfigureAwait(false);
+                    Log.Information("[Startup] GPU Power Saving applied: {Mode}", (GpuPowerSavingMode)mode);
+
+                    // Reset LHM so it re-probes GPU availability after the PnP hotswap.
+                    // This ensures the dashboard shows the correct active GPU (iGPU fallback).
+                    try
+                    {
+                        var monitoring = App.GetService<IHardwareMonitoringService>();
+                        monitoring?.ResetComputer();
+                    }
+                    catch { /* non-critical */ }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Information("[Startup] GPU Power Saving apply failed: {Message}", ex.Message);
+            }
+
+            // Internal-panel refresh rate for the current power state (0 = off)
+            try
+            {
+                int hz = onBattery
+                    ? Settings.Default.RefreshRateBattery
+                    : Settings.Default.RefreshRatePluggedIn;
+                if (hz > 0)
+                {
+                    int applied = await Task.Run(() => Uniwill_Control_Utility.Scripts.Misc.Display.ApplyInternalRefreshRate(hz));
+                    if (applied == hz)
+                        Log.Information("[Startup] Internal panel refresh rate applied: {Hz} Hz", applied);
+                    else if (applied == 0)
+                        Log.Information("[Startup] Internal panel detached; refresh rate {Hz} Hz not applied", hz);
+                    else
+                        Log.Warning("[Startup] Internal panel refresh rate {Hz} Hz did not take: the panel reads {Applied} Hz", hz, applied);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warning("[Startup] Internal panel refresh rate apply failed: {Message}", ex.Message);
             }
         }
 
