@@ -91,6 +91,8 @@ namespace UCU.Core.Supervision
 
             if (rule.OnAc is bool ac && t.IsOnAc != ac)
                 return false;
+            if (rule.PowerSource is { } source && t.Source != source)
+                return false;
 
             if (!string.IsNullOrEmpty(rule.ForegroundExe) &&
                 !ContainsExe(t.ForegroundExe, rule.ForegroundExe!))
@@ -139,7 +141,7 @@ namespace UCU.Core.Supervision
                     bool anyGate = rule.CpuTempGt is not null || rule.CpuTempLt is not null
                         || rule.GpuTempGt is not null || rule.GpuTempLt is not null
                         || rule.CpuUsageGt is not null || rule.GpuUsageGt is not null
-                        || rule.FpsGt is not null || rule.OnAc is not null
+                        || rule.FpsGt is not null || rule.OnAc is not null || rule.PowerSource is not null
                         || !string.IsNullOrEmpty(rule.ForegroundExe);
                     if (!anyGate)
                         return "telemetry rule needs at least one gate";

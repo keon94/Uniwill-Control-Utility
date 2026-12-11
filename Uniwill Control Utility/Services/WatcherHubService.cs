@@ -445,7 +445,9 @@ namespace Uniwill_Control_Utility.Services
                 GpuUsagePct: (int)Math.Round(snap.GpuUsage),
                 Fps: fps.Latest.Fps,
                 IsOnAc: SystemInformationPowerLineOnline(),
-                ForegroundExe: "");
+                ForegroundExe: "",
+                // The monitor's last reading: the charger type comes from events, not a read per tick.
+                Source: PowerSource.LastKnown());
         }
 
         /// <summary>

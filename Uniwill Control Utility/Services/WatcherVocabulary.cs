@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Uniwill_Control_Utility.Properties;
+using UCU.Core.Power;
 using UCU.Core.Supervision;
 namespace Uniwill_Control_Utility.Services
 {
@@ -31,6 +32,16 @@ namespace Uniwill_Control_Utility.Services
             LocalizationService.Get("Any power state"),
             LocalizationService.Get("On AC power"),
             LocalizationService.Get("On battery"),
+            LocalizationService.Get("On the power adapter"),
+            LocalizationService.Get("On USB-C power"),
+        };
+
+        /// <summary>The gate text for a rule tied to one power source.</summary>
+        private static string PowerSourceName(PowerSourceKind source) => source switch
+        {
+            PowerSourceKind.Battery => LocalizationService.Get("On battery"),
+            PowerSourceKind.UsbC => LocalizationService.Get("On USB-C power"),
+            _ => LocalizationService.Get("On the power adapter"),
         };
 
         public static IReadOnlyList<string> EdgeNames => new[]
@@ -119,6 +130,7 @@ namespace Uniwill_Control_Utility.Services
                     if (rule.FpsGt is int fps) gates.Add(LocalizationService.Format("FPS above {0}", fps));
                     if (rule.OnAc is true) gates.Add(LocalizationService.Get("On AC power"));
                     else if (rule.OnAc is false) gates.Add(LocalizationService.Get("On battery"));
+                    if (rule.PowerSource is { } powerSource) gates.Add(PowerSourceName(powerSource));
                     if (!string.IsNullOrEmpty(rule.ForegroundExe))
                         gates.Add(LocalizationService.Format("foreground app: {0}", rule.ForegroundExe));
                     break;
