@@ -15,13 +15,20 @@ namespace Uniwill_Control_Utility.Services
     internal sealed record PowerStateSettings(string Preset, int GpuPowerSaving, int RefreshRateHz)
     {
         /// <summary>
-        /// The USB-C value that defers to the plugged-in (AC) choice. Every USB-C setting
-        /// starts there, so a charger swap changes nothing until the user picks otherwise.
+        /// The USB-C value that defers to the plugged-in (AC) choice. The GPU preference and
+        /// panel rate start there.
         /// </summary>
         public const int SameAsAc = -1;
 
         /// <summary>The USB-C preset value that defers to the AC preset.</summary>
         public const string SameAsAcPreset = "";
+
+        /// <summary>
+        /// The USB-C preset until the user picks one: Office (Default), not the AC preset.
+        /// The laptop hard-reset each time an AC preset's performance mode ran on the 140 W
+        /// USB-C charger, so USB-C starts on the most conservative preset.
+        /// </summary>
+        public static readonly string UsbCDefaultPreset = CrashRecovery.SafePresetKey;
 
         /// <summary>True when the preset row names a preset to apply.</summary>
         public bool HasPreset =>

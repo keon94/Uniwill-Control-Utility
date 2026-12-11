@@ -25,6 +25,16 @@ public sealed class PowerStateSettingsTests
         Assert.False(resolved.HasPreset);
     }
 
+    [Fact]
+    public void UsbC_PresetDefaultsToOffice_NotThePluggedInPreset()
+    {
+        object? stored = Uniwill_Control_Utility.Properties.Settings.Default
+            .Properties[nameof(Uniwill_Control_Utility.Properties.Settings.usbcPreset)]?.DefaultValue;
+
+        Assert.Equal(PowerStateSettings.UsbCDefaultPreset, stored);
+        Assert.Equal("Office", PowerStateSettings.UsbCDefaultPreset);
+    }
+
     [Theory]
     [InlineData("", false)]
     [InlineData("None", false)]

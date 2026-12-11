@@ -127,7 +127,7 @@ stateDiagram-v2
 
 ## Power-source automation
 
-`MainWindow` subscribes to `PowerSourceMonitor.Changed` (Windows' `StatusChange` plus the EC's charger event; see the operations runbook). On a change, and only when Adaptive Mode is not running, it resolves the source's choices (`PowerStateSettings.For`: battery, the power adapter or USB-C, where each USB-C row can defer to the plugged-in one), builds the command string, persists it, and applies the preset through the shared translation pipeline (CPU/GPU backends in-process, EC fields via the engine), then the GPU preference and panel rate. A toast fires only when the effective source changes. Watcher rules gate on the line (`OnAc`: any charger) or on one source (`PowerSource`: the adapter or USB-C).
+`MainWindow` subscribes to `PowerSourceMonitor.Changed` (Windows' `StatusChange` plus the EC's charger event; see the operations runbook). On a change, and only when Adaptive Mode is not running, it resolves the source's choices (`PowerStateSettings.For`: battery, the power adapter or USB-C, where each USB-C row can defer to the plugged-in one; the USB-C preset starts on Office (Default), because an AC preset's performance mode on the 140 W charger hard-reset the laptop), builds the command string, persists it, and applies the preset through the shared translation pipeline (CPU/GPU backends in-process, EC fields via the engine), then the GPU preference and panel rate. A toast fires only when the effective source changes. Watcher rules gate on the line (`OnAc`: any charger) or on one source (`PowerSource`: the adapter or USB-C).
 
 ## Resume sequence
 
