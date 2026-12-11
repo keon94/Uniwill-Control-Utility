@@ -150,8 +150,14 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             tbChargeLimit.Text = $"{limit.TargetPercent}%";
 
-            // The firmware's own limits restart charging where the firmware decides.
-            RestartDeltaCard.IsEnabled = ChargeLimitPolicy.FirmwareModeFor(limit.TargetPercent) is null;
+            // The firmware's own limits restart charging where the firmware decides; the
+            // greyed-out card says so on hover.
+            bool firmwareLimit = ChargeLimitPolicy.FirmwareModeFor(limit.TargetPercent) is not null;
+            RestartDeltaCard.IsEnabled = !firmwareLimit;
+            RestartDeltaCard.ToolTip = firmwareLimit
+                ? LocalizationService.Format(
+                    "{0}% is one of the firmware's own limits: the firmware decides where charging restarts. The hysteresis applies to the limits in between (65, 70, 75, 85, 90, 95%).", limit.TargetPercent)
+                : null;
         }
 
         private static void SelectByTag(ComboBox box, int value)

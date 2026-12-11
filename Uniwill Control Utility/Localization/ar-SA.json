@@ -1096,6 +1096,7 @@
   "{0} preset is driving the fans": "الإعداد {0} هو الذي يتحكم في المراوح",
   "{0} profile": "ملف {0}",
   "{0} was not found on this PC.": "لم يتم العثور على {0} على هذا الكمبيوتر.",
+  "{0}% is one of the firmware's own limits: the firmware decides where charging restarts. The hysteresis applies to the limits in between (65, 70, 75, 85, 90, 95%).": "{0}% أحد حدود البرنامج الثابت نفسه: البرنامج الثابت يحدد متى يُستأنف الشحن. ينطبق الفارق على الحدود الواقعة بينها (65 و70 و75 و85 و90 و95%).",
   "{0}: {1}": "{0}: {1}",
   "~3-5 mV per 1 point": "حوالي 3-5 ملي فولت لكل نقطة",
   "Version {0}": "الإصدار {0}",

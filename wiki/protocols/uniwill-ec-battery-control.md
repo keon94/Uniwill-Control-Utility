@@ -57,11 +57,14 @@ charging nor discharging). So at the limit the charge stays where it is.
   default 5).
 - **60, 80 and 100 %** are simply their mode; they restart charging where the firmware does,
   so the hysteresis does not apply to them.
-- **Who runs it:** `UCU.Engine\Charging`, from boot and without the app. `ChargeLimitService` ticks every 30 s
-  (charging is at most ~1 %/min, so the overshoot stays under 1 %), and parks the hold mode
-  on suspend (`PowerRegisterSuspendResumeNotification`) and on service stop, because nothing
-  watches the battery then: a battery below the hold mode's ceiling charges only to that
-  ceiling while asleep or off.
+- **Who runs it:** `UCU.Engine\Charging`, from boot and without the app, on power events
+  and never on a timer. `PowerNotifications` registers power-manager callbacks (they work in a
+  windowless service): `GUID_BATTERY_PERCENTAGE_REMAINING` (each 1 %),
+  `GUID_ACDC_POWER_SOURCE` (plug, unplug) and resume wake `ChargeLimitService` to re-check,
+  so the limit lands on its percent. Suspend and service stop park the hold mode, because
+  nothing watches the battery then: a battery below the hold mode's ceiling charges only to
+  that ceiling while asleep or off. A charging-mode write from outside UCU (the OEM tool, a
+  raw register write) stands until the next event.
 - **Where the limit lives:** `charge-limit.json` beside the engine log
   (`%ProgramData%\UCU\engine`), sent by `battery.set_charge_limit`; the app keeps its copy in
   `ChargeLimitPercent` / `ChargeRestartDelta` (an unset percent comes from the old

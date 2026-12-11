@@ -97,7 +97,7 @@ namespace UCU.Engine.Charging
             WriteMode(ChargeLimitPolicy.ModeFor(limit, stateOfCharge, current), reason, stateOfCharge, current);
         }
 
-        // Plain register reads: GetBatteryMode logs every call, which a 30 s tick would turn into noise.
+        // Plain register reads: GetBatteryMode logs every call, and this runs on each 1 % of charge.
         private static int ReadMode(EcEngine ec) => EcBatteryCodec.DecodeMode(ec.ReadECRegister(EcEngine.REG_BATTERY_MODE));
 
         private void WriteMode(int mode, string reason, int? stateOfCharge, int? current = null)
