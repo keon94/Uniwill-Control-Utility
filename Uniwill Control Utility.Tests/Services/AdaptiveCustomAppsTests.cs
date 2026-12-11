@@ -67,4 +67,27 @@ public sealed class AdaptiveCustomAppsTests
         Assert.Equal(new[] { "Doom Eternal", "cinebench" }, merged.Select(g => g.gameName));
         Assert.True(AdaptiveCustomApps.IsCustom(merged[1]));
     }
+
+    [Fact]
+    public void TheOneAddDialog_TakesAnExe_OrTheFolderItWasOpenOn()
+    {
+        string folder = System.IO.Directory.CreateTempSubdirectory("ucu-add-").FullName;
+        try
+        {
+            string exe = System.IO.Path.Combine(folder, "game.exe");
+            string text = System.IO.Path.Combine(folder, "readme.txt");
+            System.IO.File.WriteAllText(exe, "");
+            System.IO.File.WriteAllText(text, "");
+
+            Assert.Equal((exe, false), AdaptiveCustomApps.Picked(exe));
+            Assert.Equal((folder, true), AdaptiveCustomApps.Picked(System.IO.Path.Combine(folder, "Use this folder")));
+            Assert.Equal((folder, true), AdaptiveCustomApps.Picked(folder));
+            Assert.Null(AdaptiveCustomApps.Picked(text));
+            Assert.Null(AdaptiveCustomApps.Picked(System.IO.Path.Combine(folder, "missing", "x.exe")));
+        }
+        finally
+        {
+            System.IO.Directory.Delete(folder, recursive: true);
+        }
+    }
 }
