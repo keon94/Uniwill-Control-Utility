@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using UCU.Core.Power;
 
 namespace UCU.Core.Supervision
 {
@@ -49,6 +50,10 @@ namespace UCU.Core.Supervision
         /// <summary>null = power-source agnostic; true = on AC; false = on battery.
         /// Desktops (no battery) answer true.</summary>
         public bool? OnAc { get; init; }
+
+        /// <summary>null = any; set = only on that source (Ac is the barrel adapter). Unlike
+        /// <see cref="OnAc"/>, which counts any charger, this tells the adapter from USB-C.</summary>
+        public PowerSourceKind? PowerSource { get; init; }
 
         /// <summary>Substring, case-insensitive, against the foreground process's
         /// exe name ("cyberpunk"). The story's flagship "GPU>85 in game X" is
@@ -152,5 +157,6 @@ namespace UCU.Core.Supervision
         int GpuUsagePct,
         int Fps,
         bool IsOnAc,
-        string ForegroundExe);
+        string ForegroundExe,
+        PowerSourceKind Source = PowerSourceKind.Ac);
 }

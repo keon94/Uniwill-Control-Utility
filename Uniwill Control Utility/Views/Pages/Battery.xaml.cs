@@ -9,6 +9,7 @@ using Wpf.Ui.Abstractions.Controls;
 using UCU.Contracts;
 using UCU.Contracts.Capabilities;
 using UCU.Core.Ec;
+using UCU.Core.Power;
 
 namespace Uniwill_Control_Utility.Views.Pages
 {
@@ -290,16 +291,16 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void UpdateTelemetryUi(BatteryTelemetryDto telemetry)
         {
-            if (telemetry.IsAcPowered)
+            // The line from this reading; which charger from the power-source monitor's events.
+            PowerSourceKind source = !telemetry.IsAcPowered ? PowerSourceKind.Battery
+                : PowerSource.LastKnown() == PowerSourceKind.UsbC ? PowerSourceKind.UsbC
+                : PowerSourceKind.Ac;
+            (iconPowerSource.Glyph, tbPowerSource.Text) = source switch
             {
-                iconPowerSource.Glyph = "\xE9A3"; // plug
-                tbPowerSource.Text = LocalizationService.Get("AC Power");
-            }
-            else
-            {
-                iconPowerSource.Glyph = "\xF2BF"; // battery
-                tbPowerSource.Text = LocalizationService.Get("Battery");
-            }
+                PowerSourceKind.Battery => ("\xF2BF", LocalizationService.Get("Battery")),     // battery
+                PowerSourceKind.UsbC => ("\xE88E", LocalizationService.Get("USB-C Power")),   // USB
+                _ => ("\xE9A3", LocalizationService.Get("AC Power")),                          // plug
+            };
 
             // The XAML "N/A" defaults get localized at page load; the refresh timer
             // must look the placeholder up too, or it reverts them to English.
