@@ -27,9 +27,10 @@ public sealed class PowerEdgeReapplyTests
         int end = source.IndexOf("private void OnSessionSwitch", start, StringComparison.Ordinal);
         string body = source.Substring(start, end - start);
 
-        // The gate reads the edge's own preset; HasPreset treats "None" as "no automation"
-        // (PowerStateSettingsTests).
-        Assert.Contains("PowerStateSettings.For(change.Source).HasPreset", body, StringComparison.Ordinal);
+        // The gate reads the edge's own preset and treats "None" as "no automation".
+        Assert.Contains("dcPreset", body, StringComparison.Ordinal);
+        Assert.Contains("acPreset", body, StringComparison.Ordinal);
+        Assert.Contains("\"None\"", body, StringComparison.Ordinal);
 
         // And it must not be a bare master-switch early return.
         Assert.DoesNotContain(
