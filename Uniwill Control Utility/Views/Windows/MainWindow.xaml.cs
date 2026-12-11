@@ -92,6 +92,8 @@ namespace Uniwill_Control_Utility.Views.Windows
             SetupActivePresetBox();
 
             SystemEvents.PowerModeChanged += HandlePowerModeChange;
+            if (App.GetService<PowerSourceMonitor>() is { } powerSourceMonitor)
+                powerSourceMonitor.Changed += HandlePowerSourceChange;
 
             // Subscribe to window messages for display change detection.
             // We reset LHM Computer proactively when the display topology changes
@@ -1327,11 +1329,6 @@ namespace Uniwill_Control_Utility.Views.Windows
                 statuscode = status;
         }
 
-        /// <summary>True for the battery status codes the AC/DC automation treats as plugged in.</summary>
-        private static bool IsAcStatus(ushort status) =>
-            status == BatteryStatusAc || status == BatteryStatusCritical
-            || status == BatteryStatusCharging || status == BatteryStatusNoSystemBattery;
-
         /// <summary>
         /// The battery status code for the line as it reads now; null when it cannot be read.
         /// A return value, not the shared <see cref="statuscode"/>: two charger handlers in
@@ -1368,6 +1365,186 @@ namespace Uniwill_Control_Utility.Views.Windows
             }
         }
 
+        /// <summary>
+        /// The AC/DC automation: applies the Automations page's choices for the source the
+        /// machine moved to. It runs for every Windows status change, as it always has, and
+        /// for a charger change the EC reported; a repeated EC event for the same source is
+        /// not a change.
+        /// </summary>
+        private async void HandlePowerSourceChange(object? sender, PowerSourceChange e)
+        {
+            if (e.Trigger == PowerSourceTrigger.Charger && !e.IsNewSource)
+                return;
+            if (Settings.Default.isAdaptiveModeRunning)
+                return;
+
+            try
+            {
+                // One ticket per change, from the monitor's one reading. On a quick replug
+                // (2026-12-10 22:57) the battery handler was still running when the AC one
+                // started: it re-read the shared statuscode after its awaits, and its dGPU
+                // disable landed 3.5 s after the AC preset. Every step below asks
+                // PowerSource.StillHolds first, and the handler stops as soon as a newer
+                // change superseded it.
+                statuscode = await Task.Run(() => ReadBatteryStatus()) ?? statuscode;
+                UCU.Core.Power.PowerSourceTicket change = e.Ticket;
+                bool onAc = change.OnAc;
+
+                if (onAc)
+                {
+                    if (Settings.Default.EnableAutoNavigation &&
+                        Settings.Default.acPreset != "None" && !string.IsNullOrEmpty(Settings.Default.acPreset))
+                    {
+                        if (!PowerSource.StillHolds(change, "AC preset"))
+                            return;
+
+                        Settings.Default.acCommandString = PresetProfileApplier.BuildCommandString(
+                            Views.Pages.Automations.ResolveProfileName(Settings.Default.acPreset));
+                        Settings.Default.CommandString = Settings.Default.acCommandString;
+                        Settings.Default.Save();
+                        var acResult = await TranslatePresetAsync(Settings.Default.acCommandString, Settings.Default.acPreset,
+                            PresetIntentSource.AutomationAc, change.Token);
+
+                        // Silence on suppression: a boot-grace drop of an uncalibrated
+                        // startup edge must not announce "Charge Applied".
+                        if (acResult.Applied && lastAppliedState != "ac") ToastNotification.ShowToastNotification("Charge Applied");
+                        lastAppliedState = "ac";
+                    }
+                }
+                else
+                {
+                    if (Settings.Default.EnableAutoNavigation &&
+                        Settings.Default.dcPreset != "None" && !string.IsNullOrEmpty(Settings.Default.dcPreset))
+                    {
+                        if (!PowerSource.StillHolds(change, "battery preset"))
+                            return;
+
+                        Settings.Default.dcCommandString = PresetProfileApplier.BuildCommandString(
+                            Views.Pages.Automations.ResolveProfileName(Settings.Default.dcPreset));
+                        Settings.Default.CommandString = Settings.Default.dcCommandString;
+                        Settings.Default.Save();
+                        var dcResult = await TranslatePresetAsync(Settings.Default.dcCommandString, Settings.Default.dcPreset,
+                            PresetIntentSource.AutomationBattery, change.Token);
+
+                        // Silence on suppression â€” see the AC branch.
+                        if (dcResult.Applied && lastAppliedState != "dc") ToastNotification.ShowToastNotification("Discharge Applied");
+                        lastAppliedState = "dc";
+                    }
+
+                    // Apply GPU Power Saving setting for battery. The guard is asked again
+                    // inside, right before the PnP disable: the status reads before it
+                    // take seconds.
+                    try
+                    {
+                        int mode = Settings.Default.GpuPowerSavingBattery;
+                        if (mode != (int)GpuPowerSavingMode.NoChange)
+                        {
+                            await GpuPowerSaving.ApplyAsync((GpuPowerSavingMode)mode,
+                                stillWanted: () => PowerSource.StillHolds(change, "GPU power saving"));
+                            Log.Information("[Automations] GPU Power Saving applied for battery: {Mode}", (GpuPowerSavingMode)mode);
+                        }
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        return; // a newer power-source change owns the rest
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Information("[Automations] GPU Power Saving battery apply failed: {Message}", ex.Message);
+                    }
+
+                    // Apply internal-panel refresh rate for battery (0 = off)
+                    try
+                    {
+                        int hz = Settings.Default.RefreshRateBattery;
+                        if (hz > 0)
+                        {
+                            if (!PowerSource.StillHolds(change, "panel refresh rate"))
+                                return;
+
+                            int applied = await Task.Run(() => Uniwill_Control_Utility.Scripts.Misc.Display.ApplyInternalRefreshRate(hz));
+                            Log.Information("[Automations] Internal panel refresh rate applied for battery: {Hz} Hz", applied);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warning("[Automations] Internal panel refresh rate battery apply failed: {Message}", ex.Message);
+                    }
+                }
+
+                // Apply GPU Power Saving setting for AC (plugged in). The local onAc, not
+                // the shared statuscode: a newer change's read must not switch this
+                // handler to the other state's steps half-way through.
+                if (onAc)
+                {
+                    try
+                    {
+                        int mode = Settings.Default.GpuPowerSavingPluggedIn;
+                        if (mode != (int)GpuPowerSavingMode.NoChange)
+                        {
+                            await GpuPowerSaving.ApplyAsync((GpuPowerSavingMode)mode,
+                                stillWanted: () => PowerSource.StillHolds(change, "GPU power saving"));
+                            Log.Information("[Automations] GPU Power Saving applied for plugged in: {Mode}", (GpuPowerSavingMode)mode);
+                        }
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        return; // a newer power-source change owns the rest
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Information("[Automations] GPU Power Saving plugged-in apply failed: {Message}", ex.Message);
+                    }
+
+                    // Apply internal-panel refresh rate for plugged in (0 = off)
+                    try
+                    {
+                        int hz = Settings.Default.RefreshRatePluggedIn;
+                        if (hz > 0)
+                        {
+                            if (!PowerSource.StillHolds(change, "panel refresh rate"))
+                                return;
+
+                            int applied = await Task.Run(() => Uniwill_Control_Utility.Scripts.Misc.Display.ApplyInternalRefreshRate(hz));
+                            Log.Information("[Automations] Internal panel refresh rate applied for plugged in: {Hz} Hz", applied);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warning("[Automations] Internal panel refresh rate plugged-in apply failed: {Message}", ex.Message);
+                    }
+                }
+
+                // BetterRGB streamer AC policy (OpenRevo's auto-policy):
+                // plugged in â†’ restore the 60FPS streamer; battery â†’ hardware
+                // firmware effects at the same params (0% CPU).
+                if (!PowerSource.StillHolds(change, "lighting power policy"))
+                    return;
+
+                try
+                {
+                    bool acPlugged = onAc;
+
+                    // Auto-power lighting policy (Keyboard/Light Bar pages): when a page's
+                    // "auto off when unplugged" option is enabled, battery turns the lights
+                    // OFF and plugged restores the saved lighting. It supersedes the BetterRGB
+                    // AC fallback (which would leave hardware effects ON on battery), so skip
+                    // that policy when the keyboard auto-power is enabled.
+                    if (!KeyboardSettingsService.Load().AutoPowerOffOnBattery)
+                        App.GetService<BetterRgbStreamService>()?.ApplyAcPolicy(acPlugged);
+                    ApplyLightingAutoPowerPolicy(acPlugged);
+                }
+                catch (Exception ex)
+                {
+                    Log.Information("[Lighting] AC policy apply failed: {Message}", ex.Message);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "[Power] the power-source handler failed");
+            }
+        }
+
         static string lastAppliedState = "";
       private async void HandlePowerModeChange(object sender, PowerModeChangedEventArgs e)
         {
@@ -1380,169 +1557,6 @@ namespace Uniwill_Control_Utility.Views.Windows
                 if (e.Mode == PowerModes.Suspend)
                 {
                     App.GetService<BetterRgbStreamService>()?.SuspendForSleep();
-                }
-
-                if (e.Mode == PowerModes.StatusChange && Settings.Default.isAdaptiveModeRunning == false)
-                {
-                    // One reading per change, kept in a local, and one ticket for it. On a
-                    // quick replug (2026-12-10 22:57) the battery handler was still running
-                    // when the AC one started: it re-read the shared statuscode after its
-                    // awaits, and its dGPU disable landed 3.5 s after the AC preset. Every
-                    // step below now asks PowerSource.StillHolds first, and the handler
-                    // stops as soon as a newer change superseded it.
-                    ushort status = await Task.Run(() => ReadBatteryStatus()) ?? statuscode;
-                    statuscode = status;
-                    bool onAc = IsAcStatus(status);
-                    UCU.Core.Power.PowerSourceTicket change = PowerSource.Changes.Observe(onAc);
-
-                    if (onAc)
-                    {
-                        if (Settings.Default.EnableAutoNavigation &&
-                            Settings.Default.acPreset != "None" && !string.IsNullOrEmpty(Settings.Default.acPreset))
-                        {
-                            if (!PowerSource.StillHolds(change, "AC preset"))
-                                return;
-
-                            Settings.Default.acCommandString = PresetProfileApplier.BuildCommandString(
-                                Views.Pages.Automations.ResolveProfileName(Settings.Default.acPreset));
-                            Settings.Default.CommandString = Settings.Default.acCommandString;
-                            Settings.Default.Save();
-                            var acResult = await TranslatePresetAsync(Settings.Default.acCommandString, Settings.Default.acPreset,
-                                PresetIntentSource.AutomationAc, change.Token);
-
-                            // Silence on suppression: a boot-grace drop of an uncalibrated
-                            // startup edge must not announce "Charge Applied".
-                            if (acResult.Applied && lastAppliedState != "ac") ToastNotification.ShowToastNotification("Charge Applied");
-                            lastAppliedState = "ac";
-                        }
-                    }
-                    else
-                    {
-                        if (Settings.Default.EnableAutoNavigation &&
-                            Settings.Default.dcPreset != "None" && !string.IsNullOrEmpty(Settings.Default.dcPreset))
-                        {
-                            if (!PowerSource.StillHolds(change, "battery preset"))
-                                return;
-
-                            Settings.Default.dcCommandString = PresetProfileApplier.BuildCommandString(
-                                Views.Pages.Automations.ResolveProfileName(Settings.Default.dcPreset));
-                            Settings.Default.CommandString = Settings.Default.dcCommandString;
-                            Settings.Default.Save();
-                            var dcResult = await TranslatePresetAsync(Settings.Default.dcCommandString, Settings.Default.dcPreset,
-                                PresetIntentSource.AutomationBattery, change.Token);
-
-                            // Silence on suppression â€” see the AC branch.
-                            if (dcResult.Applied && lastAppliedState != "dc") ToastNotification.ShowToastNotification("Discharge Applied");
-                            lastAppliedState = "dc";
-                        }
-
-                        // Apply GPU Power Saving setting for battery. The guard is asked again
-                        // inside, right before the PnP disable: the status reads before it
-                        // take seconds.
-                        try
-                        {
-                            int mode = Settings.Default.GpuPowerSavingBattery;
-                            if (mode != (int)GpuPowerSavingMode.NoChange)
-                            {
-                                await GpuPowerSaving.ApplyAsync((GpuPowerSavingMode)mode,
-                                    stillWanted: () => PowerSource.StillHolds(change, "GPU power saving"));
-                                Log.Information("[Automations] GPU Power Saving applied for battery: {Mode}", (GpuPowerSavingMode)mode);
-                            }
-                        }
-                        catch (OperationCanceledException)
-                        {
-                            return; // a newer power-source change owns the rest
-                        }
-                        catch (Exception ex)
-                        {
-                            Log.Information("[Automations] GPU Power Saving battery apply failed: {Message}", ex.Message);
-                        }
-
-                        // Apply internal-panel refresh rate for battery (0 = off)
-                        try
-                        {
-                            int hz = Settings.Default.RefreshRateBattery;
-                            if (hz > 0)
-                            {
-                                if (!PowerSource.StillHolds(change, "panel refresh rate"))
-                                    return;
-
-                                int applied = await Task.Run(() => Uniwill_Control_Utility.Scripts.Misc.Display.ApplyInternalRefreshRate(hz));
-                                Log.Information("[Automations] Internal panel refresh rate applied for battery: {Hz} Hz", applied);
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            Log.Warning("[Automations] Internal panel refresh rate battery apply failed: {Message}", ex.Message);
-                        }
-                    }
-
-                    // Apply GPU Power Saving setting for AC (plugged in). The local onAc, not
-                    // the shared statuscode: a newer change's read must not switch this
-                    // handler to the other state's steps half-way through.
-                    if (onAc)
-                    {
-                        try
-                        {
-                            int mode = Settings.Default.GpuPowerSavingPluggedIn;
-                            if (mode != (int)GpuPowerSavingMode.NoChange)
-                            {
-                                await GpuPowerSaving.ApplyAsync((GpuPowerSavingMode)mode,
-                                    stillWanted: () => PowerSource.StillHolds(change, "GPU power saving"));
-                                Log.Information("[Automations] GPU Power Saving applied for plugged in: {Mode}", (GpuPowerSavingMode)mode);
-                            }
-                        }
-                        catch (OperationCanceledException)
-                        {
-                            return; // a newer power-source change owns the rest
-                        }
-                        catch (Exception ex)
-                        {
-                            Log.Information("[Automations] GPU Power Saving plugged-in apply failed: {Message}", ex.Message);
-                        }
-
-                        // Apply internal-panel refresh rate for plugged in (0 = off)
-                        try
-                        {
-                            int hz = Settings.Default.RefreshRatePluggedIn;
-                            if (hz > 0)
-                            {
-                                if (!PowerSource.StillHolds(change, "panel refresh rate"))
-                                    return;
-
-                                int applied = await Task.Run(() => Uniwill_Control_Utility.Scripts.Misc.Display.ApplyInternalRefreshRate(hz));
-                                Log.Information("[Automations] Internal panel refresh rate applied for plugged in: {Hz} Hz", applied);
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            Log.Warning("[Automations] Internal panel refresh rate plugged-in apply failed: {Message}", ex.Message);
-                        }
-                    }
-
-                    // BetterRGB streamer AC policy (OpenRevo's auto-policy):
-                    // plugged in â†’ restore the 60FPS streamer; battery â†’ hardware
-                    // firmware effects at the same params (0% CPU).
-                    if (!PowerSource.StillHolds(change, "lighting power policy"))
-                        return;
-
-                    try
-                    {
-                        bool acPlugged = onAc;
-
-                        // Auto-power lighting policy (Keyboard/Light Bar pages): when a page's
-                        // "auto off when unplugged" option is enabled, battery turns the lights
-                        // OFF and plugged restores the saved lighting. It supersedes the BetterRGB
-                        // AC fallback (which would leave hardware effects ON on battery), so skip
-                        // that policy when the keyboard auto-power is enabled.
-                        if (!KeyboardSettingsService.Load().AutoPowerOffOnBattery)
-                            App.GetService<BetterRgbStreamService>()?.ApplyAcPolicy(acPlugged);
-                        ApplyLightingAutoPowerPolicy(acPlugged);
-                    }
-                    catch (Exception ex)
-                    {
-                        Log.Information("[Lighting] AC policy apply failed: {Message}", ex.Message);
-                    }
                 }
 
                 if (e.Mode == PowerModes.Resume)
@@ -2062,6 +2076,8 @@ namespace Uniwill_Control_Utility.Views.Windows
             source?.RemoveHook(_hwndHook);
 
             SystemEvents.PowerModeChanged -= HandlePowerModeChange;
+            if (App.GetService<PowerSourceMonitor>() is { } powerSourceMonitor)
+                powerSourceMonitor.Changed -= HandlePowerSourceChange;
 
             UnwireDeviceConnectionWatcher();
             TearDownActivePresetBox();

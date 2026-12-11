@@ -536,6 +536,11 @@ namespace Uniwill_Control_Utility
                         // a 1 s tick — telemetry thresholds, foreground edges, OS
                         // power/session edges, named-value diffs — acting only
                         // through the whitelisted verbs and the arbiter above.
+                        // The one listener for charger changes: Windows' line events plus the
+                        // EC's charger event, so a swap between the adapter and USB-C is seen.
+                        services.AddSingleton<PowerSourceMonitor>();
+                        services.AddHostedService(provider => provider.GetRequiredService<PowerSourceMonitor>());
+
                         services.AddSingleton<WatcherStore>();
                         services.AddSingleton<WatcherHubService>();
                         services.AddHostedService(provider => provider.GetRequiredService<WatcherHubService>());

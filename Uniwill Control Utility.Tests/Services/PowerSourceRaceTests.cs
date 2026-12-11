@@ -100,10 +100,12 @@ public sealed class PowerSourceRaceTests
     {
         string handler = Section(
             ReadAppFile("Views", "Windows", "MainWindow.xaml.cs"),
-            "private async void HandlePowerModeChange",
-            "if (e.Mode == PowerModes.Resume)");
+            "private async void HandlePowerSourceChange",
+            "static string lastAppliedState");
 
-        Assert.Contains("PowerSource.Changes.Observe(onAc)", handler, StringComparison.Ordinal);
+        // The monitor's ticket, not a reading of its own.
+        Assert.Contains("PowerSourceTicket change = e.Ticket;", handler, StringComparison.Ordinal);
+        Assert.DoesNotContain("PowerSource.Changes.Observe(", handler, StringComparison.Ordinal);
         // The shared static is never re-read to choose a branch after an await.
         Assert.DoesNotContain("statuscode ==", handler, StringComparison.Ordinal);
         // Both presets queue with the change's token; both GPU steps carry the guard.
@@ -118,7 +120,7 @@ public sealed class PowerSourceRaceTests
     {
         string hub = ReadAppFile("Services", "WatcherHubService.cs");
 
-        Assert.Contains("ReapplyPresetForPowerEdgeAsync(PowerSource.Changes.Observe(online))", hub, StringComparison.Ordinal);
+        Assert.Contains("ReapplyPresetForPowerEdgeAsync(e.Ticket)", hub, StringComparison.Ordinal);
         Assert.Contains("change.Token).ConfigureAwait(false);", hub, StringComparison.Ordinal);
     }
 
