@@ -244,6 +244,16 @@ namespace Uniwill_Control_Utility.Scripts.Misc
             public string monitorDevicePath;
         }
 
+        /// <summary>DISPLAYCONFIG_SOURCE_DEVICE_NAME: the GDI name (\\.\DISPLAYn) of a path's source.</summary>
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        public struct DisplayConfigSourceDeviceName
+        {
+            public DisplayConfigDeviceInfoHeader header;
+
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+            public string viewGdiDeviceName;
+        }
+
         #endregion
 
 #pragma warning disable SYSLIB1054 // LibraryImport not compatible with structs using [MarshalAs] on string fields
@@ -264,6 +274,9 @@ namespace Uniwill_Control_Utility.Scripts.Misc
 
         [DllImport("user32.dll")]
         public static extern int DisplayConfigGetDeviceInfo(ref DisplayConfigTargetDeviceName deviceName);
+
+        [DllImport("user32.dll")]
+        public static extern int DisplayConfigGetDeviceInfo(ref DisplayConfigSourceDeviceName deviceName);
 
         #endregion
 
@@ -288,10 +301,21 @@ namespace Uniwill_Control_Utility.Scripts.Misc
             return deviceName;
         }
 
-        public static IEnumerable<DisplayConfigTargetDeviceName> GetAllDevices()
+        /// <summary>True for the output technologies a laptop's built-in panel reports.</summary>
+        public static bool IsInternalTechnology(DisplayConfigOutputTechnology technology) =>
+            technology == DisplayConfigOutputTechnology.Internal
+            || technology == DisplayConfigOutputTechnology.DisplayportEmbedded;
+
+        /// <summary>
+        /// Every active display path as Windows pairs it: the GDI name of its source
+        /// (\\.\DISPLAYn, the name Screen and ChangeDisplaySettingsEx use) and whether
+        /// its target is a built-in panel. A target's monitorDevicePath (\\?\DISPLAY#...)
+        /// never equals a GDI name, and the target modes are not listed in the order of
+        /// Screen.AllScreens, so the pairing must come from the path itself.
+        /// </summary>
+        public static IReadOnlyList<Services.DisplayPath> GetActiveDisplayPaths()
         {
-            uint pathCount, modeCount;
-            var error = GetDisplayConfigBufferSizes(QueryDeviceConfig.OnlyActivePaths, out pathCount, out modeCount);
+            var error = GetDisplayConfigBufferSizes(QueryDeviceConfig.OnlyActivePaths, out uint pathCount, out uint modeCount);
             if (error != ERROR_SUCCESS)
                 throw new Win32Exception(error);
 
@@ -302,9 +326,27 @@ namespace Uniwill_Control_Utility.Scripts.Misc
             if (error != ERROR_SUCCESS)
                 throw new Win32Exception(error);
 
-            for (var i = 0; i < modeCount; i++)
-                if (displayModes[i].infoType == DisplayConfigModeInfoType.Target)
-                    yield return DeviceName(displayModes[i].adapterId, displayModes[i].id);
+            var paths = new List<Services.DisplayPath>((int)pathCount);
+            for (var i = 0; i < pathCount; i++)
+            {
+                var source = new DisplayConfigSourceDeviceName
+                {
+                    header =
+                    {
+                        size = (uint)Marshal.SizeOf<DisplayConfigSourceDeviceName>(),
+                        adapterId = displayPaths[i].sourceInfo.adapterId,
+                        id = displayPaths[i].sourceInfo.id,
+                        type = DisplayConfigDeviceInfoType.GetSourceName
+                    }
+                };
+                error = DisplayConfigGetDeviceInfo(ref source);
+                if (error != ERROR_SUCCESS)
+                    throw new Win32Exception(error);
+
+                var target = DeviceName(displayPaths[i].targetInfo.adapterId, displayPaths[i].targetInfo.id);
+                paths.Add(new Services.DisplayPath(source.viewGdiDeviceName, IsInternalTechnology(target.outputTechnology)));
+            }
+            return paths;
         }
     }
 }
