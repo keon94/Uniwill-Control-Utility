@@ -60,9 +60,8 @@ namespace Uniwill_Control_Utility.Services
         private DateTime _nextDiffPollUtc;
         private List<WatcherRule> _rules = new();
 
-        // AC line memory: PowerModeChanged StatusChange fires with the new
-        // state; the edge is the transition from the remembered one.
-        private bool? _lastAcOnline;
+        // The power-source changes, from the one shared listener (null in the test seam).
+        private PowerSourceMonitor? _powerSource;
 
         public WatcherHubService(
             WatcherStore store,
@@ -71,7 +70,8 @@ namespace Uniwill_Control_Utility.Services
             IPowerCapability power,
             IFanCapability fan,
             IGpuMuxCapability mux,
-            PresetArbiter arbiter)
+            PresetArbiter arbiter,
+            PowerSourceMonitor powerSource)
             : this(
                 store,
                 observe: () => Observe(hardware, fps),
@@ -80,6 +80,7 @@ namespace Uniwill_Control_Utility.Services
                 clock: () => DateTime.UtcNow)
         {
             _fps = fps;
+            _powerSource = powerSource;
         }
 
         /// <summary>Test seam: observed telemetry, verb readbacks, foreground
@@ -113,7 +114,8 @@ namespace Uniwill_Control_Utility.Services
             _store.Load();
             ReloadRules();
 
-            SystemEvents.PowerModeChanged += OnPowerModeChanged;
+            if (_powerSource is not null)
+                _powerSource.Changed += OnPowerSourceChanged;
             SystemEvents.SessionSwitch += OnSessionSwitch;
 
             _cancellation = new CancellationTokenSource();
@@ -123,7 +125,8 @@ namespace Uniwill_Control_Utility.Services
 
         public Task StopAsync(CancellationToken cancellationToken)
         {
-            SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+            if (_powerSource is not null)
+                _powerSource.Changed -= OnPowerSourceChanged;
             SystemEvents.SessionSwitch -= OnSessionSwitch;
 
             _cancellation?.Cancel();
@@ -329,17 +332,14 @@ namespace Uniwill_Control_Utility.Services
 
         #region OS events
 
-        private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+        private void OnPowerSourceChanged(object? sender, PowerSourceChange e)
         {
-            if (e.Mode != PowerModes.StatusChange)
+            // The watcher's AC events and the envelope re-apply follow the line only: a swap
+            // between the two chargers changes neither the battery clamp nor "on AC".
+            if (!e.IsLineEdge)
                 return;
 
-            bool online = SystemInformationPowerLineOnline();
-            bool? previous = _lastAcOnline;
-            _lastAcOnline = online;
-            if (previous is null || previous == online)
-                return;
-
+            bool online = e.Ticket.OnAc;
             WatcherPowerEventKind edge = online
                 ? WatcherPowerEventKind.AcConnected
                 : WatcherPowerEventKind.AcDisconnected;
@@ -353,7 +353,7 @@ namespace Uniwill_Control_Utility.Services
             // preset on the edge unless the user's own AC/DC automation owns it.
             // The ticket is the one the AC/DC automation shares: a newer change drops
             // this re-apply if it is still queued.
-            _ = ReapplyPresetForPowerEdgeAsync(PowerSource.Changes.Observe(online));
+            _ = ReapplyPresetForPowerEdgeAsync(e.Ticket);
         }
 
         private static async Task ReapplyPresetForPowerEdgeAsync(UCU.Core.Power.PowerSourceTicket change)

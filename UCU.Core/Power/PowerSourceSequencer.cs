@@ -5,14 +5,15 @@ namespace UCU.Core.Power
     /// <summary>
     /// Orders the app's reactions to the charger being plugged in or pulled out.
     ///
-    /// Each handler that reacts to a power-source change takes a ticket for the line state
-    /// it saw. A change to the other state supersedes every older ticket: its
+    /// Each handler that reacts to a power-source change takes a ticket for the source it saw:
+    /// the battery, the barrel adapter or USB-C. A change to another source supersedes every
+    /// older ticket: its
     /// <see cref="PowerSourceTicket.IsCurrent"/> turns false and its token is cancelled, so
     /// a late step of the old handler can tell it is stale and stand down. Without this, a
     /// quick replug let the battery handler's dGPU disable land seconds after the AC preset
     /// (2026-12-10 22:57), and the reverse could happen as well.
     ///
-    /// A repeated report of the same state returns the current ticket again. Windows raises
+    /// A repeated report of the same source returns the current ticket again. Windows raises
     /// StatusChange for battery percentage changes too, and two listeners of one change
     /// (the AC/DC automation and the watcher hub) must share it rather than cancel each other.
     /// </summary>
@@ -30,23 +31,23 @@ namespace UCU.Core.Power
         }
 
         /// <summary>
-        /// Records the line state a handler observed and returns the ticket it acts under:
-        /// the current one for the same state, a new one (superseding the old) for the other.
+        /// Records the source a handler observed and returns the ticket it acts under: the
+        /// current one for the same source, a new one (superseding the old) for another.
         /// </summary>
-        public PowerSourceTicket Observe(bool onAc)
+        public PowerSourceTicket Observe(PowerSourceKind source)
         {
             CancellationTokenSource? superseded;
             PowerSourceTicket ticket;
 
             lock (_lock)
             {
-                if (_current is { } current && current.OnAc == onAc)
+                if (_current is { } current && current.Source == source)
                     return current;
 
                 superseded = _currentCancellation;
                 _currentCancellation = new CancellationTokenSource();
                 long generation = Interlocked.Increment(ref _generation);
-                ticket = new PowerSourceTicket(this, generation, onAc, _currentCancellation.Token);
+                ticket = new PowerSourceTicket(this, generation, source, _currentCancellation.Token);
                 _current = ticket;
             }
 
@@ -68,29 +69,33 @@ namespace UCU.Core.Power
     {
         private readonly PowerSourceSequencer _owner;
 
-        internal PowerSourceTicket(PowerSourceSequencer owner, long generation, bool onAc, CancellationToken token)
+        internal PowerSourceTicket(PowerSourceSequencer owner, long generation, PowerSourceKind source, CancellationToken token)
         {
             _owner = owner;
             Generation = generation;
-            OnAc = onAc;
+            Source = source;
             Token = token;
         }
 
-        /// <summary>Increases by one with every change of state.</summary>
+        /// <summary>Increases by one with every change of source.</summary>
         public long Generation { get; }
 
-        /// <summary>The state this change moved to: true for AC, false for battery.</summary>
-        public bool OnAc { get; }
+        /// <summary>The source this change moved to.</summary>
+        public PowerSourceKind Source { get; }
 
-        /// <summary>Cancelled once a newer change of state supersedes this one.</summary>
+        /// <summary>True for line power: the barrel adapter or USB-C.</summary>
+        public bool OnAc => Source != PowerSourceKind.Battery;
+
+        /// <summary>Cancelled once a newer change of source supersedes this one.</summary>
         public CancellationToken Token { get; }
 
-        /// <summary>False once a newer change of state superseded this one.</summary>
+        /// <summary>False once a newer change of source superseded this one.</summary>
         public bool IsCurrent => _owner.IsCurrent(Generation);
 
         /// <summary>
         /// True while this is still the newest change and the line, read again just now,
-        /// still reports its state. A line that disagrees means a newer change is on its
+        /// still reports AC or battery as this change does (the line cannot tell the two
+        /// chargers apart; a swap between them arrives as a newer change). A line that disagrees means a newer change is on its
         /// way, and the step belongs to that one. <paramref name="liveOnAc"/> null (the line
         /// could not be read) trusts the ticket.
         /// </summary>

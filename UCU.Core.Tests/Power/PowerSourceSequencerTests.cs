@@ -15,7 +15,7 @@ public sealed class PowerSourceSequencerTests
     {
         var sequencer = new PowerSourceSequencer();
 
-        PowerSourceTicket battery = sequencer.Observe(onAc: false);
+        PowerSourceTicket battery = sequencer.Observe(PowerSourceKind.Battery);
 
         Assert.True(battery.IsCurrent);
         Assert.False(battery.Token.IsCancellationRequested);
@@ -28,8 +28,8 @@ public sealed class PowerSourceSequencerTests
     {
         var sequencer = new PowerSourceSequencer();
 
-        PowerSourceTicket automation = sequencer.Observe(onAc: true);
-        PowerSourceTicket watcher = sequencer.Observe(onAc: true); // same StatusChange, or a battery-% one
+        PowerSourceTicket automation = sequencer.Observe(PowerSourceKind.Ac);
+        PowerSourceTicket watcher = sequencer.Observe(PowerSourceKind.Ac); // same StatusChange, or a battery-% one
 
         Assert.Same(automation, watcher);
         Assert.True(automation.IsCurrent);
@@ -41,8 +41,8 @@ public sealed class PowerSourceSequencerTests
     {
         var sequencer = new PowerSourceSequencer();
 
-        PowerSourceTicket unplug = sequencer.Observe(onAc: false);
-        PowerSourceTicket replug = sequencer.Observe(onAc: true);
+        PowerSourceTicket unplug = sequencer.Observe(PowerSourceKind.Battery);
+        PowerSourceTicket replug = sequencer.Observe(PowerSourceKind.Ac);
 
         Assert.False(unplug.IsCurrent);
         Assert.True(unplug.Token.IsCancellationRequested);
@@ -60,8 +60,8 @@ public sealed class PowerSourceSequencerTests
     {
         var sequencer = new PowerSourceSequencer();
 
-        PowerSourceTicket plug = sequencer.Observe(onAc: true);
-        PowerSourceTicket unplug = sequencer.Observe(onAc: false);
+        PowerSourceTicket plug = sequencer.Observe(PowerSourceKind.Ac);
+        PowerSourceTicket unplug = sequencer.Observe(PowerSourceKind.Battery);
 
         Assert.False(plug.Holds(liveOnAc: false));
         Assert.True(plug.Token.IsCancellationRequested);
@@ -73,9 +73,9 @@ public sealed class PowerSourceSequencerTests
     {
         var sequencer = new PowerSourceSequencer();
 
-        PowerSourceTicket first = sequencer.Observe(onAc: true);
-        PowerSourceTicket battery = sequencer.Observe(onAc: false);
-        PowerSourceTicket again = sequencer.Observe(onAc: true);
+        PowerSourceTicket first = sequencer.Observe(PowerSourceKind.Ac);
+        PowerSourceTicket battery = sequencer.Observe(PowerSourceKind.Battery);
+        PowerSourceTicket again = sequencer.Observe(PowerSourceKind.Ac);
 
         Assert.NotSame(first, again); // back to AC is a new change, not the old one revived
         Assert.False(first.IsCurrent);
@@ -87,10 +87,25 @@ public sealed class PowerSourceSequencerTests
     }
 
     [Fact]
+    public void ChargerSwap_SupersedesTheOlderCharger_ThoughTheLineStaysOnAc()
+    {
+        var sequencer = new PowerSourceSequencer();
+
+        PowerSourceTicket adapter = sequencer.Observe(PowerSourceKind.Ac);
+        PowerSourceTicket usbC = sequencer.Observe(PowerSourceKind.UsbC);
+
+        Assert.True(usbC.OnAc);
+        Assert.False(adapter.Holds(liveOnAc: true));
+        Assert.True(adapter.Token.IsCancellationRequested);
+        Assert.True(usbC.Holds(liveOnAc: true));
+        Assert.Same(usbC, sequencer.Observe(PowerSourceKind.UsbC));
+    }
+
+    [Fact]
     public void CurrentTicket_DoesNotHold_WhenTheLiveLineDisagrees()
     {
         var sequencer = new PowerSourceSequencer();
-        PowerSourceTicket ac = sequencer.Observe(onAc: true);
+        PowerSourceTicket ac = sequencer.Observe(PowerSourceKind.Ac);
 
         // 22:57:41: the line read battery while UCU still acted on the AC change. The step
         // belongs to the change the line is moving to.
@@ -105,7 +120,7 @@ public sealed class PowerSourceSequencerTests
         var sequencer = new PowerSourceSequencer();
         var tickets = new System.Collections.Concurrent.ConcurrentBag<PowerSourceTicket>();
 
-        Parallel.For(0, 1000, i => tickets.Add(sequencer.Observe(onAc: i % 2 == 0)));
+        Parallel.For(0, 1000, i => tickets.Add(sequencer.Observe(i % 2 == 0 ? PowerSourceKind.Ac : PowerSourceKind.Battery)));
 
         PowerSourceTicket[] current = tickets.Where(t => t.IsCurrent).Distinct().ToArray();
         Assert.Same(sequencer.Current, Assert.Single(current));
