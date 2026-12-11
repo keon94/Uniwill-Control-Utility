@@ -271,9 +271,9 @@ namespace Uniwill_Control_Utility.Views.Pages
             Dispatcher.InvokeAsync(RefreshPendingActions);
 
         /// <summary>
-        /// Save and Apply are lit only while they have something to do. Save: the editor holds
-        /// edits the profile does not. Apply: the shown preset is not what the last apply wrote,
-        /// or the editor holds edits to the half that applies now.
+        /// Undo, Save and Apply are lit only while they have something to do. Undo and Save: the
+        /// editor holds edits the profile does not. Apply: the shown preset is not what the last
+        /// apply wrote, or the editor holds edits to the half that applies now.
         /// </summary>
         private void RefreshPendingActions()
         {
@@ -281,6 +281,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             bool notRunning = PresetProfileApplier.StampOf(_selected) != PresetProfileApplier.LastAppliedStamp;
             btnApply.IsEnabled = !_applying && (editsApplyNow || notRunning);
             btnSave.IsEnabled = _editorDirty;
+            btnUndo.IsEnabled = _editorDirty;
         }
 
         /// <summary>
@@ -535,6 +536,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             Visibility editable = IsEditingProfile ? Visibility.Visible : Visibility.Collapsed;
             customScroll.Visibility = editable;
             btnSave.Visibility = editable;
+            btnUndo.Visibility = editable;
             btnDeleteProfile.IsEnabled = IsEditingProfile;
             tbProfileName.Text = _selected.Profile?.Name ?? string.Empty;
             RefreshPendingActions();
@@ -724,6 +726,21 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
 
             _editorDirty = false;
+        }
+
+        /// <summary>
+        /// Drops the editor's unsaved edits: the shown half is reloaded from the profile, which
+        /// holds what was last saved (leaving a profile, switching tabs, Save and Apply all save).
+        /// </summary>
+        private void btnUndo_Click(object sender, RoutedEventArgs e)
+        {
+            if (_selected.Profile is not { } profile)
+                return;
+
+            tuningEditor.Load(profile.Air, profile.Water, tuningEditor.ShownVariant, profile.Category);
+            _editorDirty = false;
+            updateStatus();
+            RefreshPendingActions();
         }
 
         private void btnSave_Click(object sender, RoutedEventArgs e)

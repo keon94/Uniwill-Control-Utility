@@ -597,8 +597,19 @@
                                Visibility="Collapsed" />
             </StackPanel>
 
-            <!-- Right: Save (a custom profile only) and Apply. The running preset is in the title bar. -->
+            <!-- Right: Undo and Save (a custom profile only), and Apply. The running preset is in the title bar. -->
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <ui:Button x:Name="btnUndo"
+                           Appearance="Secondary"
+                           Click="btnUndo_Click"
+                           Margin="0,0,8,0"
+                           Height="36"
+                           Padding="16,0">
+                    <StackPanel Orientation="Horizontal">
+                            <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE7A7;" FontSize="16" Margin="0,0,12,0" />
+                        <TextBlock Text="Undo" />
+                    </StackPanel>
+                </ui:Button>
                 <ui:Button x:Name="btnSave"
                            Appearance="Secondary"
                            Click="btnSave_Click"
