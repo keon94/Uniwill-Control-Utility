@@ -254,34 +254,7 @@ namespace Uniwill_Control_Utility.Scripts.Misc
 
             try
             {
-                // Match by device name, not screen index: when the panel is disconnected
-                // (external-only), DCMI may still enumerate it while AllScreens omits it,
-                // so an index walk can misalign onto an external monitor.
-                var devices = GetAllDevices().ToArray();
-                foreach (var device in devices)
-                {
-                    if (device.monitorDevicePath == deviceName)
-                    {
-                        return device.outputTechnology == DisplayConfigOutputTechnology.Internal
-                            || device.outputTechnology == DisplayConfigOutputTechnology.DisplayportEmbedded;
-                    }
-                }
-
-                // Index fallback when both arrays describe the same attached set — covers
-                // DCMI builds whose monitorDevicePath does not mirror the GDI name.
-                var screens = Screen.AllScreens;
-                if (devices.Length == screens.Length)
-                {
-                    for (int i = 0; i < screens.Length; i++)
-                    {
-                        if (screens[i].DeviceName == deviceName)
-                        {
-                            return devices[i].outputTechnology == DisplayConfigOutputTechnology.Internal
-                                || devices[i].outputTechnology == DisplayConfigOutputTechnology.DisplayportEmbedded;
-                        }
-                    }
-                }
-                return false;
+                return DisplayTargetSelector.IsInternal(GetActiveDisplayPaths(), deviceName);
             }
             catch
             {
@@ -338,41 +311,9 @@ namespace Uniwill_Control_Utility.Scripts.Misc
         {
             try
             {
-                var screens = Screen.AllScreens;
-                var devices = GetAllDevices().ToArray();
-
-                // Prefer name matching: robust when the panel is disconnected and the
-                // arrays desynchronize (DCMI enumerates active paths only, so a detached
-                // panel simply has no name match → null).
-                foreach (var screen in screens)
-                {
-                    foreach (var device in devices)
-                    {
-                        if (device.monitorDevicePath == screen.DeviceName
-                            && (device.outputTechnology == DisplayConfigOutputTechnology.Internal
-                                || device.outputTechnology == DisplayConfigOutputTechnology.DisplayportEmbedded))
-                        {
-                            return screen.DeviceName;
-                        }
-                    }
-                }
-
-                // Fall back to the index walk when both arrays describe the same set of
-                // attached displays (the historical alignment, proven while attached) —
-                // covers DCMI builds whose monitorDevicePath does not mirror the GDI
-                // device name.
-                if (devices.Length == screens.Length)
-                {
-                    for (int i = 0; i < devices.Length; i++)
-                    {
-                        if (devices[i].outputTechnology == DisplayConfigOutputTechnology.Internal
-                            || devices[i].outputTechnology == DisplayConfigOutputTechnology.DisplayportEmbedded)
-                        {
-                            return screens[i].DeviceName;
-                        }
-                    }
-                }
-                return null;
+                return DisplayTargetSelector.InternalPanel(
+                    GetActiveDisplayPaths(),
+                    Screen.AllScreens.Select(screen => screen.DeviceName).ToArray());
             }
             catch
             {
@@ -1005,13 +946,8 @@ namespace Uniwill_Control_Utility.Scripts.Misc
             var screens = Screen.AllScreens;
             try
             {
-                var devices = GetAllDevices().ToArray();
-                int displayNum = Array.FindLastIndex(devices, device =>
-                    device.outputTechnology == DisplayConfigOutputTechnology.Internal ||
-                    device.outputTechnology == DisplayConfigOutputTechnology.DisplayportEmbedded);
-
-                return DisplayTargetSelector.Choose(
-                    displayNum,
+                return DisplayTargetSelector.LaptopScreen(
+                    GetActiveDisplayPaths(),
                     screens.Select(screen => screen.DeviceName).ToArray(),
                     Screen.PrimaryScreen?.DeviceName ?? DefaultDevice);
             }
