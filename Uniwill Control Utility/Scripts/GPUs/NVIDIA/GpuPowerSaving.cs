@@ -429,6 +429,30 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
         #region Public API
 
         /// <summary>
+        /// True when <paramref name="mode"/> is the last one applied and the machine still runs
+        /// it: the Windows preference and the dGPU's PnP state both match. The DRS preference
+        /// cannot be read back; it lives in the driver profile and survives a restart.
+        /// Startup and resume use this to write nothing when nothing would change.
+        /// </summary>
+        public static bool IsInEffect(GpuPowerSavingMode mode)
+        {
+            if (Settings.Default.GpuPowerSavingMode != (int)mode)
+                return false;
+
+            int? expectedPreference = mode switch
+            {
+                GpuPowerSavingMode.Enable => 1,
+                GpuPowerSavingMode.Disable => 2,
+                _ => null,
+            };
+            if (GetWindowsGpuPreference() != expectedPreference)
+                return false;
+
+            bool dgpuOn = GetDgpuPnpStatus() == "OK";
+            return dgpuOn == (mode != GpuPowerSavingMode.Enable);
+        }
+
+        /// <summary>
         /// Applies the specified GPU power saving mode.
         /// Always uses PnP hotswap to disable/enable the dGPU (like XMG CC).
         /// Also sets Windows GPU preference registry for new processes.

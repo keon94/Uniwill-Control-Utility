@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows.Interop;
 
 namespace Uniwill_Control_Utility.Services
@@ -43,6 +44,20 @@ namespace Uniwill_Control_Utility.Services
 
         /// <summary>Explorer started again; raised on the dispatcher thread that created the watcher.</summary>
         public event EventHandler? TaskbarCreated;
+
+        /// <summary>Completes on the next TaskbarCreated broadcast.</summary>
+        public Task NextTaskbarCreatedAsync()
+        {
+            var created = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            EventHandler? handler = null;
+            handler = (_, _) =>
+            {
+                TaskbarCreated -= handler;
+                created.TrySetResult();
+            };
+            TaskbarCreated += handler;
+            return created.Task;
+        }
 
         public void Dispose()
         {

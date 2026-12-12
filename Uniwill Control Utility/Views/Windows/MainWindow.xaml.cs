@@ -555,8 +555,8 @@ namespace Uniwill_Control_Utility.Views.Windows
                     // The per-power-state choices apply on this path too. Returning before
                     // them left the panel and the dGPU as Windows restored them until the
                     // next charger change or resume (2026-12-10: 60 Hz on AC after a launch
-                    // with "plugged in" set to 240 Hz).
-                    await ApplyPowerStateSettingsOnStartAsync();
+                    // with "plugged in" set to 240 Hz). Not awaited: it waits for the shell.
+                    _ = ApplyPowerStateSettingsOnStartAsync();
                     return;
                 }
 
@@ -589,7 +589,7 @@ namespace Uniwill_Control_Utility.Views.Windows
                 // Keyboard RGB startup apply moved to mainWindow_Loaded (AsyncApplyKeyboardOnStart)
                 // so it fires regardless of whether the app starts minimized to tray.
 
-                await ApplyPowerStateSettingsOnStartAsync();
+                _ = ApplyPowerStateSettingsOnStartAsync();
             }
             catch (Exception ex)
             {
@@ -602,9 +602,15 @@ namespace Uniwill_Control_Utility.Views.Windows
         /// saving and the internal panel's refresh rate ("No change" skips either). Every
         /// startup path ends here, the saved-preset restore included. One reading of the
         /// source serves both, so they cannot be applied for two different sources.
+        /// Both touch the display stack, so they wait until Explorer's taskbar answers
+        /// (<see cref="Services.ShellReady"/>); the source is read after that wait. Callers
+        /// do not await it, so the startup restore and its clock settle are not held up.
         /// </summary>
         private static async Task ApplyPowerStateSettingsOnStartAsync()
         {
+            await Services.ShellReady.WaitAsync(
+                Instance?._taskbarWatcher.NextTaskbarCreatedAsync() ?? Task.CompletedTask);
+
             PowerSourceKind source;
             try
             {
@@ -622,7 +628,8 @@ namespace Uniwill_Control_Utility.Views.Windows
         }
 
         /// <summary>
-        /// GPU power saving outside a charger change (startup, resume). "No change" skips it.
+        /// GPU power saving outside a charger change (startup, resume). "No change" skips it,
+        /// and so does a mode already in effect: nothing is written and LHM is not reset.
         /// After the PnP swap LHM is reset so it re-probes which GPU is live.
         /// </summary>
         private static async Task ApplyGpuPowerSavingNowAsync(int mode, string logTag)
@@ -632,6 +639,12 @@ namespace Uniwill_Control_Utility.Views.Windows
 
             try
             {
+                if (await Task.Run(() => GpuPowerSaving.IsInEffect((GpuPowerSavingMode)mode)).ConfigureAwait(false))
+                {
+                    Log.Warning("{Tag} GPU Power Saving {Mode} already in effect, nothing written", logTag, (GpuPowerSavingMode)mode);
+                    return;
+                }
+
                 await GpuPowerSaving.ApplyAsync((GpuPowerSavingMode)mode).ConfigureAwait(false);
                 Log.Information("{Tag} GPU Power Saving applied: {Mode}", logTag, (GpuPowerSavingMode)mode);
 
