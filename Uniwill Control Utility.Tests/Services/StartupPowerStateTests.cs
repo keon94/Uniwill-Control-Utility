@@ -22,7 +22,7 @@ public sealed class StartupPowerStateTests
         Assert.True(restore >= 0, "the saved-preset restore");
 
         int firstReturn = core.IndexOf("return;", restore, StringComparison.Ordinal);
-        int apply = core.IndexOf("await ApplyPowerStateSettingsOnStartAsync();", restore, StringComparison.Ordinal);
+        int apply = core.IndexOf("ApplyPowerStateSettingsOnStartAsync();", restore, StringComparison.Ordinal);
 
         Assert.True(apply >= 0 && apply < firstReturn,
             "The preset path must apply the per-state GPU power saving and refresh rate before it returns.");
@@ -35,16 +35,28 @@ public sealed class StartupPowerStateTests
         int legacy = core.IndexOf("// Legacy path", StringComparison.Ordinal);
 
         Assert.True(legacy >= 0);
-        Assert.Contains("await ApplyPowerStateSettingsOnStartAsync();", core.Substring(legacy), StringComparison.Ordinal);
+        Assert.Contains("ApplyPowerStateSettingsOnStartAsync();", core.Substring(legacy), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Explorer hung at logon on 5 of 13 boots (2026-12-12), about 2 s after the startup GPU
+    /// power-saving apply ran in the middle of its start. The helper waits for the shell
+    /// before it reads the source, and startup does not wait for the helper.
+    /// </summary>
+    [Fact]
+    public void Helper_WaitsForTheShell_BeforeItReadsTheSource()
+    {
+        string helper = Helper();
+        int wait = helper.IndexOf("ShellReady.WaitAsync(", StringComparison.Ordinal);
+
+        Assert.True(wait >= 0 && wait < helper.IndexOf("PowerSource.ReadAsync()", StringComparison.Ordinal));
+        Assert.DoesNotContain("await ApplyPowerStateSettingsOnStartAsync();", StartupCore(), StringComparison.Ordinal);
     }
 
     [Fact]
     public void Helper_ReadsTheSourceOnce_ForBothSettings()
     {
-        string source = ReadMainWindow();
-        int start = source.IndexOf("private static async Task ApplyPowerStateSettingsOnStartAsync()", StringComparison.Ordinal);
-        Assert.True(start >= 0);
-        string helper = source.Substring(start, source.IndexOf("\n        }", start, StringComparison.Ordinal) - start);
+        string helper = Helper();
 
         Assert.Equal(1, Count(helper, "PowerSource.ReadAsync()"));
         Assert.Contains("PowerStateSettings.For(source)", helper, StringComparison.Ordinal);
@@ -56,6 +68,14 @@ public sealed class StartupPowerStateTests
     {
         string source = ReadMainWindow();
         int start = source.IndexOf("private static async Task ApplyOnStartCore()", StringComparison.Ordinal);
+        Assert.True(start >= 0);
+        return source.Substring(start, source.IndexOf("\n        }", start, StringComparison.Ordinal) - start);
+    }
+
+    private static string Helper()
+    {
+        string source = ReadMainWindow();
+        int start = source.IndexOf("private static async Task ApplyPowerStateSettingsOnStartAsync()", StringComparison.Ordinal);
         Assert.True(start >= 0);
         return source.Substring(start, source.IndexOf("\n        }", start, StringComparison.Ordinal) - start);
     }
