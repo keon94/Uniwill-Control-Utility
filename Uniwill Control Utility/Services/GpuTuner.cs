@@ -83,7 +83,9 @@ namespace Uniwill_Control_Utility.Services
             GpuTunerApplyResult result =
                 await tuner.ApplyAsync(tuner.SupportsProfiles ? profileId : null).ConfigureAwait(false);
 
-            if (result.Succeeded)
+            if (result.Status == GpuTunerApplyStatus.AlreadyApplied)
+                DiagnosticLogger.LogInfo($"{tag} {presetName}: '{result.Detail}' is already {tuner.DisplayName}'s last applied profile; not started");
+            else if (result.Succeeded)
                 DiagnosticLogger.LogInfo($"{tag} {presetName}: applied '{result.Detail}'");
             else
                 DiagnosticLogger.LogWarning($"{tag} {presetName}: not applied ({result.Detail}); the GPU is left as it is");

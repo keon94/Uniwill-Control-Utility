@@ -37,6 +37,8 @@ namespace UCU.GpuTuners
     public enum GpuTunerApplyStatus
     {
         Applied,
+        /// <summary>The tool's last apply was this profile already, so nothing was started.</summary>
+        AlreadyApplied,
         NotInstalled,
         /// <summary>The id names no profile the tool still has.</summary>
         UnknownProfile,
@@ -49,6 +51,7 @@ namespace UCU.GpuTuners
     /// </summary>
     public sealed record GpuTunerApplyResult(GpuTunerApplyStatus Status, string Detail)
     {
-        public bool Succeeded => Status == GpuTunerApplyStatus.Applied;
+        /// <summary>Whether the profile is the tool's current one: applied now or already.</summary>
+        public bool Succeeded => Status is GpuTunerApplyStatus.Applied or GpuTunerApplyStatus.AlreadyApplied;
     }
 }

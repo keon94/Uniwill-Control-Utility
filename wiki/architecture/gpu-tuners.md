@@ -15,7 +15,7 @@ External tuners live in their own assembly, one folder per tool. The app program
 | --- | --- |
 | `IExternalGpuTuner` | The contract. `Id` is the stable key saved in settings. Also `DisplayName`, `IsInstalled`, `SupportsProfiles`, `Profiles()` (reads only) and `ApplyAsync(profileId)`, which waits for the tool. |
 | `GpuTunerProfile` | A profile: applied by id, shown by name. |
-| `GpuTunerApplyResult` | `Applied`, `NotInstalled`, `UnknownProfile` or `Failed`, with a detail fit for a log line. |
+| `GpuTunerApplyResult` | `Applied`, `AlreadyApplied` (nothing started), `NotInstalled`, `UnknownProfile` or `Failed`, with a detail fit for a log line. |
 | `ExternalGpuTuners.All` | Every supported tuner. Adding a tool means one folder and one line here. |
 
 Profiles are optional. A tool without them has one setup: UCU calls `ApplyAsync(null)`, and the Presets page shows a single, disabled "Default".
@@ -60,14 +60,18 @@ Saved profiles live in `Data\profiles` beside a portable install, otherwise in `
 
 ### Profiles (`MVoltProfileCatalog`)
 
-mVolt+ keeps one JSON file per GPU, named after the VBIOS and the PCI identity. UCU reads `adapter_id`, `gpu_name` and each profile's `id` and `name`; everything else in the file belongs to mVolt+. Its backups (`*.json.bak`, `*.json.before-….json`) are skipped. The profiles offered are those of the first adapter that has any.
+mVolt+ keeps one JSON file per GPU, named after the VBIOS and the PCI identity. UCU reads `adapter_id`, `gpu_name`, `last_applied_profile_id` and each profile's `id` and `name`; everything else in the file belongs to mVolt+. Its backups (`*.json.bak`, `*.json.before-….json`) are skipped. The profiles offered are those of the first adapter that has any.
 
-### Applying (`MVoltClient`)
+### Applying (`MVoltTuner`, `MVoltClient`)
 
-UCU starts `mVolt+ --profile <id>` "as administrator" (shell `runas`, no window) and waits up to 60 s for it to exit.
+mVolt+ is started only to change the profile. When the preset's profile is the one mVolt+ records as its last apply (`last_applied_profile_id`, which its window and its command line both write), the apply is `AlreadyApplied` and nothing starts. So a preset apply that changes only the CPU, the fans or the firmware mode raises no consent prompt.
 
-- An elevated UCU, which is how it normally runs, starts it directly with no prompt.
-- An unelevated UCU gets Windows' own consent prompt; declining it is a failed apply.
+mVolt+ keeps that record across reboots, while the driver drops the clock offsets. After a reboot, mVolt+'s own "startup profile" restores the offsets, not UCU. Without one, the GPU runs stock until a preset names a different profile, or the profile is applied in mVolt+.
+
+Otherwise UCU starts `mVolt+ --profile <id>` "as administrator" (shell `runas`, no window) and waits up to 60 s for it to exit.
+
+- An unelevated UCU, which is how the logon task and the engine start it, gets Windows' own consent prompt. Declining it, or letting it time out, is a failed apply.
+- An elevated UCU (started from an elevated shell) starts it directly with no prompt.
 - Applies are serialized, so two presets never race on the GPU.
 - Success is exit code 0. Any other code, or no exit within 60 s, is a failed apply.
 

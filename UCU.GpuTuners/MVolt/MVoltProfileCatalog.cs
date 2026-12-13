@@ -2,8 +2,12 @@ using System.Text.Json;
 
 namespace UCU.GpuTuners.MVolt
 {
-    /// <summary>The profiles mVolt+ keeps for one GPU (one file per adapter).</summary>
-    internal sealed record MVoltAdapterProfiles(string AdapterId, string GpuName, IReadOnlyList<GpuTunerProfile> Profiles);
+    /// <summary>
+    /// The profiles mVolt+ keeps for one GPU (one file per adapter), and the id of the one it
+    /// applied last, from its window or its command line; empty when it never applied one.
+    /// </summary>
+    internal sealed record MVoltAdapterProfiles(
+        string AdapterId, string GpuName, IReadOnlyList<GpuTunerProfile> Profiles, string LastAppliedProfileId = "");
 
     /// <summary>Reads mVolt+'s per-adapter profile files.</summary>
     internal static class MVoltProfileCatalog
@@ -20,13 +24,12 @@ namespace UCU.GpuTuners.MVolt
                 .ToList();
 
         /// <summary>
-        /// The profiles for <paramref name="adapterId"/>, or, when it is unknown or absent,
-        /// those of the first adapter that has any.
+        /// The adapter <paramref name="adapterId"/> names, or, when it is unknown or absent, the
+        /// first adapter that has profiles; null when there is none.
         /// </summary>
-        public static IReadOnlyList<GpuTunerProfile> ForAdapter(IReadOnlyList<MVoltAdapterProfiles> adapters, string? adapterId) =>
-            (adapters.FirstOrDefault(a => string.Equals(a.AdapterId, adapterId, StringComparison.OrdinalIgnoreCase))
-                ?? adapters.FirstOrDefault(a => a.Profiles.Count > 0))?.Profiles
-            ?? Array.Empty<GpuTunerProfile>();
+        public static MVoltAdapterProfiles? AdapterFor(IReadOnlyList<MVoltAdapterProfiles> adapters, string? adapterId) =>
+            adapters.FirstOrDefault(a => string.Equals(a.AdapterId, adapterId, StringComparison.OrdinalIgnoreCase))
+                ?? adapters.FirstOrDefault(a => a.Profiles.Count > 0);
 
         public static MVoltAdapterProfiles? TryParse(string json)
         {
@@ -42,7 +45,8 @@ namespace UCU.GpuTuners.MVolt
                         .Where(p => p.Id.Length > 0 && p.Name.Length > 0)
                         .ToList()
                     : new List<GpuTunerProfile>();
-                return new MVoltAdapterProfiles(Text(root, "adapter_id"), Text(root, "gpu_name"), profiles);
+                return new MVoltAdapterProfiles(
+                    Text(root, "adapter_id"), Text(root, "gpu_name"), profiles, Text(root, "last_applied_profile_id"));
             }
             catch (JsonException)
             {

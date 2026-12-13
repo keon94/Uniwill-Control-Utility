@@ -10,6 +10,7 @@ public sealed class MVoltProfileCatalogTests
           "schema": 3,
           "adapter_id": "pci-2c1810de-60521d05",
           "gpu_name": "NVIDIA GeForce RTX 5090 Laptop GPU",
+          "last_applied_profile_id": "c3a34ce4",
           "profiles": [
             { "id": "C866CBB5", "name": "Stock", "controls": {} },
             { "id": "C3A34CE4", "name": "Locked OC", "controls": {} },
@@ -25,10 +26,11 @@ public sealed class MVoltProfileCatalogTests
 
         Assert.Equal("pci-2c1810de-60521d05", adapter.AdapterId);
         Assert.Equal(new[] { "Stock", "Locked OC" }, adapter.Profiles.Select(p => p.Name));
+        Assert.Equal("c3a34ce4", adapter.LastAppliedProfileId);
     }
 
     [Fact]
-    public void ForAdapter_FallsBackToTheFirstAdapterWithProfiles()
+    public void AdapterFor_FallsBackToTheFirstAdapterWithProfiles()
     {
         var adapters = new[]
         {
@@ -36,8 +38,29 @@ public sealed class MVoltProfileCatalogTests
             MVoltProfileCatalog.TryParse(AdapterFile)!,
         };
 
-        Assert.Equal(2, MVoltProfileCatalog.ForAdapter(adapters, "pci-unknown").Count);
-        Assert.Empty(MVoltProfileCatalog.ForAdapter(adapters, "PCI-OLD"));
+        Assert.Equal(2, MVoltProfileCatalog.AdapterFor(adapters, "pci-unknown")!.Profiles.Count);
+        Assert.Empty(MVoltProfileCatalog.AdapterFor(adapters, "PCI-OLD")!.Profiles);
+    }
+
+    [Fact]
+    public async Task Apply_LeavesMVoltAlone_ForTheProfileItLastApplied()
+    {
+        string dir = Directory.CreateTempSubdirectory("mvolt-profiles").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "gpu.json"), AdapterFile);
+            // The exe does not exist: an apply that tried to start mVolt+ would fail.
+            var tuner = new MVoltTuner(() => new MVoltInstallation(Path.Combine(dir, "missing.exe"), dir));
+
+            var again = await tuner.ApplyAsync("C3A34CE4");
+
+            Assert.Equal(GpuTunerApplyStatus.AlreadyApplied, again.Status);
+            Assert.Equal("Locked OC", again.Detail);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
     }
 
     [Fact]
