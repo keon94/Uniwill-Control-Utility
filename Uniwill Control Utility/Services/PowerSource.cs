@@ -1,4 +1,3 @@
-using System.Threading.Tasks;
 using Serilog;
 using UCU.Core.Power;
 
@@ -24,17 +23,8 @@ namespace Uniwill_Control_Utility.Services
             System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus
                 == System.Windows.Forms.PowerLineStatus.Offline;
 
-        /// <summary>The source of the newest change; before the first, the line (line power reads as the adapter).</summary>
-        public static PowerSourceKind LastKnown() =>
-            Changes.Current?.Source ?? (IsOnBattery() ? PowerSourceKind.Battery : PowerSourceKind.Ac);
-
-        /// <summary>
-        /// The source as it reads now: battery, the barrel adapter or USB-C. Without the
-        /// monitor (a test host) only the line is known, and line power reads as the adapter.
-        /// </summary>
-        public static Task<PowerSourceKind> ReadAsync() =>
-            App.GetService<PowerSourceMonitor>()?.ReadAsync()
-            ?? Task.FromResult(IsOnBattery() ? PowerSourceKind.Battery : PowerSourceKind.Ac);
+        /// <summary>The source as the line reports it right now.</summary>
+        public static PowerSourceKind Read() => IsOnBattery() ? PowerSourceKind.Battery : PowerSourceKind.Ac;
 
         /// <summary>
         /// True while <paramref name="change"/> is still the newest power-source change and

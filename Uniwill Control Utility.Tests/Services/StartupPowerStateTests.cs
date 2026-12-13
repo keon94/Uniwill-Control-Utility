@@ -49,7 +49,7 @@ public sealed class StartupPowerStateTests
         string helper = Helper();
         int wait = helper.IndexOf("ShellReady.WaitAsync(", StringComparison.Ordinal);
 
-        Assert.True(wait >= 0 && wait < helper.IndexOf("PowerSource.ReadAsync()", StringComparison.Ordinal));
+        Assert.True(wait >= 0 && wait < helper.IndexOf("PowerSource.Read()", StringComparison.Ordinal));
         Assert.DoesNotContain("await ApplyPowerStateSettingsOnStartAsync();", StartupCore(), StringComparison.Ordinal);
     }
 
@@ -58,8 +58,8 @@ public sealed class StartupPowerStateTests
     {
         string helper = Helper();
 
-        Assert.Equal(1, Count(helper, "PowerSource.ReadAsync()"));
-        Assert.Contains("PowerStateSettings.For(source)", helper, StringComparison.Ordinal);
+        Assert.Equal(1, Count(helper, "PowerSource.Read()"));
+        Assert.Contains("PowerStateSettings.For(PowerSource.Read())", helper, StringComparison.Ordinal);
         Assert.Contains("choices.GpuPowerSaving", helper, StringComparison.Ordinal);
         Assert.Contains("choices.RefreshRateHz", helper, StringComparison.Ordinal);
     }

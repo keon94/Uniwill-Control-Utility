@@ -1,15 +1,12 @@
 namespace UCU.Core.Power
 {
-    /// <summary>What powers the machine: the battery, the barrel adapter or a USB-C charger.</summary>
+    /// <summary>What powers the machine: the battery or a charger.</summary>
     public enum PowerSourceKind
     {
         /// <summary>No charger supplies the machine.</summary>
         Battery = 0,
 
-        /// <summary>The barrel adapter, or any charger the EC does not report as USB-C.</summary>
+        /// <summary>A charger: the barrel adapter or USB-C, which UCU does not tell apart.</summary>
         Ac = 1,
-
-        /// <summary>A USB-C charger alone. With the barrel adapter also in, the adapter wins.</summary>
-        UsbC = 2,
     }
 }

@@ -6,9 +6,8 @@ namespace UCU.Core.Power
     /// Orders the app's reactions to the charger being plugged in or pulled out.
     ///
     /// Each handler that reacts to a power-source change takes a ticket for the source it saw:
-    /// the battery, the barrel adapter or USB-C. A change to another source supersedes every
-    /// older ticket: its
-    /// <see cref="PowerSourceTicket.IsCurrent"/> turns false and its token is cancelled, so
+    /// the battery or a charger. A change to the other source supersedes every older ticket:
+    /// its <see cref="PowerSourceTicket.IsCurrent"/> turns false and its token is cancelled, so
     /// a late step of the old handler can tell it is stale and stand down. Without this, a
     /// quick replug let the battery handler's dGPU disable land seconds after the AC preset
     /// (2026-12-10 22:57), and the reverse could happen as well.
@@ -83,7 +82,7 @@ namespace UCU.Core.Power
         /// <summary>The source this change moved to.</summary>
         public PowerSourceKind Source { get; }
 
-        /// <summary>True for line power: the barrel adapter or USB-C.</summary>
+        /// <summary>True for line power.</summary>
         public bool OnAc => Source != PowerSourceKind.Battery;
 
         /// <summary>Cancelled once a newer change of source supersedes this one.</summary>
@@ -94,9 +93,8 @@ namespace UCU.Core.Power
 
         /// <summary>
         /// True while this is still the newest change and the line, read again just now,
-        /// still reports AC or battery as this change does (the line cannot tell the two
-        /// chargers apart; a swap between them arrives as a newer change). A line that disagrees means a newer change is on its
-        /// way, and the step belongs to that one. <paramref name="liveOnAc"/> null (the line
+        /// still reports AC or battery as this change does. A line that disagrees means a
+        /// newer change is on its way, and the step belongs to that one. <paramref name="liveOnAc"/> null (the line
         /// could not be read) trusts the ticket.
         /// </summary>
         public bool Holds(bool? liveOnAc) => IsCurrent && (liveOnAc is null || liveOnAc == OnAc);

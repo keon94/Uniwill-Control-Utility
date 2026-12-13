@@ -564,7 +564,7 @@ namespace Uniwill_Control_Utility.Views.Windows
                 if (Settings.Default.CommandString != null && Settings.Default.CommandString != "")
                 {
                     await Task.Run(() => GetBatteryStatus());
-                    PowerSourceKind source = await PowerSource.ReadAsync();
+                    PowerSourceKind source = PowerSource.Read();
                     PowerStateSettings choices = PowerStateSettings.For(source);
 
                     if (Settings.Default.EnableAutoNavigation && choices.HasPreset)
@@ -611,18 +611,7 @@ namespace Uniwill_Control_Utility.Views.Windows
             await Services.ShellReady.WaitAsync(
                 Instance?._taskbarWatcher.NextTaskbarCreatedAsync() ?? Task.CompletedTask);
 
-            PowerSourceKind source;
-            try
-            {
-                source = await PowerSource.ReadAsync();
-            }
-            catch (Exception ex)
-            {
-                Log.Warning("[Startup] Power source unreadable, per-source GPU power saving and refresh rate not applied: {Message}", ex.Message);
-                return;
-            }
-
-            PowerStateSettings choices = PowerStateSettings.For(source);
+            PowerStateSettings choices = PowerStateSettings.For(PowerSource.Read());
             await ApplyGpuPowerSavingNowAsync(choices.GpuPowerSaving, "[Startup]");
             await ApplyRefreshRateNowAsync(choices.RefreshRateHz, "[Startup]");
         }
@@ -1225,15 +1214,6 @@ namespace Uniwill_Control_Utility.Views.Windows
             {
                 System.Diagnostics.Debug.WriteLine($"WARN | MainWindow: charge limit apply failed: {ex.Message}");
             }
-
-            try
-            {
-                await Services.UsbCPowerPrioritySettings.ApplyAsync(battery).ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                Log.Information("[Startup] USB-C power priority apply failed: {Message}", ex.Message);
-            }
         }
 
         private static Models.EcFanCurve GetPresetEcCurve(string? name) => name switch
@@ -1369,14 +1349,10 @@ namespace Uniwill_Control_Utility.Views.Windows
 
         /// <summary>
         /// The AC/DC automation: applies the Automations page's choices for the source the
-        /// machine moved to. It runs for every Windows status change, as it always has, and
-        /// for a charger change the EC reported; a repeated EC event for the same source is
-        /// not a change.
+        /// machine moved to. It runs for every Windows status change, as it always has.
         /// </summary>
         private async void HandlePowerSourceChange(object? sender, PowerSourceChange e)
         {
-            if (e.Trigger == PowerSourceTrigger.Charger && !e.IsNewSource)
-                return;
             if (Settings.Default.isAdaptiveModeRunning)
                 return;
 
@@ -1649,7 +1625,6 @@ namespace Uniwill_Control_Utility.Views.Windows
                                 if (battery != null && engine != null && await engine.IsHardwareAvailableAsync())
                                 {
                                     await Services.ChargeLimitSettings.ApplyAsync(battery).ConfigureAwait(false);
-                                    await Services.UsbCPowerPrioritySettings.ApplyAsync(battery).ConfigureAwait(false);
                                 }
                             }
                             catch (Exception ex)
@@ -1658,16 +1633,9 @@ namespace Uniwill_Control_Utility.Views.Windows
                             }
 
                             // Re-apply GPU power saving and the panel rate for the current source
-                            try
-                            {
-                                PowerStateSettings choices = PowerStateSettings.For(await PowerSource.ReadAsync());
-                                await ApplyGpuPowerSavingNowAsync(choices.GpuPowerSaving, "[Resume]");
-                                await ApplyRefreshRateNowAsync(choices.RefreshRateHz, "[Resume]");
-                            }
-                            catch (Exception ex)
-                            {
-                                Log.Warning("[Resume] Power source unreadable, GPU power saving and refresh rate not re-applied: {Message}", ex.Message);
-                            }
+                            PowerStateSettings resumeChoices = PowerStateSettings.For(PowerSource.Read());
+                            await ApplyGpuPowerSavingNowAsync(resumeChoices.GpuPowerSaving, "[Resume]");
+                            await ApplyRefreshRateNowAsync(resumeChoices.RefreshRateHz, "[Resume]");
 
                             // Re-apply Fan Control EC duties or restart Smart Fan Mode.
                             // Stock presets own their fans in firmware, so re-writing a

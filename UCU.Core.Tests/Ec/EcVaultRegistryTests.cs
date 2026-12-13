@@ -35,11 +35,6 @@ public sealed class EcVaultRegistryTests
     private static readonly Dictionary<string, long> PreRegistryValues = new()
     {
                 ["AC_RECOVERY_BIT"] = 0x08, // HEAD UCU.Core\Ec\EcSwitchCodec.cs
-                ["REG_USB_C_POWER"] = 0x07CC, // new: USB-C power source and priority
-                ["USB_C_POWER_PRIORITY_PERFORMANCE"] = 0x80, // new
-                ["USB_C_POWER_BARREL_PRESENT"] = 0x01, // new
-                ["USB_C_POWER_USB_C_SUPPLYING"] = 0x02, // new
-                ["USB_C_POWER_USB_C_ATTACHED"] = 0x10, // new
                 ["AP_OEM_FIRMWARE_BOOT_BIT"] = 0x04, // HEAD UCU.Hardware\Ec\EcEngine.cs
                 ["BATTERY_GATE_ACTIVE_BIT"] = 0x10, // HEAD UCU.Core\Ec\EcBatteryCodec.cs
                 ["BATTERY_MODE_MASK"] = 0x38, // HEAD UCU.Core\Ec\EcBatteryCodec.cs

@@ -91,48 +91,22 @@ firmware-side or third-party tool spoofed the platform. `battery.get_platform_ov
 surfaces it and the Battery page shows the notice row only while it is set. UCU never
 writes this register.
 
-## Power source — `0x0490` and `0x07CC`
+## Power source and USB-C
 
-Bit 0 of `0x0490` is AC (any charger). Which charger comes from the low bits of `0x07CC`,
-probe evidence from one HYDROC-16 G2 on 2026-12-10 (five plug runs, not in any driver):
-
-| State | `0x0490` | `0x07CC` |
-|---|---|---|
-| Battery | `0x0E` | `0x80` (`0x90` while a USB-C charger negotiates) |
-| Barrel adapter | `0x07` / `0x0F` | `0x81` |
-| Barrel adapter + USB-C | `0x0F` | `0x91` (the adapter powers the machine) |
-| USB-C alone | `0x0F` | `0x92` |
-
-Bit 0 = barrel adapter in, bit 1 = USB-C supplying, bit 4 = USB-C attached. Bit 7 is the
-USB-C power priority the Linux `uniwill-laptop` driver documents (set = performance,
-clear = charging). `EcPowerSourceCodec` reads USB-C only when bit 1 is set without bit 0,
-so a model without these bits reads as AC, as before. The other `0x0490` bits changed
-with charge state, not the charger, and are not read.
-
-A brick-to-USB-C swap is not clean: the line reads battery for about 4 s while the USB-C
-contract settles, and `0x07CC` flickers between `0x92` and `0x80` meanwhile.
+Bit 0 of `0x0490` is AC (any charger); the other bits changed with charge state, not the
+charger. UCU takes the line from Windows and treats every charger as AC: it does not tell
+USB-C from the barrel adapter. (#47–#54 did, from the low bits of `0x07CC`; they were removed
+because the feature went unused. The probe notes stay in those PRs.)
 
 The 140 W USB-C charger cannot carry the AC presets. On 2026-12-10/11 the HYDROC-16 G2
 hard-reset four times (Kernel-Power 41, no bugcheck), each time on USB-C power with the EC
-in an AC preset's performance mode (CPU 125/150 W). Three times the laptop died 3–10 s
-after UCU applied that mode as USB-C came online. Once, the brick was pulled while the
-mode was already active. At 22:57 the USB-C supply dropped (`0x92` → `0x80`) a second
-before the reset. The USB-C preset therefore defaults to Office (Default). Pulling the
-brick while USB-C is attached is still unsafe under a performance preset, because the
-EC raises no event when USB-C is added next to the brick.
-
-Bit 7 is the only bit UCU writes, read-modify-write under the EC lock and only when it
-differs (`EcEngine.SetUsbCPerformancePriority`). The app writes it only once the owner picks
-a priority on the Battery page, then again at startup, after a resume and after every EC
-charger event. Both Linux drivers restore it on resume, and TUXEDO's also restores it on
-the adapter-change event (`0xAB`). The firmware's own value read `1` (performance) on this
-machine in every state.
+in an AC preset's performance mode (CPU 125/150 W). Run on the barrel adapter, or keep the
+plugged-in preset conservative while on USB-C.
 
 ## Capability surface
 
 `battery.set_charge_limit` (any 5 % limit, above), `battery.get_mode` / `battery.set_mode`
-(the firmware modes alone), `battery.get_power_source` and `battery.get_usb_c_performance_priority` /
-`battery.set_usb_c_performance_priority` (above), plus the U-103
+(the firmware modes alone), plus the U-103
 read-only verbs `battery.get_gate_status`, `battery.get_thresholds` (the held limit's own
 pair when one is held),
 `battery.get_platform_override`. An engine predating them answers `UnsupportedVerb`, and
