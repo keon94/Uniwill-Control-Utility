@@ -23,6 +23,9 @@ namespace UCU.Engine
         private const int TokenLinkedToken = 19;
         private const uint CREATE_UNICODE_ENVIRONMENT = 0x00000400;
         private const uint WTSConsoleSession = 0xFFFFFFFF;
+        private const int StartfUseShowWindow = 0x00000001;
+        private const short SwHide = 0;
+        private const uint WaitObject0 = 0;
 
         /// <summary>
         /// Starts <paramref name="exePath"/> in the active console user's
@@ -52,18 +55,54 @@ namespace UCU.Engine
         /// </summary>
         public static bool Launch(string exePath, string arguments, bool elevate, ILogger? logger)
         {
+            IntPtr process = Start(exePath, arguments, elevate, hidden: false, logger);
+            if (process == IntPtr.Zero)
+                return false;
+
+            CloseHandle(process);
+            return true;
+        }
+
+        /// <summary>
+        /// Runs <paramref name="exePath"/> in the active console user's session with the
+        /// user's linked (full) token and no window, and waits up to
+        /// <paramref name="timeout"/> for it to exit. Started is false when nothing started;
+        /// ExitCode is null when it did not exit in time (it is left to finish).
+        /// </summary>
+        public static (bool Started, int? ExitCode) RunElevated(string exePath, string arguments, TimeSpan timeout, ILogger? logger)
+        {
+            IntPtr process = Start(exePath, arguments, elevate: true, hidden: true, logger);
+            if (process == IntPtr.Zero)
+                return (false, null);
+
+            try
+            {
+                if (WaitForSingleObject(process, (uint)timeout.TotalMilliseconds) != WaitObject0)
+                    return (true, null);
+
+                return (true, GetExitCodeProcess(process, out uint code) ? unchecked((int)code) : null);
+            }
+            finally
+            {
+                CloseHandle(process);
+            }
+        }
+
+        /// <summary>The started process's handle (the caller closes it), or IntPtr.Zero.</summary>
+        private static IntPtr Start(string exePath, string arguments, bool elevate, bool hidden, ILogger? logger)
+        {
             uint sessionId = WTSGetActiveConsoleSessionId();
             if (sessionId == WTSConsoleSession)
             {
                 logger?.LogInformation("[Supervision] No active console session — nothing to launch into.");
-                return false;
+                return IntPtr.Zero;
             }
 
             if (!WTSQueryUserToken(sessionId, out IntPtr userToken) || userToken == IntPtr.Zero)
             {
                 logger?.LogWarning("[Supervision] WTSQueryUserToken(session {Session}) failed: {Error}",
                     sessionId, Marshal.GetLastWin32Error());
-                return false;
+                return IntPtr.Zero;
             }
 
             IntPtr linked = IntPtr.Zero;
@@ -86,7 +125,7 @@ namespace UCU.Engine
                         SecurityImpersonation, TokenPrimary, out primary))
                 {
                     logger?.LogWarning("[Supervision] DuplicateTokenEx failed: {Error}", Marshal.GetLastWin32Error());
-                    return false;
+                    return IntPtr.Zero;
                 }
 
                 // A missing environment block only costs the app its USERPROFILE
@@ -97,6 +136,8 @@ namespace UCU.Engine
                 {
                     cb = Marshal.SizeOf<STARTUPINFO>(),
                     lpDesktop = "winsta0\\default", // the session's interactive window station
+                    dwFlags = hidden ? StartfUseShowWindow : 0,
+                    wShowWindow = hidden ? SwHide : (short)0,
                 };
 
                 string workingDirectory = Path.GetDirectoryName(exePath)
@@ -125,14 +166,13 @@ namespace UCU.Engine
                 {
                     logger?.LogWarning("[Supervision] CreateProcessAsUser('{Exe}') failed: {Error}",
                         exePath, Marshal.GetLastWin32Error());
-                    return false;
+                    return IntPtr.Zero;
                 }
 
-                CloseHandle(pi.hProcess);
                 CloseHandle(pi.hThread);
                 logger?.LogInformation("[Supervision] Launched {Exe} in session {Session}{Elevation}",
                     exePath, sessionId, elevate ? " (elevated)" : string.Empty);
-                return true;
+                return pi.hProcess;
             }
             finally
             {
@@ -208,6 +248,12 @@ namespace UCU.Engine
 
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool CloseHandle(IntPtr handle);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool GetExitCodeProcess(IntPtr process, out uint exitCode);
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         private struct STARTUPINFO

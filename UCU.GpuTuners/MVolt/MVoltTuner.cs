@@ -9,7 +9,9 @@ namespace UCU.GpuTuners.MVolt
     {
         private readonly Lazy<MVoltInstallation?> _install = new(MVoltLocator.Find);
 
-        public string Id => "mvolt";
+        internal const string TunerId = "mvolt";
+
+        public string Id => TunerId;
 
         public string DisplayName => "mVolt+";
 
@@ -33,7 +35,7 @@ namespace UCU.GpuTuners.MVolt
 
             return profile is null
                 ? Task.FromResult(new GpuTunerApplyResult(GpuTunerApplyStatus.UnknownProfile, $"mVolt+ has no profile {profileId}"))
-                : new MVoltClient(install).ApplyProfileAsync(profile, cancellationToken);
+                : new MVoltClient(install, ExternalGpuTuners.Host).ApplyProfileAsync(profile, cancellationToken);
         }
     }
 }

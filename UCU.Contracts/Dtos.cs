@@ -786,6 +786,30 @@ namespace UCU.Contracts
         public int MemoryOffsetMhz { get; init; }
     }
 
+    /// <summary>The <c>gpu.apply_tuner_profile</c> parameters: which tuner, which of its profiles.</summary>
+    public sealed record TunerProfileRequestDto
+    {
+        /// <summary>The tuner's stable id (<c>mvolt</c>).</summary>
+        public string Tuner { get; init; } = "";
+
+        public string ProfileId { get; init; } = "";
+    }
+
+    /// <summary>
+    /// What <c>gpu.apply_tuner_profile</c> did. <see cref="Ran"/> false: the engine started
+    /// nothing, and <see cref="Reason"/> says why (the app may start the tool itself).
+    /// <see cref="Ran"/> true: <see cref="ExitCode"/> is the tool's, or null when it did not
+    /// exit in time.
+    /// </summary>
+    public sealed record TunerProfileResultDto
+    {
+        public bool Ran { get; init; }
+
+        public int? ExitCode { get; init; }
+
+        public string Reason { get; init; } = "";
+    }
+
     /// <summary>
     /// The <c>gpu.set_rom_override</c> parameters. <see cref="Value"/> keeps the historical
     /// <c>value</c> name the wire already carries; <see cref="TargetTgpMilliwatts"/> is the

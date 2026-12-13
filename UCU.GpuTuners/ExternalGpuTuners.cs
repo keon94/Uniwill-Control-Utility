@@ -11,6 +11,12 @@ namespace UCU.GpuTuners
             new MVoltTuner(),
         };
 
+        /// <summary>
+        /// Where tuners apply profiles without a consent prompt: set by the app once its engine
+        /// connection exists. Null leaves each tuner to start its tool itself.
+        /// </summary>
+        public static IPrivilegedTunerHost? Host { get; set; }
+
         /// <summary>The tuner saved under <paramref name="id"/>, or null.</summary>
         public static IExternalGpuTuner? Find(string? id) =>
             string.IsNullOrEmpty(id)

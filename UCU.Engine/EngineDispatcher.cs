@@ -37,7 +37,7 @@ namespace UCU.Engine
             _gate = gate;
             _queues = queues;
             _appExit = appExit;
-            _handlers = BuildHandlers(gate, appExit, metrics, devices, nvram, smu, msr, miniLed, oemTakeover, gpuTuning, gpuRomOverrides, rawWriteGuard, options.RtssLaunchOverride, chargeLimit);
+            _handlers = BuildHandlers(gate, appExit, metrics, devices, nvram, smu, msr, miniLed, oemTakeover, gpuTuning, gpuRomOverrides, rawWriteGuard, options.RtssLaunchOverride, chargeLimit, options.GpuTunerRunOverride);
         }
 
         public IReadOnlyCollection<string> Verbs => _handlers.Keys;
@@ -109,7 +109,8 @@ namespace UCU.Engine
             IPnpDeviceService devices, IFwNvramService nvram, IAmdSmuService smu, IIntelMsrService msr,
             IMiniLedService miniLed, IOemTakeoverService oem, UCU.Hardware.Gpu.IGpuTuningService gpuTuning,
             UCU.Hardware.Gpu.IGpuRomOverrideService gpuRomOverrides,
-            EcRawWriteGuard rawWriteGuard, Func<string, bool>? rtssLaunch, Charging.ChargeLimitController chargeLimit)
+            EcRawWriteGuard rawWriteGuard, Func<string, bool>? rtssLaunch, Charging.ChargeLimitController chargeLimit,
+            Func<string, (bool Started, int? ExitCode)>? gpuTunerRun)
         {
             var handlers = new Dictionary<string, VerbHandler>(StringComparer.Ordinal);
 
@@ -140,6 +141,10 @@ namespace UCU.Engine
             // override pair is the exception and runs inline (EngineDomainQueues:
             // a GPU restart outlives the queue's hardware budget).
             GpuVerbs.Register(Add, gpuTuning, gpuRomOverrides);
+
+            // Runs inline (EngineDomainQueues): a user-session process launch that waits
+            // up to 25 s for the tuner must not park the telemetry queue.
+            GpuTunerVerbs.Register(Add, gpuTunerRun);
 
             return handlers;
         }

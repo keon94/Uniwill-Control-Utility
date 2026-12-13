@@ -149,6 +149,16 @@ namespace UCU.Contracts
             /// owner's numbers instead of the tier's.
             /// </summary>
             public const string SetRailLimits = "gpu.set_rail_limits";
+
+            /// <summary>
+            /// Applies an external GPU tuner's profile with the console user's full (linked)
+            /// token, so the unelevated app gets no consent prompt. The caller names the
+            /// tuner and a profile id, never a path: the engine runs only the tuner's own copy
+            /// under Program Files, and only a profile id shaped like a GUID. "Not run here"
+            /// (no trusted copy, no console user) is an answer, so the app can fall back to
+            /// starting the tool itself.
+            /// </summary>
+            public const string ApplyTunerProfile = "gpu.apply_tuner_profile";
         }
 
         public static class Keyboard

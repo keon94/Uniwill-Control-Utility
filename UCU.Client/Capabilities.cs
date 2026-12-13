@@ -484,6 +484,12 @@ namespace UCU.Client
                     BoardInputMilliamps = boardInputMilliamps,
                 }),
                 cancellationToken);
+
+        public Task<TunerProfileResultDto> ApplyTunerProfileAsync(string tuner, string profileId, CancellationToken cancellationToken = default) =>
+            _client.InvokeAsync<TunerProfileResultDto>(
+                EngineVerbs.Gpu.ApplyTunerProfile,
+                EngineSerializer.ToParams(new TunerProfileRequestDto { Tuner = tuner, ProfileId = profileId }),
+                cancellationToken);
     }
 
     /// <summary>Engine identity proxies.</summary>

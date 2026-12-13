@@ -696,6 +696,11 @@ namespace Uniwill_Control_Utility
                 {
                     Scripts.GPUs.NVIDIA.NvTuning.Tuning = gpuTuningCapability;
                     Scripts.GPUs.NVIDIA.GpuPowerSaving.Tuning = gpuTuningCapability;
+
+                    // External GPU tuners (mVolt+) need administrator rights to apply a
+                    // profile; the engine starts them with the user's full token, so a
+                    // preset apply raises no consent prompt.
+                    UCU.GpuTuners.ExternalGpuTuners.Host = new Services.EngineTunerHost(gpuTuningCapability);
                 }
 
                 // The SMU rows (Curve Optimizer, preset power commands) actuate

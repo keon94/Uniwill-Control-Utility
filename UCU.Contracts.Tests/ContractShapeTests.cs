@@ -272,6 +272,7 @@ public sealed class ContractShapeTests
             new GpuTuningResultDto(),
             new GpuRomOverrideStateDto(),
             new GpuRailLimitsDto(),
+            new TunerProfileResultDto(),
         };
 
         foreach (object result in results)
