@@ -334,8 +334,7 @@ namespace Uniwill_Control_Utility.Services
 
         private void OnPowerSourceChanged(object? sender, PowerSourceChange e)
         {
-            // The watcher's AC events and the envelope re-apply follow the line only: a swap
-            // between the two chargers changes neither the battery clamp nor "on AC".
+            // Only a line edge: Windows raises StatusChange for battery percentage changes too.
             if (!e.IsLineEdge)
                 return;
 
@@ -445,9 +444,7 @@ namespace Uniwill_Control_Utility.Services
                 GpuUsagePct: (int)Math.Round(snap.GpuUsage),
                 Fps: fps.Latest.Fps,
                 IsOnAc: SystemInformationPowerLineOnline(),
-                ForegroundExe: "",
-                // The monitor's last reading: the charger type comes from events, not a read per tick.
-                Source: PowerSource.LastKnown());
+                ForegroundExe: "");
         }
 
         /// <summary>

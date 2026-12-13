@@ -1035,40 +1035,6 @@ namespace Uniwill_Control_Utility.Properties {
             set { this["RefreshRatePluggedIn"] = value; }
         }
 
-        // USB-C power: the preset defaults to Office (Default), the GPU preference and
-        // panel rate to "Same as AC" (-1).
-        [global::System.Configuration.UserScopedSettingAttribute()]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("Office")]
-        public string usbcPreset {
-            get { return ((string)(this["usbcPreset"])); }
-            set { this["usbcPreset"] = value; }
-        }
-
-        [global::System.Configuration.UserScopedSettingAttribute()]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("-1")]
-        public int GpuPowerSavingUsbC {
-            get { return ((int)(this["GpuPowerSavingUsbC"])); }
-            set { this["GpuPowerSavingUsbC"] = value; }
-        }
-
-        [global::System.Configuration.UserScopedSettingAttribute()]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("-1")]
-        public int RefreshRateUsbC {
-            get { return ((int)(this["RefreshRateUsbC"])); }
-            set { this["RefreshRateUsbC"] = value; }
-        }
-
-        // USB-C power priority: -1 = the firmware's (never written), 0 = charging, 1 = performance.
-        [global::System.Configuration.UserScopedSettingAttribute()]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("-1")]
-        public int UsbCPowerPriority {
-            get { return ((int)(this["UsbCPowerPriority"])); }
-            set { this["UsbCPowerPriority"] = value; }
-        }
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("0")]

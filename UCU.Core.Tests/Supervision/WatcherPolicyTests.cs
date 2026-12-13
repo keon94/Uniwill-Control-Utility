@@ -1,4 +1,3 @@
-using UCU.Core.Power;
 using UCU.Core.Supervision;
 
 namespace UCU.Core.Tests.Supervision;
@@ -79,19 +78,6 @@ public sealed class WatcherPolicyTests
         Assert.True(WatcherPolicy.TelemetryMatches(rule, Obs(gpuTemp: 90, exe: "Cyberpunk2077.exe")));
         Assert.False(WatcherPolicy.TelemetryMatches(rule, Obs(gpuTemp: 90, exe: "notepad.exe")));
         Assert.False(WatcherPolicy.TelemetryMatches(rule, Obs(gpuTemp: 80, exe: "Cyberpunk2077.exe")));
-    }
-
-    [Fact]
-    public void PowerSourceGate_TellsTheAdapterFromUsbC_WhileOnAcCountsBoth()
-    {
-        var usbCOnly = new WatcherRule { Name = "u", Kind = WatcherConditionKind.Telemetry, PowerSource = PowerSourceKind.UsbC };
-        WatcherTelemetry onUsbC = Obs() with { Source = PowerSourceKind.UsbC };
-        WatcherTelemetry onAdapter = Obs() with { Source = PowerSourceKind.Ac };
-
-        Assert.True(WatcherPolicy.TelemetryMatches(usbCOnly, onUsbC));
-        Assert.False(WatcherPolicy.TelemetryMatches(usbCOnly, onAdapter));
-        Assert.True(WatcherPolicy.TelemetryMatches(Telemetry(onAc: true), onUsbC));
-        Assert.Null(WatcherPolicy.Validate(usbCOnly with { Action = WatcherActionKind.Notify, NotifyMessage = "m" })); // the source alone is a gate
     }
 
     [Fact]

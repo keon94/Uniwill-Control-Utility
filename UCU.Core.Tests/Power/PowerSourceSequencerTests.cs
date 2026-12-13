@@ -87,21 +87,6 @@ public sealed class PowerSourceSequencerTests
     }
 
     [Fact]
-    public void ChargerSwap_SupersedesTheOlderCharger_ThoughTheLineStaysOnAc()
-    {
-        var sequencer = new PowerSourceSequencer();
-
-        PowerSourceTicket adapter = sequencer.Observe(PowerSourceKind.Ac);
-        PowerSourceTicket usbC = sequencer.Observe(PowerSourceKind.UsbC);
-
-        Assert.True(usbC.OnAc);
-        Assert.False(adapter.Holds(liveOnAc: true));
-        Assert.True(adapter.Token.IsCancellationRequested);
-        Assert.True(usbC.Holds(liveOnAc: true));
-        Assert.Same(usbC, sequencer.Observe(PowerSourceKind.UsbC));
-    }
-
-    [Fact]
     public void CurrentTicket_DoesNotHold_WhenTheLiveLineDisagrees()
     {
         var sequencer = new PowerSourceSequencer();
