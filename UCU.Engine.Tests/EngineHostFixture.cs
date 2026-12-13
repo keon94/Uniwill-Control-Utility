@@ -120,6 +120,9 @@ public sealed class EngineHostFixture : IAsyncDisposable
 
                 return true;
             },
+            // Hermetic default: the production verb runs the REAL mVolt+ with the
+            // console user's linked token. Tests script the run through configure.
+            GpuTunerRunOverride = _ => (false, null),
             // Hermetic default: the production takeover stops REAL services,
             // disables REAL tasks, rewrites REAL HKLM run keys and kills REAL
             // processes. Tests script the machine through configure.

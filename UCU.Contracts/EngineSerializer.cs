@@ -82,6 +82,8 @@ namespace UCU.Contracts
     [JsonSerializable(typeof(GpuRomOverrideStateDto))]
     [JsonSerializable(typeof(GpuRomOverrideCommandDto))]
     [JsonSerializable(typeof(GpuRailLimitsDto))]
+    [JsonSerializable(typeof(TunerProfileRequestDto))]
+    [JsonSerializable(typeof(TunerProfileResultDto))]
     [JsonSerializable(typeof(List<UCU.Core.Takeover.TakeoverJournalEntry>))]
     public partial class EngineJsonContext : JsonSerializerContext
     {
@@ -145,6 +147,7 @@ namespace UCU.Contracts
             SetClocksDto v => ToParams(v),
             GpuRomOverrideStateDto v => ToParams(v),
             GpuRailLimitsDto v => ToParams(v),
+            TunerProfileResultDto v => ToParams(v),
             SmuReadResultDto v => ToParams(v),
             _ => throw new ProtocolViolationException($"result type {value.GetType().Name} is not registered in {nameof(EngineJsonContext)}"),
         };

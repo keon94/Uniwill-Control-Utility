@@ -431,6 +431,12 @@ namespace UCU.Contracts.Capabilities
             int? msvddMilliamps,
             int? boardInputMilliamps,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Applies an external GPU tuner's profile with the user's administrator rights and no
+        /// consent prompt (see <c>EngineVerbs.Gpu.ApplyTunerProfile</c>).
+        /// </summary>
+        Task<TunerProfileResultDto> ApplyTunerProfileAsync(string tuner, string profileId, CancellationToken cancellationToken = default);
     }
 
     /// <summary>Engine identity and health; the app uses this for its status display

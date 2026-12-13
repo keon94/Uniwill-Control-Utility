@@ -88,6 +88,12 @@ namespace UCU.Engine
             if (verb == EngineVerbs.Gpu.GetRomOverrideState || verb == EngineVerbs.Gpu.SetRomOverride)
                 return null;
 
+            // A tuner profile apply launches the tool in the user's session and waits for
+            // it (up to 25 s): no EC hardware, and no business parking the telemetry queue.
+            // The app serializes its own applies.
+            if (verb == EngineVerbs.Gpu.ApplyTunerProfile)
+                return null;
+
             // The documented fallback, as a lookup that cannot throw: the
             // dispatcher's verb table has already rejected unknown verbs, so a
             // prefix with no queue of its own is a read, and telemetry is the

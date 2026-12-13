@@ -127,6 +127,13 @@ namespace UCU.Engine
         public Func<string, bool>? RtssLaunchOverride { get; init; }
 
         /// <summary>
+        /// GPU tuner run override, same test seam: the production route starts the
+        /// tuner's protected copy with the console user's linked token. Tests get the
+        /// canonical profile id and answer (started, exit code).
+        /// </summary>
+        public Func<string, (bool Started, int? ExitCode)>? GpuTunerRunOverride { get; init; }
+
+        /// <summary>
         /// OEM takeover service override, same test seam (story U-203): the
         /// production service stops and re-arms REAL OEM services, disables
         /// REAL scheduled tasks, rewrites REAL HKLM run keys and kills REAL

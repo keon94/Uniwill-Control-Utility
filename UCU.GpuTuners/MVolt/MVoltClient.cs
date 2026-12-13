@@ -4,9 +4,12 @@ using System.Diagnostics;
 namespace UCU.GpuTuners.MVolt
 {
     /// <summary>
-    /// Runs the mVolt+ command line. Applying a profile needs elevation: mVolt+ is started
-    /// "as administrator" and awaited. An elevated caller starts it directly; an unelevated
-    /// one gets Windows' own consent prompt, and a declined prompt is a failed apply.
+    /// Runs the mVolt+ command line. Applying a profile needs administrator rights:
+    /// - First the privileged host (UCU's engine) runs mVolt+'s protected copy with the user's
+    ///   full token, so there is no prompt.
+    /// - When the host is missing or did not run it, mVolt+ is started "as administrator" here:
+    ///   an elevated caller starts it directly, an unelevated one gets Windows' consent prompt,
+    ///   and a declined prompt is a failed apply.
     /// </summary>
     internal sealed class MVoltClient
     {
@@ -17,8 +20,13 @@ namespace UCU.GpuTuners.MVolt
         private static readonly SemaphoreSlim ApplyGate = new(1, 1);
 
         private readonly MVoltInstallation _installation;
+        private readonly IPrivilegedTunerHost? _host;
 
-        public MVoltClient(MVoltInstallation installation) => _installation = installation;
+        public MVoltClient(MVoltInstallation installation, IPrivilegedTunerHost? host)
+        {
+            _installation = installation;
+            _host = host;
+        }
 
         /// <summary>Runs <c>mVolt+ --profile &lt;id&gt;</c> and waits for it to exit successfully.</summary>
         public async Task<GpuTunerApplyResult> ApplyProfileAsync(GpuTunerProfile profile, CancellationToken ct)
@@ -26,6 +34,9 @@ namespace UCU.GpuTuners.MVolt
             await ApplyGate.WaitAsync(ct).ConfigureAwait(false);
             try
             {
+                if (await TryHostAsync(profile, ct).ConfigureAwait(false) is { } hosted)
+                    return hosted;
+
                 using Process? process = StartElevated($"--profile {profile.Id}", out string notStarted);
                 if (process == null)
                     return Failed(notStarted);
@@ -42,6 +53,30 @@ namespace UCU.GpuTuners.MVolt
             {
                 ApplyGate.Release();
             }
+        }
+
+        /// <summary>The host's answer, or null when it did not run mVolt+ (no host, or it could not).</summary>
+        private async Task<GpuTunerApplyResult?> TryHostAsync(GpuTunerProfile profile, CancellationToken ct)
+        {
+            if (_host is null)
+                return null;
+
+            HostedApply run;
+            try
+            {
+                run = await _host.ApplyProfileAsync(MVoltTuner.TunerId, profile.Id, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                return null; // the engine is unreachable: start mVolt+ here instead
+            }
+
+            return !run.Ran ? null : run.ExitCode switch
+            {
+                0 => new GpuTunerApplyResult(GpuTunerApplyStatus.Applied, profile.Name),
+                { } code => Failed($"exit code {code}"),
+                null => Failed("mVolt+ did not exit in time"),
+            };
         }
 
         private static GpuTunerApplyResult Failed(string why) => new(GpuTunerApplyStatus.Failed, why);

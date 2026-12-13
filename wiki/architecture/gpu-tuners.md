@@ -62,13 +62,18 @@ Saved profiles live in `Data\profiles` beside a portable install, otherwise in `
 
 mVolt+ keeps one JSON file per GPU, named after the VBIOS and the PCI identity. UCU reads `adapter_id`, `gpu_name` and each profile's `id` and `name`; everything else in the file belongs to mVolt+. Its backups (`*.json.bak`, `*.json.before-….json`) are skipped. The profiles offered are those of the first adapter that has any.
 
-### Applying (`MVoltClient`)
+### Applying (`MVoltClient`, engine verb `gpu.apply_tuner_profile`)
 
-UCU starts `mVolt+ --profile <id>` "as administrator" (shell `runas`, no window) and waits up to 60 s for it to exit.
+Applying a profile runs `mVolt+ --profile <id>`, which needs administrator rights. UCU runs unelevated (the logon task and the engine start it that way), so it asks the engine first.
 
-- An elevated UCU, which is how it normally runs, starts it directly with no prompt.
-- An unelevated UCU gets Windows' own consent prompt; declining it is a failed apply.
-- Applies are serialized, so two presets never race on the GPU.
-- Success is exit code 0. Any other code, or no exit within 60 s, is a failed apply.
+1. **Through the engine, no prompt.** `ExternalGpuTuners.Host` (`Services/EngineTunerHost`, set at startup) calls `gpu.apply_tuner_profile` with the tuner id and the profile id. The engine (`Verbs/GpuTunerVerbs`) starts mVolt+ in the console user's session with that user's linked (full) token, no window, and waits up to 25 s for the exit code. This is the same route `rtss.start` uses.
+2. **Here, with a prompt.** If there is no engine, the engine is unreachable, or it answers "not run", UCU starts the located mVolt+ "as administrator" (shell `runas`). An unelevated UCU then gets Windows' consent prompt; declining it, or letting it time out, is a failed apply. An elevated UCU (started from an elevated shell) gets no prompt. It waits up to 60 s.
 
-It runs whatever file is at the located path, so mVolt+ should be installed where only trusted software can write.
+The engine's guard, since it is a LocalSystem service starting a program with the user's full token:
+
+- It runs only mVolt+'s own protected copy, `Program Files\mVolt+\<user SID>\<GPU>\mVolt+.exe`, which only administrators can write. mVolt+ keeps that copy for its elevated startup task. The scoop or PATH copy is user-writable and is never run there: that would let any unelevated process elevate itself through the engine.
+- The caller sends no path and no arguments. The profile id must parse as a GUID and goes on the command line in canonical form.
+- Anything else answers "not run" with a reason, and UCU falls back to step 2.
+- It needs a user signed in at the console. In a Remote Desktop session the console has no user, so UCU falls back to the prompt.
+
+In both routes, applies are serialized so two presets never race on the GPU, and success is exit code 0.
