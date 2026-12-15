@@ -49,7 +49,6 @@ namespace UCU.Contracts
     [JsonSerializable(typeof(KeyboardColorDto))]
     [JsonSerializable(typeof(KeyboardBrightnessDto))]
     [JsonSerializable(typeof(BatteryModeDto))]
-    [JsonSerializable(typeof(ChargeLimitDto))]
     [JsonSerializable(typeof(BatteryThresholdsDto))]
     [JsonSerializable(typeof(DeviceToggleDto))]
     [JsonSerializable(typeof(NvramValueDto))]

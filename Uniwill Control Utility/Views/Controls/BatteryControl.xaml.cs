@@ -60,7 +60,22 @@ namespace Uniwill_Control_Utility.Views.Controls
             }
 
             // Charge limit
-            _chargeLimitHero.Text = snapshot.BatteryChargeLimit > 0 ? $"{snapshot.BatteryChargeLimit}%" : "--";
+            int chargeLimitValue = snapshot.BatteryChargeLimit switch
+            {
+                0 => 100,
+                1 => 80,
+                2 => 60,
+                _ => -1
+            };
+
+            if (chargeLimitValue >= 0)
+            {
+                _chargeLimitHero.Text = $"{chargeLimitValue}%";
+            }
+            else
+            {
+                _chargeLimitHero.Text = "--";
+            }
         }
 
         private void ApplyHealthPresentation(DashboardBatteryHealthState state)

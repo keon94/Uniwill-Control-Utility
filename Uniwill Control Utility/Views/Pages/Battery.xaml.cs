@@ -4,11 +4,11 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
+using Uniwill_Control_Utility.Properties;
 using Uniwill_Control_Utility.Services;
 using Wpf.Ui.Abstractions.Controls;
 using UCU.Contracts;
 using UCU.Contracts.Capabilities;
-using UCU.Core.Ec;
 
 namespace Uniwill_Control_Utility.Views.Pages
 {
@@ -16,7 +16,10 @@ namespace Uniwill_Control_Utility.Views.Pages
     {
         private const int RefreshIntervalSeconds = 5;
         private const int ApplyDelaySeconds = 2;
-
+        private const int BatteryModeLimit = 2;
+        // After a user change, skip syncing the combo box from EC for this many
+        // milliseconds to avoid reading back the stale value before the EC commits.
+        private const int ApplyGraceMs = 10000; // 10 seconds
 
         private readonly IBatteryCapability? _battery;
         private readonly IEngineCapability? _engine;
@@ -38,10 +41,14 @@ namespace Uniwill_Control_Utility.Views.Pages
         // so a leaked timer would fire on the hidden page and overwrite state.
         private DispatcherTimer? _delayTimer;
 
+        // Shared across page instances (AddScoped creates a new page on each navigation).
+        // Without this, navigating away and back resets the grace period to zero,
+        // causing the 5-second timer to read a stale EC value and overwrite the UI.
+        private static DateTime _lastUserApplyTime;
+
      public Battery()
         {
             InitializeComponent();
-            FillChargeLimitChoices();
 
             _refreshTimer.Tick += OnRefreshTimerTick;
 
@@ -98,10 +105,11 @@ namespace Uniwill_Control_Utility.Views.Pages
             _isLoaded = false;
         }
 
-        /// <summary>
-        /// Shows the saved charge limit and starts the refresh timer. The pickers show the
-        /// owner's limit, not the EC's mode: for a limit between the firmware's 60 / 80 /
-        /// 100 % the engine switches modes, so the mode is not the limit.
+      /// <summary>
+        /// Syncs combo box from EC, applies startup correction, restarts timer.
+        /// Called from OnNavigatedToAsync (first navigation to this cached page).
+        /// The tbChargeLimit textblock is XAML-bound to the combo box so it always
+        /// reflects the current selection without needing separate code-behind updates.
         /// </summary>
         private async Task SyncFromEcAndStartTimerAsync()
         {
@@ -115,7 +123,37 @@ namespace Uniwill_Control_Utility.Views.Pages
             BatteryAvailable.Visibility = Visibility.Visible;
             BatteryUnavailable.Visibility = Visibility.Collapsed;
 
-            ShowChargeLimit(ChargeLimitSettings.Current);
+            // Sync combo box from EC state without triggering SelectionChanged.
+            int currentMode;
+            try
+            {
+                currentMode = await _battery!.GetModeAsync().ConfigureAwait(true);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[Battery] Failed to read mode from EC: {ex.Message}");
+                currentMode = Settings.Default.BatteryMode;
+            }
+
+            cbChargingLimit.SelectionChanged -= cbChargingLimit_SelectionChanged;
+            cbChargingLimit.SelectedIndex = currentMode;
+            cbChargingLimit.SelectionChanged += cbChargingLimit_SelectionChanged;
+
+            // If saved setting differs from EC, apply saved setting.
+            int savedMode = Settings.Default.BatteryMode;
+            if (savedMode != currentMode)
+            {
+                try
+                {
+                    await _battery!.SetModeAsync(savedMode).ConfigureAwait(true);
+                    _lastUserApplyTime = DateTime.UtcNow;
+                    Debug.WriteLine($"[Battery] Startup: EC mode ({currentMode}) differed from saved ({savedMode}), applied saved");
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[Battery] Startup apply failed: {ex.Message}");
+                }
+            }
 
             // Sync UI and restart timer.
             await RefreshAllAsync().ConfigureAwait(true);
@@ -123,71 +161,22 @@ namespace Uniwill_Control_Utility.Views.Pages
             _isLoaded = true;
         }
 
-        private void FillChargeLimitChoices()
+        private async void cbChargingLimit_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            foreach (int percent in ChargeLimit.Choices)
-                cbChargingLimit.Items.Add(new ComboBoxItem { Content = $"{percent}%", Tag = percent });
-
-            foreach (int delta in ChargeLimit.RestartDeltaChoices)
-                cbRestartDelta.Items.Add(new ComboBoxItem { Content = $"{delta}%", Tag = delta });
-        }
-
-        /// <summary>Selects the limit in both pickers without treating it as an edit.</summary>
-        private void ShowChargeLimit(ChargeLimit limit)
-        {
-            cbChargingLimit.SelectionChanged -= ChargeLimit_SelectionChanged;
-            cbRestartDelta.SelectionChanged -= ChargeLimit_SelectionChanged;
-            try
-            {
-                SelectByTag(cbChargingLimit, limit.TargetPercent);
-                SelectByTag(cbRestartDelta, limit.RestartDelta);
-            }
-            finally
-            {
-                cbChargingLimit.SelectionChanged += ChargeLimit_SelectionChanged;
-                cbRestartDelta.SelectionChanged += ChargeLimit_SelectionChanged;
-            }
-
-            tbChargeLimit.Text = $"{limit.TargetPercent}%";
-
-            // The firmware's own limits restart charging where the firmware decides; the
-            // greyed-out card says so on hover.
-            bool firmwareLimit = ChargeLimitPolicy.FirmwareModeFor(limit.TargetPercent) is not null;
-            RestartDeltaCard.IsEnabled = !firmwareLimit;
-            RestartDeltaCard.ToolTip = firmwareLimit
-                ? LocalizationService.Format(
-                    "{0}% is one of the firmware's own limits: the firmware decides where charging restarts. The hysteresis applies to the limits in between (65, 70, 75, 85, 90, 95%).", limit.TargetPercent)
-                : null;
-        }
-
-        private static void SelectByTag(ComboBox box, int value)
-        {
-            foreach (ComboBoxItem item in box.Items)
-            {
-                if (item.Tag is int tag && tag == value)
-                {
-                    box.SelectedItem = item;
-                    return;
-                }
-            }
-        }
-
-        private async void ChargeLimit_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            if (!_isLoaded
-                || cbChargingLimit.SelectedItem is not ComboBoxItem { Tag: int target }
-                || cbRestartDelta.SelectedItem is not ComboBoxItem { Tag: int delta })
-            {
+            if (!_isLoaded)
                 return;
-            }
 
-            var limit = new ChargeLimit(target, delta);
+            int mode = cbChargingLimit.SelectedIndex;
+            if (mode < 0 || mode > BatteryModeLimit)
+                return;
+
             try
             {
-                ChargeLimitSettings.Save(limit);
-                ShowChargeLimit(limit);
-                await ChargeLimitSettings.ApplyAsync(_battery!).ConfigureAwait(true);
-                Debug.WriteLine($"[Battery] Applied charge limit {target} % (recharge below {target - delta} %)");
+                await _battery!.SetModeAsync(mode).ConfigureAwait(true);
+                Settings.Default.BatteryMode = mode;
+                Settings.Default.Save();
+                _lastUserApplyTime = DateTime.UtcNow;
+                Debug.WriteLine($"[Battery] Applied charging limit: {mode switch { 0 => "100%", 1 => "80%", 2 => "60%", _ => "unknown" }} (mode {mode})");
 
                 // Delay refresh to let the EC process the change (timer auto-starts and self-stops in callback).
                 _delayTimer?.Stop(); // Cancel any pending delay from a previous change
@@ -200,7 +189,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[Battery] Failed to apply the charge limit: {ex.Message}");
+                Debug.WriteLine($"[Battery] Failed to apply mode: {ex.Message}");
             }
         }
 
@@ -218,10 +207,41 @@ namespace Uniwill_Control_Utility.Views.Pages
             await RefreshAllAsync().ConfigureAwait(true);
         }
 
-        /// <summary>Refreshes the status rows and the telemetry.</summary>
+       /// <summary>
+        /// Refreshes both the charge limit (from EC) and all telemetry.
+        /// The tbChargeLimit textblock is XAML-bound to cbChargingLimit.SelectedIndex,
+        /// so we only need to sync the combo box here.
+        /// </summary>
         private async Task RefreshAllAsync()
         {
             if (_battery is null) return;
+
+            // Skip syncing the combo box if the user recently changed the setting —
+            // the EC may not have committed yet.
+            bool withinGrace = (DateTime.UtcNow - _lastUserApplyTime).TotalMilliseconds < ApplyGraceMs;
+
+            try
+            {
+                int ecMode = await _battery!.GetModeAsync().ConfigureAwait(true);
+                if (!withinGrace)
+                {
+                    // Sync combo box to EC state without triggering SelectionChanged
+                    // (which would write the read-back value back to the EC).
+                    cbChargingLimit.SelectionChanged -= cbChargingLimit_SelectionChanged;
+                    try
+                    {
+                        cbChargingLimit.SelectedIndex = ecMode;
+                    }
+                    finally
+                    {
+                        cbChargingLimit.SelectionChanged += cbChargingLimit_SelectionChanged;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[Battery] Failed to read charge limit from EC: {ex.Message}");
+            }
 
             await RefreshStatusRowsAsync().ConfigureAwait(true);
             await RefreshTelemetryAsync().ConfigureAwait(true);

@@ -1,6 +1,4 @@
 using UCU.Contracts;
-using UCU.Core.Ec;
-using UCU.Engine.Charging;
 using UCU.Hardware.Ec;
 
 namespace UCU.Engine
@@ -8,7 +6,7 @@ namespace UCU.Engine
     /// <summary>Battery-domain verbs: telemetry reads and the charging-mode register.</summary>
     internal static class BatteryVerbs
     {
-        public static void Register(Action<string, VerbHandler> add, EcEngineGate gate, ChargeLimitController chargeLimit)
+        public static void Register(Action<string, VerbHandler> add, EcEngineGate gate)
         {
             add(EngineVerbs.Battery.GetTelemetry, (p, ct) =>
             {
@@ -40,15 +38,7 @@ namespace UCU.Engine
             add(EngineVerbs.Battery.SetMode, (p, ct) =>
             {
                 BatteryModeDto dto = EngineSerializer.BindParams<BatteryModeDto>(p);
-                chargeLimit.Clear();
                 gate.Acquire().SetBatteryMode(dto.Mode);
-                return Task.FromResult<object?>(null);
-            });
-
-            add(EngineVerbs.Battery.SetChargeLimit, (p, ct) =>
-            {
-                ChargeLimitDto dto = EngineSerializer.BindParams<ChargeLimitDto>(p);
-                chargeLimit.Set(new ChargeLimit(dto.TargetPercent, dto.RestartDelta));
                 return Task.FromResult<object?>(null);
             });
 
@@ -63,10 +53,7 @@ namespace UCU.Engine
 
             add(EngineVerbs.Battery.GetThresholds, (p, ct) =>
             {
-                // A held limit restarts where the owner said; otherwise the firmware mode decides.
-                (int up, int down) = chargeLimit.Current is ChargeLimit held
-                    ? ChargeLimitPolicy.Thresholds(held)
-                    : gate.Acquire().GetBatteryThresholds();
+                (int up, int down) = gate.Acquire().GetBatteryThresholds();
                 return Task.FromResult<object?>(new BatteryThresholdsDto { UpPercent = up, DownPercent = down });
             });
 
