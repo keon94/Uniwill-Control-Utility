@@ -443,19 +443,42 @@ namespace UCU.Hardware.Cpu
             Status lastStatus = Status.FAILED;
             foreach ((bool isMp1, uint address) in matchingCommands)
             {
-                Array.Copy(originalArguments, args, originalArguments.Length);
-                lastStatus = isMp1
-                    ? RyzenAccess.SendMp1(address, ref args)
-                    : RyzenAccess.SendRsmu(address, ref args);
+                for (int attempt = 0; ; attempt++)
+                {
+                    Array.Copy(originalArguments, args, originalArguments.Length);
+                    lastStatus = isMp1
+                        ? RyzenAccess.SendMp1(address, ref args)
+                        : RyzenAccess.SendRsmu(address, ref args);
 
-                Log.Information($"SMU {commandName} via {(isMp1 ? "MP1" : "RSMU")} 0x{address:X} arg=0x{originalArguments[0]:X} -> {(int)lastStatus} ({lastStatus})");
+                    Log.Information($"SMU {commandName} via {(isMp1 ? "MP1" : "RSMU")} 0x{address:X} arg=0x{originalArguments[0]:X} -> {(int)lastStatus} ({lastStatus}){(attempt > 0 ? $" [retry {attempt}]" : "")}");
 
-                if (lastStatus == Status.OK)
-                    return (int)lastStatus;
+                    if (lastStatus == Status.OK)
+                        return (int)lastStatus;
+
+                    if (!IsTransient(lastStatus) || attempt == RetryDelays.Length)
+                        break;
+
+                    Thread.Sleep(RetryDelays[attempt]);
+                }
             }
 
             throw new InvalidOperationException($"SMU command '{commandName}' failed with status {lastStatus}.");
         }
+
+        /// <summary>
+        /// Waits before each retry of a transient failure. FAILED also covers this side's
+        /// misses: the 10 ms PCI-mutex wait lost to another SMU user (HWiNFO and
+        /// LibreHardwareMonitor take the same global mutex), or a mailbox still busy with the
+        /// previous command. Field record 2026-12-10..14: 14 single FAILEDs across
+        /// slow-limit, tctl-temp, cHTC-temp and set-coper, each with OK neighbours, each
+        /// leaving a preset part-applied. The SMU's setters are idempotent, so sending one again
+        /// is safe. UNKNOWN_CMD and CMD_REJECTED_PREREQ are answers, not contention, so they are
+        /// never retried.
+        /// </summary>
+        private static readonly TimeSpan[] RetryDelays = { TimeSpan.FromMilliseconds(20), TimeSpan.FromMilliseconds(100) };
+
+        private static bool IsTransient(Status status) =>
+            status is Status.FAILED or Status.CMD_REJECTED_BUSY;
     }
 
     class Smu
