@@ -63,6 +63,9 @@ namespace Uniwill_Control_Utility.ViewModels
 
             // Settings at the bottom of footer
             createNavItem("Settings", "settings", "\uE713", typeof(Views.Pages.SettingsPage), true);
+
+            // The live app log, below Settings
+            createNavItem("Logs", "logs", "\uE8FD", typeof(Views.Pages.LogsPage), true);
         }
 
         /// <summary>

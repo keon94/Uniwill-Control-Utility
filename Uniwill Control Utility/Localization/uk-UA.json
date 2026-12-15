@@ -1189,5 +1189,6 @@
   "Laptop budget": "Бюджет ноутбука",
   "EC ceiling {0} · enforced {1}": "Межа EC {0} · застосовано {1}",
   "the EC is the limit": "межа EC є обмеженням",
-  "{0} profile not applied": "Профіль {0} не застосовано"
+  "{0} profile not applied": "Профіль {0} не застосовано",
+  "Search logs": "Пошук у журналах"
 }

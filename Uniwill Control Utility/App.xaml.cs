@@ -255,7 +255,8 @@ namespace Uniwill_Control_Utility
 
                 var loggerConfiguration = new LoggerConfiguration()
                     .MinimumLevel.ControlledBy(Scripts.Misc.DiagnosticLogger.LevelSwitch)
-                    .WriteTo.Console(theme: AnsiConsoleTheme.Code, applyThemeToRedirectedOutput: true);
+                    .WriteTo.Console(theme: AnsiConsoleTheme.Code, applyThemeToRedirectedOutput: true)
+                    .WriteTo.Sink(LogStream.Instance); // the Logs page's live view
 
                 // The file sink is diagnostics, never a reason to refuse startup: a
                 // directory the user may not write (a per-machine install root, a
@@ -447,6 +448,7 @@ namespace Uniwill_Control_Utility
                                 provider.GetService<HydroUIService>(),
                                 provider.GetService<FlydigiCoolerHidService>()));
                         services.AddScoped<Views.Pages.AboutPage>();
+                        services.AddScoped<Views.Pages.LogsPage>();
 
                         // HydroUI service (singleton for auto-connect)
                         services.AddScoped<Views.Pages.HydroUI>();

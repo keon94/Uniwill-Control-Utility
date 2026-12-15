@@ -1189,5 +1189,6 @@
   "Laptop budget": "Budget du portable",
   "EC ceiling {0} · enforced {1}": "Plafond EC {0} · appliqué {1}",
   "the EC is the limit": "c'est le plafond EC qui s'applique",
-  "{0} profile not applied": "Profil {0} non appliqué"
+  "{0} profile not applied": "Profil {0} non appliqué",
+  "Search logs": "Rechercher dans les journaux"
 }
