@@ -16,6 +16,18 @@ namespace UCU.GpuTuners.MVolt
         private static readonly TimeSpan ApplyTimeout = TimeSpan.FromSeconds(60);
         private const int ConsentDeclined = 1223; // ERROR_CANCELLED from the UAC prompt
 
+        /// <summary>
+        /// mVolt+ gives up on a write when the GPU's firmware power request (its "F7" client)
+        /// moves while it prepares one. That happens for a moment after a preset switches the
+        /// EC's power mode (field 2026-12-14: "F7 power request: F7 changed while preparing the
+        /// write.", 3 s after the EC switch). It is a race, not a verdict, so the apply is tried
+        /// once more after this delay. Only the engine route returns mVolt+'s reason.
+        /// </summary>
+        private static readonly TimeSpan RaceRetryDelay = TimeSpan.FromSeconds(2);
+
+        internal static bool IsRace(string detail) =>
+            detail.Contains("changed while preparing the write", StringComparison.OrdinalIgnoreCase);
+
         /// <summary>Serializes applies, so two presets never race on the GPU.</summary>
         private static readonly SemaphoreSlim ApplyGate = new(1, 1);
 
@@ -35,7 +47,13 @@ namespace UCU.GpuTuners.MVolt
             try
             {
                 if (await TryHostAsync(profile, ct).ConfigureAwait(false) is { } hosted)
-                    return hosted;
+                {
+                    if (hosted.Status != GpuTunerApplyStatus.Failed || !IsRace(hosted.Detail))
+                        return hosted;
+
+                    await Task.Delay(RaceRetryDelay, ct).ConfigureAwait(false);
+                    return await TryHostAsync(profile, ct).ConfigureAwait(false) ?? hosted;
+                }
 
                 using Process? process = StartElevated($"--profile {profile.Id}", out string notStarted);
                 if (process == null)
