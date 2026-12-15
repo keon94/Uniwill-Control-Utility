@@ -49,7 +49,7 @@ public sealed class FanStartupOwnershipTests
         string liftBody = applier.Substring(start, end - start);
 
         int gate = liftBody.IndexOf("PresetProfileApplier.IsBuiltInProfile(Properties.Settings.Default.presetProfile)", StringComparison.Ordinal);
-        int write = liftBody.IndexOf("_fan.ApplyCurveAsync", StringComparison.Ordinal);
+        int write = liftBody.IndexOf("PresetProfileApplier.ApplyFanPageSettingsAsync(_fan)", StringComparison.Ordinal);
         Assert.True(gate >= 0, "The override lift must ask whether a stock preset owns the fans.");
         Assert.True(write >= 0, "The override lift still restores the settings for a Custom preset.");
         Assert.True(gate < write, "The stock-preset gate must come BEFORE the EC write.");

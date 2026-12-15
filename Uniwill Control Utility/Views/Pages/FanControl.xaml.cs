@@ -52,6 +52,14 @@ namespace Uniwill_Control_Utility.Views.Pages
         // so we can restore it when Turbo is disabled.
         private bool _smartFanWasActiveBeforeTurbo;
 
+        // The fan profile the page shows and edits: Air or Water. Only the one for the
+        // cooling attached now is live; edits to the other are saved and reach the fans
+        // when its cooling does (a cooler change re-applies the preset, and with it the
+        // fan profile).
+        private CoolingVariant _shown;
+        private bool ShownIsLive => _shown == PresetProfiles.CurrentVariant;
+        private FanControlSettings LoadShown() => FanControlSettingsService.Load(_shown);
+
         public FanControl(
             IHardwareMonitoringService hardwareMonitoring,
             DeviceApplier deviceApplier,
@@ -232,7 +240,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             {
                 try
                 {
-                    var settings = FanControlSettingsService.Load();
+                    var settings = LoadShown();
 
                     // Sync unified/split mode if it changed (e.g., from a custom preset apply)
                     bool unifiedWasChecked = tsUnifiedCurve.IsChecked == true;
@@ -334,6 +342,9 @@ namespace Uniwill_Control_Utility.Views.Pages
             // Cancel any pending auto-apply from the debounce timer. The preset
             // was already applied to the EC by the caller (DeviceApplier).
             _applyDebounceTimer?.Stop();
+
+            // What was applied is on the fans now; show it over the live fan profile.
+            ShowCooling(PresetProfiles.CurrentVariant);
 
             // Update UI controls to reflect the preset being applied.
             // Use _loadingSettings to prevent SelectionChanged handlers from
@@ -775,6 +786,8 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
 
             // Restore Smart Fan Mode UI state
+            tsSmartFanMode.IsChecked = settings.EcSmartFanMode;
+            SmartFanCard.IsExpanded = settings.EcSmartFanMode;
             int tempSourceIndex = settings.EcSmartFanTempSource.ToLowerInvariant() switch
             {
                 "cpu" => 1,
@@ -782,6 +795,40 @@ namespace Uniwill_Control_Utility.Views.Pages
                 _ => 0 // "max"
             };
             cbxSmartFanTempSource.SelectedIndex = tempSourceIndex;
+        }
+
+        private void btnAirFans_Click(object sender, RoutedEventArgs e) => ShowCooling(CoolingVariant.Air);
+        private void btnWaterFans_Click(object sender, RoutedEventArgs e) => ShowCooling(CoolingVariant.Water);
+
+        /// <summary>
+        /// Shows the other cooling's fan profile. The shown one's pending edit lands first:
+        /// a curve waiting for its debounced apply is applied (or, off its cooling, saved).
+        /// </summary>
+        private void ShowCooling(CoolingVariant cooling)
+        {
+            if (cooling == _shown) return;
+
+            if (_applyDebounceTimer?.Enabled == true)
+                ApplyCurveNow();
+            FlushPendingSave();
+
+            _shown = cooling;
+            LoadShownProfile(LoadShown());
+        }
+
+        private void LoadShownProfile(FanControlSettings settings)
+        {
+            _loadingSettings = true;
+            ApplySettings(settings);
+            InitializeTempThresholdInputs();
+            _loadingSettings = false;
+
+            Style? normal = FindResource("ProfileButtonStyle") as Style;
+            Style? active = FindResource("ProfileButtonActiveStyle") as Style;
+            btnAirFans.Style = _shown == CoolingVariant.Air ? active : normal;
+            btnWaterFans.Style = _shown == CoolingVariant.Water ? active : normal;
+
+            UpdateBanner();
         }
 
         private void InitializeTempThresholdInputs()
@@ -979,7 +1026,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             _savePending = false;
             _saveDebounceTimer?.Stop();
 
-            var settings = FanControlSettingsService.Load(); // merge with existing
+            var settings = LoadShown(); // merge with existing
 
             // Save unified mode toggle
             settings.UnifiedMode = tsUnifiedCurve.IsChecked == true;
@@ -1110,7 +1157,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private int[]? GetSavedCustomDuties(Uniwill_Control_Utility.Views.Controls.EcFanCurveEditor editor)
         {
-            var settings = FanControlSettingsService.Load();
+            var settings = LoadShown();
             if (editor == FanCurveEditor)
                 return settings.UnifiedDuties;
             if (editor == CpuFanCurveEditor)
@@ -1140,7 +1187,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             if (_loadingSettings) return;
 
             // Read settings once, save CPU/GPU state, then load unified preset.
-            var settings = FanControlSettingsService.Load();
+            var settings = LoadShown();
             settings.CpuPreset = GetSelectedPresetName(cbCpuPreset);
             settings.GpuPreset = GetSelectedPresetName(cbGpuPreset);
             if (settings.CpuPreset == "Custom")
@@ -1180,20 +1227,21 @@ namespace Uniwill_Control_Utility.Views.Pages
             if (_loadingSettings) return;
 
             // Disable Smart Fan Mode if active (requires unified mode)
-            _smartFanControl?.Stop();
+            if (ShownIsLive)
+                _smartFanControl?.Stop();
             if (tsSmartFanMode.IsChecked == true)
             {
                 _loadingSettings = true;
                 tsSmartFanMode.IsChecked = false;
                 _loadingSettings = false;
 
-                var smartSettings = FanControlSettingsService.Load();
+                var smartSettings = LoadShown();
                 smartSettings.EcSmartFanMode = false;
                 FanControlSettingsService.Save(smartSettings);
             }
 
             // Read settings once, save unified state, then restore CPU/GPU.
-            var settings = FanControlSettingsService.Load();
+            var settings = LoadShown();
             settings.UnifiedPreset = GetSelectedPresetName(cbPreset);
             if (settings.UnifiedPreset == "Custom")
                 settings.UnifiedDuties = FanCurveEditor.GetCurve().Duties.ToArray();
@@ -1272,6 +1320,13 @@ namespace Uniwill_Control_Utility.Views.Pages
             if (_fan is null)
             {
                 SetStatusText("EC not available");
+                return;
+            }
+
+            // The other cooling's profile is only stored; it reaches the fans with its cooling.
+            if (!ShownIsLive)
+            {
+                SaveCurrentSettings();
                 return;
             }
 
@@ -1354,6 +1409,9 @@ namespace Uniwill_Control_Utility.Views.Pages
         {
             if (_fan is null) return;
 
+            // Restoring acts on the fans, so it resets the live fan profile.
+            ShowCooling(PresetProfiles.CurrentVariant);
+
             SetStatusText(LocalizationService.Get("Restoring auto mode..."));
 
             _ = Task.Run(async () =>
@@ -1410,7 +1468,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                     _loadingSettings = false;
 
                     // Persist reset state
-                    var settings = FanControlSettingsService.Load();
+                    var settings = LoadShown();
                     settings.UnifiedMode = false;
                     settings.UnifiedPreset = "Balanced";
                     settings.CpuPreset = "Balanced";
@@ -1433,6 +1491,9 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             // Reflection only — the page syncs the toggle to the EC's real state.
             if (_loadingSettings) return;
+
+            // Turbo acts on the fans; its Smart Fan bookkeeping is the live profile's.
+            ShowCooling(PresetProfiles.CurrentVariant);
 
             // Remember whether Smart Fan Mode was active so we can restore it
             // when Turbo is disabled. Do NOT overwrite the persisted setting —
@@ -1507,7 +1568,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 _loadingSettings = false;
                 _smartFanWasActiveBeforeTurbo = false;
 
-                var settings = FanControlSettingsService.Load();
+                var settings = LoadShown();
 
                 if (_smartFanControl == null)
                 {
@@ -1630,15 +1691,19 @@ namespace Uniwill_Control_Utility.Views.Pages
             // Skip if triggered by ApplySettings during startup
             if (_loadingSettings) return;
 
+            var settings = LoadShown();
+            settings.EcSmartFanMode = true;
+            FanControlSettingsService.Save(settings);
+            SmartFanCard.IsExpanded = true;
+
+            // The other cooling's profile runs its loop when its cooling is attached.
+            if (!ShownIsLive) return;
+
             // Stop turbo mode if active — smart fan mode and turbo are mutually exclusive
             if (tsTurbo.IsChecked == true)
             {
                 tsTurbo.IsChecked = false;
             }
-
-            var settings = FanControlSettingsService.Load();
-            settings.EcSmartFanMode = true;
-            FanControlSettingsService.Save(settings);
 
             // Use the app-scoped singleton — may already be running from
             // DashboardViewModel startup or MainWindow resume.
@@ -1672,9 +1737,6 @@ namespace Uniwill_Control_Utility.Views.Pages
             _smartFanControl.UpdateSettings(settings);
             _smartFanControl.Start();
 
-            // Expand the card
-            SmartFanCard.IsExpanded = true;
-
             SetStatusText("Smart Fan Mode enabled");
         }
 
@@ -1686,9 +1748,11 @@ namespace Uniwill_Control_Utility.Views.Pages
             // Collapse the card
             SmartFanCard.IsExpanded = false;
 
-            var settings = FanControlSettingsService.Load();
+            var settings = LoadShown();
             settings.EcSmartFanMode = false;
             FanControlSettingsService.Save(settings);
+
+            if (!ShownIsLive) return;
 
             // Stop the smart fan control loop and clear the singleton
             EcSmartFanControl.ClearInstance();
@@ -1718,12 +1782,12 @@ namespace Uniwill_Control_Utility.Views.Pages
                 _ => "max",
             };
 
-            var settings = FanControlSettingsService.Load();
+            var settings = LoadShown();
             settings.EcSmartFanTempSource = source;
             FanControlSettingsService.Save(settings);
 
             // Update smart control if active
-            if (_smartFanControl != null)
+            if (_smartFanControl != null && ShownIsLive)
             {
                 _smartFanControl.TempSource = source;
                 _smartFanControl.UpdateSettings(settings);
@@ -1780,7 +1844,8 @@ namespace Uniwill_Control_Utility.Views.Pages
         /// </summary>
         private void UpdateSmartFanCurve()
         {
-            _smartFanControl?.UpdateCurve(GetActiveCurve(), GetActiveTemperatures());
+            if (ShownIsLive)
+                _smartFanControl?.UpdateCurve(GetActiveCurve(), GetActiveTemperatures());
         }
 
         /// <summary>
@@ -1933,14 +1998,12 @@ namespace Uniwill_Control_Utility.Views.Pages
             // Reload settings from disk — the Presets page may have changed
             // the fan curve while we were unloaded (e.g., applying a power
             // profile maps to a fan preset). Reloading keeps the UI in sync.
-            var settings = FanControlSettingsService.Load();
-            _loadingSettings = true;
-            ApplySettings(settings);
-            InitializeTempThresholdInputs();
-            _loadingSettings = false;
+            // It opens on the fan profile for the cooling attached now.
+            _shown = PresetProfiles.CurrentVariant;
+            var settings = LoadShown();
+            LoadShownProfile(settings);
 
             _statusTimer?.Start();
-            UpdateBanner();
 
             // Re-apply override state on every navigation back to this page.
             // The DeviceApplier event only fires when the state *changes*, so if we

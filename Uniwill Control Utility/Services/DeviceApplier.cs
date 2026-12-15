@@ -329,28 +329,9 @@ namespace Uniwill_Control_Utility.Services
                     }
                     else
                     {
-                        try
-                        {
-                            var cpuCurve = saved.CpuPreset == "Custom" && saved.CpuDuties?.Length == 11
-                                ? BuildCurveFromSettings(saved.CpuPreset, saved.CpuDuties)
-                                : GetPresetCurve(saved.CpuPreset);
-
-                            var gpuCurve = saved.GpuPreset == "Custom" && saved.GpuDuties?.Length == 11
-                                ? BuildCurveFromSettings(saved.GpuPreset, saved.GpuDuties)
-                                : GetPresetCurve(saved.GpuPreset);
-
-                            var cpuTemps = saved.CpuTempThresholds ?? EcFanCurve.CpuTemperatures;
-                            var gpuTemps = saved.GpuTempThresholds ?? EcFanCurve.GpuTemperatures;
-
-                            // The capability call is fully asynchronous off-thread (bridge
-                            // task pool / RPC), so blocking this worker keeps the pre-RPC
-                            // synchronous flow without parking an EC sequence on the UI thread.
-                            await _fan.ApplyCurveAsync(cpuCurve.ToCurveDto(), gpuCurve.ToCurveDto(), cpuTemps, gpuTemps).ConfigureAwait(false);
-                        }
-                        catch (Exception ex)
-                        {
-                            DiagnosticLogger.LogError(ex, "DeviceApplier: Failed to re-apply user EC Fan settings on override-lift");
-                        }
+                        // The fan profile for the cooling attached now: the cooler may have
+                        // changed while Adaptive Mode held the fans.
+                        await PresetProfileApplier.ApplyFanPageSettingsAsync(_fan).ConfigureAwait(false);
                     }
                 }
             }

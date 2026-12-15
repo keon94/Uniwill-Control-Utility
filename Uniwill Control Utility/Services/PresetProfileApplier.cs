@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
+using UCU.Contracts.Capabilities;
 using UCU.Core.Power;
 using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Properties;
@@ -637,48 +638,55 @@ namespace Uniwill_Control_Utility.Services
         #region The Fan Control page's settings
 
         /// <summary>
-        /// Writes the Fan Control page's saved curve to the EC. The page is global: no preset
-        /// carries fan values, so a profile apply puts the page's curve back after its firmware
-        /// mode took the fans over. Smart Fan Mode drives the fans itself, so with it on nothing
-        /// is written here.
+        /// Puts the Fan Control page's fan profile for the cooling attached now (Air or Water)
+        /// on the fans. No preset carries fan values, so a profile apply does this after its
+        /// firmware mode took the fans over, and a cooler change re-applies the preset and
+        /// with it the other fan profile. A profile with Smart Fan Mode on runs its control
+        /// loop instead of a fixed curve; one with it off stops a loop the other left running.
         /// </summary>
-        public static async Task ApplyFanPageSettingsAsync()
+        public static async Task ApplyFanPageSettingsAsync(IFanCapability? fan = null)
         {
-            if (RyzenAdj_To_UCU.FanService is not { } ec)
+            if ((fan ?? RyzenAdj_To_UCU.FanService) is not { } ec)
                 return;
 
             FanControlSettings settings = FanControlSettingsService.Load();
+            (EcFanCurve cpuCurve, EcFanCurve gpuCurve, int[] cpuTemps, int[] gpuTemps) = CurvesFor(settings);
+
             if (settings.EcSmartFanMode)
+            {
+                EcSmartFanControl.GetOrCreate(ec, new FlydigiTemperatureProvider(), settings, cpuCurve, cpuTemps).Start();
+                Scripts.Misc.DiagnosticLogger.LogInfo($"[Fan] {settings.Cooling} fan profile: Smart Fan Mode running");
                 return;
-
-            EcFanCurve cpuCurve;
-            EcFanCurve gpuCurve;
-            int[] cpuTemps;
-            int[] gpuTemps;
-
-            if (settings.UnifiedMode)
-            {
-                cpuCurve = gpuCurve = CurveFor(settings.UnifiedPreset, settings.UnifiedDuties);
-                cpuTemps = gpuTemps = settings.UnifiedTempThresholds ?? EcFanCurve.CpuTemperatures;
             }
-            else
-            {
-                cpuCurve = CurveFor(settings.CpuPreset, settings.CpuDuties);
-                gpuCurve = CurveFor(settings.GpuPreset, settings.GpuDuties);
-                cpuTemps = settings.CpuTempThresholds ?? EcFanCurve.CpuTemperatures;
-                gpuTemps = settings.GpuTempThresholds ?? EcFanCurve.GpuTemperatures;
-            }
+
+            EcSmartFanControl.ClearInstance();
 
             try
             {
                 await ec.ApplyCurveAsync(cpuCurve.ToCurveDto(), gpuCurve.ToCurveDto(), cpuTemps, gpuTemps).ConfigureAwait(false);
                 Scripts.Misc.DiagnosticLogger.LogInfo(
-                    $"[Fan] Fans page curve applied: {(settings.UnifiedMode ? settings.UnifiedPreset : $"CPU {settings.CpuPreset}, GPU {settings.GpuPreset}")}");
+                    $"[Fan] {settings.Cooling} fan profile applied: {(settings.UnifiedMode ? settings.UnifiedPreset : $"CPU {settings.CpuPreset}, GPU {settings.GpuPreset}")}");
             }
             catch (Exception ex)
             {
-                Scripts.Misc.DiagnosticLogger.LogWarning($"[Fan] Fans page curve apply failed: {ex.Message}");
+                Scripts.Misc.DiagnosticLogger.LogWarning($"[Fan] {settings.Cooling} fan profile apply failed: {ex.Message}");
             }
+        }
+
+        /// <summary>The EC curves and temperature thresholds a fan profile stands for.</summary>
+        private static (EcFanCurve Cpu, EcFanCurve Gpu, int[] CpuTemps, int[] GpuTemps) CurvesFor(FanControlSettings settings)
+        {
+            if (settings.UnifiedMode)
+            {
+                EcFanCurve curve = CurveFor(settings.UnifiedPreset, settings.UnifiedDuties);
+                int[] temps = settings.UnifiedTempThresholds ?? EcFanCurve.CpuTemperatures;
+                return (curve, curve, temps, temps);
+            }
+
+            return (CurveFor(settings.CpuPreset, settings.CpuDuties),
+                    CurveFor(settings.GpuPreset, settings.GpuDuties),
+                    settings.CpuTempThresholds ?? EcFanCurve.CpuTemperatures,
+                    settings.GpuTempThresholds ?? EcFanCurve.GpuTemperatures);
         }
 
         /// <summary>A named curve, or the saved duties when the page chose Custom.</summary>

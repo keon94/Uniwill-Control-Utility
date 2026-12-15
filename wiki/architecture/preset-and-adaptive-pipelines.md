@@ -7,7 +7,7 @@ UCU has three related but distinct profile systems:
 | System | Storage | Trigger | Scope |
 | --- | --- | --- | --- |
 | Category defaults | Firmware + `SkuData/skus.json` | Presets page, tray, automation, resume | The firmware's own Office, Gaming and Turbo modes; read-only, shown as "Office (Default)". |
-| Custom profiles | `%LOCALAPPDATA%/UCU/power_profiles.json` | Presets page, tray, automation, resume | Named profiles inside a category, each with an Air and a Water set of CPU/GPU/V-F values. Fans are not part of a profile: the Fan Control page is global. |
+| Custom profiles | `%LOCALAPPDATA%/UCU/power_profiles.json` | Presets page, tray, automation, resume | Named profiles inside a category, each with an Air and a Water set of CPU/GPU/V-F values. Fans are not part of a profile: the Fan Control page is global, with its own Air and Water fan profiles. |
 | Adaptive profiles | Application-directory `adaptivePresets.json` | Per-game polling in Adaptive page | CPU, GPU, EC fans, Flydigi, Hydro UI, keyboard, light bar. |
 
 The code also retains legacy `PresetManager` files in the application directory for backup/import compatibility.
@@ -91,7 +91,16 @@ The Fan Control page is global: no preset carries fan values. The active preset 
 | Active preset | Fan owner | Writer |
 | --- | --- | --- |
 | A category's Default | firmware per-mode table | `ApplyOemStockMode`, nobody else |
-| Any profile | the Fan Control page (`fancontrol_settings.json`) | `ApplyEcSettingsOnStart` at startup, and `PresetProfileApplier.ApplyFanPageSettingsAsync` at the end of every profile apply (the firmware mode switch hands the fans to the category's table, so the page's curve is written back). Smart Fan Mode drives the fans itself, so the apply writes nothing while it is on. |
+| Any profile | the Fan Control page's fan profile for the cooling attached now (`fancontrol_settings.json`) | `ApplyEcSettingsOnStart` at startup, and `PresetProfileApplier.ApplyFanPageSettingsAsync` at the end of every profile apply (the firmware mode switch hands the fans to the category's table, so the page's curve is written back). A fan profile with Smart Fan Mode on starts its control loop there instead; one with it off stops a loop left running. |
+
+### Air and Water fan profiles
+
+Like a profile's halves, the page holds two fan profiles, **Air** and **Water**. Each is everything on the page: unified or split curves, presets and Custom duties, temperature thresholds and Smart Fan Mode.
+
+- **Which applies:** Water while a liquid cooler is attached, Air otherwise (`PresetProfiles.CurrentVariant`). `FanControlSettingsService.Load()` returns that one, so the tray, Adaptive Mode and the startup apply all act on the live profile. A loaded profile remembers its cooling (`FanControlSettings.Cooling`), and `Save` writes it back there.
+- **Switching:** a cooler change re-applies the preset (see [Cooler and GPU-reset re-applies](#cooler-and-gpu-reset-re-applies)), and the profile apply ends with the other fan profile. Under a Default the firmware keeps the fans and nothing changes. The Adaptive override lift also applies the live profile, since the cooler may have changed meanwhile.
+- **Storage:** one file. Air stays at the top level, where builds before the split read it; Water is a `"Water"` object those builds ignore. Until Water is first saved it reads as a copy of Air.
+- **The page:** its **Air | Water** tabs choose the profile it shows; it opens on the live one. Edits to the live profile apply as before. Edits to the other are only saved: nothing reaches the fans or the Smart Fan loop until its cooling is attached. Turbo and Restore act on the fans, so they first switch the page to the live profile.
 
 `PresetProfileApplier.ActiveProfileOwnsFans()` (true only for a Default) is the single rule; the startup fan apply, the Adaptive override lift (`DeviceApplier.DisableEcFanOverride`) and the Fan Control page's Smart Fan restart on load all stand down behind it.
 

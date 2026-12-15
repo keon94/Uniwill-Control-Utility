@@ -3,11 +3,19 @@ using Newtonsoft.Json;
 namespace Uniwill_Control_Utility.Models
 {
     /// <summary>
-    /// Persisted settings for the Fan Control page.
-    /// Stored in %APPDATA%\UCU\fancontrol_settings.json
+    /// One cooling's Fan Control page settings (its fan profile). The page keeps an Air and
+    /// a Water profile in %APPDATA%\UCU\fancontrol_settings.json; see
+    /// <see cref="Services.FanControlSettingsService"/>.
     /// </summary>
     public class FanControlSettings
     {
+        /// <summary>
+        /// The cooling this profile belongs to. Not stored: the service sets it on load and
+        /// saves the profile back to the same cooling.
+        /// </summary>
+        [JsonIgnore]
+        public CoolingVariant Cooling { get; set; }
+
         /// <summary>
         /// Whether Unified Fan Curve mode is enabled (single curve for both CPU &amp; GPU).
         /// </summary>
