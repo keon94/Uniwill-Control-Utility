@@ -38,7 +38,7 @@ Logs are written per user, under the local application data directory:
 %LOCALAPPDATA%/UCU/logs/ucu_log.txt
 ```
 
-The file sink rolls daily and limits each file to 8 MiB. Logging level is controlled in Settings through `DiagnosticLogLevel` and the shared Serilog level switch. The sink is never a startup requirement: if the directory cannot be created (a read-only profile, a full disk) logging degrades to the console and the launch continues.
+The file sink rolls daily and limits each file to 8 MiB. Logging level is controlled in Settings through `DiagnosticLogLevel` and the shared Serilog level switch. The default is Info (2); it was Warning until 2026-12-14. The sink is never a startup requirement: if the directory cannot be created (a read-only profile, a full disk) logging degrades to the console and the launch continues.
 
 For a useful incident report, capture:
 
@@ -427,11 +427,13 @@ There is one rule behind it: **a preset that owns the fans is the only writer at
 
 Now: `PresetProfileApplier.ActiveProfileOwnsFans()` is the single rule (stock, or a custom slot whose preset has `HasFanChanges`); `ApplyCustomOnStart` applies the preset's fan block (which also syncs `fancontrol_settings.json`, so the page and the next boot agree with the preset); the startup apply, the override lift and the Smart Fan restart all stand down behind the rule. Startup logs the decision: `[Fan] startup fan owner: firmware (stock preset) | custom preset | fan control page (profile '...')` — the last of those is a Warning, because it is the surprising answer.
 
+**Superseded 2026-12-14: the Fan Control page is global.** The per-preset fan block made the page's own choice fail to stick. The preset editor copied the page into the profile on save (silently), and every apply wrote that copy back. On the field machine all profiles held a "Balanced" copy, so the page returned to Balanced on every start. Presets no longer carry fan values. `ActiveProfileOwnsFans()` is true only for a Default. Every profile apply ends with `ApplyFanPageSettingsAsync`, which writes the page's curve after the firmware mode switch and logs `[Fan] Fans page curve applied: <name>`. The startup line now reads `[Fan] startup fan owner: firmware (stock preset) | Fan Control page`, at Information.
+
 If a stock preset still ends up running the page's curve on a machine, the engine log discriminates the remaining possibility: `Applied fan curves - CPU '<name>'` **after** the stock mode line means a writer still fired; *no* such line means nothing wrote and the EC kept its own tables (the firmware-table hand-back, not the page, is then what to look at).
 
 While fixing this, the app's file log was found dead on any busy day: `fileSizeLimitBytes` without `rollOnFileSizeLimit` stops the sink at 8 MB for the rest of the day (2026-11-10's log stopped at 10:05, mid-investigation). It now rolls (`ucu_log<date>_001.txt`, 14 files retained).
 
-Pins: `Uniwill Control Utility.Tests/Services/FanStartupOwnershipTests.cs` (gate, boot custom fan block, slot resolution parity, the two out-of-startup writers), `Services/EngineAvailabilityTests.cs` (the probe-timer churn the same investigation surfaced).
+Pins: `Uniwill Control Utility.Tests/Services/FanStartupOwnershipTests.cs` (the stock gate, the profile apply writing the page's curve, the two out-of-startup writers), `Services/EngineAvailabilityTests.cs` (the probe-timer churn the same investigation surfaced).
 
 ### The About card announced updates were "portable" on an installed build (fixed)
 
@@ -447,7 +449,7 @@ Field 2026-11-02 (same box, right after an MSI install): launch showed "Office a
 
 Cause is an ordering race with a definite loser. `App.ApplyStartupSettingsAsync` runs the power-preset apply (`MainWindow.ApplyOnStart`) and the saved-fan-curve apply (`MainWindow.ApplyEcSettingsOnStart`) **in parallel**, and a stock preset hands the fans to the firmware (`ApplyOemStockMode` clears the custom-profile bit, `0x0751` gets the mode's own profile byte, and the fan page locks itself). Whether the user's curve overrode the preset therefore depended on which write landed last - the engine log shows the stock-mode assertion and then, two seconds later, `Applied fan curves - CPU 'Off'`.
 
-`ApplyEcSettingsOnStart` now skips the fan apply (and the Smart Fan start) whenever `PresetProfileApplier.IsBuiltInProfile(presetProfile)` is true, logging `fan curve auto-apply skipped - the stock preset owns the fans`. Custom presets are unaffected: they carry their own fan settings and are still applied. Pin: `Uniwill Control Utility.Tests/Services/FanStartupOwnershipTests.cs`.
+`ApplyEcSettingsOnStart` now skips the fan apply (and the Smart Fan start) whenever `PresetProfileApplier.IsBuiltInProfile(presetProfile)` is true, logging `fan curve auto-apply skipped - the stock preset owns the fans`. Custom presets are unaffected: they run the Fan Control page's settings, which are still applied. Pin: `Uniwill Control Utility.Tests/Services/FanStartupOwnershipTests.cs`.
 
 ### The "OEM Control Center running" chip on a machine where it is not running (fixed)
 

@@ -567,23 +567,6 @@ namespace Uniwill_Control_Utility.Views.Controls
             // The picker is only shown, and so only meaningful, while tuning is External.
             if (GpuTuner.IsExternal)
                 preset.GpuTunerProfileId = SelectedGpuTunerProfileId();
-
-            if (preset.HasTuningChanges)
-            {
-                var fanSettings = FanControlSettingsService.Load();
-                preset.FanUnifiedMode = fanSettings.UnifiedMode;
-                preset.FanUnifiedPreset = fanSettings.UnifiedPreset;
-                preset.FanUnifiedDuties = fanSettings.UnifiedDuties?.Clone() as int[];
-                preset.FanUnifiedTempThresholds = fanSettings.UnifiedTempThresholds?.Clone() as int[];
-                preset.FanCpuPreset = fanSettings.CpuPreset;
-                preset.FanCpuDuties = fanSettings.CpuDuties?.Clone() as int[];
-                preset.FanCpuTempThresholds = fanSettings.CpuTempThresholds?.Clone() as int[];
-                preset.FanGpuPreset = fanSettings.GpuPreset;
-                preset.FanGpuDuties = fanSettings.GpuDuties?.Clone() as int[];
-                preset.FanGpuTempThresholds = fanSettings.GpuTempThresholds?.Clone() as int[];
-                preset.FanSmartFanMode = fanSettings.EcSmartFanMode;
-                preset.FanSmartFanTempSource = fanSettings.EcSmartFanTempSource;
-            }
         }
 
         /// <summary>The summary reports what was written: take the sliders' values.</summary>

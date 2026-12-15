@@ -19,19 +19,8 @@ public sealed class FanThresholdUpgradeTests
     }
 
     [Fact]
-    public void LoadingAPresetOrTheFanSettings_UpgradesEveryThresholdSet()
+    public void LoadingTheFanSettings_UpgradesEveryThresholdSet()
     {
-        var preset = new CustomPreset
-        {
-            FanUnifiedTempThresholds = (int[])PreviousDefault.Clone(),
-            FanCpuTempThresholds = (int[])PreviousDefault.Clone(),
-            FanGpuTempThresholds = (int[])PreviousDefault.Clone(),
-        };
-        preset.Normalize();
-        Assert.Equal(30, preset.FanUnifiedTempThresholds![1]);
-        Assert.Equal(30, preset.FanCpuTempThresholds![1]);
-        Assert.Equal(30, preset.FanGpuTempThresholds![1]);
-
         var settings = new FanControlSettings
         {
             UnifiedTempThresholds = (int[])PreviousDefault.Clone(),

@@ -7,7 +7,7 @@ UCU has three related but distinct profile systems:
 | System | Storage | Trigger | Scope |
 | --- | --- | --- | --- |
 | Category defaults | Firmware + `SkuData/skus.json` | Presets page, tray, automation, resume | The firmware's own Office, Gaming and Turbo modes; read-only, shown as "Office (Default)". |
-| Custom profiles | `%LOCALAPPDATA%/UCU/power_profiles.json` | Presets page, tray, automation, resume | Named profiles inside a category, each with an Air and a Water set of CPU/GPU/V-F/fan values. |
+| Custom profiles | `%LOCALAPPDATA%/UCU/power_profiles.json` | Presets page, tray, automation, resume | Named profiles inside a category, each with an Air and a Water set of CPU/GPU/V-F values. Fans are not part of a profile: the Fan Control page is global. |
 | Adaptive profiles | Application-directory `adaptivePresets.json` | Per-game polling in Adaptive page | CPU, GPU, EC fans, Flydigi, Hydro UI, keyboard, light bar. |
 
 The code also retains legacy `PresetManager` files in the application directory for backup/import compatibility.
@@ -45,7 +45,7 @@ flowchart TD
     VF -->|Yes| ApplyVF[Set power, apply curve, set power again]
     ApplyVF --> ECPL[AMD EC CPU limits via engine power verbs]
     VF -->|No| ECPL
-    ECPL --> Fans[The profile's fan block, if it has one]
+    ECPL --> Fans[The Fan Control page's curve]
 ```
 
 ### SKU resolution
@@ -86,15 +86,16 @@ While GPU tuning is External ([GPU tuners](gpu-tuners.md)), the external tool ow
 
 ### Fan ownership at startup
 
-One writer owns the fans, and the active profile decides which:
+The Fan Control page is global: no preset carries fan values. The active preset decides only whether the firmware or the page drives the fans:
 
-| Active profile | Fan owner | Writer |
+| Active preset | Fan owner | Writer |
 | --- | --- | --- |
 | A category's Default | firmware per-mode table | `ApplyOemStockMode`, nobody else |
-| A profile whose applying set has fan values (`HasFanChanges`) | the profile | `ApplyProfileAsync` → `PresetProfileApplier.ApplyFanSettingsFromPreset` |
-| A profile whose applying set has none | the Fan Control page | `ApplyEcSettingsOnStart` (the page's saved settings) |
+| Any profile | the Fan Control page (`fancontrol_settings.json`) | `ApplyEcSettingsOnStart` at startup, and `PresetProfileApplier.ApplyFanPageSettingsAsync` at the end of every profile apply (the firmware mode switch hands the fans to the category's table, so the page's curve is written back). Smart Fan Mode drives the fans itself, so the apply writes nothing while it is on. |
 
-`PresetProfileApplier.ActiveProfileOwnsFans()` is the single rule; the startup fan apply, the Adaptive override lift (`DeviceApplier.DisableEcFanOverride`) and the Fan Control page's Smart Fan restart on load all stand down behind it. The startup restore applies the profile's fan block itself and syncs it into `fancontrol_settings.json`, so the page — and the next boot — show the preset's values rather than drifting from them. History and the discriminating log lines: runbook, "A preset applied at startup, but the fans ran the Fan Control page's values".
+`PresetProfileApplier.ActiveProfileOwnsFans()` (true only for a Default) is the single rule; the startup fan apply, the Adaptive override lift (`DeviceApplier.DisableEcFanOverride`) and the Fan Control page's Smart Fan restart on load all stand down behind it.
+
+Until 2026-12-14 a profile also carried a fan block. The preset editor silently copied the page into it on save, and every apply wrote that copy back into the page. So a page change lasted only until the next preset apply, and the field symptom was "the fan curve goes back to Balanced on every start". The block is gone; older files' `Fan*` entries are ignored on load. History: runbook, "A preset applied at startup, but the fans ran the Fan Control page's values".
 
 ## Preset arbiter
 

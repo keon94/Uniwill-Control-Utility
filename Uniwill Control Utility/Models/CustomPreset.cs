@@ -120,57 +120,12 @@ namespace Uniwill_Control_Utility.Models
             set => GpuTunerProfileId ??= value;
         }
 
-        #region Fan Control Settings
-        /// <summary> Whether Unified Fan Curve mode is enabled (stored per-preset). </summary>
-        public bool FanUnifiedMode { get; set; }
-
-        /// <summary> Unified preset name (Silent, Balanced, Performance, Full Speed, Off, Custom). </summary>
-        public string? FanUnifiedPreset { get; set; }
-
-        /// <summary> Custom duty values (0-100%) for unified mode, 11 zone indices. </summary>
-        public int[]? FanUnifiedDuties { get; set; }
-
-        /// <summary> Custom temperature thresholds for unified mode, 11 zone indices. </summary>
-        public int[]? FanUnifiedTempThresholds { get; set; }
-
-        /// <summary> CPU preset name (split mode). </summary>
-        public string? FanCpuPreset { get; set; }
-
-        /// <summary> Custom duty values (0-100%) for CPU, 11 zone indices. </summary>
-        public int[]? FanCpuDuties { get; set; }
-
-        /// <summary> Custom temperature thresholds for CPU, 11 zone indices. </summary>
-        public int[]? FanCpuTempThresholds { get; set; }
-
-        /// <summary> GPU preset name (split mode). </summary>
-        public string? FanGpuPreset { get; set; }
-
-        /// <summary> Custom duty values (0-100%) for GPU, 11 zone indices. </summary>
-        public int[]? FanGpuDuties { get; set; }
-
-        /// <summary> Custom temperature thresholds for GPU, 11 zone indices. </summary>
-        public int[]? FanGpuTempThresholds { get; set; }
-
-        /// <summary> Whether Smart Fan Mode is enabled. </summary>
-        public bool FanSmartFanMode { get; set; }
-
-        /// <summary> Temperature source for Smart Fan Mode: "cpu", "gpu", or "max". </summary>
-        public string? FanSmartFanTempSource { get; set; }
-        #endregion
+        // No fan fields: the Fan Control page is global and independent of presets (decided
+        // 2026-12-14). Presets used to copy the page silently when saved and write it back on
+        // every apply, so a page change lasted only until the next preset apply. Older files'
+        // Fan* entries are ignored on load and dropped on the next save.
 
         private static bool Differs(double value, double defaultValue) => Math.Abs(value - defaultValue) > 1e-9;
-
-        /// <summary>True when any fan control field differs from its default (empty/false/null). </summary>
-        [System.Text.Json.Serialization.JsonIgnore]
-        public bool HasFanChanges => FanUnifiedMode ||
-            !string.IsNullOrEmpty(FanUnifiedPreset) ||
-            FanUnifiedDuties != null || FanUnifiedTempThresholds != null ||
-            !string.IsNullOrEmpty(FanCpuPreset) ||
-            FanCpuDuties != null || FanCpuTempThresholds != null ||
-            !string.IsNullOrEmpty(FanGpuPreset) ||
-            FanGpuDuties != null || FanGpuTempThresholds != null ||
-            FanSmartFanMode ||
-            !string.IsNullOrEmpty(FanSmartFanTempSource);
 
         /// <summary>
         /// Lowest Curve Optimizer offset the models and the UI accept. AMD's CO is a
@@ -190,8 +145,7 @@ namespace Uniwill_Control_Utility.Models
         /// <summary>
         /// Brings a deserialized preset into the current shape: the legacy unified bool maps
         /// onto the mode, every offset is clamped to -50..0, a null per-core array becomes
-        /// empty, and fan thresholds saved at the previous default take the current one. Pure
-        /// and idempotent - it runs on load and never writes.
+        /// empty. Pure and idempotent - it runs on load and never writes.
         /// </summary>
         public void Normalize()
         {
@@ -199,10 +153,6 @@ namespace Uniwill_Control_Utility.Models
             if (CpuCoUnified)
                 CpuCoMode = CpuCoMode.Unified;
 #pragma warning restore CS0618
-
-            FanUnifiedTempThresholds = EcFanCurve.UpgradeDefaultTemperatures(FanUnifiedTempThresholds);
-            FanCpuTempThresholds = EcFanCurve.UpgradeDefaultTemperatures(FanCpuTempThresholds);
-            FanGpuTempThresholds = EcFanCurve.UpgradeDefaultTemperatures(FanGpuTempThresholds);
 
             CpuCoUnifiedValue = ClampCo(CpuCoUnifiedValue);
             CpuCoCcd0 = ClampCo(CpuCoCcd0);
@@ -252,7 +202,7 @@ namespace Uniwill_Control_Utility.Models
             VfCurveOffsets.Any(p => p.Value != 0) || !string.IsNullOrEmpty(GpuTunerProfileId);
 
         [System.Text.Json.Serialization.JsonIgnore]
-        public bool HasChanges => HasTuningChanges || HasFanChanges;
+        public bool HasChanges => HasTuningChanges;
     }
 
     /// <summary>
