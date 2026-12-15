@@ -1189,5 +1189,6 @@
   "Laptop budget": "Proračun prijenosnika",
   "EC ceiling {0} · enforced {1}": "EC ograničenje {0} · primijenjeno {1}",
   "the EC is the limit": "EC je ograničenje",
-  "{0} profile not applied": "Profil {0} nije primijenjen"
+  "{0} profile not applied": "Profil {0} nije primijenjen",
+  "Search logs": "Pretraži zapise"
 }

@@ -1189,5 +1189,6 @@
   "Laptop budget": "ميزانية الحاسوب المحمول",
   "EC ceiling {0} · enforced {1}": "سقف EC {0} · المُطبَّق {1}",
   "the EC is the limit": "حد EC هو الحد",
-  "{0} profile not applied": "لم يتم تطبيق ملف تعريف {0}"
+  "{0} profile not applied": "لم يتم تطبيق ملف تعريف {0}",
+  "Search logs": "البحث في السجلات"
 }

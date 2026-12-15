@@ -1189,5 +1189,6 @@
   "Laptop budget": "笔记本预算",
   "EC ceiling {0} · enforced {1}": "EC 上限 {0} · 实际执行 {1}",
   "the EC is the limit": "EC 上限即为限制",
-  "{0} profile not applied": "未应用 {0} 配置文件"
+  "{0} profile not applied": "未应用 {0} 配置文件",
+  "Search logs": "搜索日志"
 }

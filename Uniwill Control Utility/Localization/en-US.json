@@ -1189,5 +1189,6 @@
   "Laptop budget": "Laptop budget",
   "EC ceiling {0} · enforced {1}": "EC ceiling {0} · enforced {1}",
   "the EC is the limit": "the EC is the limit",
-  "{0} profile not applied": "{0} profile not applied"
+  "{0} profile not applied": "{0} profile not applied",
+  "Search logs": "Search logs"
 }

@@ -1189,5 +1189,6 @@
   "Laptop budget": "Badyet ng laptop",
   "EC ceiling {0} · enforced {1}": "Hangganan ng EC {0} · ipinatupad {1}",
   "the EC is the limit": "ang EC ang limitasyon",
-  "{0} profile not applied": "Hindi nailapat ang profile ng {0}"
+  "{0} profile not applied": "Hindi nailapat ang profile ng {0}",
+  "Search logs": "Maghanap sa mga log"
 }
