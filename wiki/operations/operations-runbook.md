@@ -262,6 +262,18 @@ The engine's SMU table was empty: `[AmdSmu] tables configured, 0 commands regist
 
 Log noise is bounded independently: `RyzenAdj_To_UCU.LogCommandFailureOnce` keeps one stack per command name per process and drops repeats to Debug, so a genuinely unsupported command costs one line instead of one per core.
 
+### One SMU command in a preset failed with 255 (FAILED)
+
+Field 2026-12-10 to 2026-12-14 (9955HX3D): 14 single failures, such as `SMU cHTC-temp via RSMU 0x59 arg=0x5F -> 255 (FAILED)`. They hit `slow-limit`, `tctl-temp`, `cHTC-temp` and `set-coper`. Each failed command was surrounded by OK ones, and each left that preset part-applied (one core's CO, or one limit, never set).
+
+`FAILED` is not only the SMU's own verdict. `RyzenSMU` also reports it when its side misses:
+
+- the 10 ms wait on the global `Access_PCI` mutex, which HWiNFO and LibreHardwareMonitor also take;
+- the mailbox still busy from the previous command;
+- a PawnIO register read or write that fails.
+
+`SMUCommands.ExecuteWithStatus` now retries `FAILED` and `CMD_REJECTED_BUSY` twice, after 20 ms and then 100 ms. The setters are idempotent, so a repeat is harmless. A retried line ends in `[retry n]`. A command that still fails after the retries is a real fault: read its last status. `UNKNOWN_CMD` and `CMD_REJECTED_PREREQ` are never retried.
+
 ### Battery envelope, measured (CPU and GPU, both laptops)
 
 With a CPU stress test and a GPU benchmark running together, on battery:
