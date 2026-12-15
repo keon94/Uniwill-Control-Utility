@@ -1186,16 +1186,19 @@ namespace Uniwill_Control_Utility.Views.Windows
                 System.Diagnostics.Debug.WriteLine($"WARN | MainWindow: Fan curve auto-apply failed: {ex.Message}");
             }
 
-            // Hand the saved charge limit to the engine on startup. The engine keeps it
-            // and holds it from boot; this catches up a reinstalled or reset engine.
+            // Re-apply the saved battery charge limit on startup. The EC resets
+            // to BIOS default (100%) on every cold boot.
             try
             {
-                await Services.ChargeLimitSettings.ApplyAsync(battery).ConfigureAwait(false);
+                int savedMode = Properties.Settings.Default.BatteryMode;
+                int currentMode = await battery.GetModeAsync();
+                if (savedMode != currentMode)
+                {
+                    await battery.SetModeAsync(savedMode).ConfigureAwait(false);
+                    System.Diagnostics.Debug.WriteLine($"INFO | MainWindow: Restored battery charge limit to mode {savedMode} (was {currentMode})");
+                }
             }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"WARN | MainWindow: charge limit apply failed: {ex.Message}");
-            }
+            catch { /* EC read failed */ }
         }
 
         private static Models.EcFanCurve GetPresetEcCurve(string? name) => name switch
@@ -1606,7 +1609,13 @@ namespace Uniwill_Control_Utility.Views.Windows
                                 var engine = App.GetService<IEngineCapability>();
                                 if (battery != null && engine != null && await engine.IsHardwareAvailableAsync())
                                 {
-                                    await Services.ChargeLimitSettings.ApplyAsync(battery).ConfigureAwait(false);
+                                    int savedMode = Settings.Default.BatteryMode;
+                                    int currentMode = await battery.GetModeAsync();
+                                    if (savedMode != currentMode)
+                                    {
+                                        await battery.SetModeAsync(savedMode).ConfigureAwait(false);
+                                        Debug.WriteLine($"[Resume] Battery mode reverted from {currentMode} to saved {savedMode}");
+                                    }
                                 }
                             }
                             catch (Exception ex)
