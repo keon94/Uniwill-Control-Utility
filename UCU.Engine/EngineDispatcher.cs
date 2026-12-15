@@ -110,7 +110,7 @@ namespace UCU.Engine
             IMiniLedService miniLed, IOemTakeoverService oem, UCU.Hardware.Gpu.IGpuTuningService gpuTuning,
             UCU.Hardware.Gpu.IGpuRomOverrideService gpuRomOverrides,
             EcRawWriteGuard rawWriteGuard, Func<string, bool>? rtssLaunch, Charging.ChargeLimitController chargeLimit,
-            Func<string, (bool Started, int? ExitCode)>? gpuTunerRun)
+            Func<string, (bool Started, int? ExitCode, string Output)>? gpuTunerRun)
         {
             var handlers = new Dictionary<string, VerbHandler>(StringComparer.Ordinal);
 

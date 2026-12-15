@@ -1188,5 +1188,6 @@
   "Request": "Żądanie",
   "Laptop budget": "Budżet laptopa",
   "EC ceiling {0} · enforced {1}": "Limit EC {0} · wymuszane {1}",
-  "the EC is the limit": "limit EC jest wiążący"
+  "the EC is the limit": "limit EC jest wiążący",
+  "{0} profile not applied": "Profil {0} nie został zastosowany"
 }

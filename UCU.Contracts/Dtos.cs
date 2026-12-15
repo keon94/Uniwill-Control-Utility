@@ -799,7 +799,8 @@ namespace UCU.Contracts
     /// What <c>gpu.apply_tuner_profile</c> did. <see cref="Ran"/> false: the engine started
     /// nothing, and <see cref="Reason"/> says why (the app may start the tool itself).
     /// <see cref="Ran"/> true: <see cref="ExitCode"/> is the tool's, or null when it did not
-    /// exit in time.
+    /// exit in time; after a failed apply <see cref="Reason"/> is the tool's own error, when
+    /// it gave one.
     /// </summary>
     public sealed record TunerProfileResultDto
     {

@@ -129,9 +129,9 @@ namespace UCU.Engine
         /// <summary>
         /// GPU tuner run override, same test seam: the production route starts the
         /// tuner's protected copy with the console user's linked token. Tests get the
-        /// canonical profile id and answer (started, exit code).
+        /// canonical profile id and answer (started, exit code, output).
         /// </summary>
-        public Func<string, (bool Started, int? ExitCode)>? GpuTunerRunOverride { get; init; }
+        public Func<string, (bool Started, int? ExitCode, string Output)>? GpuTunerRunOverride { get; init; }
 
         /// <summary>
         /// OEM takeover service override, same test seam (story U-203): the

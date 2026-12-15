@@ -77,3 +77,7 @@ The engine's guard, since it is a LocalSystem service starting a program with th
 - It needs a user signed in at the console. In a Remote Desktop session the console has no user, so UCU falls back to the prompt.
 
 In both routes, applies are serialized so two presets never race on the GPU, and success is exit code 0.
+
+A failed apply is logged and shown as a toast ("mVolt+ profile not applied"); the preset's own settings still apply. On the engine route the engine reads mVolt+'s output, which on failure is a JSON line such as `{"success":false,"stage":"validation","error":"…"}`, and the toast and log carry that `error` text. The prompt route only knows the exit code.
+
+Known failure: mVolt+ refuses every profile that sets a power cap with "A previous power-cap operation is incomplete" when its own power-cap lease (`Data\power-cap-<GPU>.txt`) was left unfinished. No UCU retry clears it. The user presses Reset in mVolt+'s Power cap (watts) tile.

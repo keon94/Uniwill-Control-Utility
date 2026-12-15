@@ -24,6 +24,8 @@ namespace UCU.Engine
         private const uint CREATE_UNICODE_ENVIRONMENT = 0x00000400;
         private const uint WTSConsoleSession = 0xFFFFFFFF;
         private const int StartfUseShowWindow = 0x00000001;
+        private const int StartfUseStdHandles = 0x00000100;
+        private const uint HandleFlagInherit = 0x00000001;
         private const short SwHide = 0;
         private const uint WaitObject0 = 0;
 
@@ -67,20 +69,40 @@ namespace UCU.Engine
         /// Runs <paramref name="exePath"/> in the active console user's session with the
         /// user's linked (full) token and no window, and waits up to
         /// <paramref name="timeout"/> for it to exit. Started is false when nothing started;
-        /// ExitCode is null when it did not exit in time (it is left to finish).
+        /// ExitCode is null when it did not exit in time (it is left to finish). Output is what
+        /// it wrote to stdout and stderr (one pipe, the first <see cref="MaxOutputChars"/>).
         /// </summary>
-        public static (bool Started, int? ExitCode) RunElevated(string exePath, string arguments, TimeSpan timeout, ILogger? logger)
+        public static (bool Started, int? ExitCode, string Output) RunElevated(string exePath, string arguments, TimeSpan timeout, ILogger? logger)
         {
-            IntPtr process = Start(exePath, arguments, elevate: true, hidden: true, logger);
-            if (process == IntPtr.Zero)
-                return (false, null);
+            // The child gets the pipe's write end as stdout and stderr; this process keeps
+            // only the read end, so the read ends when the child exits.
+            var inheritable = new SECURITY_ATTRIBUTES { nLength = Marshal.SizeOf<SECURITY_ATTRIBUTES>(), bInheritHandle = true };
+            if (!CreatePipe(out IntPtr read, out IntPtr write, ref inheritable, 0))
+                return (false, null, "");
+            SetHandleInformation(read, HandleFlagInherit, 0);
 
+            IntPtr process;
+            try
+            {
+                process = Start(exePath, arguments, elevate: true, hidden: true, logger, write);
+            }
+            finally
+            {
+                CloseHandle(write);
+            }
+
+            using var output = new FileStream(new Microsoft.Win32.SafeHandles.SafeFileHandle(read, ownsHandle: true), FileAccess.Read);
+            if (process == IntPtr.Zero)
+                return (false, null, "");
+
+            Task<string> reading = ReadCappedAsync(output);
             try
             {
                 if (WaitForSingleObject(process, (uint)timeout.TotalMilliseconds) != WaitObject0)
-                    return (true, null);
+                    return (true, null, "");
 
-                return (true, GetExitCodeProcess(process, out uint code) ? unchecked((int)code) : null);
+                int? exitCode = GetExitCodeProcess(process, out uint code) ? unchecked((int)code) : null;
+                return (true, exitCode, reading.Wait(OutputDrain) ? reading.Result.Trim() : "");
             }
             finally
             {
@@ -88,8 +110,26 @@ namespace UCU.Engine
             }
         }
 
-        /// <summary>The started process's handle (the caller closes it), or IntPtr.Zero.</summary>
-        private static IntPtr Start(string exePath, string arguments, bool elevate, bool hidden, ILogger? logger)
+        /// <summary>Enough for a tool's error line; the rest is drained so the child never blocks.</summary>
+        private const int MaxOutputChars = 4096;
+        private static readonly TimeSpan OutputDrain = TimeSpan.FromSeconds(2);
+
+        private static async Task<string> ReadCappedAsync(Stream stream)
+        {
+            using var reader = new StreamReader(stream);
+            var text = new System.Text.StringBuilder();
+            var buffer = new char[1024];
+            int count;
+            while ((count = await reader.ReadAsync(buffer).ConfigureAwait(false)) > 0)
+                text.Append(buffer, 0, Math.Min(count, MaxOutputChars - text.Length));
+            return text.ToString();
+        }
+
+        /// <summary>
+        /// The started process's handle (the caller closes it), or IntPtr.Zero.
+        /// <paramref name="stdOutput"/>, when set, is inherited as the child's stdout and stderr.
+        /// </summary>
+        private static IntPtr Start(string exePath, string arguments, bool elevate, bool hidden, ILogger? logger, IntPtr stdOutput = default)
         {
             uint sessionId = WTSGetActiveConsoleSessionId();
             if (sessionId == WTSConsoleSession)
@@ -132,20 +172,25 @@ namespace UCU.Engine
                 // settings, so it is best-effort, not a gate.
                 CreateEnvironmentBlock(out environment, primary, false);
 
+                bool redirect = stdOutput != IntPtr.Zero;
                 var startupInfo = new STARTUPINFO
                 {
                     cb = Marshal.SizeOf<STARTUPINFO>(),
                     lpDesktop = "winsta0\\default", // the session's interactive window station
-                    dwFlags = hidden ? StartfUseShowWindow : 0,
+                    dwFlags = (hidden ? StartfUseShowWindow : 0) | (redirect ? StartfUseStdHandles : 0),
                     wShowWindow = hidden ? SwHide : (short)0,
+                    hStdOutput = stdOutput,
+                    hStdError = stdOutput,
                 };
 
                 string workingDirectory = Path.GetDirectoryName(exePath)
                     ?? Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, ".."));
                 string commandLine = $"\"{exePath}\" {arguments}";
 
+                // Handles are inherited only to hand over the redirect pipe; .NET opens its
+                // own handles non-inheritable, so the pipe's write end is the one passed on.
                 bool started = CreateProcessAsUser(primary, null, commandLine,
-                    IntPtr.Zero, IntPtr.Zero, false,
+                    IntPtr.Zero, IntPtr.Zero, redirect,
                     // FIELD-PROVEN 2026-11-01: pass ONLY CreateProcess-valid
                     // flags. The profile flag of CreateProcessWithTokenW/
                     // WithLogonW (value 0x1) is not a CreateProcessAsUser
@@ -254,6 +299,20 @@ namespace UCU.Engine
 
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool GetExitCodeProcess(IntPtr process, out uint exitCode);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool CreatePipe(out IntPtr readPipe, out IntPtr writePipe, ref SECURITY_ATTRIBUTES pipeAttributes, uint size);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool SetHandleInformation(IntPtr handle, uint mask, uint flags);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct SECURITY_ATTRIBUTES
+        {
+            public int nLength;
+            public IntPtr lpSecurityDescriptor;
+            public bool bInheritHandle;
+        }
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         private struct STARTUPINFO

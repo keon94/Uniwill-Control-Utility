@@ -1188,5 +1188,6 @@
   "Request": "İstek",
   "Laptop budget": "Dizüstü bütçesi",
   "EC ceiling {0} · enforced {1}": "EC tavanı {0} · uygulanan {1}",
-  "the EC is the limit": "sınır EC tavanıdır"
+  "the EC is the limit": "sınır EC tavanıdır",
+  "{0} profile not applied": "{0} profili uygulanmadı"
 }

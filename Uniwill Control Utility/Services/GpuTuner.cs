@@ -84,9 +84,18 @@ namespace Uniwill_Control_Utility.Services
                 await tuner.ApplyAsync(tuner.SupportsProfiles ? profileId : null).ConfigureAwait(false);
 
             if (result.Succeeded)
+            {
                 DiagnosticLogger.LogInfo($"{tag} {presetName}: applied '{result.Detail}'");
-            else
-                DiagnosticLogger.LogWarning($"{tag} {presetName}: not applied ({result.Detail}); the GPU is left as it is");
+                return;
+            }
+
+            // The preset itself applied, so its own toast says so; without this one a GPU left
+            // untuned was visible only in the log (2026-12-14: every apply failed for a day).
+            DiagnosticLogger.LogWarning($"{tag} {presetName}: not applied ({result.Detail}); the GPU is left as it is");
+            ToastNotification.ShowToastNotification(
+                LocalizationService.Format("{0} profile not applied", tuner.DisplayName),
+                result.Detail,
+                accent: tuner.DisplayName);
         }
 
         // A settings file from before these two settings existed has only the mVolt+ switch:

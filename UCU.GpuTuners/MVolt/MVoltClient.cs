@@ -74,7 +74,7 @@ namespace UCU.GpuTuners.MVolt
             return !run.Ran ? null : run.ExitCode switch
             {
                 0 => new GpuTunerApplyResult(GpuTunerApplyStatus.Applied, profile.Name),
-                { } code => Failed($"exit code {code}"),
+                { } code => Failed(string.IsNullOrEmpty(run.Detail) ? $"exit code {code}" : run.Detail),
                 null => Failed("mVolt+ did not exit in time"),
             };
         }

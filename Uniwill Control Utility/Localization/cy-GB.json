@@ -1188,5 +1188,6 @@
   "Request": "Cais",
   "Laptop budget": "Cyllideb y gliniadur",
   "EC ceiling {0} · enforced {1}": "Nenfwd EC {0} · gorfodwyd {1}",
-  "the EC is the limit": "yr EC yw'r terfyn"
+  "the EC is the limit": "yr EC yw'r terfyn",
+  "{0} profile not applied": "Proffil {0} heb ei gymhwyso"
 }
