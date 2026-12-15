@@ -20,7 +20,9 @@ namespace Uniwill_Control_Utility.Scripts.Misc
             OnMessage?.Invoke(line);
         }
 
-        public static readonly LoggingLevelSwitch LevelSwitch = new(LogEventLevel.Warning);
+        // Info by default (2026-12-14): the Logs page and field reports need the apply and
+        // decision lines, and Warning hid them.
+        public static readonly LoggingLevelSwitch LevelSwitch = new(LogEventLevel.Information);
 
         public static void ApplySettingsLevel()
         {
@@ -30,7 +32,7 @@ namespace Uniwill_Control_Utility.Scripts.Misc
                 1 => LogEventLevel.Warning,
                 2 => LogEventLevel.Information,
                 3 => LogEventLevel.Debug,
-                _ => LogEventLevel.Warning
+                _ => LogEventLevel.Information
             };
         }
 

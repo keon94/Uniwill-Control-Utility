@@ -5,21 +5,12 @@ using System.Linq;
 namespace Uniwill_Control_Utility.Tests.Services;
 
 /// <summary>
-/// The startup fan apply must not fight the preset that owns the fans (field,
-/// 2026-11-02), and it must not stand in for a preset that carries its own fan
-/// values (field, 2026-11-10).
-///
-/// ApplyStartupSettingsAsync runs the power-preset apply and the saved fan-curve
-/// apply in parallel. A stock preset hands the fans to the EC firmware
-/// (ApplyOemStockMode clears the custom-profile bit and the fan page locks), so
-/// that 2026-11-02 field case had "Office applied" with the fans blasting the
-/// saved Full Speed curve. The gate then covered STOCK presets only - and a
-/// Custom preset never applied its own fan block on the boot path at all, so a
-/// Custom restore ran the Fan Control page's values (2026-11-10, PCSpecialist
-/// Recoil 3 16: the page held Full Speed, so the fans ran Full Speed under a
-/// Custom 1 restore, with the editor read-only as if a stock preset were
-/// active). The gate now covers both owners, and the boot custom path applies
-/// the preset's fans.
+/// Who drives the fans. A stock preset (a Default) hands them to the EC firmware,
+/// and no writer of the Fan Control page's settings may fight that (field,
+/// 2026-11-02: "Office applied" with the fans blasting the page's Full Speed
+/// curve). Every profile runs the page's settings: the page is global and no
+/// preset carries fan values (decided 2026-12-14, after a profile's silent fan
+/// copy reset the page to Balanced on every apply).
 /// </summary>
 public sealed class FanStartupOwnershipTests
 {
@@ -40,10 +31,7 @@ public sealed class FanStartupOwnershipTests
 
         // The ownership decision leaves a breadcrumb: the field log has to say
         // which writer owned the fans on that boot, or the next report is blind.
-        // It rides the default Warning level for the surprising answer (the page
-        // owns them) and Information otherwise.
-        Assert.Contains("[Fan] startup fan owner: {fanOwner}", source, StringComparison.Ordinal);
-        Assert.Contains("DiagnosticLogger.LogWarning(", source, StringComparison.Ordinal);
+        Assert.Contains("[Fan] startup fan owner: ", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -74,35 +62,23 @@ public sealed class FanStartupOwnershipTests
     }
 
     [Fact]
-    public void BootProfile_AppliesItsOwnFanBlock()
+    public void ProfileApply_RunsTheGlobalFanPageSettings_AndNoPresetFanBlock()
     {
-        // The defect: a Custom restore applied the SMU command, the V-F curve and
-        // the EC limits, and left the fans to the parallel fan-page task. Every
-        // restore now runs the shared apply, which ends in the profile's fans.
+        // A profile's firmware mode hands the fans to the category's table, so the
+        // apply ends by writing the Fan Control page's curve back - never a copy the
+        // preset took when it was saved (that copy reset the page to Balanced on
+        // every startup, 2026-12-14).
         string source = ReadAppFile("Services", "PresetProfileApplier.cs");
         string body = MethodBody(source, "private static async Task ApplySelectionAsync");
 
-        Assert.Contains("if (preset.HasFanChanges)", body, StringComparison.Ordinal);
-        Assert.Contains("ApplyFanSettingsFromPreset(preset);", body, StringComparison.Ordinal);
+        Assert.Contains("await ApplyFanPageSettingsAsync()", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("HasFanChanges", source, StringComparison.Ordinal);
+        Assert.Contains(
+            "public static bool ActiveProfileOwnsFans() => IsBuiltInProfile(Settings.Default.presetProfile);",
+            source,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("FanUnifiedPreset", ReadAppFile("Models", "CustomPreset.cs"), StringComparison.Ordinal);
     }
-
-    [Fact]
-    public void FanOwnershipHelper_ResolvesTheBootPresetTheSameWayTheRestoreDoes()
-    {
-        // The gate and the apply must agree on WHICH settings run (the profile the
-        // key names, legacy "Custom N" keys included, and the cooling half that
-        // applies now), or both writers fire and the race is back.
-        string source = ReadAppFile("Services", "PresetProfileApplier.cs");
-        string body = MethodBody(source, "public static bool ActiveProfileHasFanChanges");
-
-        Assert.Contains("PresetProfiles.Resolve(profileName)", body, StringComparison.Ordinal);
-        Assert.Contains("PresetProfiles.SettingsFor(selection)", body, StringComparison.Ordinal);
-        Assert.Contains("HasFanChanges", body, StringComparison.Ordinal);
-
-        Assert.Contains("PresetProfiles.Resolve(", MethodBody(source, "public static async Task ApplyProfileAsync"), StringComparison.Ordinal);
-        Assert.Contains("PresetProfiles.SettingsFor(", MethodBody(source, "private static async Task ApplySelectionAsync"), StringComparison.Ordinal);
-    }
-
     // From the signature to the method's closing brace at class-member indentation.
     private static string MethodBody(string source, string signature)
     {

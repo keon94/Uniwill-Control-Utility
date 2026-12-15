@@ -46,26 +46,10 @@ namespace Uniwill_Control_Utility.Services
         /// <summary>
         /// True when the active preset owns the fans, so the Fan Control page's saved
         /// settings must NOT be written to the EC: a Default hands them to the firmware's
-        /// per-mode table, a profile with a fan block of its own applies that. One rule,
-        /// shared by every page-settings writer (the startup apply and the Adaptive override
-        /// lift), because each used to answer the question for itself and two of them
-        /// answered "the page owns them" - the field symptom being fans running the page's
-        /// Full Speed curve under a preset that says otherwise (2026-11-10).
+        /// per-mode table (field 2026-11-10: the page's Full Speed curve ran under a Default).
+        /// A profile never owns them; it runs the page's global settings.
         /// </summary>
-        public static bool ActiveProfileOwnsFans() =>
-            IsBuiltInProfile(Settings.Default.presetProfile) ||
-            ActiveProfileHasFanChanges(Settings.Default.presetProfile);
-
-        /// <summary>
-        /// True when <paramref name="profileName"/> resolves to a profile whose current
-        /// cooling half carries fan values of its own, which makes it the startup owner of
-        /// the fans. The resolution is the one the apply uses (<see cref="PresetProfiles.Resolve"/>),
-        /// because the gate and the apply must agree on WHICH preset is active or both
-        /// writers fire.
-        /// </summary>
-        public static bool ActiveProfileHasFanChanges(string? profileName) =>
-            PresetProfiles.Resolve(profileName) is { } selection &&
-            PresetProfiles.SettingsFor(selection)?.HasFanChanges == true;
+        public static bool ActiveProfileOwnsFans() => IsBuiltInProfile(Settings.Default.presetProfile);
 
         /// <summary>
         /// Maps a category to OpenRevo's mode-apply case selector (0=Office, 1=Balance,
@@ -215,9 +199,9 @@ namespace Uniwill_Control_Utility.Services
             // 2-4. The profile half's CPU and GPU tuning.
             await ApplyTuningCoreAsync(preset, display, startup, preset.GpuTunerProfileId, announce: true).ConfigureAwait(false);
 
-            // 5. The profile's own fan block; without one the category's firmware table runs them.
-            if (preset.HasFanChanges)
-                ApplyFanSettingsFromPreset(preset);
+            // 5. The Fan Control page's curve: the firmware mode above handed the fans to the
+            //    category's table, and a profile runs the page's (global) settings instead.
+            await ApplyFanPageSettingsAsync().ConfigureAwait(false);
 
             // The Extra GPU power unlock is not part of a preset: its target and its rail
             // currents are its own, written by Unlock and the quick-apply buttons. A preset
@@ -650,42 +634,21 @@ namespace Uniwill_Control_Utility.Services
         public static string DisplayName(string profileName) =>
             PresetProfiles.Resolve(profileName)?.DisplayName ?? profileName;
 
-        #region Fan Control Settings from Custom Presets
+        #region The Fan Control page's settings
 
         /// <summary>
-        /// Applies the fan control settings stored in a CustomPreset.
-        /// Writes to FanControlSettingsService (triggers UI sync via SettingsChanged event)
-        /// and pushes the curve to the EC hardware.
+        /// Writes the Fan Control page's saved curve to the EC. The page is global: no preset
+        /// carries fan values, so a profile apply puts the page's curve back after its firmware
+        /// mode took the fans over. Smart Fan Mode drives the fans itself, so with it on nothing
+        /// is written here.
         /// </summary>
-        public static void ApplyFanSettingsFromPreset(CustomPreset preset)
+        public static async Task ApplyFanPageSettingsAsync()
         {
-            if (!preset.HasFanChanges)
+            if (RyzenAdj_To_UCU.FanService is not { } ec)
                 return;
 
-            // 1. Write to FanControlSettingsService so the Fan Control page UI syncs.
-            var settings = FanControlSettingsService.Load();
-            settings.UnifiedMode = preset.FanUnifiedMode;
-            settings.UnifiedPreset = preset.FanUnifiedPreset ?? settings.UnifiedPreset;
-            settings.UnifiedDuties = preset.FanUnifiedDuties;
-            settings.UnifiedTempThresholds = preset.FanUnifiedTempThresholds;
-            settings.CpuPreset = preset.FanCpuPreset ?? settings.CpuPreset;
-            settings.CpuDuties = preset.FanCpuDuties;
-            settings.CpuTempThresholds = preset.FanCpuTempThresholds;
-            settings.GpuPreset = preset.FanGpuPreset ?? settings.GpuPreset;
-            settings.GpuDuties = preset.FanGpuDuties;
-            settings.GpuTempThresholds = preset.FanGpuTempThresholds;
-            settings.EcSmartFanMode = preset.FanSmartFanMode;
-            settings.EcSmartFanTempSource = preset.FanSmartFanTempSource ?? settings.EcSmartFanTempSource;
-            FanControlSettingsService.Save(settings);
-
-            // 2. Push curve to EC hardware.
-            ApplyFanCurveToEc(preset);
-        }
-
-        private static void ApplyFanCurveToEc(CustomPreset preset)
-        {
-            var ec = RyzenAdj_To_UCU.FanService;
-            if (ec is null)
+            FanControlSettings settings = FanControlSettingsService.Load();
+            if (settings.EcSmartFanMode)
                 return;
 
             EcFanCurve cpuCurve;
@@ -693,56 +656,41 @@ namespace Uniwill_Control_Utility.Services
             int[] cpuTemps;
             int[] gpuTemps;
 
-            if (preset.FanUnifiedMode)
+            if (settings.UnifiedMode)
             {
-                cpuTemps = preset.FanUnifiedTempThresholds ?? EcFanCurve.CpuTemperatures;
-                gpuTemps = cpuTemps;
-
-                string unifiedPreset = preset.FanUnifiedPreset ?? "Balanced";
-                if (unifiedPreset == "Custom" && preset.FanUnifiedDuties?.Length == 11)
-                {
-                    cpuCurve = BuildCurveFromDuties(preset.FanUnifiedDuties, unifiedPreset);
-                }
-                else
-                {
-                    cpuCurve = GetPresetCurve(unifiedPreset);
-                }
-                gpuCurve = cpuCurve;
+                cpuCurve = gpuCurve = CurveFor(settings.UnifiedPreset, settings.UnifiedDuties);
+                cpuTemps = gpuTemps = settings.UnifiedTempThresholds ?? EcFanCurve.CpuTemperatures;
             }
             else
             {
-                cpuTemps = preset.FanCpuTempThresholds ?? EcFanCurve.CpuTemperatures;
-                gpuTemps = preset.FanGpuTempThresholds ?? EcFanCurve.GpuTemperatures;
-
-                string cpuPreset = preset.FanCpuPreset ?? "Balanced";
-                string gpuPreset = preset.FanGpuPreset ?? "Balanced";
-
-                cpuCurve = preset.FanCpuDuties?.Length == 11
-                    ? BuildCurveFromDuties(preset.FanCpuDuties, cpuPreset)
-                    : GetPresetCurve(cpuPreset);
-
-                gpuCurve = preset.FanGpuDuties?.Length == 11
-                    ? BuildCurveFromDuties(preset.FanGpuDuties, gpuPreset)
-                    : GetPresetCurve(gpuPreset);
+                cpuCurve = CurveFor(settings.CpuPreset, settings.CpuDuties);
+                gpuCurve = CurveFor(settings.GpuPreset, settings.GpuDuties);
+                cpuTemps = settings.CpuTempThresholds ?? EcFanCurve.CpuTemperatures;
+                gpuTemps = settings.GpuTempThresholds ?? EcFanCurve.GpuTemperatures;
             }
 
             try
             {
-                ec.ApplyCurveAsync(cpuCurve.ToCurveDto(), gpuCurve.ToCurveDto(), cpuTemps, gpuTemps).GetAwaiter().GetResult();
-                Debug.WriteLine($"[PresetProfileApplier] Fan curve applied from preset: unified={preset.FanUnifiedMode}");
+                await ec.ApplyCurveAsync(cpuCurve.ToCurveDto(), gpuCurve.ToCurveDto(), cpuTemps, gpuTemps).ConfigureAwait(false);
+                Scripts.Misc.DiagnosticLogger.LogInfo(
+                    $"[Fan] Fans page curve applied: {(settings.UnifiedMode ? settings.UnifiedPreset : $"CPU {settings.CpuPreset}, GPU {settings.GpuPreset}")}");
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[PresetProfileApplier] Fan curve apply failed: {ex.Message}");
+                Scripts.Misc.DiagnosticLogger.LogWarning($"[Fan] Fans page curve apply failed: {ex.Message}");
             }
         }
 
-        private static EcFanCurve BuildCurveFromDuties(int[] duties, string name)
+        /// <summary>A named curve, or the saved duties when the page chose Custom.</summary>
+        private static EcFanCurve CurveFor(string presetName, int[]? duties)
         {
-            var curve = new EcFanCurve { Name = name };
+            if (presetName != "Custom" || duties?.Length != 11)
+                return GetPresetCurve(presetName);
+
+            var curve = new EcFanCurve { Name = presetName };
             curve.Duties.Clear();
-            foreach (var d in duties)
-                curve.Duties.Add(Math.Clamp(d, 0, 100));
+            foreach (int duty in duties)
+                curve.Duties.Add(Math.Clamp(duty, 0, 100));
             return curve;
         }
 

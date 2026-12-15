@@ -1110,30 +1110,12 @@ namespace Uniwill_Control_Utility.Views.Windows
             // Auto-apply the saved fan curve on startup - unless the active preset
             // owns the fans. A stock preset hands them to the firmware's per-mode
             // table (ApplyOemStockMode) and the fan page locks, so this write must
-            // not fight it; a Custom preset that carries its own fan values applies
-            // them itself from ApplyCustomOnStart. This task used to stand down for
-            // STOCK presets only, so under a Custom preset the EC got the Fan
-            // Control page's values while the toast said "Custom N Applied"
-            // (field, 2026-11-10, PCSpecialist Recoil 3 16: the page held Full
-            // Speed, a fixed EC preset, so the fans ran Full Speed and the editor
-            // was read-only as if a stock preset were active).
+            // not fight it (field, 2026-11-02). Under a profile the Fan Control
+            // page is global: this writes its curve, and the profile's own apply
+            // writes it again after its firmware mode switch.
             bool fansOwnedByPreset = PresetProfileApplier.ActiveProfileOwnsFans();
-
-            string fanOwner = PresetProfileApplier.IsBuiltInProfile(Properties.Settings.Default.presetProfile)
-                ? "firmware (stock preset)"
-                : fansOwnedByPreset ? "custom preset" : "fan control page";
-            if (fansOwnedByPreset)
-            {
-                DiagnosticLogger.LogInfo($"[Fan] startup fan owner: {fanOwner} (profile '{Properties.Settings.Default.presetProfile}')");
-            }
-            else
-            {
-                // The surprising answer, so it survives the default Warning level:
-                // no preset carries fan values and the page's saved curve is what
-                // the EC is about to run.
-                DiagnosticLogger.LogWarning(
-                    $"[Fan] startup fan owner: {fanOwner} (profile '{Properties.Settings.Default.presetProfile}' carries no fan values)");
-            }
+            DiagnosticLogger.LogInfo(
+                $"[Fan] startup fan owner: {(fansOwnedByPreset ? "firmware (stock preset)" : "Fan Control page")} (profile '{Properties.Settings.Default.presetProfile}')");
 
             // Auto-apply the saved fan curve on startup.
             try

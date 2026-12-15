@@ -74,7 +74,7 @@ public sealed class GpuStartupClockGateTests
         int curve = tuning.IndexOf("ApplyVfCurveFromPreset(preset);", StringComparison.Ordinal);
         Assert.True(skip >= 0, "The V-F curve branch must be gated on the startup clock option.");
         Assert.True(curve > skip, "The V-F curve apply must sit behind the startup clock gate.");
-        Assert.Contains("ApplyFanSettingsFromPreset(preset);", MethodBody(applier, "private static async Task ApplySelectionAsync"), StringComparison.Ordinal);
+        Assert.Contains("await ApplyFanPageSettingsAsync()", MethodBody(applier, "private static async Task ApplySelectionAsync"), StringComparison.Ordinal);
     }
 
     [Fact]
