@@ -1188,5 +1188,6 @@
   "Request": "Permintaan",
   "Laptop budget": "Belanjawan komputer riba",
   "EC ceiling {0} · enforced {1}": "Had EC {0} · dikuatkuasakan {1}",
-  "the EC is the limit": "EC ialah hadnya"
+  "the EC is the limit": "EC ialah hadnya",
+  "{0} profile not applied": "Profil {0} tidak digunakan"
 }

@@ -7,6 +7,10 @@ namespace UCU.Engine.Tests;
 /// </summary>
 public sealed class GpuTunerVerbTests
 {
+    // mVolt+ 0.50.13's answer on 2026-12-14 while its power-cap lease was left incomplete.
+    private const string IncompleteCap =
+        "{\"success\":false,\"stage\":\"validation\",\"error\":\"A previous power-cap operation is incomplete. Choose Reset in the Power cap (watts) tile before applying another cap.\"}";
+
     [Fact]
     public async Task Apply_RunsOnlyAGuidProfileOfMVolt_AndAnswersTheExitCode()
     {
@@ -17,7 +21,7 @@ public sealed class GpuTunerVerbTests
             {
                 lock (runs)
                     runs.Add(id);
-                return (true, 0);
+                return (true, 0, "");
             },
         });
 
@@ -30,5 +34,21 @@ public sealed class GpuTunerVerbTests
         Assert.False(notAGuid.Ran);
         Assert.False(otherTuner.Ran);
         Assert.Equal(new[] { "C3A34CE4-506B-4E62-AA25-1DBBB52997DD" }, runs);
+    }
+
+    [Fact]
+    public async Task Apply_ThatFails_AnswersMVoltsOwnReason()
+    {
+        await using var host = await EngineHostFixture.StartAsync(o => o with
+        {
+            GpuTunerRunOverride = _ => (true, 1, IncompleteCap),
+        });
+
+        var failed = await host.Gpu.ApplyTunerProfileAsync("mvolt", "C3A34CE4-506B-4E62-AA25-1DBBB52997DD");
+
+        Assert.True(failed.Ran);
+        Assert.Equal(1, failed.ExitCode);
+        Assert.StartsWith("A previous power-cap operation is incomplete.", failed.Reason);
+        Assert.Equal("plain text", GpuTunerVerbs.MVoltError("plain text"));
     }
 }

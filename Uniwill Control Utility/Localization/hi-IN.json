@@ -1188,5 +1188,6 @@
   "Request": "अनुरोध",
   "Laptop budget": "लैपटॉप बजट",
   "EC ceiling {0} · enforced {1}": "EC सीमा {0} · लागू {1}",
-  "the EC is the limit": "EC सीमा ही सीमा है"
+  "the EC is the limit": "EC सीमा ही सीमा है",
+  "{0} profile not applied": "{0} प्रोफ़ाइल लागू नहीं हुई"
 }

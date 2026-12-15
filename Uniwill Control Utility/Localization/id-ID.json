@@ -1188,5 +1188,6 @@
   "Request": "Permintaan",
   "Laptop budget": "Anggaran laptop",
   "EC ceiling {0} · enforced {1}": "Batas EC {0} · diterapkan {1}",
-  "the EC is the limit": "EC adalah batasnya"
+  "the EC is the limit": "EC adalah batasnya",
+  "{0} profile not applied": "Profil {0} tidak diterapkan"
 }

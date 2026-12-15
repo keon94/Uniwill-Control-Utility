@@ -1188,5 +1188,6 @@
   "Request": "คำขอ",
   "Laptop budget": "งบประมาณแล็ปท็อป",
   "EC ceiling {0} · enforced {1}": "เพดาน EC {0} · บังคับใช้ {1}",
-  "the EC is the limit": "เพดาน EC คือขีดจำกัด"
+  "the EC is the limit": "เพดาน EC คือขีดจำกัด",
+  "{0} profile not applied": "ไม่ได้ใช้โปรไฟล์ {0}"
 }

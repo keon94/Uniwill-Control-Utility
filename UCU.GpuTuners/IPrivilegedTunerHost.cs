@@ -13,7 +13,7 @@ namespace UCU.GpuTuners
     /// <summary>
     /// What the host did. <see cref="Ran"/> false: nothing started, <see cref="Detail"/> says
     /// why. <see cref="Ran"/> true: <see cref="ExitCode"/> is the tool's, null when it did not
-    /// exit in time.
+    /// exit in time, and after a failure <see cref="Detail"/> is the tool's own error, if any.
     /// </summary>
     public sealed record HostedApply(bool Ran, int? ExitCode, string Detail);
 }

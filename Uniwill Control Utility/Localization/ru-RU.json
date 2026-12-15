@@ -1188,5 +1188,6 @@
   "Request": "Запрос",
   "Laptop budget": "Бюджет ноутбука",
   "EC ceiling {0} · enforced {1}": "Предел EC {0} · применяется {1}",
-  "the EC is the limit": "предел EC и есть ограничение"
+  "the EC is the limit": "предел EC и есть ограничение",
+  "{0} profile not applied": "Профиль {0} не применён"
 }

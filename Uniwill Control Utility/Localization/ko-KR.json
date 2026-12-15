@@ -1188,5 +1188,6 @@
   "Request": "요청",
   "Laptop budget": "노트북 예산",
   "EC ceiling {0} · enforced {1}": "EC 상한 {0} · 적용 {1}",
-  "the EC is the limit": "EC 상한이 한계입니다"
+  "the EC is the limit": "EC 상한이 한계입니다",
+  "{0} profile not applied": "{0} 프로필이 적용되지 않음"
 }

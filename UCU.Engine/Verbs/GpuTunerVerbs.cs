@@ -29,7 +29,7 @@ namespace UCU.Engine
         private static readonly TimeSpan ApplyTimeout = TimeSpan.FromSeconds(25);
 
         /// <param name="runOverride">Test seam: replaces locating and running mVolt+ (gets the canonical profile id).</param>
-        public static void Register(Action<string, VerbHandler> add, Func<string, (bool Started, int? ExitCode)>? runOverride)
+        public static void Register(Action<string, VerbHandler> add, Func<string, (bool Started, int? ExitCode, string Output)>? runOverride)
         {
             add(EngineVerbs.Gpu.ApplyTunerProfile, (p, ct) =>
             {
@@ -38,7 +38,7 @@ namespace UCU.Engine
             });
         }
 
-        internal static TunerProfileResultDto Apply(TunerProfileRequestDto request, Func<string, (bool Started, int? ExitCode)> run)
+        internal static TunerProfileResultDto Apply(TunerProfileRequestDto request, Func<string, (bool Started, int? ExitCode, string Output)> run)
         {
             if (!string.Equals(request.Tuner, MVoltId, StringComparison.OrdinalIgnoreCase))
                 return NotRun($"no engine route for tuner '{request.Tuner}'");
@@ -47,20 +47,48 @@ namespace UCU.Engine
                 return NotRun("the profile id is not a GUID");
 
             string id = profile.ToString("D").ToUpperInvariant();
-            (bool started, int? exitCode) = run(id);
+            (bool started, int? exitCode, string output) = run(id);
+            if (!started)
+                return NotRun("no protected mVolt+ copy for the console user, or no console session");
 
-            Log.Information("[GpuTuner] mVolt+ --profile {Profile}: {Result}", id,
-                !started ? "not started" : exitCode is { } code ? $"exit {code}" : $"no exit within {ApplyTimeout.TotalSeconds:F0} s");
+            string? error = exitCode == 0 ? null : MVoltError(output);
+            Log.Information("[GpuTuner] mVolt+ --profile {Profile}: {Result}{Error}", id,
+                exitCode is { } code ? $"exit {code}" : $"no exit within {ApplyTimeout.TotalSeconds:F0} s",
+                error is null ? "" : $" ({error})");
 
-            return started
-                ? new TunerProfileResultDto { Ran = true, ExitCode = exitCode }
-                : NotRun("no protected mVolt+ copy for the console user, or no console session");
+            return new TunerProfileResultDto { Ran = true, ExitCode = exitCode, Reason = error ?? "" };
         }
 
-        private static (bool Started, int? ExitCode) RunMVolt(string profileId) =>
+        /// <summary>
+        /// mVolt+'s reason for a failed apply. It prints <c>{"success":false,"stage":…,"error":…}</c>;
+        /// the error text when that parses, else the output as written, else null.
+        /// </summary>
+        internal static string? MVoltError(string output)
+        {
+            if (string.IsNullOrWhiteSpace(output))
+                return null;
+
+            try
+            {
+                using var json = System.Text.Json.JsonDocument.Parse(output);
+                if (json.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object
+                    && json.RootElement.TryGetProperty("error", out var error)
+                    && error.GetString() is { Length: > 0 } text)
+                {
+                    return text;
+                }
+            }
+            catch (System.Text.Json.JsonException)
+            {
+            }
+
+            return output;
+        }
+
+        private static (bool Started, int? ExitCode, string Output) RunMVolt(string profileId) =>
             ProtectedMVolt() is { } exe
                 ? AppSessionLauncher.RunElevated(exe, $"--profile {profileId}", ApplyTimeout, logger: null)
-                : (false, null);
+                : (false, null, "");
 
         /// <summary>
         /// mVolt+'s protected copy for the interactive user:
