@@ -40,7 +40,7 @@ At startup, `Settings.Default.Upgrade()` migrates compatible settings from the p
 
 | File | Owner | Content |
 | --- | --- | --- |
-| `fancontrol_settings.json` | `FanControlSettingsService` | Unified/split EC curves, thresholds, smart-fan configuration. |
+| `fancontrol_settings.json` | `FanControlSettingsService` | Two fan profiles, each with unified/split EC curves, thresholds and smart-fan configuration: Air at the top level, Water in a `"Water"` object. |
 | `keyboard_settings.json` | `KeyboardSettingsService` | Keyboard power, brightness, effect, colors, per-key data, idle behavior. |
 | `keyboard_saved_settings.json` | `KeyboardSettingsService` | Pre-Adaptive keyboard state used to restore an override across restart. |
 | `bs2pro_settings.json` | `FlydigiCoolerHidService` | HID cooler fan/RGB/device/curve settings. |

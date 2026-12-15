@@ -255,15 +255,6 @@ namespace Uniwill_Control_Utility.Services
         public void Stop()
         {
             StopLoop();
-        }
-
-        /// Tears the loop down; Start() restarts the timer through this so a restart
-        /// never tears down twice.
-        private void StopLoop()
-        {
-            IsActive = false;
-            _timer?.Dispose();
-            _timer = null;
 
             // Clear singleton reference so GetOrCreate creates a fresh instance next time
             lock (_instanceLock)
@@ -271,6 +262,16 @@ namespace Uniwill_Control_Utility.Services
                 if (_instance == this)
                     _instance = null;
             }
+        }
+
+        /// Tears the loop down; Start() restarts the timer through this. It leaves the
+        /// singleton alone: a restart that cleared it lost the running loop, so a later
+        /// ClearInstance could not stop it and GetOrCreate started a second one.
+        private void StopLoop()
+        {
+            IsActive = false;
+            _timer?.Dispose();
+            _timer = null;
         }
 
         /* ------------------------------------------------------------------ */

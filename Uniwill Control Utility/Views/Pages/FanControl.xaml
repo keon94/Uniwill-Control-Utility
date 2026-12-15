@@ -116,6 +116,31 @@
                          fans, so no child can re-show a stale curve -->
                     <StackPanel x:Name="CurveArea">
 
+                    <!-- Air | Water: one fan profile per cooling, like a preset's halves -->
+                    <ui:Card Margin="0,0,0,8" Padding="12,8">
+                        <StackPanel>
+                            <UniformGrid Columns="2" Rows="1">
+                                <Button x:Name="btnAirFans" Style="{StaticResource ProfileButtonStyle}" Click="btnAirFans_Click">
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE9CA;" FontSize="18" Margin="0,0,8,0" />
+                                        <TextBlock VerticalAlignment="Center" Text="Air" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="btnWaterFans" Style="{StaticResource ProfileButtonStyle}" Click="btnWaterFans_Click">
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xEB42;" FontSize="18" Margin="0,0,8,0" />
+                                        <TextBlock VerticalAlignment="Center" Text="Water" />
+                                    </StackPanel>
+                                </Button>
+                            </UniformGrid>
+                            <TextBlock Margin="4,6,4,0"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       Text="Water applies while the liquid cooler is connected, Air otherwise."
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </ui:Card>
+
                     <!-- Unified curve toggle with expander -->
                     <ui:CardExpander x:Name="UnifiedCard"
                                      Margin="0,0,0,8"
