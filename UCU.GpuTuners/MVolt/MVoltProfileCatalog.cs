@@ -11,13 +11,39 @@ namespace UCU.GpuTuners.MVolt
         /// <summary>
         /// Every adapter's profiles in <paramref name="directory"/>. Only <c>*.json</c> files
         /// are read; mVolt+'s backups (<c>.json.bak</c>, <c>.json.before-….json</c>) are skipped.
+        /// A folder that is gone (an update moved mVolt+) or a file mVolt+ holds open reads as
+        /// no profiles: the tool's files are outside UCU's control and must not fail a page.
         /// </summary>
-        public static IReadOnlyList<MVoltAdapterProfiles> Load(string directory) =>
-            Directory.EnumerateFiles(directory, "*.json")
-                .Where(IsProfileFile)
-                .Select(file => TryParse(File.ReadAllText(file)))
-                .OfType<MVoltAdapterProfiles>()
-                .ToList();
+        public static IReadOnlyList<MVoltAdapterProfiles> Load(string? directory)
+        {
+            if (directory is null || !Directory.Exists(directory))
+                return Array.Empty<MVoltAdapterProfiles>();
+
+            try
+            {
+                return Directory.EnumerateFiles(directory, "*.json")
+                    .Where(IsProfileFile)
+                    .Select(file => TryRead(file) is { } json ? TryParse(json) : null)
+                    .OfType<MVoltAdapterProfiles>()
+                    .ToList();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return Array.Empty<MVoltAdapterProfiles>();
+            }
+        }
+
+        private static string? TryRead(string file)
+        {
+            try
+            {
+                return File.ReadAllText(file);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return null;
+            }
+        }
 
         /// <summary>
         /// The profiles for <paramref name="adapterId"/>, or, when it is unknown or absent,

@@ -3,39 +3,40 @@ namespace UCU.GpuTuners.MVolt
     /// <summary>
     /// mVolt+, an NVIDIA tuning tool with a command line. It keeps named profiles per GPU in
     /// JSON files, which are read directly; applying one runs <c>mVolt+ --profile &lt;id&gt;</c>.
-    /// The install is looked up once per run.
+    /// The install is looked up on every use, not once per run: an update (scoop moves
+    /// <c>current</c> to a new version folder) can move it, profiles included, while UCU runs.
     /// </summary>
     internal sealed class MVoltTuner : IExternalGpuTuner
     {
-        private readonly Lazy<MVoltInstallation?> _install = new(MVoltLocator.Find);
-
         internal const string TunerId = "mvolt";
 
         public string Id => TunerId;
 
         public string DisplayName => "mVolt+";
 
-        public bool IsInstalled => _install.Value is not null;
+        public bool IsInstalled => MVoltLocator.Find() is not null;
 
         public bool SupportsProfiles => true;
 
-        /// <summary>The profiles of the first GPU that has any (mVolt+ keeps one file per adapter).</summary>
-        public IReadOnlyList<GpuTunerProfile> Profiles() =>
-            _install.Value is { } install
-                ? MVoltProfileCatalog.ForAdapter(MVoltProfileCatalog.Load(install.ProfilesDirectory), adapterId: null)
-                : Array.Empty<GpuTunerProfile>();
+        /// <summary>The profiles of the first GPU that has any (mVolt+ keeps one file per adapter); none when its folder is gone.</summary>
+        public IReadOnlyList<GpuTunerProfile> Profiles() => ProfilesOf(MVoltLocator.Find());
 
         public Task<GpuTunerApplyResult> ApplyAsync(string? profileId, CancellationToken cancellationToken = default)
         {
-            if (_install.Value is not { } install)
+            if (MVoltLocator.Find() is not { } install)
                 return Task.FromResult(new GpuTunerApplyResult(GpuTunerApplyStatus.NotInstalled, "mVolt+ was not found"));
 
-            GpuTunerProfile? profile = Profiles()
+            GpuTunerProfile? profile = ProfilesOf(install)
                 .FirstOrDefault(p => string.Equals(p.Id, profileId, StringComparison.OrdinalIgnoreCase));
 
             return profile is null
                 ? Task.FromResult(new GpuTunerApplyResult(GpuTunerApplyStatus.UnknownProfile, $"mVolt+ has no profile {profileId}"))
                 : new MVoltClient(install, ExternalGpuTuners.Host).ApplyProfileAsync(profile, cancellationToken);
         }
+
+        private static IReadOnlyList<GpuTunerProfile> ProfilesOf(MVoltInstallation? install) =>
+            install is null
+                ? Array.Empty<GpuTunerProfile>()
+                : MVoltProfileCatalog.ForAdapter(MVoltProfileCatalog.Load(install.ProfilesDirectory), adapterId: null);
     }
 }

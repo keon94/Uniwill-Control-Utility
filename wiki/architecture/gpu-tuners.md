@@ -56,7 +56,9 @@ UCU looks for `mVolt+.exe` in this order:
 1. In each `PATH` directory, directly or through a scoop shim (`mvolt.shim`, whose `path = "…"` line names the exe).
 2. In scoop's default location: `%SCOOP%` or `%USERPROFILE%\scoop`, then `apps\mvolt\current\mVolt+.exe`.
 
-Saved profiles live in `Data\profiles` beside a portable install, otherwise in `%APPDATA%\mVolt+\profiles` or `%LOCALAPPDATA%\mVolt+\profiles`. An install without a profiles folder is ignored. The lookup runs once per app run.
+Saved profiles live in `Data\profiles` beside a portable install, otherwise in `%APPDATA%\mVolt+\profiles` or `%LOCALAPPDATA%\mVolt+\profiles`. An install with a profiles folder wins over one without; one without still counts as installed, with no profiles.
+
+The lookup runs on every use, because an update can move mVolt+ while UCU runs. On 2026-12-19 scoop moved `current` from 0.50.13 to 0.51.1, a version folder with no `Data\profiles`, and left the profiles in the old folder. UCU had cached the old path, so the Presets page crashed on the missing folder. Now a missing folder, or a file mVolt+ holds open, reads as no profiles. A preset that names a profile then logs it as unknown and leaves the GPU as it is.
 
 ### Profiles (`MVoltProfileCatalog`)
 
