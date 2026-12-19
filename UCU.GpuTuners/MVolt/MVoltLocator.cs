@@ -1,22 +1,28 @@
 namespace UCU.GpuTuners.MVolt
 {
-    /// <summary>Where mVolt+ is installed and where it keeps its saved profiles.</summary>
-    internal sealed record MVoltInstallation(string ExePath, string ProfilesDirectory);
+    /// <summary>
+    /// Where mVolt+ is installed and where it keeps its saved profiles; null when no profile
+    /// folder exists (a fresh install, or an update that left the old one behind).
+    /// </summary>
+    internal sealed record MVoltInstallation(string ExePath, string? ProfilesDirectory);
 
     /// <summary>
     /// Finds an mVolt+ install: on PATH (directly or through a scoop shim) or in scoop's
     /// default location. Profiles live in <c>Data\profiles</c> beside a portable install,
-    /// otherwise in the user's application data.
+    /// otherwise in the user's application data. An install with profiles is preferred.
     /// </summary>
     internal static class MVoltLocator
     {
         public const string ExeName = "mVolt+.exe";
 
-        public static MVoltInstallation? Find() =>
-            ExeCandidates()
+        public static MVoltInstallation? Find()
+        {
+            List<MVoltInstallation> installs = ExeCandidates()
                 .Where(File.Exists)
-                .Select(exe => ProfilesDirectoryFor(exe) is { } profiles ? new MVoltInstallation(exe, profiles) : null)
-                .FirstOrDefault(install => install != null);
+                .Select(exe => new MVoltInstallation(exe, ProfilesDirectoryFor(exe)))
+                .ToList();
+            return installs.FirstOrDefault(install => install.ProfilesDirectory is not null) ?? installs.FirstOrDefault();
+        }
 
         private static IEnumerable<string> ExeCandidates()
         {

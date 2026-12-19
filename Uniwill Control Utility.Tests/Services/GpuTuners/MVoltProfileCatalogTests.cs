@@ -57,4 +57,15 @@ public sealed class MVoltProfileCatalogTests
             Directory.Delete(dir, recursive: true);
         }
     }
+
+    [Fact]
+    public void Load_AGoneFolderReadsAsNoProfiles()
+    {
+        // Field, 2026-12-19: a scoop update moved mVolt+ to a version folder without
+        // Data\profiles while UCU ran, and the Presets page crashed on the missing folder.
+        string gone = Path.Combine(Path.GetTempPath(), "mvolt-profiles-" + Guid.NewGuid().ToString("N"));
+
+        Assert.Empty(MVoltProfileCatalog.Load(gone));
+        Assert.Empty(MVoltProfileCatalog.Load(null));
+    }
 }
