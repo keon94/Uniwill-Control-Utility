@@ -4,7 +4,7 @@
 
 The repository contains bug and feature request templates, but no `CONTRIBUTING.md`, pull-request template, code owners, continuous-integration workflow, release workflow, or automated test project.
 
-Both issue templates still assign `JamesCJ60`; point them at a maintainer in the `Uniwill-Control-Utility` organization. Repository links now all reference `Uniwill-Control-Utility/Uniwill-Control-Utility` - the updater feed, the Add/Remove Programs project links and the README.
+Both issue templates still assign `JamesCJ60`; point them at a maintainer in the `Uniwill-Control-Utility` organization. Repository links all reference the fork, `keon94/Uniwill-Control-Utility`: the update check, the About and dashboard links (all from `Services/ProjectRepository.cs`), the Add/Remove Programs project links and the README.
 
 ## Recommended branch flow
 

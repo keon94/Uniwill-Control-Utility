@@ -63,10 +63,12 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             try
             {
-                UpdateChecker.ReleaseInfo? latest = await UpdateChecker.GetLatestAsync();
-                if (latest is null)
+                UpdateChecker.ReleaseLookup lookup = await UpdateChecker.GetLatestAsync();
+                if (lookup.Latest is not { } latest)
                 {
-                    tbDownloadMsg.Text = LocalizationService.Get("Could not check for updates.");
+                    tbDownloadMsg.Text = lookup.NonePublished
+                        ? LocalizationService.Get("No release has been published yet.")
+                        : LocalizationService.Get("Could not check for updates.");
                     return;
                 }
 

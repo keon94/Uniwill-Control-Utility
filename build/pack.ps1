@@ -5,7 +5,7 @@
     Velopack pack (per-machine MSI installer).
 
 .DESCRIPTION
-    Produces the GitHub release asset for Uniwill-Control-Utility/Uniwill-Control-Utility:
+    Produces the GitHub release asset for keon94/Uniwill-Control-Utility:
       Releases\Uniwill-Control-Utility-win.msi   per-machine installer (Program Files)
 
     vpk also emits its update-package assets. The **full** nupkg and

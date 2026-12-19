@@ -1,4 +1,5 @@
 using System;
+using System.Net;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
@@ -22,41 +23,46 @@ namespace Uniwill_Control_Utility.Services
     internal static class UpdateChecker
     {
         /// <summary>Where a human downloads the installer.</summary>
-        internal const string ReleasesPageUrl =
-            "https://github.com/Uniwill-Control-Utility/Uniwill-Control-Utility/releases/latest";
-
-        private const string LatestReleaseApiUrl =
-            "https://api.github.com/repos/Uniwill-Control-Utility/Uniwill-Control-Utility/releases/latest";
+        internal const string ReleasesPageUrl = ProjectRepository.LatestReleaseUrl;
 
         private static readonly HttpClient Http = CreateClient();
 
         internal sealed record ReleaseInfo(Version Version, string TagName, string HtmlUrl);
 
         /// <summary>
-        /// The latest published release, or null when the check could not be
-        /// answered (offline, rate-limited, unexpected payload). A null is an
-        /// answer the card states honestly, never a silent "up to date".
+        /// The check's answer: <see cref="Latest"/> is the latest published release. With no
+        /// release, <see cref="NonePublished"/> tells "the repository has none" (GitHub's 404)
+        /// from "the check could not be answered" (offline, rate-limited, unexpected payload);
+        /// the card states either honestly, never as a silent "up to date".
         /// </summary>
-        public static async Task<ReleaseInfo?> GetLatestAsync(CancellationToken cancellationToken = default)
+        internal sealed record ReleaseLookup(ReleaseInfo? Latest, bool NonePublished = false);
+
+        public static async Task<ReleaseLookup> GetLatestAsync(CancellationToken cancellationToken = default)
         {
             try
             {
                 using HttpResponseMessage response =
-                    await Http.GetAsync(LatestReleaseApiUrl, cancellationToken).ConfigureAwait(false);
+                    await Http.GetAsync(ProjectRepository.LatestReleaseApiUrl, cancellationToken).ConfigureAwait(false);
+
+                if (response.StatusCode == HttpStatusCode.NotFound)
+                {
+                    Log.Information("[Update] {Repository} has published no release", ProjectRepository.Slug);
+                    return new ReleaseLookup(null, NonePublished: true);
+                }
 
                 if (!response.IsSuccessStatusCode)
                 {
                     Log.Information("[Update] release check answered {Status}", (int)response.StatusCode);
-                    return null;
+                    return new ReleaseLookup(null);
                 }
 
                 string json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-                return Parse(json);
+                return new ReleaseLookup(Parse(json));
             }
             catch (Exception ex)
             {
                 Log.Information("[Update] release check failed: {Type} {Message}", ex.GetType().Name, ex.Message);
-                return null;
+                return new ReleaseLookup(null);
             }
         }
 

@@ -1190,5 +1190,6 @@
   "Search logs": "搜尋記錄",
   "Max Frequency": "最高頻率",
   "Highest CPU clock, set in the Windows power plan": "CPU 最高時脈，於 Windows 電源計劃中設定",
-  "No limit": "無限制"
+  "No limit": "無限制",
+  "No release has been published yet.": "尚未發佈任何版本。"
 }

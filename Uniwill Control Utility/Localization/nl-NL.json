@@ -1190,5 +1190,6 @@
   "Search logs": "Logboeken doorzoeken",
   "Max Frequency": "Maximale frequentie",
   "Highest CPU clock, set in the Windows power plan": "Hoogste CPU-klok, ingesteld in het Windows-energiebeheerschema",
-  "No limit": "Geen limiet"
+  "No limit": "Geen limiet",
+  "No release has been published yet.": "Er is nog geen release gepubliceerd."
 }

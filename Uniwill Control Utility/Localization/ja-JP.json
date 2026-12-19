@@ -1190,5 +1190,6 @@
   "Search logs": "ログを検索",
   "Max Frequency": "最大周波数",
   "Highest CPU clock, set in the Windows power plan": "CPU の最高クロック (Windows の電源プランで設定)",
-  "No limit": "制限なし"
+  "No limit": "制限なし",
+  "No release has been published yet.": "まだリリースは公開されていません。"
 }

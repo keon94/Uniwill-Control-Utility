@@ -71,10 +71,18 @@ public sealed class UpdateCheckerTests
         // names UpdateManager on purpose - the pins are on the code, not the prose.
         string source = ReadAppFile("Services", "UpdateChecker.cs");
 
-        Assert.Contains("https://api.github.com/repos/Uniwill-Control-Utility/Uniwill-Control-Utility/releases/latest", source, StringComparison.Ordinal);
+        Assert.Contains("ProjectRepository.LatestReleaseApiUrl", source, StringComparison.Ordinal);
         Assert.DoesNotContain("using Velopack", source, StringComparison.Ordinal);
         Assert.DoesNotContain("UpdateManager(", source, StringComparison.Ordinal);
         Assert.DoesNotContain("ApplyUpdates", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheCheckAsksTheFork_NeverUpstream()
+    {
+        // Upstream's installer would replace a fork build with one that lacks the fork's work.
+        Assert.Equal("https://api.github.com/repos/keon94/Uniwill-Control-Utility/releases/latest", ProjectRepository.LatestReleaseApiUrl);
+        Assert.Equal("https://github.com/keon94/Uniwill-Control-Utility/releases/latest", UpdateChecker.ReleasesPageUrl);
     }
 
     private static string ReadAppFile(params string[] parts) =>

@@ -1190,5 +1190,6 @@
   "Search logs": "Günlüklerde ara",
   "Max Frequency": "Maksimum Frekans",
   "Highest CPU clock, set in the Windows power plan": "En yüksek CPU saati, Windows güç planında ayarlanır",
-  "No limit": "Sınır yok"
+  "No limit": "Sınır yok",
+  "No release has been published yet.": "Henüz yayımlanmış bir sürüm yok."
 }

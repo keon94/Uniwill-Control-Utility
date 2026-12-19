@@ -4,6 +4,7 @@
       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
       xmlns:local="clr-namespace:Uniwill_Control_Utility.Views.Pages"
       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+      xmlns:services="clr-namespace:Uniwill_Control_Utility.Services"
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
       Title="About"
       d:DataContext="{d:DesignInstance local:AboutPage, IsDesignTimeCreatable=False}"
@@ -232,7 +233,7 @@
                                            Content="Open"
                                            VerticalAlignment="Center"
                                            Click="OpenLink_Click"
-                                           Tag="https://github.com/Uniwill-Control-Utility/Uniwill-Control-Utility" />
+                                           Tag="{x:Static services:ProjectRepository.Url}" />
                             </Grid>
 
                             <!-- Divider -->
@@ -256,7 +257,7 @@
                                            Content="Open"
                                            VerticalAlignment="Center"
                                            Click="OpenLink_Click"
-                                           Tag="https://github.com/Uniwill-Control-Utility/Uniwill-Control-Utility/releases/latest" />
+                                           Tag="{x:Static services:ProjectRepository.LatestReleaseUrl}" />
                             </Grid>
 
                             <!-- Divider -->

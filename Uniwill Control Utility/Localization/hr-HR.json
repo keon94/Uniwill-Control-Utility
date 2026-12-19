@@ -1190,5 +1190,6 @@
   "Search logs": "Pretraži zapise",
   "Max Frequency": "Maksimalna frekvencija",
   "Highest CPU clock, set in the Windows power plan": "Najviši takt CPU-a, postavljen u Windows planu napajanja",
-  "No limit": "Bez ograničenja"
+  "No limit": "Bez ograničenja",
+  "No release has been published yet.": "Još nije objavljeno nijedno izdanje."
 }

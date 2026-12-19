@@ -34,7 +34,7 @@ The repository pins no SDK with `global.json`. Record the exact SDK version when
 ### 1. Clone and restore
 
 ```powershell
-git clone https://github.com/Uniwill-Control-Utility/Uniwill-Control-Utility.git
+git clone https://github.com/keon94/Uniwill-Control-Utility.git
 Set-Location 'Uniwill-Control-Utility'
 dotnet restore '.\Uniwill Control Utility.sln'
 ```

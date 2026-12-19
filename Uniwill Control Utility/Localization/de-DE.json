@@ -1190,5 +1190,6 @@
   "Search logs": "Protokolle durchsuchen",
   "Max Frequency": "Maximale Frequenz",
   "Highest CPU clock, set in the Windows power plan": "Höchster CPU-Takt, im Windows-Energiesparplan festgelegt",
-  "No limit": "Keine Begrenzung"
+  "No limit": "Keine Begrenzung",
+  "No release has been published yet.": "Es wurde noch keine Version veröffentlicht."
 }

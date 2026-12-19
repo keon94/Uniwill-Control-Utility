@@ -1190,5 +1190,6 @@
   "Search logs": "Chwilio logiau",
   "Max Frequency": "Amledd Uchaf",
   "Highest CPU clock, set in the Windows power plan": "Cloc CPU uchaf, wedi'i osod yng nghynllun pŵer Windows",
-  "No limit": "Dim terfyn"
+  "No limit": "Dim terfyn",
+  "No release has been published yet.": "Nid oes rhyddhad wedi'i gyhoeddi eto."
 }
