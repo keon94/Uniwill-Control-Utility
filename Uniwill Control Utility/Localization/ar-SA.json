@@ -1190,5 +1190,6 @@
   "Search logs": "البحث في السجلات",
   "Max Frequency": "أقصى تردد",
   "Highest CPU clock, set in the Windows power plan": "أعلى تردد للمعالج، يُضبط في خطة طاقة Windows",
-  "No limit": "بلا حد"
+  "No limit": "بلا حد",
+  "No release has been published yet.": "لم يُنشر أي إصدار بعد."
 }

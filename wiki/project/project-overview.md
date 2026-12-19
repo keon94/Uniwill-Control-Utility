@@ -57,6 +57,6 @@ Source comments and protocol documents reference UXTU, PawnIO/ZenStates, THRM, w
 
 ## Repository identity transition
 
-The clone origin is the `Uniwill-Control-Utility/Uniwill-Control-Utility` organization repository, and every reference points there: the packaging script's `vpk pack` repository URL, the Add/Remove Programs project links (authored by `build\msi-edit\MsiEdit.cs`), the README and the dashboard wiki link. The old `jgudec/...` path survives only in git history. There is no in-app update feed any more: installed builds update by running the release's `Uniwill-Control-Utility-win.msi`.
+This copy is keon94's fork, `keon94/Uniwill-Control-Utility`, of the `Uniwill-Control-Utility/Uniwill-Control-Utility` organization repository. Every reference points at the fork: the update check, the About links and the dashboard wiki link (all from `Services/ProjectRepository.cs`), the Add/Remove Programs project links (authored by `build\msi-edit\MsiEdit.cs`), the packaging script and the README. A fork build must never offer the upstream installer, which would replace it with a build that lacks the fork's work. With no release published, the About card says so instead of reporting a failed check. The old `jgudec/...` path survives only in git history. There is no in-app update feed any more: installed builds update by running the release's `Uniwill-Control-Utility-win.msi`.
 
 [Back to documentation index](../README.md)

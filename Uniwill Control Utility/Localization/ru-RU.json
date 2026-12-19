@@ -1190,5 +1190,6 @@
   "Search logs": "Поиск по журналам",
   "Max Frequency": "Максимальная частота",
   "Highest CPU clock, set in the Windows power plan": "Наибольшая частота ЦП, задаётся в схеме электропитания Windows",
-  "No limit": "Без ограничения"
+  "No limit": "Без ограничения",
+  "No release has been published yet.": "Пока не опубликовано ни одного выпуска."
 }

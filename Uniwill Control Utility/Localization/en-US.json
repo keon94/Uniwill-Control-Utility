@@ -1190,5 +1190,6 @@
   "Search logs": "Search logs",
   "Max Frequency": "Max Frequency",
   "Highest CPU clock, set in the Windows power plan": "Highest CPU clock, set in the Windows power plan",
-  "No limit": "No limit"
+  "No limit": "No limit",
+  "No release has been published yet.": "No release has been published yet."
 }

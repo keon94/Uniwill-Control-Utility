@@ -1190,5 +1190,6 @@
   "Search logs": "ค้นหาบันทึก",
   "Max Frequency": "ความถี่สูงสุด",
   "Highest CPU clock, set in the Windows power plan": "สัญญาณนาฬิกา CPU สูงสุด ตั้งค่าในแผนการใช้พลังงานของ Windows",
-  "No limit": "ไม่จำกัด"
+  "No limit": "ไม่จำกัด",
+  "No release has been published yet.": "ยังไม่มีการเผยแพร่รุ่นใด"
 }

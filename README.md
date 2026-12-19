@@ -15,7 +15,7 @@ UCU was built on top of the foundation laid by [UXTU](https://github.com/JamesCJ
 * **Trademarks:** All product names, logos, images, brands, trademarks, and registered trademarks are property of their respective owners. Their use here is strictly for identification and compatibility purposes.
 * **No Warranty / Hardware Risks:** This software interfaces directly with hardware management features. **Use it at your own risk.** The developer assumes no liability for any hardware damage, system instability, battery degradation, or voided warranties resulting from the use of this utility.
 
-If you come across any issues or errors, please [open an issue on GitHub](https://github.com/Uniwill-Control-Utility/Uniwill-Control-Utility/issues).
+If you come across any issues or errors, please [open an issue on GitHub](https://github.com/keon94/Uniwill-Control-Utility/issues).
 
 ## Which hardware has this tool been tested on?
 
@@ -363,7 +363,7 @@ RTSS is required for the **Game Overlay**. UCU writes its metrics into RTSS's on
 
 ### Recommended: installer
 
-1. Head over to the [Releases](https://github.com/Uniwill-Control-Utility/Uniwill-Control-Utility/releases) page
+1. Head over to the [Releases](https://github.com/keon94/Uniwill-Control-Utility/releases) page
 2. Download and run **Uniwill-Control-Utility-win-Setup.exe** (the installer bootstrapper: it installs the .NET 10 Desktop Runtime if the machine lacks it, then the app). Already have the runtime, or deploying from a script? **Uniwill-Control-Utility-win.msi** installs the app alone; it needs .NET 10 Desktop Runtime present. Prefer another folder? Install with `msiexec /i Uniwill-Control-Utility-win.msi VELOPACK_INSTALLDIR="D:\UCU"`.
 3. Updating is the same route — see [Upgrading](#upgrading). There is no in-app updater; the About page's **Check for updates** button queries GitHub and, when a newer release exists, offers a link to the release page.
 

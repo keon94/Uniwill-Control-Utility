@@ -1190,5 +1190,6 @@
   "Search logs": "로그 검색",
   "Max Frequency": "최대 주파수",
   "Highest CPU clock, set in the Windows power plan": "CPU 최고 클럭, Windows 전원 관리 옵션에서 설정",
-  "No limit": "제한 없음"
+  "No limit": "제한 없음",
+  "No release has been published yet.": "아직 게시된 릴리스가 없습니다."
 }

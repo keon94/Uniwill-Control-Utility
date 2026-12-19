@@ -1190,5 +1190,6 @@
   "Search logs": "Rechercher dans les journaux",
   "Max Frequency": "Fréquence max.",
   "Highest CPU clock, set in the Windows power plan": "Horloge CPU maximale, définie dans le mode d'alimentation Windows",
-  "No limit": "Aucune limite"
+  "No limit": "Aucune limite",
+  "No release has been published yet.": "Aucune version n'a encore été publiée."
 }
