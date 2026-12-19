@@ -5,11 +5,17 @@ namespace UCU.GpuTuners
     /// <summary>Every external GPU tuner UCU supports. A new one is added here and nowhere else.</summary>
     public static class ExternalGpuTuners
     {
-        /// <summary>In the order the settings list shows them, after "App-based".</summary>
+        /// <summary>
+        /// In the order the settings list shows them, after "App-based". Each is wrapped in
+        /// <see cref="ContainedGpuTuner"/>: a third-party tool's failure never reaches UCU.
+        /// </summary>
         public static IReadOnlyList<IExternalGpuTuner> All { get; } = new IExternalGpuTuner[]
         {
             new MVoltTuner(),
-        };
+        }.Select(tool => (IExternalGpuTuner)new ContainedGpuTuner(tool, fault => Faulted?.Invoke(fault))).ToList();
+
+        /// <summary>A tuner call threw and was contained; the app logs it.</summary>
+        public static event Action<GpuTunerFault>? Faulted;
 
         /// <summary>
         /// Where tuners apply profiles without a consent prompt: set by the app once its engine

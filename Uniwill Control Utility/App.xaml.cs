@@ -704,6 +704,10 @@ namespace Uniwill_Control_Utility
                     UCU.GpuTuners.ExternalGpuTuners.Host = new Services.EngineTunerHost(gpuTuningCapability);
                 }
 
+                // A tuner is a third-party tool; its failures are contained and only logged.
+                UCU.GpuTuners.ExternalGpuTuners.Faulted += fault =>
+                    Log.Warning(fault.Error, "[GpuTuner] {Tuner} {Operation} failed; UCU carried on", fault.Tuner, fault.Operation);
+
                 // The SMU rows (Curve Optimizer, preset power commands) actuate
                 // through the engine's cpu capability: PawnIO's device ACL admits
                 // System/Administrators, so the app's own driver open is

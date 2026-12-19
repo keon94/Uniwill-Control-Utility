@@ -58,6 +58,15 @@ UCU looks for `mVolt+.exe` in this order:
 
 Saved profiles live in `Data\profiles` beside a portable install, otherwise in `%APPDATA%\mVolt+\profiles` or `%LOCALAPPDATA%\mVolt+\profiles`. An install with a profiles folder wins over one without; one without still counts as installed, with no profiles.
 
+Every tuner in `ExternalGpuTuners.All` is wrapped in `ContainedGpuTuner`, the boundary to the third-party tool. A tool's files and process can change under UCU at any time, so whatever a tuner throws stops there:
+
+- `IsInstalled` reads as false.
+- `Profiles()` reads as none.
+- An apply returns `Failed` with the error, which the preset's toast and log already report.
+- `ExternalGpuTuners.Faulted` carries the fault to the app log (`[GpuTuner] <tool> <call> failed`).
+
+Only cancellation passes through, because it belongs to the caller. A new tuner needs no handling of its own.
+
 The lookup runs on every use, because an update can move mVolt+ while UCU runs. On 2026-12-19 scoop moved `current` from 0.50.13 to 0.51.1, a version folder with no `Data\profiles`, and left the profiles in the old folder. UCU had cached the old path, so the Presets page crashed on the missing folder. Now a missing folder, or a file mVolt+ holds open, reads as no profiles. A preset that names a profile then logs it as unknown and leaves the GPU as it is.
 
 ### Profiles (`MVoltProfileCatalog`)
