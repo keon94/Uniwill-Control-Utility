@@ -1187,5 +1187,8 @@
   "EC ceiling {0} · enforced {1}": "Batas EC {0} · diterapkan {1}",
   "the EC is the limit": "EC adalah batasnya",
   "{0} profile not applied": "Profil {0} tidak diterapkan",
-  "Search logs": "Cari log"
+  "Search logs": "Cari log",
+  "Max Frequency": "Frekuensi Maks",
+  "Highest CPU clock, set in the Windows power plan": "Clock CPU tertinggi, diatur di rencana daya Windows",
+  "No limit": "Tanpa batas"
 }

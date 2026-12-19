@@ -1187,5 +1187,8 @@
   "EC ceiling {0} · enforced {1}": "EC ograničenje {0} · primijenjeno {1}",
   "the EC is the limit": "EC je ograničenje",
   "{0} profile not applied": "Profil {0} nije primijenjen",
-  "Search logs": "Pretraži zapise"
+  "Search logs": "Pretraži zapise",
+  "Max Frequency": "Maksimalna frekvencija",
+  "Highest CPU clock, set in the Windows power plan": "Najviši takt CPU-a, postavljen u Windows planu napajanja",
+  "No limit": "Bez ograničenja"
 }

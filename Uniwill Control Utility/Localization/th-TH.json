@@ -1187,5 +1187,8 @@
   "EC ceiling {0} · enforced {1}": "เพดาน EC {0} · บังคับใช้ {1}",
   "the EC is the limit": "เพดาน EC คือขีดจำกัด",
   "{0} profile not applied": "ไม่ได้ใช้โปรไฟล์ {0}",
-  "Search logs": "ค้นหาบันทึก"
+  "Search logs": "ค้นหาบันทึก",
+  "Max Frequency": "ความถี่สูงสุด",
+  "Highest CPU clock, set in the Windows power plan": "สัญญาณนาฬิกา CPU สูงสุด ตั้งค่าในแผนการใช้พลังงานของ Windows",
+  "No limit": "ไม่จำกัด"
 }

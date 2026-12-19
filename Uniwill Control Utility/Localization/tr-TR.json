@@ -1187,5 +1187,8 @@
   "EC ceiling {0} · enforced {1}": "EC tavanı {0} · uygulanan {1}",
   "the EC is the limit": "sınır EC tavanıdır",
   "{0} profile not applied": "{0} profili uygulanmadı",
-  "Search logs": "Günlüklerde ara"
+  "Search logs": "Günlüklerde ara",
+  "Max Frequency": "Maksimum Frekans",
+  "Highest CPU clock, set in the Windows power plan": "En yüksek CPU saati, Windows güç planında ayarlanır",
+  "No limit": "Sınır yok"
 }

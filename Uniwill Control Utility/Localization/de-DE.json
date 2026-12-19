@@ -1187,5 +1187,8 @@
   "EC ceiling {0} · enforced {1}": "EC-Obergrenze {0} · durchgesetzt {1}",
   "the EC is the limit": "die EC-Obergrenze ist maßgeblich",
   "{0} profile not applied": "{0}-Profil nicht angewendet",
-  "Search logs": "Protokolle durchsuchen"
+  "Search logs": "Protokolle durchsuchen",
+  "Max Frequency": "Maximale Frequenz",
+  "Highest CPU clock, set in the Windows power plan": "Höchster CPU-Takt, im Windows-Energiesparplan festgelegt",
+  "No limit": "Keine Begrenzung"
 }

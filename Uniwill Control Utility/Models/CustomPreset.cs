@@ -44,6 +44,12 @@ namespace Uniwill_Control_Utility.Models
         /// <summary> CPU TjMax in degrees Celsius </summary>
         public double CpuTjMax { get; set; } = 95;
 
+        /// <summary>
+        /// Highest CPU clock in MHz while this half applies, through the Windows power plan's
+        /// Maximum processor frequency on AC and battery; 0 is no limit.
+        /// </summary>
+        public int CpuMaxFrequencyMhz { get; set; } = 0;
+
         /// <summary> CPU Curve Optimizer offset for CCD0 (signed, -50 to 0) </summary>
         public double CpuCoCcd0 { get; set; } = 0;
 
@@ -157,6 +163,7 @@ namespace Uniwill_Control_Utility.Models
             CpuCoUnifiedValue = ClampCo(CpuCoUnifiedValue);
             CpuCoCcd0 = ClampCo(CpuCoCcd0);
             CpuCoCcd1 = ClampCo(CpuCoCcd1);
+            CpuMaxFrequencyMhz = Math.Max(0, CpuMaxFrequencyMhz);
 
             if (CpuCoPerCore is null || CpuCoPerCore.Length == 0)
             {
@@ -194,6 +201,7 @@ namespace Uniwill_Control_Utility.Models
         /// <summary>True when any CPU/GPU/V-F tuning control differs from its default.</summary>
         [System.Text.Json.Serialization.JsonIgnore]
         public bool HasTuningChanges => Differs(CpuSustained, 75) || Differs(CpuBoost, 85) || Differs(CpuTjMax, 95) ||
+            CpuMaxFrequencyMhz != 0 ||
             Differs(CpuCoCcd0, 0) || Differs(CpuCoCcd1, 0) ||
             (CpuCoPerCore is not null && CpuCoPerCore.Any(value => value != 0)) ||
             Differs(IntelPl1, 45) || Differs(IntelPl2, 60) || Differs(IntelVolt, 0) ||

@@ -1187,5 +1187,8 @@
   "EC ceiling {0} · enforced {1}": "EC 上限 {0} · 適用値 {1}",
   "the EC is the limit": "EC 上限が制限です",
   "{0} profile not applied": "{0} のプロファイルを適用できませんでした",
-  "Search logs": "ログを検索"
+  "Search logs": "ログを検索",
+  "Max Frequency": "最大周波数",
+  "Highest CPU clock, set in the Windows power plan": "CPU の最高クロック (Windows の電源プランで設定)",
+  "No limit": "制限なし"
 }

@@ -1187,5 +1187,8 @@
   "EC ceiling {0} · enforced {1}": "EC ceiling {0} · enforced {1}",
   "the EC is the limit": "the EC is the limit",
   "{0} profile not applied": "{0} profile not applied",
-  "Search logs": "Search logs"
+  "Search logs": "Search logs",
+  "Max Frequency": "Max Frequency",
+  "Highest CPU clock, set in the Windows power plan": "Highest CPU clock, set in the Windows power plan",
+  "No limit": "No limit"
 }
