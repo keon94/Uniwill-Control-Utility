@@ -72,6 +72,7 @@ namespace Uniwill_Control_Utility.Views.Controls
         public PresetTuningEditor()
         {
             InitializeComponent();
+            ConfigureMaxFrequency();
             _ready = true;
             Loaded += OnLoaded;
             Unloaded += OnUnloaded;
@@ -459,6 +460,7 @@ namespace Uniwill_Control_Utility.Views.Controls
             sdSustained.Value = sustained;
             sdBoost.Value = boost;
             sdTjMax.Value = tjMax;
+            ShowMaxFrequency(0); // a Default lifts the cap
 
             // Curve Optimizer
             sdCoCcd0.Value = coCcd0;
@@ -495,6 +497,7 @@ namespace Uniwill_Control_Utility.Views.Controls
             sdSustained.Value = preset.CpuSustained;
             sdBoost.Value = preset.CpuBoost;
             sdTjMax.Value = preset.CpuTjMax;
+            ShowMaxFrequency(preset.CpuMaxFrequencyMhz);
             sdIntelPl1.Value = preset.IntelPl1;
             sdIntelPl2.Value = preset.IntelPl2;
             sdIntelVolt.Value = preset.IntelVolt;
@@ -541,6 +544,9 @@ namespace Uniwill_Control_Utility.Views.Controls
             preset.CpuSustained = sdSustained.Value;
             preset.CpuBoost = sdBoost.Value;
             preset.CpuTjMax = sdTjMax.Value;
+            // Unknown range, no slider: the half keeps what it has.
+            if (MaxFrequencyShown)
+                preset.CpuMaxFrequencyMhz = MaxFrequencyOnSlider;
             preset.IntelPl1 = sdIntelPl1.Value;
             preset.IntelPl2 = sdIntelPl2.Value;
             preset.IntelVolt = sdIntelVolt.Value;
@@ -630,6 +636,9 @@ namespace Uniwill_Control_Utility.Views.Controls
             lblSustained.Text = $"{sdSustained.Value:F0} W";
             lblBoost.Text = $"{sdBoost.Value:F0} W";
             lblTjMax.Text = $"{sdTjMax.Value:F0} °C";
+            lblMaxFrequency.Text = MaxFrequencyOnSlider > 0
+                ? $"{MaxFrequencyOnSlider} MHz"
+                : LocalizationService.Get("No limit");
 
             lblIntelPl1.Text = $"{sdIntelPl1.Value:F0} W";
             lblIntelPl2.Text = $"{sdIntelPl2.Value:F0} W";
@@ -646,6 +655,36 @@ namespace Uniwill_Control_Utility.Views.Controls
             lblNvCore.Text = (VfCurveActive && !_userTouchedCoreSlider) ? "Curve" : $"{sdNvCore.Value:F0} MHz";
             lblNvMem.Text = $"{sdNvMem.Value:F0} MHz";
         }
+
+        #endregion
+
+        #region Max frequency
+
+        /// <summary>
+        /// Spans the slider from the CPU's lowest holdable clock (rounded up to the 100 MHz step)
+        /// to its boost clock; the top stop is "No limit". Hidden when the range is unknown.
+        /// </summary>
+        private void ConfigureMaxFrequency()
+        {
+            if (CpuFrequencyRange.Current is not { } range)
+            {
+                panelMaxFrequency.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            sdMaxFrequency.Minimum = Math.Ceiling(range.MinMhz / 100.0) * 100;
+            sdMaxFrequency.Maximum = range.MaxMhz;
+            sdMaxFrequency.Value = range.MaxMhz;
+        }
+
+        private bool MaxFrequencyShown => panelMaxFrequency.Visibility == Visibility.Visible;
+
+        /// <summary>The cap the slider stands at in MHz; 0 at the top stop, which is no limit.</summary>
+        private int MaxFrequencyOnSlider =>
+            sdMaxFrequency.Value >= sdMaxFrequency.Maximum ? 0 : (int)sdMaxFrequency.Value;
+
+        private void ShowMaxFrequency(int megahertz) =>
+            sdMaxFrequency.Value = megahertz > 0 ? megahertz : sdMaxFrequency.Maximum;
 
         #endregion
 

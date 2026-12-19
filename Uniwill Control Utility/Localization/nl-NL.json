@@ -1187,5 +1187,8 @@
   "EC ceiling {0} · enforced {1}": "EC-limiet {0} · toegepast {1}",
   "the EC is the limit": "de EC-limiet is de beperkende",
   "{0} profile not applied": "{0}-profiel niet toegepast",
-  "Search logs": "Logboeken doorzoeken"
+  "Search logs": "Logboeken doorzoeken",
+  "Max Frequency": "Maximale frequentie",
+  "Highest CPU clock, set in the Windows power plan": "Hoogste CPU-klok, ingesteld in het Windows-energiebeheerschema",
+  "No limit": "Geen limiet"
 }

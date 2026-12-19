@@ -70,6 +70,29 @@ namespace Uniwill_Control_Utility.Scripts
             }
         }
 
+        /// <summary>
+        /// Caps the CPU clock through the active plan's Maximum processor frequency, on AC and
+        /// battery alike; 0 lifts the cap. Windows holds the CPU at or under it (measured to
+        /// within 15 MHz on a 9955HX3D), down to the CPU's lowest CPPC performance.
+        /// </summary>
+        public static void ApplyMaxFrequency(int megahertz)
+        {
+            if (megahertz < 0)
+                return;
+
+            string value = megahertz.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            lock (Sync)
+            {
+                RunPowerCfg("/setacvalueindex", "SCHEME_CURRENT", "SUB_PROCESSOR", "PROCFREQMAX", value);
+                RunPowerCfg("/setdcvalueindex", "SCHEME_CURRENT", "SUB_PROCESSOR", "PROCFREQMAX", value);
+                RunPowerCfg("/setactive", "SCHEME_CURRENT");
+            }
+
+            DiagnosticLogger.LogInfo(megahertz == 0
+                ? "[WinPower] CPU frequency cap lifted"
+                : $"[WinPower] CPU frequency capped at {megahertz} MHz");
+        }
+
         private static void ApplyAmdPowerSlider(int value)
         {
             value = Math.Clamp(value, 0, 3);

@@ -2,6 +2,7 @@ using CpuAffinityUtility;
 using RyzenSmu;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -27,6 +28,9 @@ namespace Uniwill_Control_Utility.Scripts
         private const string WinPowerValueSaver = "0";
         private const string WinPowerValueBalanced = "1";
         private const string WinPowerValueHighPerformance = "2";
+
+        /// <summary>--cpu-freq-max=MHz caps the CPU clock through the power plan; 0 lifts it.</summary>
+        internal const string CpuFrequencyCapCommand = "cpu-freq-max";
 
         // Optional EC service reference for --ec-* command routing.
         // Set from App.xaml.cs or MainWindowViewModel after DI resolves the service.
@@ -125,6 +129,10 @@ namespace Uniwill_Control_Utility.Scripts
                             else if (ryzenAdjCommandString.Contains("Win-CPU"))
                             {
                                 WindowsProcessorPower.Apply(ryzenAdjCommandValueString);
+                            }
+                            else if (ryzenAdjCommandString == CpuFrequencyCapCommand)
+                            {
+                                WindowsProcessorPower.ApplyMaxFrequency(Convert.ToInt32(ryzenAdjCommandValueString, CultureInfo.InvariantCulture));
                             }
                             else if (ryzenAdjCommandString.Contains("Refresh-Rate"))
                             {

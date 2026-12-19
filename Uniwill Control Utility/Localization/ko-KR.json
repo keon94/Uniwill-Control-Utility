@@ -1187,5 +1187,8 @@
   "EC ceiling {0} · enforced {1}": "EC 상한 {0} · 적용 {1}",
   "the EC is the limit": "EC 상한이 한계입니다",
   "{0} profile not applied": "{0} 프로필이 적용되지 않음",
-  "Search logs": "로그 검색"
+  "Search logs": "로그 검색",
+  "Max Frequency": "최대 주파수",
+  "Highest CPU clock, set in the Windows power plan": "CPU 최고 클럭, Windows 전원 관리 옵션에서 설정",
+  "No limit": "제한 없음"
 }

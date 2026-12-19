@@ -1187,5 +1187,8 @@
   "EC ceiling {0} · enforced {1}": "Межа EC {0} · застосовано {1}",
   "the EC is the limit": "межа EC є обмеженням",
   "{0} profile not applied": "Профіль {0} не застосовано",
-  "Search logs": "Пошук у журналах"
+  "Search logs": "Пошук у журналах",
+  "Max Frequency": "Максимальна частота",
+  "Highest CPU clock, set in the Windows power plan": "Найвища частота ЦП, задається в схемі живлення Windows",
+  "No limit": "Без обмеження"
 }

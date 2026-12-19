@@ -419,6 +419,7 @@ namespace Uniwill_Control_Utility.Services
                 parts.Add($"--fast-limit={fastLimit}");
                 parts.Add($"--tctl-temp={tjMax}");
                 parts.Add($"--cHTC-temp={tjMax}");
+                parts.Add(CpuFrequencyCap(preset.CpuMaxFrequencyMhz));
 
                 int curveAt = parts.Count;
                 if (plan is { UsesStockCurve: true })
@@ -452,6 +453,10 @@ namespace Uniwill_Control_Utility.Services
             }
         }
 
+        /// <summary>The CPU frequency cap command; 0 lifts the cap.</summary>
+        private static string CpuFrequencyCap(int megahertz) =>
+            $"--{Scripts.RyzenAdj_To_UCU.CpuFrequencyCapCommand}={Math.Max(0, megahertz)}";
+
         private static void BuildSkuProfileCommand(PresetCategory category, List<string> parts, bool skipClocks = false)
         {
             var skuProfile = SkuResolver.GetProfile(category.ToString().ToLowerInvariant());
@@ -483,6 +488,7 @@ namespace Uniwill_Control_Utility.Services
                 parts.Add($"--fast-limit={fastLimit}");
                 parts.Add("--tctl-temp=95");
                 parts.Add("--cHTC-temp=95");
+                parts.Add(CpuFrequencyCap(0)); // a profile's cap must not outlive it, like its curve
 
                 AppendStockCurve(parts, CpuTopologyReader.Read());
             }

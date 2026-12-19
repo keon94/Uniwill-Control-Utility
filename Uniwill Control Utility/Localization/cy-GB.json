@@ -1187,5 +1187,8 @@
   "EC ceiling {0} · enforced {1}": "Nenfwd EC {0} · gorfodwyd {1}",
   "the EC is the limit": "yr EC yw'r terfyn",
   "{0} profile not applied": "Proffil {0} heb ei gymhwyso",
-  "Search logs": "Chwilio logiau"
+  "Search logs": "Chwilio logiau",
+  "Max Frequency": "Amledd Uchaf",
+  "Highest CPU clock, set in the Windows power plan": "Cloc CPU uchaf, wedi'i osod yng nghynllun pŵer Windows",
+  "No limit": "Dim terfyn"
 }

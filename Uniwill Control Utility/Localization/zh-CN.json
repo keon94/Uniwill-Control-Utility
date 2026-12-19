@@ -1187,5 +1187,8 @@
   "EC ceiling {0} · enforced {1}": "EC 上限 {0} · 实际执行 {1}",
   "the EC is the limit": "EC 上限即为限制",
   "{0} profile not applied": "未应用 {0} 配置文件",
-  "Search logs": "搜索日志"
+  "Search logs": "搜索日志",
+  "Max Frequency": "最高频率",
+  "Highest CPU clock, set in the Windows power plan": "CPU 最高时钟频率，在 Windows 电源计划中设置",
+  "No limit": "无限制"
 }

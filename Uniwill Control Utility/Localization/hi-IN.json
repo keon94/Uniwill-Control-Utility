@@ -1187,5 +1187,8 @@
   "EC ceiling {0} · enforced {1}": "EC सीमा {0} · लागू {1}",
   "the EC is the limit": "EC सीमा ही सीमा है",
   "{0} profile not applied": "{0} प्रोफ़ाइल लागू नहीं हुई",
-  "Search logs": "लॉग खोजें"
+  "Search logs": "लॉग खोजें",
+  "Max Frequency": "अधिकतम आवृत्ति",
+  "Highest CPU clock, set in the Windows power plan": "सबसे ऊँची CPU क्लॉक, Windows पावर प्लान में सेट",
+  "No limit": "कोई सीमा नहीं"
 }
