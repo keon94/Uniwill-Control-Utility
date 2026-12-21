@@ -353,7 +353,7 @@
   "Raindrop": "Regendruppel",
   "Random": "Willekeurig",
   "Reactive": "Reactief",
-  "Remove this added app": "Deze toegevoegde app verwijderen",
+  "Remove this game or app": "Deze game of app verwijderen",
   "Reset every core to 0? This discards your per-core offsets.": "Alle kernen op 0 zetten? Uw offsets per kern gaan dan verloren.",
   "Restore OEM Control Center": "OEM Control Center herstellen",
   "Restore stack": "Pakket herstellen",
@@ -1200,5 +1200,7 @@
   "Use Preset": "Voorinstelling gebruiken",
   "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "Gebruik een van je voorinstellingen voor deze game. Schakelt CPU/GPU, Hydro UI en Ventilatorregeling hieronder uit.",
   "Your own preset returns when the game ends": "Je eigen voorinstelling keert terug als de game eindigt",
-  "Rename": "Naam wijzigen"
+  "Rename": "Naam wijzigen",
+  "Browse...": "Bladeren...",
+  "Put back {0}": "{0} terugzetten"
 }

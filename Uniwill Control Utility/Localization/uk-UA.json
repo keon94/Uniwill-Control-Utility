@@ -353,7 +353,7 @@
   "Raindrop": "Крапля дощу",
   "Random": "Випадковий",
   "Reactive": "Реактивний",
-  "Remove this added app": "Вилучити цей доданий застосунок",
+  "Remove this game or app": "Вилучити цю гру або застосунок",
   "Reset every core to 0? This discards your per-core offsets.": "Скинути всі ядра до 0? Це видалить зміщення для кожного ядра.",
   "Restore OEM Control Center": "Відновити OEM Control Center",
   "Restore stack": "Відновити комплект",
@@ -1200,5 +1200,7 @@
   "Use Preset": "Використовувати пресет",
   "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "Запускає один із ваших пресетів для цієї гри. Вимикає CPU/GPU, Hydro UI та керування вентиляторами нижче.",
   "Your own preset returns when the game ends": "Ваш власний пресет повернеться, коли гра завершиться",
-  "Rename": "Перейменувати"
+  "Rename": "Перейменувати",
+  "Browse...": "Огляд...",
+  "Put back {0}": "Повернути {0}"
 }

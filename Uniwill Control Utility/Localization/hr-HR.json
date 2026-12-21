@@ -353,7 +353,7 @@
   "Raindrop": "Kap kiše",
   "Random": "Slučajno",
   "Reactive": "Reaktivno",
-  "Remove this added app": "Ukloni ovu dodanu aplikaciju",
+  "Remove this game or app": "Ukloni ovu igru ili aplikaciju",
   "Reset every core to 0? This discards your per-core offsets.": "Postaviti sve jezgre na 0? Time se odbacuju pomaci po jezgri.",
   "Restore OEM Control Center": "Obnovi OEM Control Center",
   "Restore stack": "Obnovi niz",
@@ -1200,5 +1200,7 @@
   "Use Preset": "Koristi predložak",
   "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "Pokreni jedan od svojih predložaka za ovu igru. Isključuje CPU/GPU, Hydro UI i kontrolu ventilatora u nastavku.",
   "Your own preset returns when the game ends": "Vaš se predložak vraća kada igra završi",
-  "Rename": "Preimenuj"
+  "Rename": "Preimenuj",
+  "Browse...": "Pregledaj...",
+  "Put back {0}": "Vrati {0}"
 }

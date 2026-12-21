@@ -145,6 +145,7 @@ Interception of the laptop's physical Performance / Q-key button (Uniwill NB02 h
 Intelligent, game-aware performance optimization that automatically adjusts settings based on the active application.
 
 - Per-game profile support — each game gets its own tuned configuration
+- **Your list of games** — Add any game or app, and remove the ones you don't want Adaptive to handle; removed games can be put back
 - **Use Preset** — Run one of your presets while a game runs; your own returns when it ends
 - **CPU controls** — Power limits (SPL/FPL), TjMax, Curve Optimizer (AMD), PL1/PL2 (Intel)
 - **GPU controls** — TGP, Dynamic Boost, V-F Curve Editor, Core/Memory Clock Offsets

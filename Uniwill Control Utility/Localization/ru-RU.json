@@ -353,7 +353,7 @@
   "Raindrop": "Капля дождя",
   "Random": "Случайный",
   "Reactive": "Реактивный",
-  "Remove this added app": "Удалить это добавленное приложение",
+  "Remove this game or app": "Удалить эту игру или приложение",
   "Reset every core to 0? This discards your per-core offsets.": "Сбросить все ядра в 0? Ваши смещения по ядрам будут потеряны.",
   "Restore OEM Control Center": "Восстановить OEM Control Center",
   "Restore stack": "Восстановить комплект",
@@ -1200,5 +1200,7 @@
   "Use Preset": "Использовать пресет",
   "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "Запускает один из ваших пресетов для этой игры. Отключает CPU/GPU, Hydro UI и управление вентиляторами ниже.",
   "Your own preset returns when the game ends": "Ваш собственный пресет вернётся, когда игра завершится",
-  "Rename": "Переименовать"
+  "Rename": "Переименовать",
+  "Browse...": "Обзор...",
+  "Put back {0}": "Вернуть {0}"
 }

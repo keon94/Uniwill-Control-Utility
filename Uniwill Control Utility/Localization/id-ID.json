@@ -353,7 +353,7 @@
   "Raindrop": "Tetesan Hujan",
   "Random": "Acak",
   "Reactive": "Reaktif",
-  "Remove this added app": "Hapus aplikasi tambahan ini",
+  "Remove this game or app": "Hapus game atau aplikasi ini",
   "Reset every core to 0? This discards your per-core offsets.": "Reset semua core ke 0? Offset per core Anda akan dibuang.",
   "Restore OEM Control Center": "Pulihkan OEM Control Center",
   "Restore stack": "Pulihkan stack",
@@ -1200,5 +1200,7 @@
   "Use Preset": "Gunakan Preset",
   "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "Jalankan salah satu preset Anda untuk game ini. Menonaktifkan CPU/GPU, Hydro UI, dan Kontrol Kipas di bawah.",
   "Your own preset returns when the game ends": "Preset Anda sendiri kembali saat game berakhir",
-  "Rename": "Ganti nama"
+  "Rename": "Ganti nama",
+  "Browse...": "Telusuri...",
+  "Put back {0}": "Kembalikan {0}"
 }

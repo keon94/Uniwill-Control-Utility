@@ -353,7 +353,7 @@
   "Raindrop": "レインドロップ",
   "Random": "ランダム",
   "Reactive": "リアクティブ",
-  "Remove this added app": "追加したこのアプリを削除",
+  "Remove this game or app": "このゲームまたはアプリを削除",
   "Reset every core to 0? This discards your per-core offsets.": "すべてのコアを0にリセットしますか？コア別オフセットは破棄されます。",
   "Restore OEM Control Center": "OEM Control Center を復元",
   "Restore stack": "スタックを復元",
@@ -1200,5 +1200,7 @@
   "Use Preset": "プリセットを使用",
   "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "このゲームでプリセットの 1 つを使用します。下の CPU/GPU、Hydro UI、ファン制御はオフになります。",
   "Your own preset returns when the game ends": "ゲームが終了すると元のプリセットに戻ります",
-  "Rename": "名前を変更"
+  "Rename": "名前を変更",
+  "Browse...": "参照...",
+  "Put back {0}": "{0} を元に戻す"
 }

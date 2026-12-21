@@ -353,7 +353,7 @@
   "Raindrop": "หยดฝน",
   "Random": "สุ่ม",
   "Reactive": "ตอบสนอง",
-  "Remove this added app": "ลบแอปที่เพิ่มไว้นี้",
+  "Remove this game or app": "ลบเกมหรือแอปนี้",
   "Reset every core to 0? This discards your per-core offsets.": "รีเซ็ตทุกคอร์เป็น 0 หรือไม่? การทำเช่นนี้จะลบออฟเซ็ตแยกตามคอร์ของคุณ",
   "Restore OEM Control Center": "คืนค่า OEM Control Center",
   "Restore stack": "คืนค่า stack",
@@ -1200,5 +1200,7 @@
   "Use Preset": "ใช้พรีเซ็ต",
   "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "ใช้พรีเซ็ตของคุณกับเกมนี้ จะปิด CPU/GPU, Hydro UI และการควบคุมพัดลมด้านล่าง",
   "Your own preset returns when the game ends": "พรีเซ็ตของคุณจะกลับมาเมื่อเกมจบ",
-  "Rename": "เปลี่ยนชื่อ"
+  "Rename": "เปลี่ยนชื่อ",
+  "Browse...": "เรียกดู...",
+  "Put back {0}": "นำ {0} กลับมา"
 }

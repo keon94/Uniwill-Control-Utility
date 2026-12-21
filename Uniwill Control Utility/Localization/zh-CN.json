@@ -353,7 +353,7 @@
   "Raindrop": "雨滴",
   "Random": "随机",
   "Reactive": "反应",
-  "Remove this added app": "移除此添加的应用",
+  "Remove this game or app": "移除此游戏或应用",
   "Reset every core to 0? This discards your per-core offsets.": "将所有核心重置为0？这会丢弃您的按核心偏移。",
   "Restore OEM Control Center": "恢复 OEM Control Center",
   "Restore stack": "恢复堆栈",
@@ -1200,5 +1200,7 @@
   "Use Preset": "使用预设",
   "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "为此游戏运行您的一个预设。会关闭下方的 CPU/GPU、Hydro UI 和风扇控制。",
   "Your own preset returns when the game ends": "游戏结束后恢复您自己的预设",
-  "Rename": "重命名"
+  "Rename": "重命名",
+  "Browse...": "浏览...",
+  "Put back {0}": "恢复 {0}"
 }

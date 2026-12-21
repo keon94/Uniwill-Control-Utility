@@ -190,7 +190,8 @@ The picker lists what the launcher scan finds (`Game_Manager.syncGame_Library`: 
 - An added app is merged into every scan (`Game_Manager.WithCustomApps`) and wins over a scanned game of the same name, because presets are keyed by name.
 - Detection matches an added `.exe` by its full path, and an added folder by any process whose `.exe` sits in it or a subfolder. Paths are read with `QueryFullProcessImageName` (`ProcessImage`), which also works for most elevated processes. When Windows hides a path, an `.exe` falls back to its file name and a folder does not match. Added apps are never matched by a window title.
 - Discovered games keep the looser match: an install-folder or executable-name match, then a window-title fallback.
-- The remove button takes an added app off the list. Its preset stays, so adding the same `.exe` again brings its settings back.
+- The remove button takes the shown game or app off the list, and Adaptive Mode stops detecting it (`Game_Manager.RemoveFromAdaptive`). An added app is deleted. A discovered game would come back with the next scan, so `AdaptiveRemovedGames` keeps its name in `%APPDATA%\UCU\adaptive_removed_games.json`, and the page and detection read `Game_Manager.AdaptiveGames`, which leaves it out. The FPS overlay reads the whole library, so it still knows the game.
+- While a removed game is installed, **Add** opens a menu: Browse, or put one of them back. The preset of anything removed stays, so its settings return with it.
 
 ### Detecting the running game
 
