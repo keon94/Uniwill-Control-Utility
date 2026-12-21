@@ -15,14 +15,27 @@ namespace Uniwill_Control_Utility.Services
     /// performance, which Windows logs for each core at boot (Kernel-Processor-Power event 55).
     /// A cap below it runs at it (a 400 MHz cap measured 1,485 MHz on a 9955HX3D whose floor
     /// is 1,475).</item>
+    /// <item><see cref="BaseMhz"/>, the base (nominal) clock from the same record. Windows'
+    /// Minimum processor state is a share of it, so no floor above it can be held (measured on
+    /// a 9955HX3D: 100 % holds 2,500 MHz, its base clock).</item>
     /// <item><see cref="MaxMhz"/>, the boost clock the firmware publishes in its SMBIOS
     /// processor record. AMD's CPPC highest performance is a preferred-core ranking, not a
     /// clock, so it cannot serve here.</item>
     /// </list>
-    /// Both are readable without elevation.
+    /// All are readable without elevation.
     /// </summary>
-    internal sealed record CpuFrequencyRange(int MinMhz, int MaxMhz)
+    internal sealed record CpuFrequencyRange(int MinMhz, int BaseMhz, int MaxMhz)
     {
+        /// <summary>The Minimum processor state Windows' Balanced plan ships with: no floor of UCU's.</summary>
+        public const int NoFloorPercent = 5;
+
+        /// <summary>
+        /// The Minimum processor state, in percent of the base clock, that holds the CPU at or
+        /// above <paramref name="megahertz"/>; 0 is no floor.
+        /// </summary>
+        public int MinimumStatePercent(int megahertz) =>
+            megahertz <= 0 ? NoFloorPercent : Math.Clamp((int)Math.Ceiling(megahertz * 100.0 / BaseMhz), NoFloorPercent, 100);
+
         private static readonly Lazy<CpuFrequencyRange?> Machine = new(ReadMachine);
 
         /// <summary>This machine's range, or null when the firmware publishes no boost clock.</summary>
@@ -38,12 +51,14 @@ namespace Uniwill_Control_Utility.Services
             }
 
             // Without the boot record, the base clock is a floor every CPU holds.
-            int min = CppcLowestMhz() ?? BaseClockMhz();
-            if (min <= 0 || min >= max)
+            (int Lowest, int Nominal)? cppc = CppcClocks();
+            int baseMhz = cppc?.Nominal ?? BaseClockMhz();
+            int min = cppc?.Lowest ?? baseMhz;
+            if (min <= 0 || baseMhz < min || min >= max)
                 return null;
 
-            DiagnosticLogger.LogInfo($"[CpuFrequency] cap range {min}-{max} MHz");
-            return new CpuFrequencyRange(min, max);
+            DiagnosticLogger.LogInfo($"[CpuFrequency] range {min}-{max} MHz, base {baseMhz} MHz");
+            return new CpuFrequencyRange(min, Math.Min(baseMhz, max), max);
         }
 
         /// <summary>
@@ -95,14 +110,17 @@ namespace Uniwill_Control_Utility.Services
             }
         }
 
-        /// <summary>The highest of the cores' CPPC lowest performance in MHz, from this boot's record.</summary>
-        private static int? CppcLowestMhz()
+        /// <summary>
+        /// The highest of the cores' CPPC lowest performance, and their nominal clock, in MHz,
+        /// from this boot's record.
+        /// </summary>
+        private static (int Lowest, int Nominal)? CppcClocks()
         {
             const string Query = "*[System[Provider[@Name='Microsoft-Windows-Kernel-Processor-Power'] and EventID=55]]";
             try
             {
                 using var reader = new EventLogReader(new EventLogQuery("System", PathType.LogName, Query) { ReverseDirection = true });
-                int lowest = 0;
+                int lowest = 0, nominalMhz = 0;
                 for (int i = 0; i < Environment.ProcessorCount; i++)
                 {
                     using EventRecord? record = reader.ReadEvent();
@@ -114,10 +132,13 @@ namespace Uniwill_Control_Utility.Services
                         .ToDictionary(e => (string?)e.Attribute("Name") ?? string.Empty, e => e.Value);
                     if (int.TryParse(data.GetValueOrDefault("NominalFrequency"), out int nominal) &&
                         int.TryParse(data.GetValueOrDefault("MinimumPerformancePercent"), out int percent))
+                    {
                         lowest = Math.Max(lowest, nominal * percent / 100);
+                        nominalMhz = Math.Max(nominalMhz, nominal);
+                    }
                 }
 
-                return lowest > 0 ? lowest : null;
+                return lowest > 0 ? (lowest, nominalMhz) : null;
             }
             catch (Exception ex) when (ex is EventLogException or UnauthorizedAccessException or System.Xml.XmlException)
             {

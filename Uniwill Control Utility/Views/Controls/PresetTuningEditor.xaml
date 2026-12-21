@@ -140,32 +140,32 @@
                         <Slider x:Name="sdTjMax" Width="140" Maximum="105" Minimum="70" TickFrequency="5" IsSnapToTickEnabled="True" TickPlacement="Both" VerticalAlignment="Center" TouchDown="SizeSlider_TouchDown" ValueChanged="Slider_ValueChanged" />
                     </StackPanel>
                 </Grid>
-                <!-- Max frequency: collapsed when the CPU's clock range is unknown -->
-                <StackPanel x:Name="panelMaxFrequency">
+                <!-- CPU frequency window: collapsed when the CPU's clock range is unknown -->
+                <StackPanel x:Name="panelFrequency">
                     <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <ui:TextBlock FontTypography="Body" Text="Max Frequency" />
-                            <ui:TextBlock Margin="0,2,0,0"
-                                           FontTypography="Caption"
-                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                           Text="Highest CPU clock, set in the Windows power plan" />
+                        <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                            <ui:TextBlock FontTypography="Body" Text="CPU Frequency" />
+                            <ui:TextBlock x:Name="tbFrequencyHint"
+                                          Margin="0,2,0,0"
+                                          FontTypography="Caption"
+                                          Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                          TextWrapping="Wrap" />
                         </StackPanel>
                         <StackPanel Grid.Column="1"
                                     Orientation="Horizontal"
                                     HorizontalAlignment="Right"
                                     VerticalAlignment="Center">
-                            <TextBlock x:Name="lblMaxFrequency"
-                                       Width="72"
-                                       HorizontalAlignment="Center"
+                            <TextBlock x:Name="lblFrequency"
+                                       Width="120"
                                        VerticalAlignment="Center"
                                        TextAlignment="Center"
                                        Margin="0,0,8,0" />
-                            <Slider x:Name="sdMaxFrequency" Width="140" Minimum="0" Maximum="1" TickFrequency="100" IsSnapToTickEnabled="True" VerticalAlignment="Center" TouchDown="SizeSlider_TouchDown" ValueChanged="Slider_ValueChanged" />
+                            <controls:RangeSlider x:Name="sdFrequency" Width="220" VerticalAlignment="Center" />
                         </StackPanel>
                     </Grid>
                 </StackPanel>

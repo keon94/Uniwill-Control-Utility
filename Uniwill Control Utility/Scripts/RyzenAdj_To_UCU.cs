@@ -32,6 +32,9 @@ namespace Uniwill_Control_Utility.Scripts
         /// <summary>--cpu-freq-max=MHz caps the CPU clock through the power plan; 0 lifts it.</summary>
         internal const string CpuFrequencyCapCommand = "cpu-freq-max";
 
+        /// <summary>--cpu-freq-min=MHz holds the CPU at or above a clock through the power plan; 0 lifts it.</summary>
+        internal const string CpuFrequencyFloorCommand = "cpu-freq-min";
+
         // Optional EC service reference for --ec-* command routing.
         // Set from App.xaml.cs or MainWindowViewModel after DI resolves the service.
         internal static IPowerCapability? EcService { get; set; }
@@ -133,6 +136,10 @@ namespace Uniwill_Control_Utility.Scripts
                             else if (ryzenAdjCommandString == CpuFrequencyCapCommand)
                             {
                                 WindowsProcessorPower.ApplyMaxFrequency(Convert.ToInt32(ryzenAdjCommandValueString, CultureInfo.InvariantCulture));
+                            }
+                            else if (ryzenAdjCommandString == CpuFrequencyFloorCommand)
+                            {
+                                WindowsProcessorPower.ApplyMinFrequency(Convert.ToInt32(ryzenAdjCommandValueString, CultureInfo.InvariantCulture));
                             }
                             else if (ryzenAdjCommandString.Contains("Refresh-Rate"))
                             {

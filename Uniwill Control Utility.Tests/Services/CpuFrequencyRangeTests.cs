@@ -36,6 +36,17 @@ public sealed class CpuFrequencyRangeTests
     }
 
     /// <summary>The RawSMBIOSData header GetSystemFirmwareTable puts ahead of the records.</summary>
+    [Fact]
+    public void AFloor_IsTheMinimumStateThatHoldsIt_InPercentOfTheBaseClock()
+    {
+        var range = new CpuFrequencyRange(1475, 2500, 5450);
+
+        Assert.Equal(CpuFrequencyRange.NoFloorPercent, range.MinimumStatePercent(0));
+        Assert.Equal(64, range.MinimumStatePercent(1600));   // rounded up: 1,600 MHz is held
+        Assert.Equal(100, range.MinimumStatePercent(2500));
+        Assert.Equal(100, range.MinimumStatePercent(4000));  // Windows holds nothing above base
+    }
+
     private static byte[] Table(params byte[][] records)
     {
         var bytes = new List<byte>(new byte[8]);

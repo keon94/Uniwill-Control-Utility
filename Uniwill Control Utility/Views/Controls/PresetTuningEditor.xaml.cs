@@ -72,7 +72,7 @@ namespace Uniwill_Control_Utility.Views.Controls
         public PresetTuningEditor()
         {
             InitializeComponent();
-            ConfigureMaxFrequency();
+            ConfigureFrequency();
             _ready = true;
             Loaded += OnLoaded;
             Unloaded += OnUnloaded;
@@ -472,7 +472,7 @@ namespace Uniwill_Control_Utility.Views.Controls
             sdSustained.Value = sustained;
             sdBoost.Value = boost;
             sdTjMax.Value = tjMax;
-            ShowMaxFrequency(0); // a Default lifts the cap
+            ShowFrequency(0, 0); // a Default lifts the floor and the cap
 
             // Curve Optimizer
             sdCoCcd0.Value = coCcd0;
@@ -509,7 +509,7 @@ namespace Uniwill_Control_Utility.Views.Controls
             sdSustained.Value = preset.CpuSustained;
             sdBoost.Value = preset.CpuBoost;
             sdTjMax.Value = preset.CpuTjMax;
-            ShowMaxFrequency(preset.CpuMaxFrequencyMhz);
+            ShowFrequency(preset.CpuMinFrequencyMhz, preset.CpuMaxFrequencyMhz);
             sdIntelPl1.Value = preset.IntelPl1;
             sdIntelPl2.Value = preset.IntelPl2;
             sdIntelVolt.Value = preset.IntelVolt;
@@ -555,8 +555,11 @@ namespace Uniwill_Control_Utility.Views.Controls
             preset.CpuBoost = sdBoost.Value;
             preset.CpuTjMax = sdTjMax.Value;
             // Unknown range, no slider: the half keeps what it has.
-            if (MaxFrequencyShown)
-                preset.CpuMaxFrequencyMhz = MaxFrequencyOnSlider;
+            if (FrequencyShown)
+            {
+                preset.CpuMinFrequencyMhz = FloorOnSlider;
+                preset.CpuMaxFrequencyMhz = CapOnSlider;
+            }
             preset.IntelPl1 = sdIntelPl1.Value;
             preset.IntelPl2 = sdIntelPl2.Value;
             preset.IntelVolt = sdIntelVolt.Value;
@@ -651,9 +654,7 @@ namespace Uniwill_Control_Utility.Views.Controls
             lblSustained.Text = $"{sdSustained.Value:F0} W";
             lblBoost.Text = $"{sdBoost.Value:F0} W";
             lblTjMax.Text = $"{sdTjMax.Value:F0} °C";
-            lblMaxFrequency.Text = MaxFrequencyOnSlider > 0
-                ? $"{MaxFrequencyOnSlider} MHz"
-                : LocalizationService.Get("No limit");
+            lblFrequency.Text = $"{sdFrequency.Lower:N0}–{sdFrequency.Upper:N0} MHz";
 
             lblIntelPl1.Text = $"{sdIntelPl1.Value:F0} W";
             lblIntelPl2.Text = $"{sdIntelPl2.Value:F0} W";
@@ -673,37 +674,47 @@ namespace Uniwill_Control_Utility.Views.Controls
 
         #endregion
 
-        #region Max frequency
+        #region Frequency window
 
         /// <summary>
         /// Spans the slider from the CPU's lowest holdable clock (rounded up to the 100 MHz step)
-        /// to its boost clock; the top stop is "No limit". Hidden when the range is unknown.
+        /// to its boost clock. The low thumb stops at the base clock, the highest floor Windows
+        /// holds. Bottom is no floor, top no cap. Hidden when the range is unknown.
         /// </summary>
-        private void ConfigureMaxFrequency()
+        private void ConfigureFrequency()
         {
             if (CpuFrequencyRange.Current is not { } range)
             {
-                panelMaxFrequency.Visibility = Visibility.Collapsed;
+                panelFrequency.Visibility = Visibility.Collapsed;
                 return;
             }
 
-            sdMaxFrequency.Minimum = Math.Ceiling(range.MinMhz / 100.0) * 100;
-            sdMaxFrequency.Maximum = range.MaxMhz;
-            sdMaxFrequency.Value = range.MaxMhz;
+            sdFrequency.Configure(Math.Ceiling(range.MinMhz / 100.0) * 100, range.MaxMhz, Math.Floor(range.BaseMhz / 100.0) * 100, 100);
+            sdFrequency.SetValues(sdFrequency.Minimum, sdFrequency.Maximum);
+            sdFrequency.ValueChanged += (_, _) =>
+            {
+                updateAllLabels();
+                RaiseEdited();
+            };
+            tbFrequencyHint.Text = LocalizationService.Format(
+                "Lowest and highest CPU clock, set in the Windows power plan. Windows holds no lowest clock above the {0} MHz base clock.",
+                range.BaseMhz.ToString("N0"));
         }
 
-        private bool MaxFrequencyShown => panelMaxFrequency.Visibility == Visibility.Visible;
+        private bool FrequencyShown => panelFrequency.Visibility == Visibility.Visible;
 
-        /// <summary>The cap the slider stands at in MHz; 0 at the top stop, which is no limit.</summary>
-        private int MaxFrequencyOnSlider =>
-            sdMaxFrequency.Value >= sdMaxFrequency.Maximum ? 0 : (int)sdMaxFrequency.Value;
+        /// <summary>The floor the low thumb stands at in MHz; 0 at the bottom, which is no floor.</summary>
+        private int FloorOnSlider => sdFrequency.Lower <= sdFrequency.Minimum ? 0 : (int)sdFrequency.Lower;
 
-        private void ShowMaxFrequency(int megahertz) =>
-            sdMaxFrequency.Value = megahertz > 0 ? megahertz : sdMaxFrequency.Maximum;
+        /// <summary>The cap the high thumb stands at in MHz; 0 at the top, which is no cap.</summary>
+        private int CapOnSlider => sdFrequency.Upper >= sdFrequency.Maximum ? 0 : (int)sdFrequency.Upper;
+
+        private void ShowFrequency(int floor, int cap) =>
+            sdFrequency.SetValues(floor > 0 ? floor : sdFrequency.Minimum, cap > 0 ? cap : sdFrequency.Maximum);
 
         #endregion
 
-        #region Curve Optimizer
+        #region Curve Optimizer        #region Curve Optimizer
 
         private void rbCoMode_Click(object sender, RoutedEventArgs e)
         {
