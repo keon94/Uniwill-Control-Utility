@@ -25,21 +25,29 @@
             </ComboBox.ItemTemplate>
         </ComboBox>
 
-        <ui:Button x:Name="AddButton"
-                   Grid.Column="1"
-                   Margin="6,0,0,0"
-                   Padding="8,0"
-                   VerticalAlignment="Stretch"
-                   Appearance="Secondary"
-                   ToolTip="New profile"
-                   Click="AddButton_Click">
-            <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE710;" FontSize="12" />
-        </ui:Button>
-
+        <StackPanel x:Name="Actions" Grid.Column="1" Orientation="Horizontal">
+            <StackPanel.Resources>
+                <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+                    <Setter Property="Margin" Value="6,0,0,0" />
+                    <Setter Property="Padding" Value="8,0" />
+                    <Setter Property="VerticalAlignment" Value="Stretch" />
+                    <Setter Property="Appearance" Value="Secondary" />
+                </Style>
+            </StackPanel.Resources>
+            <ui:Button x:Name="AddButton" ToolTip="New profile" Click="AddButton_Click">
+                <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE710;" FontSize="12" />
+            </ui:Button>
+            <ui:Button x:Name="RenameButton" ToolTip="Rename" Click="RenameButton_Click">
+                <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE70F;" FontSize="12" />
+            </ui:Button>
+            <ui:Button x:Name="DeleteButton" ToolTip="Delete" Click="DeleteButton_Click">
+                <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE74D;" FontSize="12" />
+            </ui:Button>
+        </StackPanel>
         <Popup x:Name="NamePopup"
                AllowsTransparency="True"
                Placement="Bottom"
-               PlacementTarget="{Binding ElementName=AddButton}"
+               PlacementTarget="{Binding ElementName=Actions}"
                StaysOpen="False">
             <Border Margin="0,4,0,0"
                     Padding="10"

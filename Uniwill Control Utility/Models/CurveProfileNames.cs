@@ -4,6 +4,9 @@ using System.Linq;
 
 namespace Uniwill_Control_Utility.Models
 {
+    /// <summary>The user gave one of their curve profiles a new, free name.</summary>
+    public sealed record CurveProfileRename(string From, string To);
+
     /// <summary>How named curve profiles (fan and water cooler) share their names: unique per list, ignoring case.</summary>
     public static class CurveProfileNames
     {

@@ -1199,5 +1199,6 @@
   "Runs on the water cooler's pump and fan, and turns Smart Mode on": "수랭 쿨러의 펌프와 팬에서 실행되며 스마트 모드를 켭니다",
   "Use Preset": "프리셋 사용",
   "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "이 게임에 내 프리셋 중 하나를 실행합니다. 아래의 CPU/GPU, Hydro UI, 팬 제어가 꺼집니다.",
-  "Your own preset returns when the game ends": "게임이 끝나면 원래 프리셋으로 돌아갑니다"
+  "Your own preset returns when the game ends": "게임이 끝나면 원래 프리셋으로 돌아갑니다",
+  "Rename": "이름 바꾸기"
 }

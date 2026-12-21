@@ -1199,5 +1199,6 @@
   "Runs on the water cooler's pump and fan, and turns Smart Mode on": "يعمل على مضخة المبرد المائي ومروحته ويشغّل الوضع الذكي",
   "Use Preset": "استخدام إعداد مسبق",
   "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "شغّل أحد إعداداتك المسبقة لهذه اللعبة. يوقف CPU/GPU وHydro UI والتحكم في المراوح أدناه.",
-  "Your own preset returns when the game ends": "يعود إعدادك المسبق عند انتهاء اللعبة"
+  "Your own preset returns when the game ends": "يعود إعدادك المسبق عند انتهاء اللعبة",
+  "Rename": "إعادة تسمية"
 }

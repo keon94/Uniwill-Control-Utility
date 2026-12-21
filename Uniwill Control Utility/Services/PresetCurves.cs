@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Scripts.Misc;
@@ -17,6 +18,12 @@ namespace Uniwill_Control_Utility.Services
 
         private static PageCurves? _userPages;
 
+        /// <summary>A fan curve of one cooling was renamed (cooling, old name, new name).</summary>
+        public static event Action<CoolingVariant, string, string>? FanCurveRenamed;
+
+        /// <summary>A pump curve was renamed (old name, new name).</summary>
+        public static event Action<string, string>? CoolingCurveRenamed;
+
         /// <summary>Selects the curves of the half <paramref name="presetKey"/> applies now.</summary>
         public static void Select(string? presetKey)
         {
@@ -30,6 +37,37 @@ namespace Uniwill_Control_Utility.Services
                 SelectFanCurve(fanCurve);
             if (half.CoolingCurveProfile is { } coolingCurve)
                 SelectCoolingCurve(coolingCurve);
+        }
+
+        /// <summary>Carries a rename on the Fan Control page over to everything that names the curve.</summary>
+        public static void RenameFanCurve(CoolingVariant cooling, string from, string to)
+        {
+            if (_userPages is { } user)
+                (cooling == CoolingVariant.Water ? user.Water : user.Air).RenameCustomCurve(from, to);
+
+            FanCurveRenamed?.Invoke(cooling, from, to);
+            UpdateHalves(cooling, half => half.FanCurveProfile == from, half => half.FanCurveProfile = to);
+        }
+
+        /// <summary>The same for a curve of the Hydro UI page, which only Water halves name.</summary>
+        public static void RenameCoolingCurve(string from, string to)
+        {
+            if (_userPages is { } user && user.PumpCurve == from)
+                _userPages = user with { PumpCurve = to };
+
+            CoolingCurveRenamed?.Invoke(from, to);
+            UpdateHalves(CoolingVariant.Water, half => half.CoolingCurveProfile == from, half => half.CoolingCurveProfile = to);
+        }
+
+        private static void UpdateHalves(CoolingVariant cooling, Func<CustomPreset, bool> namesIt, Action<CustomPreset> rename)
+        {
+            CustomPreset[] halves = PresetProfiles.Catalog.Profiles.Select(p => p.For(cooling)).Where(namesIt).ToArray();
+            if (halves.Length == 0)
+                return;
+
+            foreach (CustomPreset half in halves)
+                rename(half);
+            PresetProfiles.Save(PresetProfiles.Catalog.Profiles);
         }
 
         /// <summary>

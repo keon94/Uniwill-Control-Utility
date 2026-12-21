@@ -1199,5 +1199,6 @@
   "Runs on the water cooler's pump and fan, and turns Smart Mode on": "水冷クーラーのポンプとファンで動作し、スマートモードをオンにします",
   "Use Preset": "プリセットを使用",
   "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "このゲームでプリセットの 1 つを使用します。下の CPU/GPU、Hydro UI、ファン制御はオフになります。",
-  "Your own preset returns when the game ends": "ゲームが終了すると元のプリセットに戻ります"
+  "Your own preset returns when the game ends": "ゲームが終了すると元のプリセットに戻ります",
+  "Rename": "名前を変更"
 }

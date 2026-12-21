@@ -1199,5 +1199,6 @@
   "Runs on the water cooler's pump and fan, and turns Smart Mode on": "用于水冷散热器的水泵和风扇，并开启智能模式",
   "Use Preset": "使用预设",
   "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "为此游戏运行您的一个预设。会关闭下方的 CPU/GPU、Hydro UI 和风扇控制。",
-  "Your own preset returns when the game ends": "游戏结束后恢复您自己的预设"
+  "Your own preset returns when the game ends": "游戏结束后恢复您自己的预设",
+  "Rename": "重命名"
 }

@@ -1199,5 +1199,6 @@
   "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Vale per la pompa e la ventola del raffreddatore ad acqua e attiva la modalità intelligente",
   "Use Preset": "Usa preset",
   "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "Usa uno dei tuoi preset per questo gioco. Disattiva CPU/GPU, Hydro UI e Controllo ventola qui sotto.",
-  "Your own preset returns when the game ends": "Il tuo preset torna al termine del gioco"
+  "Your own preset returns when the game ends": "Il tuo preset torna al termine del gioco",
+  "Rename": "Rinomina"
 }
