@@ -93,6 +93,35 @@ namespace Uniwill_Control_Utility.Scripts
                 : $"[WinPower] CPU frequency capped at {megahertz} MHz");
         }
 
+        /// <summary>
+        /// Holds the CPU at or above <paramref name="megahertz"/> through the active plan's Minimum
+        /// processor state, on AC and battery alike; 0 puts back Windows' Balanced default. The
+        /// state is a share of the base clock, so a floor stops there.
+        /// </summary>
+        public static void ApplyMinFrequency(int megahertz)
+        {
+            if (megahertz < 0)
+                return;
+            if (Services.CpuFrequencyRange.Current is not { } range)
+            {
+                DiagnosticLogger.LogWarning("[WinPower] CPU frequency floor skipped: the CPU's clocks are unknown");
+                return;
+            }
+
+            int percent = range.MinimumStatePercent(megahertz);
+            string value = percent.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            lock (Sync)
+            {
+                RunPowerCfg("/setacvalueindex", "SCHEME_CURRENT", "SUB_PROCESSOR", "PROCTHROTTLEMIN", value);
+                RunPowerCfg("/setdcvalueindex", "SCHEME_CURRENT", "SUB_PROCESSOR", "PROCTHROTTLEMIN", value);
+                RunPowerCfg("/setactive", "SCHEME_CURRENT");
+            }
+
+            DiagnosticLogger.LogInfo(megahertz == 0
+                ? $"[WinPower] CPU frequency floor lifted (minimum state {percent} %)"
+                : $"[WinPower] CPU frequency floor {megahertz} MHz (minimum state {percent} % of {range.BaseMhz} MHz)");
+        }
+
         private static void ApplyAmdPowerSlider(int value)
         {
             value = Math.Clamp(value, 0, 3);
