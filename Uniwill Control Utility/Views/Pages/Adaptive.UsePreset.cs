@@ -80,6 +80,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 lastWcFan = FanSpeed.Off;
                 lastWcRgbMode = RgbState.Off;
                 lastWcRgbColor = RgbColor.Red;
+                _lastWcCurve = WcCurveUnknown;
                 lastEcFanPreset = lastEcFanCpuPreset = lastEcFanGpuPreset = "";
             });
     }

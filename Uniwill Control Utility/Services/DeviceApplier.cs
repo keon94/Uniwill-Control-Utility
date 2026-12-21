@@ -257,6 +257,7 @@ namespace Uniwill_Control_Utility.Services
             {
                 var currentSettings = _hydroUIService.GetSettings();
                 CopyWatercoolerSettings(saved, currentSettings);
+                RestoreSmartMode(saved, currentSettings);
                 _hydroUIService.SaveSettings();
                 _savedWatercoolerSettings = null;
 
@@ -1341,7 +1342,40 @@ namespace Uniwill_Control_Utility.Services
                 PumpEnabled = source.PumpEnabled,
                 FanEnabled = source.FanEnabled,
                 RgbEnabled = source.RgbEnabled,
+                SmartModeEnabled = source.SmartModeEnabled,
+                SmartModeCurveProfile = source.SmartModeCurveProfile,
             };
+        }
+
+        /// <summary>
+        /// Puts the user's Smart Mode back while a game keeps its Hydro UI card on: its game
+        /// switched from a cooling curve to fixed speeds.
+        /// </summary>
+        public void RestoreWatercoolerSmartMode()
+        {
+            if (!IsWatercoolerOverridden || _savedWatercoolerSettings is not { } saved)
+                return;
+
+            RestoreSmartMode(saved, _hydroUIService.GetSettings());
+            _hydroUIService.SaveSettings();
+        }
+
+        /// <summary>
+        /// Smart Mode and its curve as the user had them before a game's curve ran, and the loop
+        /// started or stopped to match.
+        /// </summary>
+        private void RestoreSmartMode(WaterCoolerSettings saved, WaterCoolerSettings current)
+        {
+            if (current.HasSmartModeCurve(saved.SmartModeCurveProfile))
+                current.SelectSmartModeCurve(saved.SmartModeCurveProfile);
+            current.SmartModeEnabled = saved.SmartModeEnabled;
+
+            if (!_hydroUIService.IsConnected)
+                return;
+            if (current.SmartModeEnabled)
+                _hydroUIService.StartSmartMode();
+            else if (_hydroUIService.IsSmartModeActive)
+                _hydroUIService.StopSmartMode();
         }
 
         private static void CopyWatercoolerSettings(WaterCoolerSettings from, WaterCoolerSettings to)

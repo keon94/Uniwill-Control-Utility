@@ -31,6 +31,9 @@ namespace Uniwill_Control_Utility.Services
         public string WcFanSpeed { get; set; } = "Percent50";
         public string WcRgbMode { get; set; } = "Static";
         public string WcRgbColor { get; set; } = "Red";
+        // A curve of the Hydro UI page that runs in Smart Mode while the game does; null keeps
+        // the fixed pump and fan speeds above.
+        public string? WcCoolingCurve { get; set; }
 
         // BS2 Pro per-game settings
         public bool Bs2ProEnabled { get; set; } = false;

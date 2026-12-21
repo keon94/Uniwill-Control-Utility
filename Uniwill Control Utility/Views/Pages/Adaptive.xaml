@@ -272,7 +272,30 @@
                                                VerticalAlignment="Center"
                                                Foreground="{DynamicResource AccentFillColorDefaultBrush}" />
                                 </Grid>
-                                <!-- Pump & Fan controls (hidden when Smart Mode is active) -->
+                                <!-- Row: Cooling Curve: a Hydro UI page curve in Smart Mode, or the fixed speeds below -->
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <ui:TextBlock FontTypography="Body" Text="Cooling Curve" />
+                                        <ui:TextBlock Margin="0,2,0,0"
+                                                      FontTypography="Caption"
+                                                      Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                      Text="Run a curve from the Hydro UI page in Smart Mode for this game, or fixed speeds. Yours return when the game ends."
+                                                      TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <ComboBox x:Name="cbxWcCoolingCurve"
+                                              Grid.Column="1"
+                                              MinWidth="160"
+                                              Margin="4,0,0,0"
+                                              DisplayMemberPath="DisplayName"
+                                              SelectionChanged="cbxWcCoolingCurve_SelectionChanged" />
+                                </Grid>
+                                <Border Height="1" Margin="-58,12,-46,12"
+                                        Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                                <!-- Pump & Fan controls (hidden when Smart Mode is active, or a curve is chosen) -->
                                 <StackPanel x:Name="spWcPumpFan">
                                     <!-- Row: Pump Voltage -->
                                     <Grid>
