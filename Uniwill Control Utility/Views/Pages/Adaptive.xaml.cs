@@ -430,6 +430,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                         _deviceApplier.DisableKeyboardOverride();
                         _deviceApplier.DisableLightBarOverride();
                         _tuningOverridesPreset = false;
+                        SyncGamePreset();
                         _ = _deviceApplier.DisableCpuGpuOverrideAsync();
                     }
 
@@ -472,6 +473,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                             _deviceApplier.EnableLightBarOverride();
                         if (cbxTuningEnabled.IsChecked ?? false)
                             _deviceApplier.EnableCpuGpuOverride();
+                        SyncGamePreset();
                     }
                 }
             }
@@ -516,6 +518,9 @@ namespace Uniwill_Control_Utility.Views.Pages
                 btnStart.Icon = new Wpf.Ui.Controls.FontIcon { FontFamily = new FontFamily("Segoe Fluent Icons"), Glyph = "\uE768", FontSize = 16 };
                 btnStart.ToolTip = LocalizationService.Get("Start Adaptive Mode");
             }
+
+            // The tray can start and stop Adaptive Mode without this page.
+            SyncGamePreset();
         }
 
         /// <summary>
@@ -879,6 +884,9 @@ namespace Uniwill_Control_Utility.Views.Pages
 
                 cbExcludeFromSwitching.IsChecked = !preset.isAutoSwitch;
 
+                // Like the other switches, an unsaved choice outlives leaving the page.
+                if (resetTracking)
+                    LoadGamePresetToUI(preset);
                 LoadWatercoolerToUI(preset);
                 LoadBs2ProToUI(preset);
                 LoadEcFanToUI(preset, resetTracking);
@@ -914,6 +922,8 @@ namespace Uniwill_Control_Utility.Views.Pages
 
                 AdaptivePreset preset = new AdaptivePreset
                 {
+                    PresetEnabled = cbxPresetEnabled.IsChecked ?? false,
+                    PresetKey = GamePresetKey,
                     WcEnabled = cbxWcEnabled.IsChecked ?? false,
                     WcPumpVoltage = GetPumpVoltageFromIndex(cbxWcPumpVoltage.SelectedIndex).ToString(),
                     WcFanSpeed = GetFanSpeedFromIndex(cbxWcFanSpeed.SelectedIndex).ToString(),
@@ -1185,6 +1195,8 @@ namespace Uniwill_Control_Utility.Views.Pages
             bool enabled = cbxWcEnabled.IsChecked ?? false;
             Settings.Default.AdaptiveWcEnabled = enabled;
             Settings.Default.Save();
+            if (enabled)
+                cbxPresetEnabled.IsChecked = false;
 
             // Only apply override when Adaptive Mode is running
             if (!start) return;
@@ -1208,6 +1220,8 @@ namespace Uniwill_Control_Utility.Views.Pages
             bool enabled = cbxEcFanEnabled.IsChecked ?? false;
             Settings.Default.AdaptiveEcFanEnabled = enabled;
             Settings.Default.Save();
+            if (enabled)
+                cbxPresetEnabled.IsChecked = false;
 
             // Only apply override when Adaptive Mode is running
             if (!start) return;
@@ -1318,6 +1332,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             {
                 if (start)
                 {
+                    await _presetSwitch.ConfigureAwait(true);
                     await ApplyWatercoolerIfNeeded();
                     await ApplyBs2ProIfNeeded();
                     await ApplyEcFanIfNeededAsync().ConfigureAwait(true);
@@ -1794,6 +1809,11 @@ namespace Uniwill_Control_Utility.Views.Pages
                 _deviceApplier.ManualControlLockChanged += OnManualControlLockChanged;
             }
 
+            // Profiles may have been added, renamed or deleted while the page was away.
+            PresetProfiles.Changed -= OnPresetProfilesChanged;
+            PresetProfiles.Changed += OnPresetProfilesChanged;
+            FillGamePresets(GamePresetKey);
+
             // Recheck Flydigi card visibility on navigation (device may have connected/disconnected)
             UpdateFlydigiCardVisibility();
 
@@ -1898,6 +1918,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             // keep a 5 s hardware timer and window hooks alive behind the live page.
             adaptiveMode.Stop();
             _gameWatcher.Stop();
+            PresetProfiles.Changed -= OnPresetProfilesChanged;
 
             if (_deviceApplier is not null)
                 _deviceApplier.ManualControlLockChanged -= OnManualControlLockChanged;
@@ -3426,6 +3447,8 @@ namespace Uniwill_Control_Utility.Views.Pages
             Settings.Default.AdaptiveCpuEnabled = enabled;
             Settings.Default.AdaptiveGpuEnabled = enabled;
             Settings.Default.Save();
+            if (enabled)
+                cbxPresetEnabled.IsChecked = false;
 
             if (!start)
                 return;

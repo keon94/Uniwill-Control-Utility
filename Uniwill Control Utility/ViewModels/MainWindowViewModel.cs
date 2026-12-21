@@ -131,6 +131,7 @@ namespace Uniwill_Control_Utility.ViewModels
                             deviceApplier.DisableLightBarOverride();
                         // CPU/GPU override has no IsOverridden flag; Disable is idempotent
                         // (re-applies the last active preset profile from Settings).
+                        _ = deviceApplier.SetGamePresetAsync(null);
                         _ = deviceApplier.DisableCpuGpuOverrideAsync();
                     }
                     break;

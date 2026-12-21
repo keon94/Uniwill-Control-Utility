@@ -37,6 +37,17 @@ public sealed class PresetCurvesTests
     }
 
     [Fact]
+    public void WhenAGamesPresetEnds_ThePageRunsTheUsersCurveAgain()
+    {
+        FanControlSettings user = SplitFans(), now = SplitFans();
+        PresetCurves.SelectFanCurve(now, "Quiet");
+
+        Assert.True(PresetCurves.RestoreFanCurve(now, user));
+        Assert.Equal((user.UnifiedMode, user.UnifiedPreset), (now.UnifiedMode, now.UnifiedPreset));
+        Assert.False(PresetCurves.RestoreFanCurve(now, user));
+    }
+
+    [Fact]
     public void ADeletedCurve_LeavesThePagesAlone()
     {
         FanControlSettings fans = SplitFans();

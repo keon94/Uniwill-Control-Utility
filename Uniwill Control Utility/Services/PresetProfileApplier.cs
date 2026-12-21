@@ -50,7 +50,7 @@ namespace Uniwill_Control_Utility.Services
         /// per-mode table (field 2026-11-10: the page's Full Speed curve ran under a Default).
         /// A profile never owns them; it runs the page's global settings.
         /// </summary>
-        public static bool ActiveProfileOwnsFans() => IsBuiltInProfile(Settings.Default.presetProfile);
+        public static bool ActiveProfileOwnsFans() => IsBuiltInProfile(PresetProfiles.RunningKey);
 
         /// <summary>
         /// Maps a category to OpenRevo's mode-apply case selector (0=Office, 1=Balance,

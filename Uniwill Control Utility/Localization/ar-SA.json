@@ -1196,5 +1196,8 @@
   "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "المنحنيات التي يعود إليها هذا الإعداد المسبق في كل مرة يُطبَّق فيها. عند الإيقاف يبقى اختيار الصفحة كما هو.",
   "Fan Curve": "منحنى المروحة",
   "Runs on both the CPU and GPU fan": "يعمل على مروحتي المعالج وبطاقة الرسومات معًا",
-  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "يعمل على مضخة المبرد المائي ومروحته ويشغّل الوضع الذكي"
+  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "يعمل على مضخة المبرد المائي ومروحته ويشغّل الوضع الذكي",
+  "Use Preset": "استخدام إعداد مسبق",
+  "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "شغّل أحد إعداداتك المسبقة لهذه اللعبة. يوقف CPU/GPU وHydro UI والتحكم في المراوح أدناه.",
+  "Your own preset returns when the game ends": "يعود إعدادك المسبق عند انتهاء اللعبة"
 }

@@ -7,6 +7,7 @@ using System.Windows.Media;
 using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Scripts.Misc;
 using UCU.Contracts.Capabilities;
+using UCU.Core.Supervision;
 
 namespace Uniwill_Control_Utility.Services
 {
@@ -322,16 +323,16 @@ namespace Uniwill_Control_Utility.Services
                 // held Full Speed and locked into the stock-preset overlay).
                 if (_fan is not null)
                 {
-                    if (PresetProfileApplier.IsBuiltInProfile(Properties.Settings.Default.presetProfile))
+                    if (PresetProfileApplier.IsBuiltInProfile(PresetProfiles.RunningKey))
                     {
                         DiagnosticLogger.LogInfo(
-                            $"[Fan] Adaptive override lifted; EC re-apply skipped - the stock preset '{Properties.Settings.Default.presetProfile}' owns the fans");
+                            $"[Fan] Adaptive override lifted; EC re-apply skipped - the stock preset '{PresetProfiles.RunningKey}' owns the fans");
                     }
                     else
                     {
                         // The fan profile for the cooling attached now: the cooler may have
                         // changed while Adaptive Mode held the fans.
-                        PresetCurves.Select(Properties.Settings.Default.presetProfile);
+                        PresetCurves.Select(PresetProfiles.RunningKey);
                         await PresetProfileApplier.ApplyFanPageSettingsAsync(_fan).ConfigureAwait(false);
                     }
                 }
@@ -351,7 +352,7 @@ namespace Uniwill_Control_Utility.Services
 
             IsManualControlLocked = true;
             DiagnosticLogger.LogInfo(
-                $"[Fan] manual control lock engaged (preset '{Properties.Settings.Default.presetProfile}')");
+                $"[Fan] manual control lock engaged (preset '{PresetProfiles.RunningKey}')");
             ManualControlLockChanged?.Invoke(this, true);
         }
 
@@ -366,7 +367,7 @@ namespace Uniwill_Control_Utility.Services
 
             IsManualControlLocked = false;
             DiagnosticLogger.LogInfo(
-                $"[Fan] manual control lock released (preset '{Properties.Settings.Default.presetProfile}')");
+                $"[Fan] manual control lock released (preset '{PresetProfiles.RunningKey}')");
             ManualControlLockChanged?.Invoke(this, false);
         }
 
@@ -388,7 +389,7 @@ namespace Uniwill_Control_Utility.Services
         /// </summary>
         public void SyncManualControlLock()
         {
-            if (PresetProfileApplier.IsBuiltInProfile(Properties.Settings.Default.presetProfile))
+            if (PresetProfileApplier.IsBuiltInProfile(PresetProfiles.RunningKey))
                 EnableManualControlLock();
             else
                 DisableManualControlLock();
@@ -663,6 +664,27 @@ namespace Uniwill_Control_Utility.Services
         }
 
         /// <summary>
+        /// Runs a preset for a game in place of the user's own; null gives the user's back,
+        /// with the curves the Fan Control and Hydro UI pages had. The user's saved choice is
+        /// never overwritten.
+        /// </summary>
+        public Task SetGamePresetAsync(string? key)
+        {
+            if (key == AdaptiveGame.Preset)
+                return Task.CompletedTask;
+
+            if (key is null)
+                PresetCurves.RestorePages();
+            else
+                PresetCurves.RememberPages();
+
+            AdaptiveGame.SetPreset(key);
+            DiagnosticLogger.LogInfo($"[Adaptive] running preset: {PresetProfiles.RunningKey}{(key is null ? "" : " (Use Preset)")}");
+            SyncManualControlLock();
+            return DisableCpuGpuOverrideAsync();
+        }
+
+        /// <summary>
         /// Disables Adaptive Mode override for CPU/GPU power settings: the running preset is
         /// applied again, whole. Its firmware mode drops the game's EC limits and the power
         /// contract they noted, and its own values follow (a Default's stock CPU curve, a
@@ -670,13 +692,18 @@ namespace Uniwill_Control_Utility.Services
         /// </summary>
         public async Task DisableCpuGpuOverrideAsync()
         {
-            string? profile = Properties.Settings.Default.presetProfile;
+            string? profile = PresetProfiles.RunningKey;
             if (string.IsNullOrEmpty(profile) || profile.Equals("None", StringComparison.OrdinalIgnoreCase))
                 return;
 
             try
             {
-                await PresetProfileApplier.ApplyProfileAsync(profile, null).ConfigureAwait(false);
+                // Through the arbiter's gate: a game switch can ask for this and for the
+                // game's preset at once.
+                if (App.GetService<PresetArbiter>() is { } arbiter)
+                    await arbiter.RequestAsync(PresetIntentSource.AdaptiveMode, profile).ConfigureAwait(false);
+                else
+                    await PresetProfileApplier.ApplyProfileAsync(profile, null).ConfigureAwait(false);
             }
             catch (Exception ex)
             {

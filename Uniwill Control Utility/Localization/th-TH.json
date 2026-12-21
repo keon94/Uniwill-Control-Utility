@@ -1196,5 +1196,8 @@
   "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "เคิร์ฟที่พรีเซ็ตนี้จะกลับไปใช้ทุกครั้งที่ถูกนำไปใช้ หากปิดอยู่ จะไม่เปลี่ยนตัวเลือกของหน้านั้น",
   "Fan Curve": "เคิร์ฟพัดลม",
   "Runs on both the CPU and GPU fan": "ทำงานกับทั้งพัดลม CPU และ GPU",
-  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "ทำงานกับปั๊มและพัดลมของชุดน้ำ และเปิดโหมดอัจฉริยะ"
+  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "ทำงานกับปั๊มและพัดลมของชุดน้ำ และเปิดโหมดอัจฉริยะ",
+  "Use Preset": "ใช้พรีเซ็ต",
+  "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "ใช้พรีเซ็ตของคุณกับเกมนี้ จะปิด CPU/GPU, Hydro UI และการควบคุมพัดลมด้านล่าง",
+  "Your own preset returns when the game ends": "พรีเซ็ตของคุณจะกลับมาเมื่อเกมจบ"
 }

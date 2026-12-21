@@ -51,6 +51,18 @@ public sealed class AdaptiveTuningTests : IDisposable
     }
 
     [Fact]
+    public void UsePreset_IsSavedPerGame_AndOffForAGameSavedWithoutIt()
+    {
+        File.WriteAllText(_file, """{ "Doom": { "TuningEnabled": true } }""");
+        var manager = new AdaptivePresetManager(_file);
+        manager.SavePreset("Hades", new AdaptivePreset { PresetEnabled = true, PresetKey = "Turbo" });
+
+        AdaptivePreset read = new AdaptivePresetManager(_file).GetPreset("Hades")!;
+        Assert.Equal((true, "Turbo"), (read.PresetEnabled, read.PresetKey));
+        Assert.False(new AdaptivePresetManager(_file).GetPreset("Doom")!.PresetEnabled);
+    }
+
+    [Fact]
     public void TheHalves_SurviveASave_WithoutTheirComputedProperties()
     {
         var manager = new AdaptivePresetManager(_file);

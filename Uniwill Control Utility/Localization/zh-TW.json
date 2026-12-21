@@ -1196,5 +1196,8 @@
   "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "每次套用此預設時都會恢復到這些曲線。關閉時不會變更頁面上的選擇。",
   "Fan Curve": "風扇曲線",
   "Runs on both the CPU and GPU fan": "同時用於 CPU 和 GPU 風扇",
-  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "用於水冷散熱器的幫浦和風扇，並開啟智慧模式"
+  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "用於水冷散熱器的幫浦和風扇，並開啟智慧模式",
+  "Use Preset": "使用預設",
+  "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "為此遊戲執行您的其中一個預設。會關閉下方的 CPU/GPU、Hydro UI 和風扇控制。",
+  "Your own preset returns when the game ends": "遊戲結束後恢復您自己的預設"
 }

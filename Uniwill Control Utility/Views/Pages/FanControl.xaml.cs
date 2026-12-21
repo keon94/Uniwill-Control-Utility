@@ -453,7 +453,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             if (isLocked)
             {
-                string preset = PresetProfileApplier.DisplayName(Settings.Default.presetProfile);
+                string preset = PresetProfileApplier.DisplayName(PresetProfiles.RunningKey);
                 txtStockPresetTitle.Text = LocalizationService.Format("{0} preset is driving the fans", preset);
                 overlayAdaptiveWarning.Visibility = Visibility.Visible;
                 SetControlsEnabled(false);
@@ -472,7 +472,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             if (_stockPresetSnackbar != null)
                 SnackbarPresenter.HideCurrent();
 
-            string preset = PresetProfileApplier.DisplayName(Settings.Default.presetProfile);
+            string preset = PresetProfileApplier.DisplayName(PresetProfiles.RunningKey);
             _stockPresetSnackbar = new Wpf.Ui.Controls.Snackbar(SnackbarPresenter)
             {
                 Title = "Stock Preset Active",

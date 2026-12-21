@@ -189,8 +189,8 @@ namespace Uniwill_Control_Utility.Services
                 hasNvidiaGpu: hasGpu,
                 hasSupportedWaterCooler: hydroSupported,
                 waterCoolerConnected: _waterCooler.IsConnected,
-                adaptiveCpuEnabled: adaptiveRunning && Settings.Default.AdaptiveCpuEnabled,
-                adaptiveGpuEnabled: adaptiveRunning && Settings.Default.AdaptiveGpuEnabled,
+                adaptiveCpuEnabled: adaptiveRunning && (Settings.Default.AdaptiveCpuEnabled || AdaptiveGame.Preset is not null),
+                adaptiveGpuEnabled: adaptiveRunning && (Settings.Default.AdaptiveGpuEnabled || AdaptiveGame.Preset is not null),
                 adaptiveFanEnabled: adaptiveRunning && Settings.Default.AdaptiveEcFanEnabled,
                 adaptiveWaterCoolerEnabled: adaptiveRunning && Settings.Default.AdaptiveWcEnabled,
                 adaptiveKeyboardEnabled: adaptiveRunning && Settings.Default.AdaptiveKeyboardEnabled,
@@ -251,6 +251,7 @@ namespace Uniwill_Control_Utility.Services
                     await _deviceApplier.DisableEcFanOverrideAsync();
                     _deviceApplier.DisableKeyboardOverride();
                     _deviceApplier.DisableLightBarOverride();
+                    await _deviceApplier.SetGamePresetAsync(null);
                     await _deviceApplier.DisableCpuGpuOverrideAsync();
                 }
             }

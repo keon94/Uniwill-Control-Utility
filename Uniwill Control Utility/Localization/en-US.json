@@ -1196,5 +1196,8 @@
   "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "Curves this preset returns to every time it applies. Off leaves the page's choice alone.",
   "Fan Curve": "Fan Curve",
   "Runs on both the CPU and GPU fan": "Runs on both the CPU and GPU fan",
-  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Runs on the water cooler's pump and fan, and turns Smart Mode on"
+  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Runs on the water cooler's pump and fan, and turns Smart Mode on",
+  "Use Preset": "Use Preset",
+  "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.",
+  "Your own preset returns when the game ends": "Your own preset returns when the game ends"
 }

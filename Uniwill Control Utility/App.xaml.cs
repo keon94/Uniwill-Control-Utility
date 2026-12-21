@@ -2107,6 +2107,9 @@ namespace Uniwill_Control_Utility
                 // the engine is not running, where there is nothing to disarm.
             }
 
+            // A game's preset may hold the pages' curves; the user's own are what the next start reads.
+            PresetCurves.RestorePages();
+
             _showListenerCts?.Cancel();
             _showEvent?.Dispose();
             Game_Manager.StopGameLibraryWatcher();

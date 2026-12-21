@@ -8,7 +8,7 @@ UCU has three related but distinct profile systems:
 | --- | --- | --- | --- |
 | Category defaults | Firmware + `SkuData/skus.json` | Presets page, tray, automation, resume | The firmware's own Office, Gaming and Turbo modes; read-only, shown as "Office (Default)". |
 | Custom profiles | `%LOCALAPPDATA%/UCU/power_profiles.json` | Presets page, tray, automation, resume | Named profiles inside a category, each with an Air and a Water set of CPU/GPU/V-F values. A set can also name a fan curve and, for Water, a cooling curve (see [Preset curves](#preset-curves)). |
-| Adaptive profiles | Application-directory `adaptivePresets.json` | Per-game polling in Adaptive page | CPU, GPU, EC fans, Flydigi, Hydro UI, keyboard, light bar. |
+| Adaptive profiles | Application-directory `adaptivePresets.json` | Per-game polling in Adaptive page | One of the user's presets, or CPU, GPU, EC fans and Hydro UI of its own; Flydigi, keyboard, light bar. |
 
 The code also retains legacy `PresetManager` files in the application directory for backup/import compatibility.
 
@@ -151,12 +151,23 @@ The Presets page's Apply, the tray and the startup restore all route through the
 
 Adaptive Mode associates discovered games/applications with `AdaptivePreset` records. A profile can independently enable or disable each domain:
 
+- One of the user's presets ([Use Preset](#use-preset)), in place of the CPU/GPU, EC fan and Hydro UI domains.
 - CPU and GPU tuning (below).
 - EC fan curves (fan-domain verbs).
 - Flydigi fan and RGB behavior.
 - Hydro UI pump, fan, and RGB behavior.
 - Keyboard global/per-key lighting (HID session) and EC effects.
 - Light-bar state (keyboard-domain verbs).
+
+### Use Preset
+
+The first card runs one of the user's presets for a game: its firmware mode, tuning and [curves](#preset-curves). `AdaptivePreset.PresetEnabled` and `PresetKey` hold the choice.
+
+- **Either side, never both:** switching it on switches the CPU/GPU, Hydro UI and Fan Control cards off, and switching one of those on switches it off.
+- **The running preset:** `DeviceApplier.SetGamePresetAsync` sets `AdaptiveGame.Preset`. `PresetProfiles.RunningKey` is that key, or the user's saved `presetProfile` without one. Code that asks what the machine runs (fan ownership, resume, the title bar, the tray) reads `RunningKey`. The saved selection is never overwritten.
+- **Applying:** through the arbiter as `AdaptiveMode`. Cooler changes, GPU driver resets and charger changes re-apply the game's preset; without one they yield to Adaptive Mode.
+- **Ending:** game exit, switch off, or Adaptive Mode stopped puts back the curves the Fan Control and Hydro UI pages had, then applies the user's preset. App exit puts the curves back too. A curve picked on those pages meanwhile is not kept.
+- **A deleted preset:** the card falls back to the user's own.
 
 ### CPU/GPU tuning per game
 

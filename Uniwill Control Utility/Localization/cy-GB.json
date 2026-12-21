@@ -1196,5 +1196,8 @@
   "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "Y cromliniau y mae'r rhagosodiad hwn yn dychwelyd atynt bob tro y caiff ei ddefnyddio. Mae diffodd yn gadael dewis y dudalen fel y mae.",
   "Fan Curve": "Cromlin Gwyntyll",
   "Runs on both the CPU and GPU fan": "Yn rhedeg ar wyntyll y CPU a'r GPU",
-  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Yn rhedeg ar bwmp a gwyntyll yr oerydd dŵr, ac yn troi Modd Clyfar ymlaen"
+  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Yn rhedeg ar bwmp a gwyntyll yr oerydd dŵr, ac yn troi Modd Clyfar ymlaen",
+  "Use Preset": "Defnyddio Rhagosodiad",
+  "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "Rhedeg un o'ch rhagosodiadau ar gyfer y gêm hon. Yn diffodd CPU/GPU, Hydro UI a Rheolaeth Gwyntyll isod.",
+  "Your own preset returns when the game ends": "Mae eich rhagosodiad eich hun yn dychwelyd pan ddaw'r gêm i ben"
 }
