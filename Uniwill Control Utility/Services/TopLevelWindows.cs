@@ -8,7 +8,7 @@ using System.Text;
 namespace Uniwill_Control_Utility.Services
 {
     /// <summary>What Adaptive Mode's game match reads from a top-level window and its process.</summary>
-    internal sealed record WindowFacts(IntPtr Handle, string Title, string ClassName, string? ImagePath, string ProcessName);
+    internal sealed record WindowFacts(IntPtr Handle, string Title, string ClassName, string? ImagePath, string ProcessName, int ProcessId = 0);
 
     /// <summary>Top-level windows: the ones a game shows, read without elevation.</summary>
     internal static class TopLevelWindows
@@ -40,7 +40,7 @@ namespace Uniwill_Control_Utility.Services
                 return null;
 
             string? imagePath = ProcessImage.PathOf(processId);
-            return new WindowFacts(handle, title, ClassOf(handle), imagePath, ProcessNameOf(processId, imagePath));
+            return new WindowFacts(handle, title, ClassOf(handle), imagePath, ProcessNameOf(processId, imagePath), processId);
         }
 
         // A minimized window is still "visible" (WS_VISIBLE stays set); IsWindowVisible

@@ -14,7 +14,13 @@ namespace Uniwill_Control_Utility.Services
     /// </summary>
     internal static class AdaptiveGameDetector
     {
-        internal readonly record struct RunningProcess(string? ImagePath, string Name);
+        /// <summary>A process a game is tuned for, shown as "foo.exe (1234)".</summary>
+        internal readonly record struct AdaptedProcess(string Exe, int Id)
+        {
+            public override string ToString() => $"{Exe} ({Id})";
+        }
+
+        internal readonly record struct RunningProcess(string? ImagePath, string Name, int Id = 0);
 
         // Window classes that are NOT games (browsers, notifications, taskbar, etc.)
         private static readonly HashSet<string> ExcludedWindowClasses = new(StringComparer.OrdinalIgnoreCase)
@@ -69,6 +75,35 @@ namespace Uniwill_Control_Utility.Services
             ByProcess(games, eligible, RunningProcesses()) ?? ByTitle(games, eligible, GameWindowTitles());
 
         /// <summary>
+        /// The processes Adaptive Mode is tuning <paramref name="game"/> for, by the rule that
+        /// found it: the processes that match it, else the ones showing a window with its name.
+        /// </summary>
+        public static List<AdaptedProcess> ProcessesOf(IReadOnlyList<GameLauncherItem> games, string game) =>
+            games.FirstOrDefault(g => g.gameName == game) is { } item
+                ? ProcessesOf(item, RunningProcesses(), TopLevelWindows.Visible())
+                : new();
+
+        internal static List<AdaptedProcess> ProcessesOf(
+            GameLauncherItem game, IReadOnlyList<RunningProcess> processes, IReadOnlyList<WindowFacts> windows)
+        {
+            IEnumerable<AdaptedProcess> matched = processes
+                .Where(process => MatchesProcess(game, process))
+                .Select(process => new AdaptedProcess(ExeName(process.ImagePath, process.Name), process.Id));
+
+            if (!matched.Any())
+            {
+                matched = windows
+                    .Where(window => !ExcludedWindowClasses.Contains(window.ClassName) && MatchesTitle(game, window.Title))
+                    .Select(window => new AdaptedProcess(ExeName(window.ImagePath, window.ProcessName), window.ProcessId));
+            }
+
+            return matched.Distinct().OrderBy(p => p.Exe, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id).ToList();
+        }
+
+        private static string ExeName(string? imagePath, string name) =>
+            imagePath is not null ? System.IO.Path.GetFileName(imagePath) : name + ".exe";
+
+        /// <summary>
         /// True when a window can change what <see cref="Detect"/> answers: its process or its
         /// title matches a configured game.
         /// </summary>
@@ -116,7 +151,7 @@ namespace Uniwill_Control_Utility.Services
             foreach (Process process in Process.GetProcesses())
             {
                 using (process)
-                    running.Add(new RunningProcess(ProcessImage.PathOf(process.Id), process.ProcessName));
+                    running.Add(new RunningProcess(ProcessImage.PathOf(process.Id), process.ProcessName, process.Id));
             }
             return running;
         }

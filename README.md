@@ -155,6 +155,7 @@ Intelligent, game-aware performance optimization that automatically adjusts sett
 - **Hydro UI** - per-game configuration of the liquid cooler RGB and fan/pump speed
 - **Light Bar** - per-game customization of the light bar
 - **Only while a game runs** — Detected when its window opens, whichever page is open; otherwise your own preset and automations apply
+- **Running adapted apps** — The list at the top right shows the processes of the game being tuned for, as "foo.exe (1234)", kept current as they start and exit
 
 ![Adaptive](screenshots/Adaptive.png)
 

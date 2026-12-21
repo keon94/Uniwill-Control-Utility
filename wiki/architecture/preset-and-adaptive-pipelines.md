@@ -197,6 +197,7 @@ The picker lists what the launcher scan finds (`Game_Manager.syncGame_Library`: 
 Detection runs on window events, not on a timer. `GameWindowWatcher` hooks top-level window show, hide, destroy and title changes with `SetWinEventHook` (no elevation needed). Every game shows a window, so its start and its exit both arrive this way.
 
 - **Filtering:** an event counts only when the window's process or title belongs to a configured game (`AdaptiveGameDetector.IsGameWindow`), or when it closes or hides a game window already seen. Any other window costs one process lookup and is dropped, so a terminal or a media player changing its title triggers nothing.
+- **Running adapted apps:** the page's top-right list shows the processes of `AdaptiveGame.Current`, whatever its cards do (`AdaptiveGameDetector.ProcessesOf`: the processes that match the game, else those showing a window with its name). It is read again after every detection, when a listed process exits (`Process.Exited`; a process UCU may not open is noticed when its window closes) and when the list opens. A helper process that starts without a window appears at the next of these.
 - **Detection:** a counted event, after 500 ms of quiet, runs `AdaptiveGameDetector.Detect` once, with the same rules as the old 5 s scan:
   - a process match wins: the first game in list order with a running process;
   - only when no process matched, window titles count, and the longest matching game name wins;
