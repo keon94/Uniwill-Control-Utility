@@ -5,8 +5,7 @@ namespace Uniwill_Control_Utility.Services
 {
     /// <summary>
     /// The game Adaptive Mode is tuning for right now: set by the Adaptive page when it
-    /// detects one, cleared when the game ends or Adaptive Mode stops. Read by the title
-    /// bar's "Active Preset" box.
+    /// detects one, cleared when it ends. With no game, Adaptive Mode touches nothing.
     /// </summary>
     public static class AdaptiveGame
     {
@@ -19,14 +18,23 @@ namespace Uniwill_Control_Utility.Services
         /// </summary>
         public static string? Preset { get; private set; }
 
+        /// <summary>Whether the game's own CPU and GPU values are in force over the user's preset.</summary>
+        public static bool TunesCpuGpu { get; private set; }
+
+        /// <summary>
+        /// Whether the game holds the preset's place. Only then do charger changes, the
+        /// Performance button and the power guardian yield to Adaptive Mode.
+        /// </summary>
+        public static bool ReplacesPreset => Preset is not null || TunesCpuGpu;
+
         /// <summary>
         /// Who asks when the running preset is re-applied: Adaptive Mode for its own preset, as
-        /// the arbiter holds back most re-applies of the user's while Adaptive Mode runs.
+        /// the arbiter holds back most re-applies of the user's while a game replaces it.
         /// </summary>
         public static PresetIntentSource SourceFor(PresetIntentSource source) =>
             Preset is null ? source : PresetIntentSource.AdaptiveMode;
 
-        /// <summary>Raised when <see cref="Current"/> or <see cref="Preset"/> changes, on the thread that changed it.</summary>
+        /// <summary>Raised when <see cref="Current"/>, <see cref="Preset"/> or <see cref="TunesCpuGpu"/> changes, on the thread that changed it.</summary>
         public static event EventHandler? Changed;
 
         public static void Set(string? game)
@@ -37,6 +45,15 @@ namespace Uniwill_Control_Utility.Services
                 return;
 
             Current = game;
+            Changed?.Invoke(null, EventArgs.Empty);
+        }
+
+        internal static void SetTunesCpuGpu(bool tunes)
+        {
+            if (tunes == TunesCpuGpu)
+                return;
+
+            TunesCpuGpu = tunes;
             Changed?.Invoke(null, EventArgs.Empty);
         }
 

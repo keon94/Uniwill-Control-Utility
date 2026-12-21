@@ -158,7 +158,6 @@ namespace Uniwill_Control_Utility.Views.Pages
             cbMinimizeClose.IsChecked = Settings.Default.MinimizeClose;
             cbDisableMiniTray.IsChecked = Settings.Default.DisableMiniTrayWindow;
             cbDisableToastPopups.IsChecked = Settings.Default.DisableToastPopups;
-            cbAdaptive.IsChecked = Settings.Default.isStartAdpative;
             tsThermalFailsafe.IsChecked = Settings.Default.ThermalFailsafeEnabled;
             slThermalFailsafeThreshold.Value = Settings.Default.ThermalFailsafeThreshold;
             slThermalFailsafeCpuThreshold.Value = Settings.Default.ThermalFailsafeCpuThreshold;
@@ -582,18 +581,6 @@ namespace Uniwill_Control_Utility.Views.Pages
             Settings.Default.Save();
         }
 
-        private void cbAdaptive_Checked(object sender, RoutedEventArgs e)
-        {
-            Settings.Default.isStartAdpative = true;
-            Settings.Default.Save();
-        }
-
-        private void cbAdaptive_Unchecked(object sender, RoutedEventArgs e)
-        {
-            Settings.Default.isStartAdpative = false;
-            Settings.Default.Save();
-        }
-
         private async void cbPowerBoostMode_Checked(object sender, RoutedEventArgs e)
         {
             if (!UserIntent(cbPowerBoostMode, ref _powerBoost, "PowerBoost mode"))
@@ -617,10 +604,10 @@ namespace Uniwill_Control_Utility.Views.Pages
             Settings.Default.EnablePowerBoostMode = true;
             Settings.Default.Save();
 
-            // Invalidate cached Presets/Adaptive page instances so the next
-            // navigation creates fresh instances with the new slider ranges.
+            // Invalidate the cached Presets page so the next
+            // navigation creates a fresh one with the new slider ranges.
             var pageService = App.GetService<Wpf.Ui.Abstractions.INavigationViewPageProvider>() as PageService;
-            pageService?.InvalidateBoostDependentPages();
+            pageService?.InvalidatePresetsPage();
         }
 
         private async void cbPowerBoostMode_Unchecked(object sender, RoutedEventArgs e)
@@ -641,7 +628,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             Settings.Default.Save();
 
             var pageService = App.GetService<Wpf.Ui.Abstractions.INavigationViewPageProvider>() as PageService;
-            pageService?.InvalidateBoostDependentPages();
+            pageService?.InvalidatePresetsPage();
         }
 
         /// <summary>

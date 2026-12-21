@@ -342,7 +342,6 @@ namespace Uniwill_Control_Utility.Services
             var skipNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
                 // State flags that should not be restored (they are computed at runtime)
-                "isAdaptiveModeRunning",
                 "FirstBoot",
                 "SettingsUpgradeRequired",
                 "ShowPrerequisiteDialog",

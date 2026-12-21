@@ -75,11 +75,13 @@ namespace Uniwill_Control_Utility.Views.Pages
                 cbxTuningEnabled.IsChecked = false;
         }
 
-        /// <summary>Runs the chosen preset while Adaptive Mode runs with the switch on, else the user's own.</summary>
+        /// <summary>Runs the chosen preset while its game does and the switch is on, else the user's own.</summary>
         private void SyncGamePreset()
         {
-            bool on = start && Settings.Default.isAdaptiveModeRunning && cbxPresetEnabled.IsChecked == true;
-            string? key = on ? GamePresetKey : null;
+            if (!Live)
+                return;
+
+            string? key = cbxPresetEnabled.IsChecked == true ? GamePresetKey : null;
             if (_deviceApplier is not null && key != AdaptiveGame.Preset)
                 _presetSwitch = _deviceApplier.SetGamePresetAsync(key);
         }

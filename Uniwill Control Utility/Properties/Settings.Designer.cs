@@ -468,18 +468,6 @@ namespace Uniwill_Control_Utility.Properties {
         
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("False")]
-        public bool isAdaptiveModeRunning {
-            get {
-                return ((bool)(this["isAdaptiveModeRunning"]));
-            }
-            set {
-                this["isAdaptiveModeRunning"] = value;
-            }
-        }
-        
-        [global::System.Configuration.UserScopedSettingAttribute()]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("C:\\Program Files (x86)\\RivaTuner Statistics Server")]
         public string directoryRTSS {
             get {
@@ -499,18 +487,6 @@ namespace Uniwill_Control_Utility.Properties {
             }
             set {
                 this["FPSLimit"] = value;
-            }
-        }
-        
-        [global::System.Configuration.UserScopedSettingAttribute()]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("False")]
-        public bool autoSwitch {
-            get {
-                return ((bool)(this["autoSwitch"]));
-            }
-            set {
-                this["autoSwitch"] = value;
             }
         }
         
@@ -556,102 +532,6 @@ namespace Uniwill_Control_Utility.Properties {
         
         
         
-        [global::System.Configuration.UserScopedSettingAttribute()]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("False")]
-        public bool isStartAdpative {
-            get {
-                return ((bool)(this["isStartAdpative"]));
-            }
-            set {
-                this["isStartAdpative"] = value;
-            }
-        }
-        
-        [global::System.Configuration.UserScopedSettingAttribute()]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("False")]
-        public bool AdaptiveBs2ProEnabled {
-            get {
-                return ((bool)(this["AdaptiveBs2ProEnabled"]));
-            }
-            set {
-                this["AdaptiveBs2ProEnabled"] = value;
-            }
-        }
-        
-        [global::System.Configuration.UserScopedSettingAttribute()]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("False")]
-        public bool AdaptiveWcEnabled {
-            get {
-                return ((bool)(this["AdaptiveWcEnabled"]));
-            }
-            set {
-                this["AdaptiveWcEnabled"] = value;
-            }
-        }
-        
-        [global::System.Configuration.UserScopedSettingAttribute()]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("False")]
-        public bool AdaptiveKeyboardEnabled {
-            get {
-                return ((bool)(this["AdaptiveKeyboardEnabled"]));
-            }
-            set {
-                this["AdaptiveKeyboardEnabled"] = value;
-            }
-        }
-        
-        [global::System.Configuration.UserScopedSettingAttribute()]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("False")]
-        public bool AdaptiveCpuEnabled {
-            get {
-                return ((bool)(this["AdaptiveCpuEnabled"]));
-            }
-            set {
-                this["AdaptiveCpuEnabled"] = value;
-            }
-        }
-        
-        [global::System.Configuration.UserScopedSettingAttribute()]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("False")]
-        public bool AdaptiveGpuEnabled {
-            get {
-                return ((bool)(this["AdaptiveGpuEnabled"]));
-            }
-            set {
-                this["AdaptiveGpuEnabled"] = value;
-            }
-        }
-        
-        [global::System.Configuration.UserScopedSettingAttribute()]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("False")]
-        public bool AdaptiveLbEnabled {
-            get {
-                return ((bool)(this["AdaptiveLbEnabled"]));
-            }
-            set {
-                this["AdaptiveLbEnabled"] = value;
-            }
-        }
-        
-        [global::System.Configuration.UserScopedSettingAttribute()]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("False")]
-        public bool AdaptiveEcFanEnabled {
-            get {
-                return ((bool)(this["AdaptiveEcFanEnabled"]));
-            }
-            set {
-                this["AdaptiveEcFanEnabled"] = value;
-            }
-        }
-
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("False")]

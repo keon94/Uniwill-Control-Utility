@@ -97,6 +97,10 @@ namespace Uniwill_Control_Utility.ViewModels
                     break;
 
                 case OptionalNavigationFeature.Adaptive:
+                    if (App.GetService<Views.Pages.Adaptive>() is { } adaptive)
+                        await adaptive.DetectGamesAsync(true);
+                    break;
+
                 case OptionalNavigationFeature.LightBar:
                 case OptionalNavigationFeature.Auto:
                     // No re-enable action needed — these features don't hold
@@ -114,26 +118,9 @@ namespace Uniwill_Control_Utility.ViewModels
             switch (feature)
             {
                 case OptionalNavigationFeature.Adaptive:
-                    // Lift all DeviceApplier overrides so the device pages regain control.
-                    // This also restores user settings to hardware immediately.
-                    var deviceApplier = App.GetService<DeviceApplier>();
-                    if (deviceApplier != null)
-                    {
-                        if (deviceApplier.IsFlydigiOverridden)
-                            _ = deviceApplier.DisableFlydigiOverrideAsync();
-                        if (deviceApplier.IsWatercoolerOverridden)
-                            _ = deviceApplier.DisableWatercoolerOverrideAsync();
-                        if (deviceApplier.IsEcFanOverridden)
-                            _ = deviceApplier.DisableEcFanOverrideAsync();
-                        if (deviceApplier.IsKeyboardOverridden)
-                            deviceApplier.DisableKeyboardOverride();
-                        if (deviceApplier.IsLightBarOverridden)
-                            deviceApplier.DisableLightBarOverride();
-                        // CPU/GPU override has no IsOverridden flag; Disable is idempotent
-                        // (re-applies the last active preset profile from Settings).
-                        _ = deviceApplier.SetGamePresetAsync(null);
-                        _ = deviceApplier.DisableCpuGpuOverrideAsync();
-                    }
+                    // It detects games whether or not its page is open, so it has to stop.
+                    if (App.GetService<Views.Pages.Adaptive>() is { } adaptive)
+                        await adaptive.DetectGamesAsync(false);
                     break;
 
                 case OptionalNavigationFeature.HydroUi:

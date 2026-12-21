@@ -350,32 +350,6 @@
                                                  Unchecked="cbDisableToastPopups_Unchecked" />
                             </Grid>
 
-                            <!-- Divider -->
-                            <Border Height="1" Margin="-58,12,-46,12"
-                                    Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
-
-                            <!-- Row: Start Adaptive Mode automatically -->
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0">
-                                    <ui:TextBlock FontTypography="Body" Text="Start Adaptive Mode automatically" />
-                                    <ui:TextBlock Margin="0,2,0,2"
-                                                   FontTypography="Caption"
-                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                   Text="Enable Adaptive Mode tuning on application launch" />
-                                </StackPanel>
-                                <ui:ToggleSwitch x:Name="cbAdaptive"
-                                                 Grid.Column="1"
-                                                 LabelPosition="Left"
-                                                 OnContent="On"
-                                                 OffContent="Off"
-                                                 Checked="cbAdaptive_Checked"
-                                                 Unchecked="cbAdaptive_Unchecked" />
-                            </Grid>
-
                          </StackPanel>
                     </ui:CardExpander>
 

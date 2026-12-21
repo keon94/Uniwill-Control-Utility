@@ -10,8 +10,8 @@ namespace Uniwill_Control_Utility.Views.Windows
 {
     /// <summary>
     /// The title bar's "Active Preset" box: the running preset, after the Air or Water icon
-    /// of the cooling half it was applied with, and "for {game}" while Adaptive Mode tunes
-    /// for one. Redrawn on events only: an apply, a selection or profile change, a game.
+    /// of the cooling half it was applied with, and "for {game}" while a game
+    /// replaces the user's preset. Redrawn on events only: an apply, a selection or profile change, a game.
     /// </summary>
     public partial class MainWindow
     {
@@ -49,7 +49,7 @@ namespace Uniwill_Control_Utility.Views.Windows
         private void UpdateActivePresetBox()
         {
             string preset = PresetProfileApplier.DisplayName(PresetProfiles.RunningKey);
-            ActivePresetText.Text = AdaptiveGame.Current is { } game
+            ActivePresetText.Text = AdaptiveGame.Current is { } game && AdaptiveGame.ReplacesPreset
                 ? LocalizationService.Format("{0} for {1}", preset, game)
                 : preset;
 

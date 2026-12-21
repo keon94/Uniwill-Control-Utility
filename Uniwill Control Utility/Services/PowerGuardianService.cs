@@ -93,7 +93,7 @@ namespace Uniwill_Control_Utility.Services
                 () => PowerContractStore.Current,
                 () => Settings.Default.PowerGuardGpu,
                 () => Settings.Default.PowerGuardCpu,
-                () => Settings.Default.isAdaptiveModeRunning,
+                () => AdaptiveGame.ReplacesPreset,
                 () => GpuInteropGuard.IsBlocked,
                 (title, body) => ToastNotification.ShowToastNotification(title, body),
                 StartupDelay, Poll, () => DateTime.UtcNow)

@@ -51,8 +51,8 @@ public sealed class SettingsPageToggleReflectionTests
     [InlineData("cbStartBoot_Unchecked", "ScheduledTaskService.Unregister", "cbStartBoot", "_startOnBoot")]
     [InlineData("cbCpuAdvancedPerformanceMenu_Checked", "WriteCpuApMenuUnlock", "cbCpuAdvancedPerformanceMenu", "_apMenuUnlocked")]
     [InlineData("cbCpuAdvancedPerformanceMenu_Unchecked", "WriteCpuApMenuUnlock", "cbCpuAdvancedPerformanceMenu", "_apMenuUnlocked")]
-    [InlineData("cbPowerBoostMode_Checked", "InvalidateBoostDependentPages", "cbPowerBoostMode", "_powerBoost")]
-    [InlineData("cbPowerBoostMode_Unchecked", "InvalidateBoostDependentPages", "cbPowerBoostMode", "_powerBoost")]
+    [InlineData("cbPowerBoostMode_Checked", "InvalidatePresetsPage", "cbPowerBoostMode", "_powerBoost")]
+    [InlineData("cbPowerBoostMode_Unchecked", "InvalidatePresetsPage", "cbPowerBoostMode", "_powerBoost")]
     [InlineData("cbHideFlydigi_Checked", "RefreshNavigationItems", "cbHideFlydigi", "_flydigiEnabled")]
     [InlineData("cbHideFlydigi_Unchecked", "RefreshNavigationItems", "cbHideFlydigi", "_flydigiEnabled")]
     public void ActuatingHandlers_ActuateOnlyOnUserIntent(

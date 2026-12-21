@@ -91,7 +91,20 @@ namespace Uniwill_Control_Utility.Services
             TuningWater ??= new Models.CustomPreset();
             TuningAir.Normalize();
             TuningWater.Normalize();
+            if (IsOldStartingPoint)
+                WcEnabled = Bs2ProEnabled = EcFanEnabled = false;
         }
+
+        /// <summary>
+        /// What UCU used to write for every game it found: three cards on that nobody switched
+        /// on. Harmless while Adaptive Mode had to be started; now it would take over the coolers.
+        /// </summary>
+        private bool IsOldStartingPoint =>
+            WcEnabled && Bs2ProEnabled && EcFanEnabled
+            && !PresetEnabled && !KbEnabled && !TuningEnabled && !LbEnabled
+            && WcPumpVoltage == "V7" && WcFanSpeed == "Percent50" && WcRgbMode == "Static" && WcRgbColor == "Red"
+            && Bs2ProFanMode == "Off" && !EcFanUnifiedMode && EcFanCpuPreset == "Balanced" && EcFanGpuPreset == "Balanced";
+
         // Light Bar per-game settings
         public bool LbEnabled { get; set; } = false;
         public bool LbPower { get; set; } = true;

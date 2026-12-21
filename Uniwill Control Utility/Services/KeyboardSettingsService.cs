@@ -103,6 +103,19 @@ namespace Uniwill_Control_Utility.Services
         }
 
         /// <summary>
+        /// Puts the user's keyboard settings back when UCU closed while a game had its own; the
+        /// backup is only there then. A game still running is detected again and takes over anew.
+        /// </summary>
+        public static void RestoreAfterOverride()
+        {
+            if (LoadForOverride() is not { } saved)
+                return;
+
+            Save(saved);
+            DeleteSavedSettings();
+        }
+
+        /// <summary>
         /// Deletes the override backup file. Called when override is lifted
         /// so the backup doesn't persist after it's no longer needed.
         /// </summary>

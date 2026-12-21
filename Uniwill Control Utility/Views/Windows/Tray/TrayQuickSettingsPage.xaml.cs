@@ -46,7 +46,6 @@ namespace Uniwill_Control_Utility.Views.Windows.Tray
         {
             var policy = snapshot.Policy;
 
-            ApplyToggle(SlotAdaptiveMode, BtnAdaptiveMode, policy.ShowAdaptiveMode, snapshot.AdaptiveModeRunning, false);
             ApplyToggle(SlotHydroSmartMode, BtnHydroSmartMode, policy.ShowHydroSmartMode, snapshot.HydroSmartMode, policy.DisableHydroSmartMode);
             ApplyToggle(SlotHydroRgb, BtnHydroRgb, policy.ShowHydroRgb, snapshot.HydroRgbOn, policy.DisableHydroRgb);
             ApplyToggle(SlotKeyboardBacklight, BtnKeyboardBacklight, policy.ShowKeyboardBacklight, snapshot.KeyboardRgbOn, policy.DisableKeyboardBacklight);
@@ -135,18 +134,6 @@ namespace Uniwill_Control_Utility.Views.Windows.Tray
         }
 
         #region Toggle Handlers
-
-        private async void BtnAdaptiveMode_Click(object sender, RoutedEventArgs e)
-        {
-            if (IsBusy || sender is not System.Windows.Controls.Primitives.ToggleButton btn)
-                return;
-
-            bool enabled = btn.IsChecked == true;
-            await ApplyAsync(async () =>
-            {
-                await _quickControl.SetAdaptiveModeAsync(enabled);
-            });
-        }
 
         private async void BtnHydroSmartMode_Click(object sender, RoutedEventArgs e)
         {

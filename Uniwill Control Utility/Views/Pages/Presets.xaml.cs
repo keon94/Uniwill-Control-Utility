@@ -74,6 +74,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 DiagnosticLogger.OnMessage += DiagnosticLogger_OnMessage;
                 GpuTuner.Changed += OnGpuTunerChanged;
                 PresetProfileApplier.Applied += OnPresetApplied;
+            AdaptiveGame.Changed += OnAdaptiveGameChanged;
 
                 // The tuning cards: which ones this machine shows, the GPU power gate, and the
                 // sliders' limits. The status card's rows follow the same platform.
@@ -144,6 +145,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             DiagnosticLogger.OnMessage -= DiagnosticLogger_OnMessage;
             GpuTuner.Changed -= OnGpuTunerChanged;
             PresetProfileApplier.Applied -= OnPresetApplied;
+            AdaptiveGame.Changed -= OnAdaptiveGameChanged;
             return Task.CompletedTask;
         }
 
@@ -179,14 +181,11 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         /// <summary>
         /// Shows/hides the adaptive override overlay and snackbar on the Presets page.
-        /// Only active when Adaptive Mode is running AND CPU or GPU override, or a game's own preset, is on.
+        /// Only while a running game's preset or CPU/GPU tuning replaces the user's preset.
         /// </summary>
         private void UpdateAdaptiveOverlay()
         {
-            bool shouldShow = Settings.Default.isAdaptiveModeRunning
-                && (Settings.Default.AdaptiveCpuEnabled || Settings.Default.AdaptiveGpuEnabled || AdaptiveGame.Preset is not null);
-
-            if (shouldShow)
+            if (AdaptiveGame.ReplacesPreset)
             {
                 overlayAdaptiveWarning.Visibility = Visibility.Visible;
                 ShowAdaptiveSnackbar();
@@ -197,6 +196,14 @@ namespace Uniwill_Control_Utility.Views.Pages
                 HideAdaptiveSnackbar();
             }
         }
+
+        /// <summary>A game may start or end while this page is open.</summary>
+        private void OnAdaptiveGameChanged(object? sender, EventArgs e) =>
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (AdaptiveGame.ReplacesPreset != (overlayAdaptiveWarning.Visibility == Visibility.Visible))
+                    UpdateAdaptiveOverlay();
+            });
 
         private void ShowAdaptiveSnackbar()
         {

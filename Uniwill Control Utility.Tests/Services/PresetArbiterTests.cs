@@ -109,6 +109,20 @@ public sealed class PresetArbiterTests
     }
 
     [Fact]
+    public async Task ChargerChange_WhileAGameReplacesThePreset_IsSavedForWhenItEnds()
+    {
+        var arbiter = Create();
+        Advance(TimeSpan.FromMinutes(3));
+        _adaptiveRunning = true;
+
+        var result = await arbiter.RequestAsync(PresetIntentSource.AutomationBattery, "Office");
+
+        Assert.False(result.Applied);
+        Assert.Empty(_applied);
+        Assert.Equal(new[] { "Office" }, _persisted);
+    }
+
+    [Fact]
     public async Task UserUiClick_WhileAdaptiveRunning_Applies()
     {
         // The UI is the user's way of taking control back.

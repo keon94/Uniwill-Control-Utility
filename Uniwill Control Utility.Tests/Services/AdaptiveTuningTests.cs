@@ -63,6 +63,22 @@ public sealed class AdaptiveTuningTests : IDisposable
     }
 
     [Fact]
+    public void CardsUcuOnceSwitchedOnForEveryGame_LoadAsOff_UnlessTheUserChangedTheGame()
+    {
+        const string written = """
+            "WcEnabled": true, "WcPumpVoltage": "V7", "WcFanSpeed": "Percent50", "WcRgbMode": "Static", "WcRgbColor": "Red",
+            "Bs2ProEnabled": true, "Bs2ProFanMode": "Off",
+            "EcFanEnabled": true, "EcFanCpuPreset": "Balanced", "EcFanGpuPreset": "Balanced"
+            """;
+        File.WriteAllText(_file, $$"""{ "Doom": { {{written}} }, "Hades": { {{written}}, "TuningEnabled": true } }""");
+        var manager = new AdaptivePresetManager(_file);
+
+        AdaptivePreset untouched = manager.GetPreset("Doom")!;
+        Assert.False(untouched.WcEnabled || untouched.Bs2ProEnabled || untouched.EcFanEnabled);
+        Assert.True(manager.GetPreset("Hades")!.WcEnabled);
+    }
+
+    [Fact]
     public void TheHalves_SurviveASave_WithoutTheirComputedProperties()
     {
         var manager = new AdaptivePresetManager(_file);
