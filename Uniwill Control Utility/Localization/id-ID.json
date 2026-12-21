@@ -443,7 +443,7 @@
   "DCI-P3": "DCI-P3",
   "Debug": "Debug",
   "Default": "Default",
-  "Default fan curve profiles cannot be edited, switch to Custom in order to make a personalized curve.": "Profil kurva kipas default tidak dapat diedit, alihkan ke Kustom untuk membuat kurva yang dipersonalisasi.",
+  "Default profiles cannot be edited. Press + to add your own; right-click one of yours in the list to delete it.": "Profil default tidak dapat diedit. Tekan + untuk menambahkan profil Anda sendiri; klik kanan salah satu profil Anda di daftar untuk menghapusnya.",
   "Delayed": "Ditunda",
   "Density": "Kerapatan",
   "Description": "Deskripsi",

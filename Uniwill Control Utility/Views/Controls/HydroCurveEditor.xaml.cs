@@ -31,9 +31,24 @@ namespace Uniwill_Control_Utility.Views.Controls
         private readonly List<Slider> _fanHandles = new();
         private readonly List<Slider> _pumpHandles = new();
         private bool _settingCurve;
+        private bool _isReadOnly;
 
         /// <summary>Raised when the user changes a fan or pump point.</summary>
         public event EventHandler? CurveChanged;
+
+        /// <summary>When true the curve is shown dimmed and its points cannot be moved.</summary>
+        public bool IsReadOnly
+        {
+            set
+            {
+                _isReadOnly = value;
+                foreach (var handle in _fanHandles.Concat(_pumpHandles))
+                {
+                    handle.Focusable = !value;
+                    handle.Opacity = value ? 0.5 : 1;
+                }
+            }
+        }
 
         public HydroCurveEditor()
         {
@@ -105,6 +120,7 @@ namespace Uniwill_Control_Utility.Views.Controls
         {
             var handle = new Slider { Style = (Style)FindResource(styleKey), ToolTip = new ToolTip() };
             handle.ValueChanged += Handle_ValueChanged;
+            handle.PreviewMouseDown += (_, e) => e.Handled = _isReadOnly;
             Grid.SetColumn(handle, column);
             HandleColumns.Children.Add(handle);
             UpdateToolTip(handle);

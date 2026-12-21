@@ -443,7 +443,7 @@
   "DCI-P3": "DCI-P3",
   "Debug": "디버그",
   "Default": "기본",
-  "Default fan curve profiles cannot be edited, switch to Custom in order to make a personalized curve.": "기본 팬 곡선 프로필은 편집할 수 없습니다. 사용자 지정 곡선을 만들려면 사용자 지정으로 전환하세요.",
+  "Default profiles cannot be edited. Press + to add your own; right-click one of yours in the list to delete it.": "기본 프로필은 편집할 수 없습니다. +를 눌러 직접 프로필을 추가하고, 목록에서 내 프로필을 마우스 오른쪽 버튼으로 클릭하여 삭제하세요.",
   "Delayed": "지연됨",
   "Density": "밀도",
   "Description": "설명",

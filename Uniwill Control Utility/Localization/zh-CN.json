@@ -443,7 +443,7 @@
   "DCI-P3": "DCI-P3",
   "Debug": "调试",
   "Default": "默认",
-  "Default fan curve profiles cannot be edited, switch to Custom in order to make a personalized curve.": "默认风扇曲线配置文件无法编辑，请切换到“自定义”以制作个性化曲线。",
+  "Default profiles cannot be edited. Press + to add your own; right-click one of yours in the list to delete it.": "默认配置文件无法编辑。按 + 添加您自己的配置文件；在列表中右键单击您的配置文件可将其删除。",
   "Delayed": "延迟",
   "Density": "密度",
   "Description": "描述",

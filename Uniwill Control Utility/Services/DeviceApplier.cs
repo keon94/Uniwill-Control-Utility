@@ -419,8 +419,8 @@ namespace Uniwill_Control_Utility.Services
                 if (unifiedMode)
                 {
                     cpuCurve = customDuties?.Length == 11
-                        ? BuildCurveFromSettings(presetName, customDuties)
-                        : GetPresetCurve(presetName);
+                        ? EcFanCurve.FromDuties(presetName, customDuties)
+                        : EcFanCurve.CreateDefault(presetName);
                     gpuCurve = cpuCurve;
                     finalGpuTemps = cpuTemps ?? finalGpuTemps;
                 }
@@ -430,11 +430,11 @@ namespace Uniwill_Control_Utility.Services
                     // only stores a single preset name. We use the same preset for both
                     // unless custom duties are provided per-source.
                     cpuCurve = cpuPresetDuties?.Length == 11
-                        ? BuildCurveFromSettings(presetName, cpuPresetDuties)
-                        : GetPresetCurve(presetName);
+                        ? EcFanCurve.FromDuties(presetName, cpuPresetDuties)
+                        : EcFanCurve.CreateDefault(presetName);
                     gpuCurve = gpuPresetDuties?.Length == 11
-                        ? BuildCurveFromSettings(presetName, gpuPresetDuties)
-                        : GetPresetCurve(presetName);
+                        ? EcFanCurve.FromDuties(presetName, gpuPresetDuties)
+                        : EcFanCurve.CreateDefault(presetName);
                 }
 
                 await _fan.ApplyCurveAsync(cpuCurve.ToCurveDto(), gpuCurve.ToCurveDto(), finalCpuTemps, finalGpuTemps).ConfigureAwait(false);
@@ -449,28 +449,6 @@ namespace Uniwill_Control_Utility.Services
                 DiagnosticLogger.LogError(ex, "DeviceApplier: Failed to apply EC Fan curve from preset");
             }
         }
-
-        private static EcFanCurve BuildCurveFromSettings(string presetName, int[]? duties)
-        {
-            var curve = new EcFanCurve { Name = presetName };
-            curve.Duties.Clear();
-            if (duties != null)
-            {
-                foreach (var d in duties)
-                    curve.Duties.Add(Math.Clamp(d, 0, 100));
-            }
-            return curve;
-        }
-
-         private static EcFanCurve GetPresetCurve(string? name) => name switch
-        {
-            "Silent" => EcFanCurve.CreateSilent(),
-            "Balanced" => EcFanCurve.CreateBalanced(),
-            "Performance" => EcFanCurve.CreatePerformance(),
-            "Full Speed" => EcFanCurve.CreateFullSpeed(),
-            "Off" => EcFanCurve.CreateOff(),
-            _ => EcFanCurve.CreateBalanced()
-        };
 
         /* ------------------------------------------------------------------ */
         /*  Keyboard Override Management                                       */

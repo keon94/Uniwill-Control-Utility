@@ -15,6 +15,7 @@ using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Properties;
 using Uniwill_Control_Utility.Scripts.Misc;
 using Uniwill_Control_Utility.Services;
+using Uniwill_Control_Utility.Views.Controls;
 using UCU.Contracts.Capabilities;
 
 namespace Uniwill_Control_Utility.Views.Pages
@@ -60,6 +61,14 @@ namespace Uniwill_Control_Utility.Views.Pages
         private bool ShownIsLive => _shown == PresetProfiles.CurrentVariant;
         private FanControlSettings LoadShown() => FanControlSettingsService.Load(_shown);
 
+        private readonly CurveSlot _unifiedSlot;
+        private readonly CurveSlot _cpuSlot;
+        private readonly CurveSlot _gpuSlot;
+
+        /// <summary>The curves in use: the unified one, or the CPU and GPU pair.</summary>
+        private CurveSlot[] ActiveSlots =>
+            tsUnifiedCurve.IsChecked == true ? new[] { _unifiedSlot } : new[] { _cpuSlot, _gpuSlot };
+
         public FanControl(
             IHardwareMonitoringService hardwareMonitoring,
             DeviceApplier deviceApplier,
@@ -78,6 +87,10 @@ namespace Uniwill_Control_Utility.Views.Pages
             _bs1Service = bs1Service;
             InitializeComponent();
 
+            _unifiedSlot = new CurveSlot(UnifiedPicker, FanCurveEditor, s => s.UnifiedPreset, (s, name) => s.UnifiedPreset = name);
+            _cpuSlot = new CurveSlot(CpuPicker, CpuFanCurveEditor, s => s.CpuPreset, (s, name) => s.CpuPreset = name);
+            _gpuSlot = new CurveSlot(GpuPicker, GpuFanCurveEditor, s => s.GpuPreset, (s, name) => s.GpuPreset = name);
+
             // Subscribe to DeviceApplier override events
             _deviceApplier.EcFanOverrideChanged += OnEcFanOverrideChanged;
             _deviceApplier.EcFanPresetApplied += OnEcFanPresetApplied;
@@ -92,27 +105,13 @@ namespace Uniwill_Control_Utility.Views.Pages
             // tick, and a drag cascades between linked sliders, so saving inline meant
             // a full serialize + fsync + rename of the settings file per value change,
             // on the UI thread.
-            FanCurveEditor.CurveChanged += (s, e) =>
+            foreach (CurveSlot slot in new[] { _unifiedSlot, _cpuSlot, _gpuSlot })
             {
-                UpdateBanner();
-                RequestSave();
-                ScheduleAutoApply();
-                UpdateSmartFanCurve();
-            };
-            CpuFanCurveEditor.CurveChanged += (s, e) =>
-            {
-                UpdateBanner();
-                RequestSave();
-                ScheduleAutoApply();
-                UpdateSmartFanCurve();
-            };
-           GpuFanCurveEditor.CurveChanged += (s, e) =>
-            {
-                UpdateBanner();
-                RequestSave();
-                ScheduleAutoApply();
-                UpdateSmartFanCurve();
-            };
+                slot.Editor.CurveChanged += (_, _) => OnCurveEdited(slot);
+                slot.Picker.ProfileSelected += (_, name) => SelectProfile(slot, name);
+                slot.Picker.ProfileAdded += (_, name) => AddProfile(slot, name);
+                slot.Picker.ProfileDeleted += (_, name) => DeleteProfile(name);
+            }
 
             // Update banner when Flydigi connection state changes (affects cooler name)
             _flydigiService.ConnectionStateChanged += (s, e) => UpdateBanner();
@@ -210,6 +209,13 @@ namespace Uniwill_Control_Utility.Views.Pages
         {
             ApplyOverrideState(isOverridden);
 
+            // Adaptive Mode's curve was only shown here: bring back the user's own profile.
+            if (!isOverridden && !_isUnloaded)
+            {
+                LoadShownProfile(LoadShown());
+                UpdateBanner();
+            }
+
             // Adaptive Mode owns the overlay while it is active. When it lifts, the EC
             // manual-control gate may still be locked by a stock preset, which needs the
             // same overlay back with its own snackbar.
@@ -298,15 +304,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                     }
 
                     // Sync preset combo boxes if they changed (e.g., from a custom preset apply)
-                    string unifiedPreset = GetSelectedPresetName(cbPreset);
-                    string cpuPreset = GetSelectedPresetName(cbCpuPreset);
-                    string gpuPreset = GetSelectedPresetName(cbGpuPreset);
-
-                    bool presetChanged =
-                        (settings.UnifiedMode && unifiedPreset != settings.UnifiedPreset) ||
-                        (!settings.UnifiedMode && (cpuPreset != settings.CpuPreset || gpuPreset != settings.GpuPreset));
-
-                    if (presetChanged)
+                    if (ActiveSlots.Any(slot => slot.Shown != slot.SelectionIn(settings)))
                     {
                         // Reload curve editors with the new preset selections
                         ApplySettings(settings);
@@ -358,30 +356,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                     UnifiedCard.IsExpanded = true;
                     SplitCurvePanel.Visibility = Visibility.Collapsed;
 
-                    if (e.CustomDuties != null && e.CustomDuties.Length == 11)
-                    {
-                        cbPreset.SelectedIndex = 5; // Custom
-                        var curve = new EcFanCurve { Name = e.PresetName };
-                        curve.Duties.Clear();
-                        foreach (var d in e.CustomDuties)
-                            curve.Duties.Add(Math.Clamp(d, 0, 100));
-                        FanCurveEditor.SetCurve(curve);
-                        FanCurveEditor.IsReadOnly = false; // Custom is editable
-                    }
-                    else
-                    {
-                        // Map preset name to index
-                        cbPreset.SelectedIndex = e.PresetName switch
-                        {
-                            "Silent" => 0,
-                            "Performance" => 2,
-                            "Full Speed" => 3,
-                            "Off" => 4,
-                            _ => 1 // Balanced
-                        };
-                        FanCurveEditor.SetCurve(GetPresetCurve(e.PresetName));
-                        FanCurveEditor.IsReadOnly = true;
-                    }
+                    _unifiedSlot.ShowOverride(CurveFor(e.PresetName, e.CustomDuties));
 
                     if (e.CpuTemps != null)
                         FanCurveEditor.Temperatures = e.CpuTemps;
@@ -392,29 +367,8 @@ namespace Uniwill_Control_Utility.Views.Pages
                     UnifiedCard.IsExpanded = false;
                     SplitCurvePanel.Visibility = Visibility.Visible;
 
-                    // CPU
-                    if (e.CpuPresetDuties != null && e.CpuPresetDuties.Length == 11)
-                    {
-                        cbCpuPreset.SelectedIndex = 5; // Custom
-                        var cpuCurve = new EcFanCurve { Name = "Custom" };
-                        cpuCurve.Duties.Clear();
-                        foreach (var d in e.CpuPresetDuties)
-                            cpuCurve.Duties.Add(Math.Clamp(d, 0, 100));
-                        CpuFanCurveEditor.SetCurve(cpuCurve);
-                        CpuFanCurveEditor.IsReadOnly = false; // Custom is editable
-                    }
-
-                    // GPU
-                    if (e.GpuPresetDuties != null && e.GpuPresetDuties.Length == 11)
-                    {
-                        cbGpuPreset.SelectedIndex = 5; // Custom
-                        var gpuCurve = new EcFanCurve { Name = "Custom" };
-                        gpuCurve.Duties.Clear();
-                        foreach (var d in e.GpuPresetDuties)
-                            gpuCurve.Duties.Add(Math.Clamp(d, 0, 100));
-                        GpuFanCurveEditor.SetCurve(gpuCurve);
-                        GpuFanCurveEditor.IsReadOnly = false; // Custom is editable
-                    }
+                    _cpuSlot.ShowOverride(CurveFor(e.PresetName, e.CpuPresetDuties));
+                    _gpuSlot.ShowOverride(CurveFor(e.PresetName, e.GpuPresetDuties));
 
                     if (e.CpuTemps != null)
                         CpuFanCurveEditor.Temperatures = e.CpuTemps;
@@ -431,6 +385,11 @@ namespace Uniwill_Control_Utility.Views.Pages
                 _loadingSettings = false;
             }
         }
+
+        private static EcFanCurve CurveFor(string presetName, int[]? duties) =>
+            duties?.Length == EcFanCurve.ZoneCount
+                ? EcFanCurve.FromDuties(presetName, duties)
+                : EcFanCurve.CreateDefault(presetName);
 
         private void ApplyOverrideState(bool isOverridden)
         {
@@ -638,7 +597,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 default:
                     newSeverity = Wpf.Ui.Controls.InfoBarSeverity.Informational;
                     newMessage =
-                        "Default fan curve profiles cannot be edited, switch to Custom in order to make a personalized curve.";
+                        "Default profiles cannot be edited. Press + to add your own; right-click one of yours in the list to delete it.";
                     break;
             }
 
@@ -667,60 +626,19 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private BannerState GetBannerState()
         {
-            // Check if any active preset is "Off"
-            bool hasOffProfile = false;
-
-            if (tsUnifiedCurve.IsChecked == true)
-            {
-                if (GetSelectedPresetName(cbPreset) == "Off")
-                    hasOffProfile = true;
-            }
-            else
-            {
-                if (GetSelectedPresetName(cbCpuPreset) == "Off" ||
-                    GetSelectedPresetName(cbGpuPreset) == "Off")
-                    hasOffProfile = true;
-            }
-
-            if (hasOffProfile)
+            if (ActiveSlots.Any(slot => slot.Shown == "Off"))
                 return BannerState.FanOff;
 
-            // Check Custom curves for zero-fan or low-curve
-            int[]? cpuDuties = null;
-            int[]? gpuDuties = null;
+            // Zone 0 is always 0, so only zones 1-10 of the user's own curves are judged.
+            int[] highestDuties = ActiveSlots
+                .Where(slot => !EcFanCurve.IsDefault(slot.Shown))
+                .Select(slot => slot.Editor.GetCurve().Duties.Skip(1).Max())
+                .ToArray();
 
-            if (tsUnifiedCurve.IsChecked == true)
-            {
-                if (GetSelectedPresetName(cbPreset) == "Custom")
-                {
-                    cpuDuties = FanCurveEditor.GetCurve().Duties.ToArray();
-                    gpuDuties = cpuDuties;
-                }
-            }
-            else
-            {
-                if (GetSelectedPresetName(cbCpuPreset) == "Custom")
-                    cpuDuties = CpuFanCurveEditor.GetCurve().Duties.ToArray();
-                if (GetSelectedPresetName(cbGpuPreset) == "Custom")
-                    gpuDuties = GpuFanCurveEditor.GetCurve().Duties.ToArray();
-            }
-
-            // Check for all-zero custom curve (zone 0 is always 0, so check zones 1-10)
-            bool allZero = (cpuDuties != null && cpuDuties.Skip(1).All(d => d == 0)) &&
-                           (gpuDuties != null && gpuDuties.Skip(1).All(d => d == 0));
-            if (allZero)
+            if (highestDuties.Length == ActiveSlots.Length && highestDuties.All(duty => duty == 0))
                 return BannerState.ZeroApplied;
 
-            // Check for low curve (highest point <= 25%)
-            bool hasLowCurve = false;
-            if (cpuDuties != null && cpuDuties.Skip(1).Max() <= 25)
-                hasLowCurve = true;
-            if (gpuDuties != null && gpuDuties.Skip(1).Max() <= 25)
-                hasLowCurve = true;
-            if (hasLowCurve)
-                return BannerState.LowCurve;
-
-            return BannerState.Info;
+            return highestDuties.Any(duty => duty <= 25) ? BannerState.LowCurve : BannerState.Info;
         }
 
         private string GetCoolerName()
@@ -772,7 +690,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 SplitCurvePanel.Visibility = Visibility.Collapsed;
                 UnifiedTempsCard.Visibility = Visibility.Visible;
                 SmartFanCard.Visibility = Visibility.Visible;
-                LoadPresetIntoEditor(FanCurveEditor, cbPreset, settings.UnifiedPreset, settings.UnifiedDuties);
+                _unifiedSlot.Show(settings);
             }
             else
             {
@@ -781,8 +699,8 @@ namespace Uniwill_Control_Utility.Views.Pages
                 SplitCurvePanel.Visibility = Visibility.Visible;
                 UnifiedTempsCard.Visibility = Visibility.Collapsed;
                 SmartFanCard.Visibility = Visibility.Collapsed;
-                LoadPresetIntoEditor(CpuFanCurveEditor, cbCpuPreset, settings.CpuPreset, settings.CpuDuties);
-                LoadPresetIntoEditor(GpuFanCurveEditor, cbGpuPreset, settings.GpuPreset, settings.GpuDuties);
+                _cpuSlot.Show(settings);
+                _gpuSlot.Show(settings);
             }
 
             // Restore Smart Fan Mode UI state
@@ -969,57 +887,6 @@ namespace Uniwill_Control_Utility.Views.Pages
                 SaveCurrentSettings();
         }
 
-        private static void LoadPresetIntoEditor(
-            Uniwill_Control_Utility.Views.Controls.EcFanCurveEditor editor,
-            ComboBox comboBox, string presetName, int[]? customDuties)
-        {
-            EcFanCurve curve;
-            int selectedIndex;
-
-            if (presetName == "Custom")
-            {
-                // Custom: use saved duties, or fall back to Performance as baseline.
-                if (customDuties != null && customDuties.Length == 11)
-                {
-                    curve = new EcFanCurve { Name = "Custom" };
-                    curve.Duties.Clear();
-                    foreach (var d in customDuties)
-                        curve.Duties.Add(Math.Clamp(d, 0, 100));
-                }
-                else
-                {
-                    curve = EcFanCurve.CreatePerformance();
-                    curve.Name = "Custom";
-                }
-                selectedIndex = 5; // Custom
-                editor.IsReadOnly = false;
-            }
-            else
-            {
-                // Default preset: load from factory definition, lock the editor.
-                curve = presetName switch
-                {
-                    "Silent" => EcFanCurve.CreateSilent(),
-                    "Performance" => EcFanCurve.CreatePerformance(),
-                    "Full Speed" => EcFanCurve.CreateFullSpeed(),
-                    "Off" => EcFanCurve.CreateOff(),
-                    _ => EcFanCurve.CreateBalanced()
-                };
-                selectedIndex = presetName switch
-                {
-                    "Silent" => 0,
-                    "Performance" => 2,
-                    "Full Speed" => 3,
-                    "Off" => 4,
-                    _ => 1
-                };
-                editor.IsReadOnly = true;
-            }
-
-            editor.SetCurve(curve);
-            comboBox.SelectedIndex = selectedIndex;
-        }
-
         private void SaveCurrentSettings()
         {
             // This write supersedes any save still sitting in the debounce timer.
@@ -1031,29 +898,8 @@ namespace Uniwill_Control_Utility.Views.Pages
             // Save unified mode toggle
             settings.UnifiedMode = tsUnifiedCurve.IsChecked == true;
 
-            // Save preset selections
-            settings.UnifiedPreset = GetSelectedPresetName(cbPreset);
-            settings.CpuPreset = GetSelectedPresetName(cbCpuPreset);
-            settings.GpuPreset = GetSelectedPresetName(cbGpuPreset);
-
-            // Save Custom duties only when Custom is selected
-            if (settings.UnifiedPreset == "Custom")
-            {
-                var curve = FanCurveEditor.GetCurve();
-                settings.UnifiedDuties = curve.Duties.ToArray();
-            }
-
-            if (settings.CpuPreset == "Custom")
-            {
-                var curve = CpuFanCurveEditor.GetCurve();
-                settings.CpuDuties = curve.Duties.ToArray();
-            }
-
-            if (settings.GpuPreset == "Custom")
-            {
-                var curve = GpuFanCurveEditor.GetCurve();
-                settings.GpuDuties = curve.Duties.ToArray();
-            }
+            foreach (CurveSlot slot in ActiveSlots)
+                slot.StoreTo(settings);
 
             // Save temperature thresholds
             settings.CpuTempThresholds = CpuFanCurveEditor.Temperatures;
@@ -1067,245 +913,156 @@ namespace Uniwill_Control_Utility.Views.Pages
             FanControlSettingsService.Save(settings);
         }
 
-        // ComboBoxItem.Content is rewritten with the localized label by LocalizationService,
-        // so selection logic must read the language-neutral Tag names set in FanControl.xaml
-        // (ComboBoxItem.Tag is an Object property; XAML stores these as plain strings).
-        private static readonly string[] PresetNames = { "Silent", "Balanced", "Performance", "Full Speed", "Off", "Custom" };
+        #endregion
 
-        private static string PresetNameOf(object? tag) => tag switch
-        {
-            string name when PresetNames.Contains(name) => name,
-            int code when code >= 0 && code < PresetNames.Length => PresetNames[code],
-            _ => "Balanced",
-        };
+        #region Curve Profiles
 
-        private static string GetSelectedPresetName(ComboBox comboBox)
+        /// <summary>One curve of the page: its picker, its editor and the setting that names it.</summary>
+        private sealed class CurveSlot
         {
-            return comboBox.SelectedItem is ComboBoxItem item ? PresetNameOf(item.Tag) : "Balanced";
+            private readonly Func<FanControlSettings, string> _selection;
+            private readonly Action<FanControlSettings, string> _select;
+
+            public CurveProfilePicker Picker { get; }
+            public EcFanCurveEditor Editor { get; }
+
+            /// <summary>
+            /// The profile the editor holds; null before the first load and while Adaptive Mode
+            /// shows a curve that is no profile of this page.
+            /// </summary>
+            public string? Shown { get; private set; }
+
+            public CurveSlot(CurveProfilePicker picker, EcFanCurveEditor editor,
+                Func<FanControlSettings, string> selection, Action<FanControlSettings, string> select)
+            {
+                Picker = picker;
+                Editor = editor;
+                _selection = selection;
+                _select = select;
+            }
+
+            public string SelectionIn(FanControlSettings settings) => _selection(settings);
+
+            public void SelectIn(FanControlSettings settings, string name) => _select(settings, name);
+
+            public void Show(FanControlSettings settings)
+            {
+                string name = SelectionIn(settings);
+                Shown = name;
+                Picker.Show(EcFanCurve.DefaultNames, settings.CustomCurves.Select(c => c.Name), name);
+                Editor.SetCurve(settings.CurveOf(name));
+                Editor.IsReadOnly = EcFanCurve.IsDefault(name);
+            }
+
+            public void ShowOverride(EcFanCurve curve)
+            {
+                Shown = null;
+                Picker.Show(EcFanCurve.DefaultNames, Enumerable.Empty<string>(), curve.Name);
+                Editor.SetCurve(curve);
+                Editor.IsReadOnly = true;
+            }
+
+            public void StoreTo(FanControlSettings settings)
+            {
+                if (Shown is null) return;
+                SelectIn(settings, Shown);
+                settings.StoreCustomDuties(Shown, Editor.GetCurve().Duties);
+            }
+        }
+
+        private void OnCurveEdited(CurveSlot slot)
+        {
+            // CPU and GPU may share one custom profile: both editors show the edit.
+            foreach (CurveSlot other in ActiveSlots.Where(s => s != slot && s.Shown == slot.Shown))
+                other.Editor.SetCurve(slot.Editor.GetCurve());
+
+            UpdateBanner();
+            RequestSave();
+            ScheduleAutoApply();
+            UpdateSmartFanCurve();
+        }
+
+        private void SelectProfile(CurveSlot slot, string name) =>
+            ChangeProfiles(settings => slot.SelectIn(settings, name));
+
+        /// <summary>A new profile starts as a copy of the curve shown, and is selected.</summary>
+        private void AddProfile(CurveSlot slot, string name) =>
+            ChangeProfiles(settings =>
+            {
+                settings.CustomCurves.Add(new CustomFanCurve(name, slot.Editor.GetCurve().Duties));
+                slot.SelectIn(settings, name);
+            });
+
+        private void DeleteProfile(string name) =>
+            ChangeProfiles(settings => settings.RemoveCustomCurve(name));
+
+        /// <summary>
+        /// Changes the shown cooling's profiles or selection, and runs the result. An edit still
+        /// waiting to be saved belongs to the profile shown until now, so it is saved first.
+        /// </summary>
+        private void ChangeProfiles(Action<FanControlSettings> change)
+        {
+            FlushPendingSave();
+
+            FanControlSettings settings = LoadShown();
+            change(settings);
+            FanControlSettingsService.Save(settings);
+            foreach (CurveSlot slot in ActiveSlots)
+                slot.Show(settings);
+
+            ApplyCurveNow();
+            UpdateSmartFanCurve();
+            UpdateBanner();
         }
 
         #endregion
 
-        #region Preset Selection
+        #region Unified Curve
 
-        private void cbPreset_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private void tsUnifiedCurve_Checked(object sender, RoutedEventArgs e) => SwitchCurveMode(unified: true);
+
+        private void tsUnifiedCurve_Unchecked(object sender, RoutedEventArgs e) => SwitchCurveMode(unified: false);
+
+        private void SwitchCurveMode(bool unified)
         {
-            if (cbPreset.SelectedItem is not ComboBoxItem item) return;
-            string name = PresetNameOf(item.Tag);
-            HandlePresetSelection(FanCurveEditor, name);
-            if (!_loadingSettings)
-            {
-                SaveCurrentSettings();
-                ApplyCurveNow();
-                UpdateBanner();
-            }
-        }
-
-        private void cbCpuPreset_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            if (cbCpuPreset.SelectedItem is not ComboBoxItem item) return;
-            string name = PresetNameOf(item.Tag);
-            HandlePresetSelection(CpuFanCurveEditor, name);
-            if (!_loadingSettings)
-            {
-                SaveCurrentSettings();
-                ApplyCurveNow();
-                UpdateBanner();
-            }
-        }
-
-        private void cbGpuPreset_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            if (cbGpuPreset.SelectedItem is not ComboBoxItem item) return;
-            string name = PresetNameOf(item.Tag);
-            HandlePresetSelection(GpuFanCurveEditor, name);
-            if (!_loadingSettings)
-            {
-                SaveCurrentSettings();
-                ApplyCurveNow();
-                UpdateBanner();
-            }
-        }
-
-        private void HandlePresetSelection(
-            Uniwill_Control_Utility.Views.Controls.EcFanCurveEditor editor, string? name)
-        {
-            if (name == "Custom")
-            {
-                // Load saved Custom duties, or fall back to Performance as baseline.
-                int[]? savedDuties = GetSavedCustomDuties(editor);
-                if (savedDuties != null)
-                {
-                    var curve = new EcFanCurve { Name = "Custom" };
-                    curve.Duties.Clear();
-                    foreach (var d in savedDuties)
-                        curve.Duties.Add(Math.Clamp(d, 0, 100));
-                    editor.SetCurve(curve);
-                }
-                else
-                {
-                    editor.SetCurve(EcFanCurve.CreatePerformance());
-                }
-                editor.IsReadOnly = false;
-            }
-            else
-            {
-                editor.SetCurve(GetPresetCurve(name));
-                editor.IsReadOnly = true;
-            }
-        }
-
-        private int[]? GetSavedCustomDuties(Uniwill_Control_Utility.Views.Controls.EcFanCurveEditor editor)
-        {
-            var settings = LoadShown();
-            if (editor == FanCurveEditor)
-                return settings.UnifiedDuties;
-            if (editor == CpuFanCurveEditor)
-                return settings.CpuDuties;
-            if (editor == GpuFanCurveEditor)
-                return settings.GpuDuties;
-            return null;
-        }
-
-        private static EcFanCurve GetPresetCurve(string? name) => name switch
-        {
-            "Silent" => EcFanCurve.CreateSilent(),
-            "Balanced" => EcFanCurve.CreateBalanced(),
-            "Performance" => EcFanCurve.CreatePerformance(),
-            "Full Speed" => EcFanCurve.CreateFullSpeed(),
-            "Off" => EcFanCurve.CreateOff(),
-            _ => EcFanCurve.CreateBalanced()
-        };
-
-        #endregion
-
-         #region Unified Curve
-
-      private void tsUnifiedCurve_Checked(object sender, RoutedEventArgs e)
-        {
-            // Skip if triggered by ApplySettings during startup
+            // Skip if triggered by ApplySettings
             if (_loadingSettings) return;
 
-            // Read settings once, save CPU/GPU state, then load unified preset.
-            var settings = LoadShown();
-            settings.CpuPreset = GetSelectedPresetName(cbCpuPreset);
-            settings.GpuPreset = GetSelectedPresetName(cbGpuPreset);
-            if (settings.CpuPreset == "Custom")
-                settings.CpuDuties = CpuFanCurveEditor.GetCurve().Duties.ToArray();
-            if (settings.GpuPreset == "Custom")
-                settings.GpuDuties = GpuFanCurveEditor.GetCurve().Duties.ToArray();
+            // The toggle has already flipped: take the edits of the curves shown until now.
+            _savePending = false;
+            _saveDebounceTimer?.Stop();
+            FanControlSettings settings = LoadShown();
+            foreach (CurveSlot slot in unified ? new[] { _cpuSlot, _gpuSlot } : new[] { _unifiedSlot })
+                slot.StoreTo(settings);
+            settings.UnifiedMode = unified;
 
-            // Guard against SelectionChanged events firing and corrupting state
+            // Smart Fan Mode requires unified mode.
+            if (!unified)
+            {
+                settings.EcSmartFanMode = false;
+                if (ShownIsLive)
+                    _smartFanControl?.Stop();
+            }
+
             _loadingSettings = true;
             try
             {
-                // Load unified preset into the unified editor
-                LoadPresetIntoEditor(FanCurveEditor, cbPreset, settings.UnifiedPreset, settings.UnifiedDuties);
-
-                // Expand the card, hide split panel, show unified temps and smart fan card
-                UnifiedCard.IsExpanded = true;
-                SplitCurvePanel.Visibility = Visibility.Collapsed;
-                UnifiedTempsCard.Visibility = Visibility.Visible;
-                SmartFanCard.Visibility = Visibility.Visible;
+                ApplySettings(settings);
             }
             finally
             {
                 _loadingSettings = false;
             }
 
-            settings.UnifiedMode = true;
             FanControlSettingsService.Save(settings);
-
-            // Apply immediately — user expects instant feedback on toggle
             ApplyCurveNow();
             UpdateBanner();
         }
 
-        private void tsUnifiedCurve_Unchecked(object sender, RoutedEventArgs e)
-        {
-            // Skip if triggered by ApplySettings during startup
-            if (_loadingSettings) return;
+        /// <summary>A click on the card's header expands it: the toggle follows, and switches the mode.</summary>
+        private void UnifiedCard_Expanded(object sender, RoutedEventArgs e) => tsUnifiedCurve.IsChecked = true;
 
-            // Disable Smart Fan Mode if active (requires unified mode)
-            if (ShownIsLive)
-                _smartFanControl?.Stop();
-            if (tsSmartFanMode.IsChecked == true)
-            {
-                _loadingSettings = true;
-                tsSmartFanMode.IsChecked = false;
-                _loadingSettings = false;
-
-                var smartSettings = LoadShown();
-                smartSettings.EcSmartFanMode = false;
-                FanControlSettingsService.Save(smartSettings);
-            }
-
-            // Read settings once, save unified state, then restore CPU/GPU.
-            var settings = LoadShown();
-            settings.UnifiedPreset = GetSelectedPresetName(cbPreset);
-            if (settings.UnifiedPreset == "Custom")
-                settings.UnifiedDuties = FanCurveEditor.GetCurve().Duties.ToArray();
-
-            // Guard against SelectionChanged events firing and corrupting state
-            _loadingSettings = true;
-            try
-            {
-                // Restore saved CPU/GPU state
-                LoadPresetIntoEditor(CpuFanCurveEditor, cbCpuPreset, settings.CpuPreset, settings.CpuDuties);
-                LoadPresetIntoEditor(GpuFanCurveEditor, cbGpuPreset, settings.GpuPreset, settings.GpuDuties);
-
-                // Collapse the card, show split panel, hide unified temps and smart fan card
-                UnifiedCard.IsExpanded = false;
-                SplitCurvePanel.Visibility = Visibility.Visible;
-                UnifiedTempsCard.Visibility = Visibility.Collapsed;
-                SmartFanCard.Visibility = Visibility.Collapsed;
-            }
-            finally
-            {
-                _loadingSettings = false;
-            }
-
-            settings.UnifiedMode = false;
-            FanControlSettingsService.Save(settings);
-
-            // Apply immediately — user expects instant feedback on toggle
-            ApplyCurveNow();
-            UpdateBanner();
-        }
-
-        /// <summary>
-        /// If the user clicked the chevron (not the toggle), sync the toggle to match.
-        /// </summary>
-        private void UnifiedCard_Expanded(object sender, RoutedEventArgs e)
-        {
-            if (tsUnifiedCurve.IsChecked != true)
-            {
-                // Chevron was clicked — sync toggle and apply unified logic
-                tsUnifiedCurve.IsChecked = true;
-                var cpuCurve = CpuFanCurveEditor.GetCurve();
-                FanCurveEditor.SetCurve(cpuCurve);
-                SplitCurvePanel.Visibility = Visibility.Collapsed;
-                UnifiedTempsCard.Visibility = Visibility.Visible;
-                SmartFanCard.Visibility = Visibility.Visible;
-            }
-        }
-
-        /// <summary>
-        /// If the user clicked the chevron (not the toggle), sync the toggle to match.
-        /// </summary>
-        private void UnifiedCard_Collapsed(object sender, RoutedEventArgs e)
-        {
-            if (tsUnifiedCurve.IsChecked != false)
-            {
-                // Chevron was clicked — sync toggle and apply split logic
-                tsUnifiedCurve.IsChecked = false;
-                var unifiedCurve = FanCurveEditor.GetCurve();
-                CpuFanCurveEditor.SetCurve(unifiedCurve);
-                SplitCurvePanel.Visibility = Visibility.Visible;
-                UnifiedTempsCard.Visibility = Visibility.Collapsed;
-                SmartFanCard.Visibility = Visibility.Collapsed;
-            }
-        }
+        private void UnifiedCard_Collapsed(object sender, RoutedEventArgs e) => tsUnifiedCurve.IsChecked = false;
 
         #endregion
 
@@ -1344,7 +1101,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             if (tsUnifiedCurve.IsChecked == true)
             {
                 cpuCurve = FanCurveEditor.GetCurve();
-                cpuCurve.Name = GetSelectedPresetName(cbPreset);
+                cpuCurve.Name = _unifiedSlot.Shown ?? string.Empty;
                 gpuCurve = cpuCurve;
                 cpuTemps = FanCurveEditor.Temperatures;
                 gpuTemps = cpuTemps;
@@ -1352,9 +1109,9 @@ namespace Uniwill_Control_Utility.Views.Pages
             else
             {
                 cpuCurve = CpuFanCurveEditor.GetCurve();
-                cpuCurve.Name = GetSelectedPresetName(cbCpuPreset);
+                cpuCurve.Name = _cpuSlot.Shown ?? string.Empty;
                 gpuCurve = GpuFanCurveEditor.GetCurve();
-                gpuCurve.Name = GetSelectedPresetName(cbGpuPreset);
+                gpuCurve.Name = _gpuSlot.Shown ?? string.Empty;
                 cpuTemps = CpuFanCurveEditor.Temperatures;
                 gpuTemps = GpuFanCurveEditor.Temperatures;
             }
@@ -1441,42 +1198,15 @@ namespace Uniwill_Control_Utility.Views.Pages
                     ReadFanRpm();
                     SetStatusText(LocalizationService.Get("Auto mode restored"));
 
-                    // Reset UI to Balanced presets
-                    _loadingSettings = true;
-
-                    // Disable unified mode if active
-                    if (tsUnifiedCurve.IsChecked == true)
-                    {
-                        tsUnifiedCurve.IsChecked = false;
-                        UnifiedCard.IsExpanded = false;
-                        SplitCurvePanel.Visibility = Visibility.Visible;
-                    }
-
-                    // Set all combo boxes to Balanced
-                    cbPreset.SelectedIndex = 1;
-                    cbCpuPreset.SelectedIndex = 1;
-                    cbGpuPreset.SelectedIndex = 1;
-
-                    // Load Balanced curves into editors
-                    CpuFanCurveEditor.SetCurve(EcFanCurve.CreateBalanced());
-                    CpuFanCurveEditor.IsReadOnly = true;
-                    GpuFanCurveEditor.SetCurve(EcFanCurve.CreateBalanced());
-                    GpuFanCurveEditor.IsReadOnly = true;
-                    FanCurveEditor.SetCurve(EcFanCurve.CreateBalanced());
-                    FanCurveEditor.IsReadOnly = true;
-
-                    _loadingSettings = false;
-
-                    // Persist reset state
+                    // Back to separate Balanced curves; the user's own profiles stay in the list.
                     var settings = LoadShown();
                     settings.UnifiedMode = false;
                     settings.UnifiedPreset = "Balanced";
                     settings.CpuPreset = "Balanced";
                     settings.GpuPreset = "Balanced";
-                    settings.UnifiedDuties = null;
-                    settings.CpuDuties = null;
-                    settings.GpuDuties = null;
+                    _savePending = false;
                     FanControlSettingsService.Save(settings);
+                    LoadShownProfile(settings);
                 });
             });
         }

@@ -443,7 +443,7 @@
   "DCI-P3": "DCI-P3",
   "Debug": "Depurar",
   "Default": "Padrão",
-  "Default fan curve profiles cannot be edited, switch to Custom in order to make a personalized curve.": "Os perfis padrão de curva de ventoinha não podem ser editados, mude para Personalizado para criar uma curva personalizada.",
+  "Default profiles cannot be edited. Press + to add your own; right-click one of yours in the list to delete it.": "Os perfis padrão não podem ser editados. Pressione + para adicionar o seu; clique com o botão direito em um dos seus na lista para excluí-lo.",
   "Delayed": "Atrasado",
   "Density": "Densidade",
   "Description": "Descrição",

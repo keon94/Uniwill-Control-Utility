@@ -656,7 +656,7 @@ namespace Uniwill_Control_Utility.Services
                 return;
 
             FanControlSettings settings = FanControlSettingsService.Load();
-            (EcFanCurve cpuCurve, EcFanCurve gpuCurve, int[] cpuTemps, int[] gpuTemps) = CurvesFor(settings);
+            (EcFanCurve cpuCurve, EcFanCurve gpuCurve, int[] cpuTemps, int[] gpuTemps) = settings.ActiveCurves();
 
             if (settings.EcSmartFanMode)
             {
@@ -678,45 +678,6 @@ namespace Uniwill_Control_Utility.Services
                 Scripts.Misc.DiagnosticLogger.LogWarning($"[Fan] {settings.Cooling} fan profile apply failed: {ex.Message}");
             }
         }
-
-        /// <summary>The EC curves and temperature thresholds a fan profile stands for.</summary>
-        private static (EcFanCurve Cpu, EcFanCurve Gpu, int[] CpuTemps, int[] GpuTemps) CurvesFor(FanControlSettings settings)
-        {
-            if (settings.UnifiedMode)
-            {
-                EcFanCurve curve = CurveFor(settings.UnifiedPreset, settings.UnifiedDuties);
-                int[] temps = settings.UnifiedTempThresholds ?? EcFanCurve.CpuTemperatures;
-                return (curve, curve, temps, temps);
-            }
-
-            return (CurveFor(settings.CpuPreset, settings.CpuDuties),
-                    CurveFor(settings.GpuPreset, settings.GpuDuties),
-                    settings.CpuTempThresholds ?? EcFanCurve.CpuTemperatures,
-                    settings.GpuTempThresholds ?? EcFanCurve.GpuTemperatures);
-        }
-
-        /// <summary>A named curve, or the saved duties when the page chose Custom.</summary>
-        private static EcFanCurve CurveFor(string presetName, int[]? duties)
-        {
-            if (presetName != "Custom" || duties?.Length != 11)
-                return GetPresetCurve(presetName);
-
-            var curve = new EcFanCurve { Name = presetName };
-            curve.Duties.Clear();
-            foreach (int duty in duties)
-                curve.Duties.Add(Math.Clamp(duty, 0, 100));
-            return curve;
-        }
-
-        private static EcFanCurve GetPresetCurve(string? name) => name switch
-        {
-            "Silent" => EcFanCurve.CreateSilent(),
-            "Balanced" => EcFanCurve.CreateBalanced(),
-            "Performance" => EcFanCurve.CreatePerformance(),
-            "Full Speed" => EcFanCurve.CreateFullSpeed(),
-            "Off" => EcFanCurve.CreateOff(),
-            _ => EcFanCurve.CreateBalanced()
-        };
 
         #endregion
     }

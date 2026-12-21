@@ -443,7 +443,7 @@
   "DCI-P3": "DCI-P3",
   "Debug": "Hata Ayıklama",
   "Default": "Varsayılan",
-  "Default fan curve profiles cannot be edited, switch to Custom in order to make a personalized curve.": "Varsayılan fan eğrisi profilleri düzenlenemez, kişiselleştirilmiş bir eğri oluşturmak için Özel moduna geçin.",
+  "Default profiles cannot be edited. Press + to add your own; right-click one of yours in the list to delete it.": "Varsayılan profiller düzenlenemez. Kendi profilinizi eklemek için + düğmesine basın; silmek için listede kendi profilinize sağ tıklayın.",
   "Delayed": "Gecikmeli",
   "Density": "Yoğunluk",
   "Description": "Açıklama",

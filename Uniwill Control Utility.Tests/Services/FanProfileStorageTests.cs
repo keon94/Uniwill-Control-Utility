@@ -24,7 +24,8 @@ public sealed class FanProfileStorageTests
         Assert.Equal(CoolingVariant.Air, air.Cooling);
         Assert.Equal(CoolingVariant.Water, water.Cooling);
         Assert.Equal("Custom", water.UnifiedPreset);
-        Assert.Equal(air.UnifiedDuties, water.UnifiedDuties);
+        Assert.Equal(94, air.CurveOf("Custom").Duties[7]);
+        Assert.Equal(air.CurveOf("Custom").Duties, water.CurveOf("Custom").Duties);
     }
 
     [Fact]
@@ -47,5 +48,39 @@ public sealed class FanProfileStorageTests
         Assert.Equal("Silent", waterAgain.UnifiedPreset);
         Assert.True(waterAgain.EcSmartFanMode);
         Assert.Null(JObject.Parse(afterAir)["Cooling"]);
+    }
+
+    [Fact]
+    public void TheOldCustomSlots_BecomeNamedCurves_OnceAndForAll()
+    {
+        const string file = """
+            { "UnifiedMode": false, "UnifiedPreset": "Custom", "UnifiedDuties": [0,25,30,35,42,50,65,94,100,100,100],
+              "CpuPreset": "Custom", "CpuDuties": [0,30,30,30,40,50,60,70,80,90,100],
+              "GpuPreset": "Silent", "GpuDuties": [0,25,30,35,42,50,65,94,100,100,100] }
+            """;
+        FanControlSettings air = FanControlSettingsService.Parse(file, CoolingVariant.Air);
+
+        Assert.Equal(new[] { "Custom", "Custom 2" }, air.CustomCurves.Select(c => c.Name));
+        Assert.Equal("Custom", air.UnifiedPreset);
+        Assert.Equal("Custom 2", air.CpuPreset);
+        Assert.Equal("Silent", air.GpuPreset);
+        Assert.Equal(70, air.ActiveCurves().Cpu.Duties[7]);
+
+        string saved = FanControlSettingsService.Merge(file, air);
+        Assert.Null(JObject.Parse(saved)["UnifiedDuties"]);
+        Assert.Equal(2, FanControlSettingsService.Parse(saved, CoolingVariant.Air).CustomCurves.Count);
+    }
+
+    [Fact]
+    public void DeletingACurve_ReturnsThePickersThatHadItToBalanced()
+    {
+        FanControlSettings air = FanControlSettingsService.Parse(LegacyFile, CoolingVariant.Air);
+        air.CustomCurves.Add(new CustomFanCurve("Night", EcFanCurve.CreateSilent().Duties));
+        air.CpuPreset = "Night";
+
+        air.RemoveCustomCurve("Night");
+
+        Assert.Equal("Balanced", air.CpuPreset);
+        Assert.Equal("Custom", air.UnifiedPreset);
     }
 }

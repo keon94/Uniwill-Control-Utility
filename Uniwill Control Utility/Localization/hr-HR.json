@@ -443,7 +443,7 @@
   "DCI-P3": "DCI-P3",
   "Debug": "Debug",
   "Default": "Zadano",
-  "Default fan curve profiles cannot be edited, switch to Custom in order to make a personalized curve.": "Zadani profili krivulje ventilatora ne mogu se uređivati, prebacite na Prilagođeno kako biste personalizirali krivulju.",
+  "Default profiles cannot be edited. Press + to add your own; right-click one of yours in the list to delete it.": "Zadani profili ne mogu se uređivati. Pritisnite + za dodavanje vlastitog; desnom tipkom kliknite svoj profil na popisu da biste ga izbrisali.",
   "Delayed": "Odgođeno",
   "Density": "Gustoća",
   "Description": "Opis",

@@ -69,6 +69,8 @@ namespace Uniwill_Control_Utility.Views.Controls
             set
             {
                 _isReadOnly = value;
+                foreach (var slider in _sliders)
+                    slider.Focusable = !value;
                 UpdateDotBrushes();
             }
         }
@@ -219,7 +221,7 @@ namespace Uniwill_Control_Utility.Views.Controls
         /// <summary>Read the current slider values into an EcFanCurve.</summary>
         public EcFanCurve GetCurve()
         {
-            var curve = new EcFanCurve { Name = "Custom" };
+            var curve = new EcFanCurve();
             curve.Duties.Clear();
             foreach (var slider in _sliders)
                 curve.Duties.Add((int)slider.Value);

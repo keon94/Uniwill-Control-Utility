@@ -434,14 +434,7 @@ namespace Uniwill_Control_Utility.Services
 
             if (enabled)
             {
-                // Build a default curve from the active preset
-                string preset = settings.UnifiedMode
-                    ? (settings.UnifiedPreset ?? "Balanced")
-                    : (settings.CpuPreset ?? "Balanced");
-                var curve = BuildPresetCurve(preset);
-                int[] temps = settings.UnifiedMode
-                    ? settings.UnifiedTempThresholds
-                    : settings.CpuTempThresholds;
+                (EcFanCurve curve, _, int[] temps, _) = settings.ActiveCurves();
 
                 var tempProvider = new FlydigiTemperatureProvider();
                 EcSmartFanControl.GetOrCreate(
@@ -666,22 +659,5 @@ namespace Uniwill_Control_Utility.Services
 
         #endregion
 
-        #region Helpers
-
-        /// <summary>Builds a default EcFanCurve from a named preset.</summary>
-        private static EcFanCurve BuildPresetCurve(string presetName)
-        {
-            var curve = new EcFanCurve { Name = presetName };
-            int[] duties = presetName.ToLowerInvariant() switch
-            {
-                "silent" => new int[] { 0, 10, 15, 20, 25, 30, 40, 50, 60, 70, 80 },
-                "performance" => new int[] { 0, 20, 30, 40, 50, 60, 70, 80, 90, 100, 100 },
-                _ => new int[] { 0, 10, 15, 20, 30, 40, 50, 65, 80, 90, 100 }, // Balanced
-            };
-            curve.Duties = duties.ToList();
-            return curve;
-        }
-
-        #endregion
     }
 }

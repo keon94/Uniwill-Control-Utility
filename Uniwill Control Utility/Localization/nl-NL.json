@@ -443,7 +443,7 @@
   "DCI-P3": "DCI-P3",
   "Debug": "Debuggen",
   "Default": "Standaard",
-  "Default fan curve profiles cannot be edited, switch to Custom in order to make a personalized curve.": "Standaard ventilatorcurveprofielen kunnen niet worden bewerkt, schakel over naar Aangepast om een persoonlijke curve te maken.",
+  "Default profiles cannot be edited. Press + to add your own; right-click one of yours in the list to delete it.": "Standaardprofielen kunnen niet worden bewerkt. Druk op + om er zelf een toe te voegen; klik met de rechtermuisknop op een eigen profiel in de lijst om het te verwijderen.",
   "Delayed": "Vertraagd",
   "Density": "Dichtheid",
   "Description": "Beschrijving",

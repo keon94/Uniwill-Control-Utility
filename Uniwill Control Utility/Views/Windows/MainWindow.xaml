@@ -360,32 +360,11 @@ VerticalAlignment="Center"/>
                                   IsCheckable="True"
                                   Click="TrayFanSmartMode_Click" />
                         <!-- Profile (shown when Unified is ON) -->
-                        <MenuItem x:Name="miFanCurveProfile" Header="Profile">
-                            <MenuItem Header="Silent" Tag="Silent" IsCheckable="True" Click="TrayFanProfile_Click" />
-                            <MenuItem Header="Balanced" Tag="Balanced" IsCheckable="True" Click="TrayFanProfile_Click" />
-                            <MenuItem Header="Performance" Tag="Performance" IsCheckable="True" Click="TrayFanProfile_Click" />
-                            <MenuItem Header="Full Speed" Tag="FullSpeed" IsCheckable="True" Click="TrayFanProfile_Click" />
-                            <MenuItem Header="Off" Tag="Off" IsCheckable="True" Click="TrayFanProfile_Click" />
-                            <MenuItem Header="Custom" Tag="Custom" IsCheckable="True" Click="TrayFanProfile_Click" />
-                        </MenuItem>
-                        <!-- CPU Profile (shown when Unified is OFF) -->
-                        <MenuItem x:Name="miFanCpuProfile" Header="CPU Profile" Visibility="Collapsed">
-                            <MenuItem Header="Silent" Tag="Silent" IsCheckable="True" Click="TrayFanCpuProfile_Click" />
-                            <MenuItem Header="Balanced" Tag="Balanced" IsCheckable="True" Click="TrayFanCpuProfile_Click" />
-                            <MenuItem Header="Performance" Tag="Performance" IsCheckable="True" Click="TrayFanCpuProfile_Click" />
-                            <MenuItem Header="Full Speed" Tag="FullSpeed" IsCheckable="True" Click="TrayFanCpuProfile_Click" />
-                            <MenuItem Header="Off" Tag="Off" IsCheckable="True" Click="TrayFanCpuProfile_Click" />
-                            <MenuItem Header="Custom" Tag="Custom" IsCheckable="True" Click="TrayFanCpuProfile_Click" />
-                        </MenuItem>
-                        <!-- GPU Profile (shown when Unified is OFF) -->
-                        <MenuItem x:Name="miFanGpuProfile" Header="GPU Profile" Visibility="Collapsed">
-                            <MenuItem Header="Silent" Tag="Silent" IsCheckable="True" Click="TrayFanGpuProfile_Click" />
-                            <MenuItem Header="Balanced" Tag="Balanced" IsCheckable="True" Click="TrayFanGpuProfile_Click" />
-                            <MenuItem Header="Performance" Tag="Performance" IsCheckable="True" Click="TrayFanGpuProfile_Click" />
-                            <MenuItem Header="Full Speed" Tag="FullSpeed" IsCheckable="True" Click="TrayFanGpuProfile_Click" />
-                            <MenuItem Header="Off" Tag="Off" IsCheckable="True" Click="TrayFanGpuProfile_Click" />
-                            <MenuItem Header="Custom" Tag="Custom" IsCheckable="True" Click="TrayFanGpuProfile_Click" />
-                        </MenuItem>
+                        <!-- The curves are listed each time the menu opens. -->
+                        <MenuItem x:Name="miFanCurveProfile" Header="Profile" />
+                        <!-- CPU / GPU Profile (shown when Unified is OFF) -->
+                        <MenuItem x:Name="miFanCpuProfile" Header="CPU Profile" Visibility="Collapsed" />
+                        <MenuItem x:Name="miFanGpuProfile" Header="GPU Profile" Visibility="Collapsed" />
                     </MenuItem>
 
                     <!-- ═══════════════════════════════════════════

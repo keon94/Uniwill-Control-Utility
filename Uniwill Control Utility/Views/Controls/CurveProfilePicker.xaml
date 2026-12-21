@@ -1,0 +1,67 @@
+<UserControl x:Class="Uniwill_Control_Utility.Views.Controls.CurveProfilePicker"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+
+    <!-- Labels are bound, so LocalizationService leaves the names users type untranslated. -->
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <ComboBox x:Name="Profiles"
+                  FontSize="12"
+                  VerticalAlignment="Center"
+                  SelectionChanged="Profiles_SelectionChanged">
+            <ComboBox.ItemTemplate>
+                <DataTemplate>
+                    <!-- The nearest control is the menu entry in the open list (gray for a default)
+                         and the box itself when closed. -->
+                    <TextBlock Text="{Binding Label, Mode=OneTime}"
+                               TextTrimming="CharacterEllipsis"
+                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Control}}}" />
+                </DataTemplate>
+            </ComboBox.ItemTemplate>
+        </ComboBox>
+
+        <ui:Button x:Name="AddButton"
+                   Grid.Column="1"
+                   Margin="6,0,0,0"
+                   Padding="8,0"
+                   VerticalAlignment="Stretch"
+                   Appearance="Secondary"
+                   ToolTip="New profile"
+                   Click="AddButton_Click">
+            <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE710;" FontSize="12" />
+        </ui:Button>
+
+        <Popup x:Name="NamePopup"
+               AllowsTransparency="True"
+               Placement="Bottom"
+               PlacementTarget="{Binding ElementName=AddButton}"
+               StaysOpen="False">
+            <Border Margin="0,4,0,0"
+                    Padding="10"
+                    Background="{DynamicResource ApplicationBackgroundBrush}"
+                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8">
+                <StackPanel Orientation="Horizontal">
+                    <ui:TextBox x:Name="NameBox"
+                                Width="180"
+                                MaxLength="40"
+                                PlaceholderText="Profile name"
+                                TextChanged="NameBox_TextChanged"
+                                KeyDown="NameBox_KeyDown" />
+                    <ui:Button x:Name="ConfirmButton"
+                               Margin="8,0,0,0"
+                               VerticalAlignment="Stretch"
+                               Appearance="Primary"
+                               Content="OK"
+                               Click="ConfirmButton_Click" />
+                </StackPanel>
+            </Border>
+        </Popup>
+    </Grid>
+</UserControl>

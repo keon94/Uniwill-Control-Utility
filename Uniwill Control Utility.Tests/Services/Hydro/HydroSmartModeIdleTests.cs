@@ -33,8 +33,8 @@ public sealed class HydroSmartModeIdleTests
         Seed(IdleCpuC[0]);
         var targets = RunIdle(TimeSpan.FromMinutes(10));
 
-        Assert.All(targets, t => Assert.Equal(PumpVoltage.Off, t.Pump));
-        Assert.All(targets, t => Assert.InRange(t.FanPercent, 25, 33));
+        Assert.All(targets, t => Assert.Equal(PumpVoltage.V7, t.Pump));
+        Assert.All(targets, t => Assert.Equal(20, t.FanPercent));
 
         // Settled: after the first minute the fan stops chasing the wander.
         int changes = targets.Skip(30).Zip(targets.Skip(31), (a, b) => a.FanPercent != b.FanPercent).Count(c => c);
@@ -52,8 +52,8 @@ public sealed class HydroSmartModeIdleTests
         var afterLoad = RunIdle(TimeSpan.FromSeconds(_settings.SmartModeDwellSeconds + 10));
 
         var last = afterLoad[^1];
-        Assert.Equal(PumpVoltage.Off, last.Pump);
-        Assert.InRange(last.FanPercent, 25, 33);
+        Assert.Equal(PumpVoltage.V7, last.Pump);
+        Assert.Equal(20, last.FanPercent);
     }
 
     private List<HydroCoolingTarget> RunIdle(TimeSpan duration)

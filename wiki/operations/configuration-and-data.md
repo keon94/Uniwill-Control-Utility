@@ -40,13 +40,13 @@ At startup, `Settings.Default.Upgrade()` migrates compatible settings from the p
 
 | File | Owner | Content |
 | --- | --- | --- |
-| `fancontrol_settings.json` | `FanControlSettingsService` | Two fan profiles, each with unified/split EC curves, thresholds and smart-fan configuration: Air at the top level, Water in a `"Water"` object. |
+| `fancontrol_settings.json` | `FanControlSettingsService` | Two fan profiles, each with unified/split EC curves, thresholds and smart-fan configuration: Air at the top level, Water in a `"Water"` object. Each has its own named curves in `CustomCurves` (name and 11 zone duties); `UnifiedPreset`, `CpuPreset` and `GpuPreset` name one of them or a read-only default (Silent, Balanced, Performance, Full Speed, Off). |
 | `keyboard_settings.json` | `KeyboardSettingsService` | Keyboard power, brightness, effect, colors, per-key data, idle behavior. |
 | `keyboard_saved_settings.json` | `KeyboardSettingsService` | Pre-Adaptive keyboard state used to restore an override across restart. |
 | `bs2pro_settings.json` | `FlydigiCoolerHidService` | HID cooler fan/RGB/device/curve settings. |
 | `bs1_settings.json` | `FlydigiCoolerBleService` | BLE cooler settings. |
 | `adaptive_custom_apps.json` | `AdaptiveCustomApps` | Games and apps added to Adaptive Mode with Browse: a name, a path, and whether the path is a folder. |
-| `watercooler_settings.json` | `WaterCoolerService` | Hydro UI connection, pump/fan/RGB/smart-mode state, including the Smart Mode curve (`smartModeCurve`: fan % and pump voltage every 5 °C from 30 to 100 °C), `smartModeHysteresis` (°C) and `smartModeDwellSeconds`. |
+| `watercooler_settings.json` | `WaterCoolerService` | Hydro UI connection, pump/fan/RGB/smart-mode state, including the Smart Mode curve (`smartModeCurve`: fan % and pump voltage every 5 °C from 30 to 100 °C), `smartModeHysteresis` (°C) and `smartModeDwellSeconds`. The user's own curves are in `smartModeCurveProfiles`, and `smartModeCurveProfile` names the running one ("Default" is read-only, `HydroSmartCurve.CreateDefault`); `smartModeCurve` stays a copy of it for older builds. |
 
 Most of these stores return defaults when files are absent or unreadable. Writes are not uniformly atomic: the central backup importer and overlay store use temporary-file replacement, while several individual settings services write directly.
 
@@ -121,7 +121,8 @@ Import validates the top-level shape, accepts legacy version `1`, prepares data 
 | Custom presets | Legacy single file becomes Normal-mode file if Normal is absent. |
 | Adaptive GPU | Flat GPU fields become `GpuNormal` and `GpuBoost`; old V-F name is not converted into offsets. |
 | Adaptive CPU/GPU | The CPU fields and `GpuNormal` move into both tuning halves (`TuningAir`, `TuningWater`), each half keeping its own external tuner profile; the switch is on if CPU or GPU was. A game that tuned only the CPU now also applies its stored GPU values. |
-| Watercooler | Legacy Smart Pump fields migrate only when current Smart Mode fields remain defaults. |
+| Watercooler | Legacy Smart Pump fields migrate only when current Smart Mode fields remain defaults. A curve from before the named profiles becomes the profile "Custom", unless it equals Default. |
+| Fan Control | The single Custom slot (`UnifiedDuties`, `CpuDuties`, `GpuDuties`) becomes the named curves "Custom", "Custom 2", ... on load; the old keys go with the next save. |
 | Watercooler curve | A file without `smartModeCurve` gets one built from the low/high thresholds and idle/boost speeds (an even ramp through the intermediate fan/pump values), and `smartModeHysteresis` resets to 5 °C because the stored value was never applied before. The threshold fields stay in the file so older builds still read it. |
 | Backup | Version 1 merges legacy custom/adaptive objects; version 2 restores the broader state set. |
 
