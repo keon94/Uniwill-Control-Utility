@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace Uniwill_Control_Utility.Models
 {
@@ -101,6 +102,10 @@ namespace Uniwill_Control_Utility.Models
             GpuPreset = AdoptLegacySlot(GpuPreset, ref _legacyGpuDuties);
             DropMissingSelections();
         }
+
+        /// <summary>Whether both would be stored alike.</summary>
+        public bool HasSameValues(FanControlSettings other) =>
+            JToken.DeepEquals(JToken.FromObject(this), JToken.FromObject(other));
 
         /// <summary>The curve a name stands for; Balanced for a name this profile does not have.</summary>
         public EcFanCurve CurveOf(string? name) =>

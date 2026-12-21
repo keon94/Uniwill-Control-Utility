@@ -283,22 +283,15 @@
                                        TextWrapping="Wrap"
                                        Visibility="Collapsed" />
                                         </StackPanel>
-                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center">
-                                            <controls:CurveProfilePicker x:Name="SmartModeCurvePicker"
+                                        <controls:CurveProfilePicker x:Name="SmartModeCurvePicker"
+                                       Grid.Column="1"
                                        Width="272"
+                                       Margin="12,0,0,0"
+                                       VerticalAlignment="Center"
                                        ProfileSelected="SmartModeCurvePicker_ProfileSelected"
                                        ProfileAdded="SmartModeCurvePicker_ProfileAdded"
                                        ProfileRenamed="SmartModeCurvePicker_ProfileRenamed"
                                        ProfileDeleted="SmartModeCurvePicker_ProfileDeleted" />
-                                            <!-- Enabled while the curve holds an unapplied edit -->
-                                            <ui:Button x:Name="btnApplyCurve"
-                                       Margin="8,0,0,0"
-                                       VerticalAlignment="Stretch"
-                                       Appearance="Primary"
-                                       Content="Apply"
-                                       IsEnabled="False"
-                                       Click="btnApplyCurve_Click" />
-                                        </StackPanel>
                                     </Grid>
                                     <controls:HydroCurveEditor x:Name="SmartModeCurveEditor"
                                Margin="0,8,0,0"
@@ -322,6 +315,7 @@
                                         <TextBox x:Name="tbSmartModeHysteresis"
                          Width="50"
                          PreviewTextInput="TextBox_NumericOnly"
+                         TextChanged="tbSmartModeHysteresis_TextChanged"
                          LostFocus="tbSmartModeTiming_LostFocus" />
                                         <TextBlock VerticalAlignment="Center"
                            Margin="8,0,0,0"
@@ -347,6 +341,7 @@
                                         <TextBox x:Name="tbSmartModeDwell"
                          Width="50"
                          PreviewTextInput="TextBox_NumericOnly"
+                         TextChanged="tbSmartModeDwell_TextChanged"
                          LostFocus="tbSmartModeTiming_LostFocus" />
                                         <TextBlock VerticalAlignment="Center"
                            Margin="8,0,0,0"
@@ -614,6 +609,28 @@
                 <WrapPanel Grid.Column="1"
                            HorizontalAlignment="Right"
                            VerticalAlignment="Center">
+                    <!-- Enabled while the page shows settings that are not applied -->
+                    <ui:Button x:Name="btnApply"
+                               MinWidth="110"
+                               Margin="0,0,8,0"
+                               Appearance="Primary"
+                               IsEnabled="False"
+                               Click="btnApply_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE73E;" Margin="0,0,12,0" />
+                            <TextBlock Text="Apply" />
+                        </StackPanel>
+                    </ui:Button>
+                    <ui:Button x:Name="btnUndo"
+                               MinWidth="110"
+                               Margin="0,0,8,0"
+                               IsEnabled="False"
+                               Click="btnUndo_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE7A7;" Margin="0,0,12,0" />
+                            <TextBlock Text="Undo" />
+                        </StackPanel>
+                    </ui:Button>
                     <ui:Button x:Name="btnWaterFill"
                                MinWidth="120"
                                Margin="0,0,8,0"
