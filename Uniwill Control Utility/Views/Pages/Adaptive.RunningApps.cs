@@ -14,6 +14,9 @@ namespace Uniwill_Control_Utility.Views.Pages
     /// The "Running adapted apps" list: the processes of the game Adaptive Mode is tuning for,
     /// whatever its cards do. It is read again when a game window opens or closes, when a
     /// listed process exits, and when the list is opened.
+    ///
+    /// A listed process exiting also looks for the running game again: a game hides its window
+    /// before its process ends, and Windows reports no window event when the process does.
     /// </summary>
     public partial class Adaptive
     {
@@ -89,8 +92,9 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
         }
 
+        // Detection ends by reading the list again.
         private void OnAdaptedProcessExited(object? sender, System.EventArgs e) =>
-            Dispatcher.BeginInvoke(() => _ = RefreshRunningAppsAsync());
+            Dispatcher.BeginInvoke(() => OnGameWindowsChanged(this, System.EventArgs.Empty));
 
         private void menuRunningApps_Opened(object sender, RoutedEventArgs e) => _ = RefreshRunningAppsAsync();
     }
