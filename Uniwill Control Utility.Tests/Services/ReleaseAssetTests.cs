@@ -14,7 +14,7 @@ namespace Uniwill_Control_Utility.Tests.Services;
 public sealed class ReleaseAssetTests
 {
     [Fact]
-    public void PackScript_ShipsTheInstallers_AndKeepsSetupsPackageInside()
+    public void PackScript_ShipsTheInstallers_AndSetupCarriesTheMsi()
     {
         string script = ReadRepoFile("build", "pack.ps1");
 
@@ -22,10 +22,9 @@ public sealed class ReleaseAssetTests
         Assert.Contains("-delta\\.nupkg$", script, StringComparison.Ordinal);
         Assert.Contains("-full\\.nupkg$", script, StringComparison.Ordinal);
 
-        // Setup.exe carries its package appended to the exe. mt.exe drops that, and
-        // 0.9.16 shipped a 7 MB Setup with nothing to install.
-        Assert.DoesNotContain("-outputresource", script, StringComparison.Ordinal);
-        Assert.Contains("Setup.exe does not contain the package it installs", script, StringComparison.Ordinal);
+        // vpk's Setup.exe installs per user, without the engine service; ours wraps the MSI.
+        Assert.Contains("$($packedMsi.FullName),app.msi", script, StringComparison.Ordinal);
+        Assert.Contains("Setup.exe does not contain the MSI it installs", script, StringComparison.Ordinal);
 
         // The updater-only half stays gone: no delta pass, no feed download.
         Assert.DoesNotContain("--delta", script, StringComparison.Ordinal);

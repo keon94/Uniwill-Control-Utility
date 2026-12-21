@@ -421,7 +421,7 @@ dotnet test '.\Uniwill Control Utility.sln' -c Release    # run the five test su
 dotnet tool restore; .\build\pack.ps1                      # make the installer in Releases\
 ```
 
-Bump `<Version>` in `Directory.Build.props` (3-part `a.b.c`) before packaging. `pack.ps1` produces the per-machine **Uniwill-Control-Utility-win.msi**, `Setup.exe` (the same app plus the .NET runtime check) and the raw package. There is no portable zip, because the engine is a machine-wide service, and no in-app updater: installed copies update by running the new installer. To release, push a tag `vX.Y.Z`: the [release workflow](.github/workflows/release.yml) tests, packages, test-installs and publishes it.
+Bump `<Version>` in `Directory.Build.props` (3-part `a.b.c`) before packaging. `pack.ps1` produces the per-machine **Uniwill-Control-Utility-win.msi**, `Setup.exe` (that MSI plus the .NET runtime check) and the raw package. There is no portable zip, because the engine is a machine-wide service, and no in-app updater: installed copies update by running the new installer. To release, push a tag `vX.Y.Z`: the [release workflow](.github/workflows/release.yml) tests, packages, test-installs and publishes it.
 
 [wiki/operations/developer-guide.md](wiki/operations/developer-guide.md#build-test-and-package) walks through each step; [wiki/operations/release-process.md](wiki/operations/release-process.md) has the release checklist.
 ## Optional: ICC colour profiles

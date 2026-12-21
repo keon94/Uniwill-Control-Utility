@@ -49,8 +49,8 @@ sequenceDiagram
 
 Implications:
 
-- Three assets ship. **Setup.exe** (about 60 MB) installs the .NET 10 Desktop Runtime when missing, then the app it carries. The **MSI** is the direct per-machine route for admins, msiexec automation and VELOPACK_INSTALLDIR, and needs the runtime already present (README Prerequisites links it). The **full nupkg** is the raw package, for anyone who wants to inspect it.
-- `Setup.exe` is vpk's 7 MB template with the full nupkg appended. Anything that rewrites its resources, such as `mt.exe`, drops the package: upstream's 0.9.16 shipped a 7 MB Setup with nothing to install. `pack.ps1` changes the manifest in place instead and stops if the package is missing.
+- Three assets ship. **Setup.exe** (`build\setup\Setup.cs`, compiled around the MSI) downloads and installs the .NET 10 Desktop Runtime when missing, then runs the MSI it carries. `--silent` runs it without windows. The **MSI** is the direct per-machine route for admins, msiexec automation and VELOPACK_INSTALLDIR, and needs the runtime already present (README Prerequisites links it). The **full nupkg** is the raw package, for anyone who wants to inspect it.
+- vpk's own `Setup.exe` is not shipped. It ignores `--instLocation PerMachine`: it installs into `%LOCALAPPDATA%` and never registers `UCUEngine` (seen on a clean runner, 2026-12-21). Upstream's 0.9.16 one was also empty, because `mt.exe` had dropped its package.
 - No portable ZIP ships, and no deltas are built: nothing consumes a delta without an updater, so vpk pack runs without --delta, the persistent Releases\ seeding step (vpk download github) is gone, and the script deletes the delta/assets/RELEASES leftovers.
 - No in-app apply path: the About card can only report that a newer release exists and link to it.
 ## Build and publish commands
@@ -121,10 +121,9 @@ path. Each shipped route needs its own pass.
   retired service/bridge assembly name appears in the layout.
 - Install the MSI on a clean Windows account (Program Files, elevated).
   The MSI is the shipped installer (Windows Installer auto-elevates on
-  double-click). `*-Setup.exe` is changed to `requireAdministrator` by
-  pack.ps1 step 4d; a failed asInvoker run of it can leave a partial per-user layout in
-  `%LOCALAPPDATA%\Uniwill-Control-Utility` that must be deleted before
-  any install retry.
+  double-click). `*-Setup.exe` runs the same MSI after its runtime check
+  (pack.ps1 step 4d). An older vpk-built Setup can have left a per-user copy in
+  `%LOCALAPPDATA%\Uniwill-Control-Utility`; delete it.
 - Install location: vpk's wizard has no destination page (its BrowseDlg
   is unreachable); the supported override is
   `msiexec /i app.msi VELOPACK_INSTALLDIR="D:\UCU"`, documented in the

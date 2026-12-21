@@ -7,8 +7,8 @@
 .DESCRIPTION
     Produces the GitHub release assets for keon94/Uniwill-Control-Utility in Releases\:
       Uniwill-Control-Utility-win.msi          per-machine installer (Program Files)
-      Uniwill-Control-Utility-win-Setup.exe    the same app plus the .NET runtime check
-      Uniwill-Control-Utility-<v>-full.nupkg   the Velopack package Setup.exe carries
+      Uniwill-Control-Utility-win-Setup.exe    installs the .NET runtime if missing, then that MSI
+      Uniwill-Control-Utility-<v>-full.nupkg   the raw Velopack package
 
     vpk's other outputs (delta nupkg, feed index, deploy assets file, Squirrel-era
     RELEASES) are deleted: only an in-app updater would read them, and there is none.
@@ -164,7 +164,6 @@ if (Test-Path $vpkPortable) {
     Write-Host "Removed vpk's portable zip (not a shipped asset)" -ForegroundColor DarkGray
 }
 
-# Setup.exe carries the full package inside it, so it needs nothing beside it.
 # Only an updater or vpk's own deploy tool would read these.
 Get-ChildItem $releasesDir -File |
     Where-Object { $_.Name -match '-delta\.nupkg$' -or $_.Name -in 'assets.win.json', 'releases.win.json' -or $_.Name -eq 'RELEASES' } |
@@ -305,24 +304,22 @@ if ($caEcho -notmatch "--uninstall-engine") {
     throw "post-edit verification: the sweep verb --uninstall-engine appears in a CA target (must be --remove-service)"
 }
 
-# --- 4d. Make Setup.exe ask for administrator rights ---
-# vpk's Setup.exe is asInvoker and vpk has no flag for it, so a double-click on a per-machine
-# pack fails mid-install with ERROR_ELEVATION_REQUIRED. The manifest is changed in place, at
-# the same length: the package Setup installs is appended to the exe, and rewriting the
-# exe's resources (mt.exe) drops it, which leaves a 7 MB Setup with nothing to install.
-$setupExe = Get-ChildItem $releasesDir -Filter "*-Setup.exe" | Select-Object -First 1
-$package = Get-ChildItem $releasesDir -Filter "*-full.nupkg" | Select-Object -First 1
-if (-not $setupExe -or -not $package) { throw "vpk produced no Setup.exe or no full package" }
-$asInvoker = '<requestedExecutionLevel level="asInvoker" uiAccess="false" />'
-$asAdmin = '<requestedExecutionLevel level="requireAdministrator" />'.PadRight($asInvoker.Length)
-$latin1 = [Text.Encoding]::GetEncoding(28591) # one byte per character, so offsets match
-$setupBytes = [IO.File]::ReadAllBytes($setupExe.FullName)
-if ($setupBytes.Length -le $package.Length) { throw "Setup.exe does not contain the package it installs" }
-$at = $latin1.GetString($setupBytes).IndexOf($asInvoker, [StringComparison]::Ordinal)
-if ($at -lt 0) { throw "Setup.exe has no asInvoker manifest to change (new vpk version?)" }
-$latin1.GetBytes($asAdmin).CopyTo($setupBytes, $at)
-[IO.File]::WriteAllBytes($setupExe.FullName, $setupBytes)
-Write-Host "Setup.exe asks for administrator rights" -ForegroundColor Cyan
+# --- 4d. Setup.exe: the runtime check plus the finished MSI ---
+# vpk's own Setup.exe cannot be shipped: it ignores --instLocation PerMachine, installs into
+# %LOCALAPPDATA% and never registers the engine service. Ours carries the MSI edited above,
+# so it must be built last.
+$setupExe = Join-Path $releasesDir "Uniwill-Control-Utility-win-Setup.exe"
+& $csc /nologo /target:winexe /platform:x64 `
+    "/win32icon:$(Join-Path $projDir 'favicon.ico')" `
+    "/win32manifest:$(Join-Path $PSScriptRoot 'uninstall-shim\admin.manifest')" `
+    /r:System.Windows.Forms.dll /r:System.Drawing.dll `
+    "/resource:$($packedMsi.FullName),app.msi" `
+    "/out:$setupExe" `
+    (Join-Path $PSScriptRoot "setup\Setup.cs")
+if ($LASTEXITCODE -ne 0) { throw "Setup.exe compile failed" }
+if ((Get-Item $setupExe).Length -le (Get-Item $packedMsi.FullName).Length) { throw "Setup.exe does not contain the MSI it installs" }
+Write-Host "Setup.exe built around $($packedMsi.Name)" -ForegroundColor Cyan
+
 # --- 5. Upload manifest ---
 Write-Host "`nUpload these assets to the GitHub release tagged v$version :" -ForegroundColor Green
 Get-ChildItem $releasesDir |

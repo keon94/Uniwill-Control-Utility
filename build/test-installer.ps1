@@ -13,8 +13,13 @@ $log = Join-Path $env:TEMP 'ucu-install.log'
 
 $command, $arguments = switch ($Kind) {
     'msi' { 'msiexec.exe', "/i `"$installer`" /qn /norestart /l*v `"$log`"" }
-    'exe' { $installer, "--silent --log `"$log`"" }
+    'exe' { $installer, '--silent' }
 }
+
+# Setup.exe's other half: it has to bring the .NET 10 Desktop Runtime itself.
+$runtimes = "$env:ProgramFiles\dotnet\shared\Microsoft.WindowsDesktop.App"
+if ($Kind -eq 'exe') { Remove-Item "$runtimes\10.*" -Recurse -Force }
+
 $process = Start-Process $command -ArgumentList $arguments -PassThru
 if (-not $process.WaitForExit(300000)) { $process.Kill($true); Write-Host 'Timed out' }
 
@@ -26,7 +31,7 @@ Write-Host "exit $($process.ExitCode); app: $($app.FullName) $($app.VersionInfo.
 
 $expected = Join-Path $env:ProgramFiles 'Uniwill-Control-Utility\current\Uniwill Control Utility.exe'
 $ok = $process.ExitCode -eq 0 -and $app.FullName -eq $expected -and
-    $app.VersionInfo.FileVersion -like "$version*" -and $engine.PathName -like '*Uniwill-Control-Utility\current\Service\*'
+    (Test-Path "$runtimes\10.*") -and $app.VersionInfo.FileVersion -like "$version*" -and $engine.PathName -like '*Uniwill-Control-Utility\current\Service\*'
 if (-not $ok) {
     if (Test-Path $log) { Get-Content $log -Tail 80 }
     throw "The $Kind installer did not install UCU $version with its engine service"
