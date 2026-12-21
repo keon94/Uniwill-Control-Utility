@@ -456,6 +456,13 @@ namespace Uniwill_Control_Utility.Services
             }
         }
 
+        /// <summary>
+        /// Sets the CPU frequency window alone, over whatever preset runs (0 = none at that
+        /// end): Adaptive Mode's frequency override. A preset apply sets its own again.
+        /// </summary>
+        public static Task ApplyFrequencyWindowAsync(int floor, int cap) =>
+            RyzenAdj_To_UCU.TranslateAsync($"{CpuFrequencyFloor(floor)} {CpuFrequencyCap(cap)} ");
+
         /// <summary>The CPU frequency cap command; 0 lifts the cap.</summary>
         private static string CpuFrequencyCap(int megahertz) =>
             $"--{Scripts.RyzenAdj_To_UCU.CpuFrequencyCapCommand}={Math.Max(0, megahertz)}";

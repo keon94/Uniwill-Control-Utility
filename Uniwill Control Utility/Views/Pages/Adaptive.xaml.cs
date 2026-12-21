@@ -60,6 +60,11 @@ namespace Uniwill_Control_Utility.Views.Pages
             // Games are detected whichever page is open: there is one Adaptive page for the
             // app's lifetime (see PageService), and it drives the hardware off screen.
             PresetProfiles.Changed += OnPresetProfilesChanged;
+            PresetProfileApplier.Applied += OnPresetApplied;
+            sdFrequency.Visibility = frequencyWindow.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
+            tbFrequencyHint.Text = LocalizationService.Format(
+                "Lowest and highest CPU clock, set in the Windows power plan. Windows holds no lowest clock above the {0} MHz base clock.",
+                frequencyWindow.BaseMhz.ToString("N0"));
 
             nudPolling.Value = 5;
 
@@ -452,11 +457,14 @@ namespace Uniwill_Control_Utility.Views.Pages
             if (On(cbxLbEnabled)) devices.EnableLightBarOverride();
             else devices.DisableLightBarOverride();
 
-            // Last: ending "Use Preset" or the game's tuning applies the user's preset again.
-            bool ownPreset = AdaptiveGame.Preset is not null && !On(cbxPresetEnabled);
-            bool ownTuning = AdaptiveGame.TunesCpuGpu && !On(cbxTuningEnabled);
+            // Last: ending the base preset or the CPU overrides applies the user's preset again.
+            bool ownPreset = AdaptiveGame.Preset is not null && !(Live && GamePresetKey is not null);
+            bool ownTuning = AdaptiveGame.TunesCpuGpu && !On(cbxTuningEnabled) && !On(cbxFrequencyEnabled);
             if (ownTuning)
+            {
+                _halfApplied = false;
                 AdaptiveGame.SetTunesCpuGpu(false);
+            }
 
             if (ownPreset)
                 await devices.SetGamePresetAsync(null);
@@ -713,6 +721,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             _tuningWater = CopyOf(preset.TuningWater);
             PresetCategory running = PresetProfiles.Resolve(Settings.Default.presetProfile)?.Category ?? PresetCategory.Gaming;
             tuningEditor.Load(_tuningAir, _tuningWater, PresetProfiles.CurrentVariant, running);
+            frequencyWindow.Show(preset.CpuMinFrequencyMhz, preset.CpuMaxFrequencyMhz);
         }
 
         private static Models.CustomPreset CopyOf(Models.CustomPreset half) =>
@@ -748,6 +757,8 @@ namespace Uniwill_Control_Utility.Views.Pages
                 cbxKbEnabled.IsChecked = preset.KbEnabled;
             if (cbxTuningEnabled.IsChecked != preset.TuningEnabled)
                 cbxTuningEnabled.IsChecked = preset.TuningEnabled;
+            if (cbxFrequencyEnabled.IsChecked != preset.FrequencyEnabled)
+                cbxFrequencyEnabled.IsChecked = preset.FrequencyEnabled;
             if (cbxLbEnabled.IsChecked != preset.LbEnabled)
                 cbxLbEnabled.IsChecked = preset.LbEnabled;
         }
@@ -857,8 +868,11 @@ namespace Uniwill_Control_Utility.Views.Pages
 
                 AdaptivePreset preset = new AdaptivePreset
                 {
-                    PresetEnabled = cbxPresetEnabled.IsChecked ?? false,
+                    PresetEnabled = GamePresetKey is not null,
                     PresetKey = GamePresetKey,
+                    FrequencyEnabled = cbxFrequencyEnabled.IsChecked ?? false,
+                    CpuMinFrequencyMhz = frequencyWindow.IsAvailable ? frequencyWindow.Floor : existing?.CpuMinFrequencyMhz ?? 0,
+                    CpuMaxFrequencyMhz = frequencyWindow.IsAvailable ? frequencyWindow.Cap : existing?.CpuMaxFrequencyMhz ?? 0,
                     WcEnabled = cbxWcEnabled.IsChecked ?? false,
                     WcPumpVoltage = GetPumpVoltageFromIndex(cbxWcPumpVoltage.SelectedIndex).ToString(),
                     WcFanSpeed = GetFanSpeedFromIndex(cbxWcFanSpeed.SelectedIndex).ToString(),
@@ -1144,8 +1158,6 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
 
             bool enabled = cbxWcEnabled.IsChecked ?? false;
-            if (enabled)
-                cbxPresetEnabled.IsChecked = false;
 
             // Only the running game's cards take a device over
             if (!Live) return;
@@ -1167,8 +1179,6 @@ namespace Uniwill_Control_Utility.Views.Pages
         private async void cbxEcFanEnabled_Toggled(object sender, RoutedEventArgs e)
         {
             bool enabled = cbxEcFanEnabled.IsChecked ?? false;
-            if (enabled)
-                cbxPresetEnabled.IsChecked = false;
 
             // Only the running game's cards take a device over
             if (!Live) return;
@@ -1255,6 +1265,9 @@ namespace Uniwill_Control_Utility.Views.Pages
         private Models.CustomPreset _tuningAir = new();
         private Models.CustomPreset _tuningWater = new();
         private string? _lastTuningKey;
+
+        // Whether the game's tuning half is in force, so ending it applies the preset again.
+        private bool _halfApplied;
         // Light Bar diff-tracking
         private bool lastLbPower = false;
         private byte lastLbColorR = 0;
@@ -1638,28 +1651,69 @@ namespace Uniwill_Control_Utility.Views.Pages
         /// </summary>
         private async Task ApplyTuningIfNeededAsync()
         {
-            if (!(cbxTuningEnabled.IsChecked ?? false))
-                return;
+            bool tune = cbxTuningEnabled.IsChecked == true;
+            bool window = FrequencyOverrideOn;
+            if (!tune && !window)
+                return; // the switches gave back what they turned off
 
             Models.CoolingVariant variant = PresetProfiles.CurrentVariant;
             Models.CustomPreset half = variant == Models.CoolingVariant.Water ? _tuningWater : _tuningAir;
-            string key = half.HasTuningChanges
-                ? $"{variant}|{GpuTuner.IsExternal}|{System.Text.Json.JsonSerializer.Serialize(half)}"
-                : string.Empty;
+            bool tunes = tune && half.HasTuningChanges;
+            string key = $"{variant}|{GpuTuner.IsExternal}|{(tunes ? System.Text.Json.JsonSerializer.Serialize(half) : "")}" +
+                $"|{(window ? $"{frequencyWindow.Floor}-{frequencyWindow.Cap}" : "")}";
             if (key == _lastTuningKey)
                 return;
 
             _lastTuningKey = key;
-            if (key.Length > 0)
+            if (tunes)
             {
                 AdaptiveGame.SetTunesCpuGpu(true);
-                await PresetProfileApplier.ApplyTuningAsync(half, $"Adaptive Mode ({AdaptiveGame.Current})").ConfigureAwait(true);
+                await PresetProfileApplier.ApplyTuningAsync(WithWindow(half, variant, window), $"Adaptive Mode ({AdaptiveGame.Current})").ConfigureAwait(true);
+                _halfApplied = true;
+                return;
             }
-            else if (AdaptiveGame.TunesCpuGpu && _deviceApplier is not null)
+
+            // The game's half no longer runs: the preset's own values come back first.
+            if (_halfApplied || (!window && AdaptiveGame.TunesCpuGpu))
             {
-                AdaptiveGame.SetTunesCpuGpu(false);
-                await _deviceApplier.DisableCpuGpuOverrideAsync().ConfigureAwait(true);
+                _halfApplied = false;
+                if (!window)
+                    AdaptiveGame.SetTunesCpuGpu(false);
+                if (_deviceApplier is not null)
+                    await _deviceApplier.DisableCpuGpuOverrideAsync().ConfigureAwait(true);
             }
+
+            if (window)
+            {
+                AdaptiveGame.SetTunesCpuGpu(true);
+                await PresetProfileApplier.ApplyFrequencyWindowAsync(frequencyWindow.Floor, frequencyWindow.Cap).ConfigureAwait(true);
+            }
+        }
+
+        private bool FrequencyOverrideOn => cbxFrequencyEnabled.IsChecked == true && frequencyWindow.IsAvailable;
+
+        /// <summary>
+        /// The half as it applies: its tuning with the game's frequency window when that
+        /// override is on, else the running preset's own, so the tuning leaves it be.
+        /// </summary>
+        private Models.CustomPreset WithWindow(Models.CustomPreset half, Models.CoolingVariant variant, bool window)
+        {
+            Models.CustomPreset run = CopyOf(half);
+            if (window)
+            {
+                (run.CpuMinFrequencyMhz, run.CpuMaxFrequencyMhz) = (frequencyWindow.Floor, frequencyWindow.Cap);
+            }
+            else if (PresetProfiles.Resolve(PresetProfiles.RunningKey)?.Profile is { } preset)
+            {
+                Models.CustomPreset own = variant == Models.CoolingVariant.Water ? preset.Water : preset.Air;
+                (run.CpuMinFrequencyMhz, run.CpuMaxFrequencyMhz) = (own.CpuMinFrequencyMhz, own.CpuMaxFrequencyMhz);
+            }
+            else
+            {
+                (run.CpuMinFrequencyMhz, run.CpuMaxFrequencyMhz) = (0, 0); // a Default has none
+            }
+
+            return run;
         }
 
         private void ApplyLightBarIfNeeded()
@@ -3270,18 +3324,19 @@ namespace Uniwill_Control_Utility.Views.Pages
             return (byte)(11 - uiSpeed);
         }
 
-        private void cbxTuningEnabled_Toggled(object sender, RoutedEventArgs e)
+        /// <summary>
+        /// The CPU/GPU and CPU Frequency switches. The next tick applies what is on; with both
+        /// off, the running preset is applied again, whole.
+        /// </summary>
+        private void CpuOverride_Toggled(object sender, RoutedEventArgs e)
         {
-            bool enabled = cbxTuningEnabled.IsChecked ?? false;
-            if (enabled)
-                cbxPresetEnabled.IsChecked = false;
-
             if (!Live)
                 return;
 
-            _lastTuningKey = null; // the next tick applies the shown half
-            if (!enabled && AdaptiveGame.TunesCpuGpu)
+            _lastTuningKey = null;
+            if (cbxTuningEnabled.IsChecked != true && cbxFrequencyEnabled.IsChecked != true && AdaptiveGame.TunesCpuGpu)
             {
+                _halfApplied = false;
                 AdaptiveGame.SetTunesCpuGpu(false);
                 _ = _deviceApplier?.DisableCpuGpuOverrideAsync();
             }

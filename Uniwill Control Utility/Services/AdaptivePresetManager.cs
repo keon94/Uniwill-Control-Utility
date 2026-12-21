@@ -12,10 +12,17 @@ namespace Uniwill_Control_Utility.Services
 {
     public class AdaptivePreset
     {
-        // "Use Preset": one of the user's presets (its stored key) runs for this game in place
-        // of the per-game CPU/GPU, Hydro UI and EC fan settings, which are off while it is on.
+        // "Use Preset": the base preset (its stored key) that runs for this game in place of the
+        // user's own; null is "Current", which switches nothing. The overrides (CPU/GPU tuning,
+        // the frequency window, Hydro UI, EC fans) go on top of whichever preset runs.
+        // PresetEnabled says a base preset is set, as older versions read it.
         public bool PresetEnabled { get; set; } = false;
         public string? PresetKey { get; set; }
+
+        // The CPU frequency window over the base preset, in MHz (0 = none at that end).
+        public bool FrequencyEnabled { get; set; } = false;
+        public int CpuMinFrequencyMhz { get; set; }
+        public int CpuMaxFrequencyMhz { get; set; }
 
         // HydroUI (Hydro UI) per-game settings
         public bool WcEnabled { get; set; } = false;
@@ -91,8 +98,32 @@ namespace Uniwill_Control_Utility.Services
             TuningWater ??= new Models.CustomPreset();
             TuningAir.Normalize();
             TuningWater.Normalize();
+            if (!PresetEnabled)
+                PresetKey = null;
+            MoveWindowOutOfTuning();
             if (IsOldStartingPoint)
                 WcEnabled = Bs2ProEnabled = EcFanEnabled = false;
+        }
+
+        /// <summary>
+        /// The frequency window used to ride in the tuning halves. It is an override of its own
+        /// now: a window found there moves here, on when the tuning was, and leaves the halves.
+        /// </summary>
+        private void MoveWindowOutOfTuning()
+        {
+            Models.CustomPreset? withWindow = new[] { TuningAir, TuningWater }
+                .FirstOrDefault(h => h.CpuMinFrequencyMhz != 0 || h.CpuMaxFrequencyMhz != 0);
+            if (withWindow is null)
+                return;
+
+            if (!FrequencyEnabled && CpuMinFrequencyMhz == 0 && CpuMaxFrequencyMhz == 0)
+            {
+                (CpuMinFrequencyMhz, CpuMaxFrequencyMhz) = (withWindow.CpuMinFrequencyMhz, withWindow.CpuMaxFrequencyMhz);
+                FrequencyEnabled = TuningEnabled;
+            }
+
+            foreach (Models.CustomPreset half in new[] { TuningAir, TuningWater })
+                half.CpuMinFrequencyMhz = half.CpuMaxFrequencyMhz = 0;
         }
 
         /// <summary>

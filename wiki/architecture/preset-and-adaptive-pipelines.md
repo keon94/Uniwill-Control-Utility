@@ -168,13 +168,15 @@ Adaptive Mode associates discovered games/applications with `AdaptivePreset` rec
 
 ### Use Preset
 
-The first card runs one of the user's presets for a game: its firmware mode, tuning and [curves](#preset-curves). `AdaptivePreset.PresetEnabled` and `PresetKey` hold the choice.
+The first card holds what a game changes: its **Base Preset**, and the overrides that go on top of whichever preset runs. `AdaptivePreset.PresetKey` holds the base preset (`PresetEnabled` says one is set, as older versions read it).
 
-- **Either side, never both:** switching it on switches the CPU/GPU, Hydro UI and Fan Control cards off, and switching one of those on switches it off.
+- **Base Preset:** "Current preset" (no key) switches nothing: the user's own keeps running. Any other runs for the game in place of it: its firmware mode, tuning and [curves](#preset-curves).
+- **Overrides, each with its own switch:** **CPU/GPU** (the game's tuning, below), **CPU Frequency** (the game's frequency window: `AdaptivePreset.FrequencyEnabled`, `CpuMinFrequencyMhz`, `CpuMaxFrequencyMhz`), **Hydro UI** and **Fan Control**. They combine with any base preset; none switches another off.
+- **A whole preset apply** (a base preset switch, a cooler, GPU-reset or charger change) writes the preset's own CPU values, window and curves over them, so the page puts the ones that are on back at its next tick (`Adaptive.OnPresetApplied`, on `PresetProfileApplier.Applied`).
 - **The running preset:** `DeviceApplier.SetGamePresetAsync` sets `AdaptiveGame.Preset`. `PresetProfiles.RunningKey` is that key; else the preset a game's own CPU/GPU values run over (`AdaptiveGame.TunedPreset`); else the user's saved `presetProfile`. Code that asks what the machine runs (fan ownership, resume, the title bar, the tray) reads `RunningKey`. The saved selection is never overwritten.
 - **Applying:** through the arbiter as `AdaptiveMode`. Cooler changes, GPU driver resets and charger changes re-apply the game's preset; without one they yield to Adaptive Mode.
 - **Ending:** game exit or switch off puts back the curves the Fan Control and Hydro UI pages had, then applies the user's preset. App exit puts the curves back too. A curve picked on those pages meanwhile is not kept.
-- **A deleted preset:** the card falls back to the user's own.
+- **A deleted preset:** the card falls back to "Current preset".
 
 ### CPU/GPU tuning per game
 
@@ -184,6 +186,7 @@ A game's **CPU/GPU** card is an extension of the running preset. It holds two ha
 - **External GPU tuning:** a half's tuner profile applies; a half that names none keeps the running preset's profile.
 - **Untouched halves:** a half never edited (`HasTuningChanges` false) shows the running category's Default values and applies nothing, so that cooling keeps the preset's own values.
 - **When it reapplies:** on a change only: an edit (edits of the running game apply live, and Save stores them), a cooler switch, or the GPU tuner switching. Resume reapplies too.
+- **The frequency window:** the editor's window row is hidden here (`PresetTuningEditor.ShowFrequency`), as the window is an override of its own. With CPU Frequency on, the half applies with the game's window; off, with the running preset's. With CPU/GPU off, CPU Frequency alone writes just the window (`PresetProfileApplier.ApplyFrequencyWindowAsync`). Games saved before carried the window in their halves; loading moves it to the override, on if their tuning was.
 - **Restore:** when the game's half stops applying (game exit, switch off), `DeviceApplier.DisableCpuGpuOverrideAsync` applies the running preset again, whole. Its firmware mode drops the game's EC limits and the power contract they noted; a Default then writes the stock CPU curve back.
 
 ### Games and apps
