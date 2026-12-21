@@ -97,10 +97,10 @@ The output lands in `Releases\`:
 | File | What it is |
 | --- | --- |
 | `Uniwill-Control-Utility-win.msi` | The installer. Double-click it, or `msiexec /i Uniwill-Control-Utility-win.msi`; add `VELOPACK_INSTALLDIR="D:\UCU"` for another folder |
-| `Uniwill-Control-Utility-win-Setup.exe` | A small web installer that adds the .NET 10 Desktop Runtime when missing, then installs from the package below |
-| `*-full.nupkg`, `releases.win.json` | `Setup.exe`'s payload; ship them with it |
+| `Uniwill-Control-Utility-win-Setup.exe` | Adds the .NET 10 Desktop Runtime when missing, then runs the MSI it carries |
+| `*-full.nupkg` | The raw Velopack package, for inspection |
 
-Installing the MSI over an older version upgrades it in place and keeps settings. To publish a release, follow the checklist in [Release Process](release-process.md): the GitHub tag must equal the version.
+Installing the MSI over an older version upgrades it in place and keeps settings. To publish a release, push a tag `vX.Y.Z`; the workflow does the packaging. See [Release Process](release-process.md).
 
 ## Solution and project conventions
 

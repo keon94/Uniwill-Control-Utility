@@ -8,28 +8,23 @@ namespace Uniwill_Control_Utility.Tests.Services;
 /// The release asset contract. UCU has no in-app updater (2026-11-10: the
 /// Velopack <c>UpdateManager</c> flow was deleted after its in-process
 /// per-machine registration repair destroyed live installs), so the packing
-/// script must ship the per-machine MSI and nothing that only an updater reads:
-/// no delta pass, no feed seeding, no nupkg / releases.win.json in the release.
+/// script ships the per-machine MSI, Setup.exe and the full package, and nothing
+/// that only an updater reads: no delta pass, no feed.
 /// </summary>
 public sealed class ReleaseAssetTests
 {
     [Fact]
-    public void PackScript_ShipsTheMsi_AndKeepsSetupPayload()
-
+    public void PackScript_ShipsTheInstallers_AndSetupCarriesTheMsi()
     {
         string script = ReadRepoFile("build", "pack.ps1");
 
-        // The MSI is a direct-install route, and the Setup bootstrapper installs
-        // from the FULL nupkg - so that package and the feed index are shipped
-        // (deleting them broke Setup.exe in the field-report sense: it is a
-        // downloader, not a bundle).
         Assert.Contains("--msi --instLocation PerMachine", script, StringComparison.Ordinal);
         Assert.Contains("-delta\\.nupkg$", script, StringComparison.Ordinal);
-        Assert.DoesNotContain("-full\\.nupkg$' -or $_.Name -eq 'releases", script, StringComparison.Ordinal);
-
-        // The upload manifest offers installers plus Setup's payload.
         Assert.Contains("-full\\.nupkg$", script, StringComparison.Ordinal);
-        Assert.Contains("releases.win.json", script, StringComparison.Ordinal);
+
+        // vpk's Setup.exe installs per user, without the engine service; ours wraps the MSI.
+        Assert.Contains("$($packedMsi.FullName),app.msi", script, StringComparison.Ordinal);
+        Assert.Contains("Setup.exe does not contain the MSI it installs", script, StringComparison.Ordinal);
 
         // The updater-only half stays gone: no delta pass, no feed download.
         Assert.DoesNotContain("--delta", script, StringComparison.Ordinal);

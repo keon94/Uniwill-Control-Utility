@@ -5,21 +5,20 @@
     Velopack pack (per-machine MSI installer).
 
 .DESCRIPTION
-    Produces the GitHub release asset for keon94/Uniwill-Control-Utility:
-      Releases\Uniwill-Control-Utility-win.msi   per-machine installer (Program Files)
+    Produces the GitHub release assets for keon94/Uniwill-Control-Utility in Releases\:
+      Uniwill-Control-Utility-win.msi          per-machine installer (Program Files)
+      Uniwill-Control-Utility-win-Setup.exe    installs the .NET runtime if missing, then that MSI
+      Uniwill-Control-Utility-<v>-full.nupkg   the raw Velopack package
 
-    vpk also emits its update-package assets. The **full** nupkg and
-    releases.win.json are kept: Setup.exe is a downloader and installs from that
-    package, so they are the installer's payload. The delta nupkg, the deploy
-    assets file and the Squirrel-era RELEASES are deleted - nothing reads them
-    (the app has no in-app updater).
+    vpk's other outputs (delta nupkg, feed index, deploy assets file, Squirrel-era
+    RELEASES) are deleted: only an in-app updater would read them, and there is none.
 
     No portable zip is produced: the engine runs as a machine-wide service
     created on first launch, so an unpacked copy has no update or removal
     story of its own (deleting the folder leaves the service registered).
 
-    The version is read from the csproj (single source of truth) - bump it there,
-    tag the GitHub release with the same version, upload the printed manifest.
+    The version is <Version> in Directory.Build.props. The release workflow
+    (.github\workflows\release.yml) runs this script and publishes on a version tag.
 
 .EXAMPLE
     dotnet tool restore
@@ -165,14 +164,9 @@ if (Test-Path $vpkPortable) {
     Write-Host "Removed vpk's portable zip (not a shipped asset)" -ForegroundColor DarkGray
 }
 
-# Setup.exe is a downloader, not a self-contained bundle: it fetches the
-# release's FULL nupkg (that is where the app payload lives) and installs from
-# it. The feed index (releases.<channel>.json) and the full package therefore
-# have to ship alongside it - they are the installer's payload, not an updater's.
-# Only what nothing reads any more is removed: the delta nupkg (no UpdateManager
-# consumes deltas), the deploy-tool assets file, and the Squirrel-era RELEASES.
+# Only an updater or vpk's own deploy tool would read these.
 Get-ChildItem $releasesDir -File |
-    Where-Object { $_.Name -match '-delta\.nupkg$' -or $_.Name -eq 'assets.win.json' -or $_.Name -eq 'RELEASES' } |
+    Where-Object { $_.Name -match '-delta\.nupkg$' -or $_.Name -in 'assets.win.json', 'releases.win.json' -or $_.Name -eq 'RELEASES' } |
     ForEach-Object {
         Remove-Item $_.FullName -Force
         Write-Host "Removed $($_.Name) (nothing consumes it: no in-app updater, no deploy tooling)" -ForegroundColor DarkGray
@@ -310,40 +304,24 @@ if ($caEcho -notmatch "--uninstall-engine") {
     throw "post-edit verification: the sweep verb --uninstall-engine appears in a CA target (must be --remove-service)"
 }
 
-# --- 4d. Stamp the Setup.exe bootstrapper requireAdministrator ---
-# vpk's bootstrapper template is asInvoker and vpk exposes no manifest flag,
-# so a double-click on a per-machine pack fails mid-install with
-# ERROR_ELEVATION_REQUIRED and leaves a partial layout in %LOCALAPPDATA%.
-# Inject build\setup-elevation.manifest (resource #1) with the SDK's mt.exe.
-$setupExe = Get-ChildItem $releasesDir -Filter "*-Setup.exe" | Select-Object -First 1
-if ($setupExe) {
-    # SDK bin dirs are versioned (10.0.26100.0\x64) plus an unversioned x64\
-    # fallback; pick the newest versioned dir, fall back to any hit.
-    $mtCandidates = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\mt.exe" -ErrorAction SilentlyContinue
-    $mt = $mtCandidates | Where-Object { $_.Directory.Name -match '^\d+(\.\d+){3}$' } |
-        Sort-Object { [version]$_.Directory.Name } | Select-Object -Last 1
-    if (-not $mt) { $mt = $mtCandidates | Select-Object -First 1 }
-    if (-not $mt) {
-        Write-Warning "mt.exe not found in the Windows SDK - Setup.exe stays asInvoker; run it elevated."
-    } else {
-        # The fresh Setup.exe is transiently locked by real-time AV scanning
-        # (field-proven: mt c101008d "cannot open the device or file" right
-        # after vpk writes it). A short bounded retry rides out the scan;
-        # persistent failure stays loud.
-        $stamped = $false
-        for ($try = 1; $try -le 5; $try++) {
-            & $mt.FullName -manifest (Join-Path $PSScriptRoot "setup-elevation.manifest") `
-                "-outputresource:$($setupExe.FullName);#1"
-            if ($LASTEXITCODE -eq 0) { $stamped = $true; break }
-            Start-Sleep -Seconds (5 * $try)
-        }
-        if (-not $stamped) { throw "mt.exe failed to stamp $($setupExe.Name)" }
-        Write-Host "Stamped $($setupExe.Name) requireAdministrator" -ForegroundColor Cyan
-    }
-}
+# --- 4d. Setup.exe: the runtime check plus the finished MSI ---
+# vpk's own Setup.exe cannot be shipped: it ignores --instLocation PerMachine, installs into
+# %LOCALAPPDATA% and never registers the engine service. Ours carries the MSI edited above,
+# so it must be built last.
+$setupExe = Join-Path $releasesDir "Uniwill-Control-Utility-win-Setup.exe"
+& $csc /nologo /target:winexe /platform:x64 `
+    "/win32icon:$(Join-Path $projDir 'favicon.ico')" `
+    "/win32manifest:$(Join-Path $PSScriptRoot 'uninstall-shim\admin.manifest')" `
+    /r:System.Windows.Forms.dll /r:System.Drawing.dll `
+    "/resource:$($packedMsi.FullName),app.msi" `
+    "/out:$setupExe" `
+    (Join-Path $PSScriptRoot "setup\Setup.cs")
+if ($LASTEXITCODE -ne 0) { throw "Setup.exe compile failed" }
+if ((Get-Item $setupExe).Length -le (Get-Item $packedMsi.FullName).Length) { throw "Setup.exe does not contain the MSI it installs" }
+Write-Host "Setup.exe built around $($packedMsi.Name)" -ForegroundColor Cyan
 
 # --- 5. Upload manifest ---
 Write-Host "`nUpload these assets to the GitHub release tagged v$version :" -ForegroundColor Green
 Get-ChildItem $releasesDir |
-    Where-Object { $_.Name -match "\.msi$|win-Setup\.exe$" -or $_.Name -eq "releases.win.json" -or $_.Name -match "-full\.nupkg$" } |
+    Where-Object { $_.Name -match "\.msi$|win-Setup\.exe$|-full\.nupkg$" } |
     ForEach-Object { Write-Host "  $($_.Name)" }
