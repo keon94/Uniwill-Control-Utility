@@ -79,4 +79,27 @@ public sealed class WaterCoolerSettingsCurveTests
         settings.EnsureSmartModeCurve();
         return settings;
     }
+
+    [Fact]
+    public void PageSettings_ADraftChangesNothingUntilItIsTakenOver()
+    {
+        var settings = new WaterCoolerSettings { AutoConnect = true, LastDeviceAddress = "AA" };
+        settings.AddSmartModeCurve("Mine", HydroSmartCurve.CreateDefault());
+
+        WaterCoolerSettings draft = settings.CopyPageSettings();
+        Assert.True(draft.HasSamePageSettings(settings));
+
+        draft.RenameSmartModeCurve("Mine", "Yours");
+        draft.EditSmartModeCurve(new List<HydroCurvePoint> { new(30, 99, PumpVoltage.V11) });
+        Assert.False(draft.HasSamePageSettings(settings));
+        Assert.True(settings.HasSmartModeCurve("Mine"));
+        Assert.True(HydroSmartCurve.AreEqual(HydroSmartCurve.CreateDefault(), settings.GetSmartModeCurve()));
+
+        settings.TakePageSettings(draft);
+        Assert.True(draft.HasSamePageSettings(settings));
+        Assert.Equal("Yours", settings.SmartModeCurveProfile);
+        Assert.Equal(99, settings.GetSmartModeCurve()[0].FanPercent);
+        Assert.True(settings.AutoConnect);
+        Assert.Equal("AA", settings.LastDeviceAddress);
+    }
 }

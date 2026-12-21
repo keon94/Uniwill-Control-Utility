@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -30,7 +29,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         private readonly FlydigiCoolerHidService _flydigiService;
         private readonly FlydigiCoolerBleService _bs1Service;
         private readonly DeviceApplier _deviceApplier;
-        private bool _loadingSettings;
+        private bool _loadingSettings = true; // until the first load
         private DispatcherTimer? _statusTimer;
         private IDisposable? _monitoringLease;
         private Wpf.Ui.Controls.Snackbar? _adaptiveSnackbar;
@@ -44,25 +43,44 @@ namespace Uniwill_Control_Utility.Views.Pages
         // from concurrent native I/O on the same handle.
         private readonly SemaphoreSlim _ecSemaphore = new(1, 1);
         private CancellationTokenSource _pageCts = new();
-        private bool _isUnloaded;
-
-        // Tracks whether Smart Fan Mode was active before Turbo was enabled,
-        // so we can restore it when Turbo is disabled.
-        private bool _smartFanWasActiveBeforeTurbo;
+        private bool _isUnloaded = true;
 
         // The fan profile the page shows and edits: Air or Water. Only the one for the
-        // cooling attached now is live; edits to the other are saved and reach the fans
+        // cooling attached now is live; the other is only saved on Apply and reaches the fans
         // when its cooling does (a cooler change re-applies the preset, and with it the
         // fan profile).
         private CoolingVariant _shown;
         private bool ShownIsLive => _shown == PresetProfiles.CurrentVariant;
-        private FanControlSettings LoadShown() => FanControlSettingsService.Load(_shown);
+
+        // What the page shows and edits. Nothing of it runs or is saved until Apply; Undo goes
+        // back to the settings it started from. Turbo and the Reset and Restore buttons are
+        // actions on the fans, not settings, and act at once.
+        private FanControlSettings _draft = new();
+        private FanControlSettings _applied = new();
+        private readonly List<CurveProfileRename> _renames = new();
+        private bool _applyFailed;
+
+        /// <summary>The curves in use: the applied ones or, while it overrides them, Adaptive Mode's.</summary>
+        private (EcFanCurve Cpu, EcFanCurve Gpu, int[] CpuTemps, int[] GpuTemps) _running = new FanControlSettings().ActiveCurves();
+
+        /// <summary>The shown profile as saved, with its default thresholds spelled out for the editors.</summary>
+        private FanControlSettings LoadShown()
+        {
+            static int[] OrDefault(int[]? temps) =>
+                temps?.Length == EcFanCurve.ZoneCount ? temps : (int[])EcFanCurve.DefaultTemperatures.Clone();
+
+            FanControlSettings settings = FanControlSettingsService.Load(_shown);
+            settings.UnifiedTempThresholds = OrDefault(settings.UnifiedTempThresholds);
+            settings.CpuTempThresholds = OrDefault(settings.CpuTempThresholds);
+            settings.GpuTempThresholds = OrDefault(settings.GpuTempThresholds);
+            return settings;
+        }
 
         private readonly CurveSlot _unifiedSlot;
         private readonly CurveSlot _cpuSlot;
         private readonly CurveSlot _gpuSlot;
 
-        /// <summary>The curves in use: the unified one, or the CPU and GPU pair.</summary>
+        /// <summary>The curves shown: the unified one, or the CPU and GPU pair.</summary>
         private CurveSlot[] ActiveSlots =>
             tsUnifiedCurve.IsChecked == true ? new[] { _unifiedSlot } : new[] { _cpuSlot, _gpuSlot };
 
@@ -84,9 +102,9 @@ namespace Uniwill_Control_Utility.Views.Pages
             _bs1Service = bs1Service;
             InitializeComponent();
 
-            _unifiedSlot = new CurveSlot(UnifiedPicker, FanCurveEditor, s => s.UnifiedPreset, (s, name) => s.UnifiedPreset = name);
-            _cpuSlot = new CurveSlot(CpuPicker, CpuFanCurveEditor, s => s.CpuPreset, (s, name) => s.CpuPreset = name);
-            _gpuSlot = new CurveSlot(GpuPicker, GpuFanCurveEditor, s => s.GpuPreset, (s, name) => s.GpuPreset = name);
+            _unifiedSlot = new CurveSlot(UnifiedPicker, FanCurveEditor, s => s.UnifiedPreset, (s, name) => s.UnifiedPreset = name, s => s.UnifiedTempThresholds, (s, temps) => s.UnifiedTempThresholds = temps);
+            _cpuSlot = new CurveSlot(CpuPicker, CpuFanCurveEditor, s => s.CpuPreset, (s, name) => s.CpuPreset = name, s => s.CpuTempThresholds, (s, temps) => s.CpuTempThresholds = temps);
+            _gpuSlot = new CurveSlot(GpuPicker, GpuFanCurveEditor, s => s.GpuPreset, (s, name) => s.GpuPreset = name, s => s.GpuTempThresholds, (s, temps) => s.GpuTempThresholds = temps);
 
             // Subscribe to DeviceApplier override events
             _deviceApplier.EcFanOverrideChanged += OnEcFanOverrideChanged;
@@ -133,10 +151,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             // Adaptive Mode's curve was only shown here: bring back the user's own profile.
             if (!isOverridden && !_isUnloaded)
-            {
-                LoadShownProfile(LoadShown());
-                UpdateBanner();
-            }
+                LoadDraft();
 
             // Adaptive Mode owns the overlay while it is active. When it lifts, the EC
             // manual-control gate may still be locked by a stock preset, which needs the
@@ -151,104 +166,27 @@ namespace Uniwill_Control_Utility.Views.Pages
         }
 
         /// <summary>
-        /// Called when Fan Control settings change from external sources (e.g., tray menu).
-        /// Syncs the page UI to match the new persisted state without re-applying the
-        /// curve to the EC (the external caller already did that).
+        /// Settings changed elsewhere (a preset, the tray menu) replace what the page shows, an
+        /// unapplied edit included. The other side already ran them; the page only follows with
+        /// its Smart Fan loop. This page's own saves come through here too, and change nothing.
         /// </summary>
         private void OnFanSettingsChanged(object? sender, EventArgs e)
         {
-            // Skip if the page is not currently visible — Page_Loaded will reload.
-            if (_isUnloaded) return;
-
-            // Skip if we're currently loading settings (avoid feedback loop from
-            // our own saves, which also fire this event).
-            if (_loadingSettings) return;
+            // Page_Loaded reloads a page that is not shown; an override lift, an overridden one.
+            if (_isUnloaded || _deviceApplier.IsEcFanOverridden) return;
 
             Dispatcher.Invoke(() =>
             {
-                try
-                {
-                    var settings = LoadShown();
+                if (LoadShown().HasSameValues(_applied)) return;
 
-                    // Sync unified/split mode if it changed (e.g., from a custom preset apply)
-                    bool unifiedWasChecked = tsUnifiedCurve.IsChecked == true;
-                    if (unifiedWasChecked != settings.UnifiedMode)
-                    {
-                        // Full reload needed — apply all settings including curve editors
-                        _loadingSettings = true;
-                        ApplySettings(settings);
-                        InitializeTempThresholdInputs();
-                        _loadingSettings = false;
-                        UpdateBanner();
-                        return;
-                    }
+                bool smartFanWasOn = _applied.EcSmartFanMode;
+                LoadDraft();
+                if (!ShownIsLive || _applied.EcSmartFanMode == smartFanWasOn) return;
 
-                    // Sync Smart Fan Mode toggle
-                    _loadingSettings = true;
-                    bool smartFanWasChecked = tsSmartFanMode.IsChecked == true;
-                    tsSmartFanMode.IsChecked = settings.EcSmartFanMode;
-
-                    // If Smart Fan Mode was toggled from the tray, update the control loop.
-                    if (smartFanWasChecked != settings.EcSmartFanMode && _fan is not null)
-                    {
-                        if (settings.EcSmartFanMode)
-                        {
-                            // Enable Smart Fan Mode
-                            if (_smartFanTempProvider == null)
-                                _smartFanTempProvider = new FlydigiTemperatureProvider();
-
-                            _smartFanControl = EcSmartFanControl.GetOrCreate(
-                                _fan,
-                                _smartFanTempProvider,
-                                settings,
-                                GetActiveCurve(),
-                                GetActiveTemperatures());
-
-                            if (!_smartFanControl.HasTemperatureSubscribers)
-                            {
-                                _smartFanControl.TemperatureUpdated += (s, ev) => { };
-                            }
-
-                            _smartFanControl.UpdateCurve(GetActiveCurve(), GetActiveTemperatures());
-                            _smartFanControl.UpdateSettings(settings);
-                            _smartFanControl.Start();
-                            SmartFanCard.IsExpanded = true;
-                        }
-                        else
-                        {
-                            // Disable Smart Fan Mode
-                            EcSmartFanControl.ClearInstance();
-                            _smartFanControl = null;
-                            SmartFanCard.IsExpanded = false;
-                            // No need to apply the curve here — the tray handler already
-                            // applied the normal fan curve when it stopped Smart Fan.
-                        }
-                    }
-
-                    // Sync preset combo boxes if they changed (e.g., from a custom preset apply)
-                    if (ActiveSlots.Any(slot => slot.Shown != slot.SelectionIn(settings)))
-                    {
-                        // Reload curve editors with the new preset selections
-                        ApplySettings(settings);
-                        InitializeTempThresholdInputs();
-                        UpdateBanner();
-                    }
-
-                    // Sync temp source dropdown
-                    int tempSourceIndex = settings.EcSmartFanTempSource.ToLowerInvariant() switch
-                    {
-                        "cpu" => 1,
-                        "gpu" => 2,
-                        _ => 0
-                    };
-                    if (cbxSmartFanTempSource.SelectedIndex != tempSourceIndex)
-                    {
-                        cbxSmartFanTempSource.SelectedIndex = tempSourceIndex;
-                    }
-
-                    _loadingSettings = false;
-                }
-                catch { /* Non-critical: tray sync failure shouldn't crash the page */ }
+                if (_applied.EcSmartFanMode)
+                    StartSmartFan();
+                else
+                    StopSmartFan();
             });
         }
 
@@ -294,10 +232,11 @@ namespace Uniwill_Control_Utility.Views.Pages
                     _gpuSlot.ShowOverride(CurveFor(e.PresetName, e.GpuPresetDuties));
                 }
 
-                SetCurveEdited(false);
+                CurveSlot cpu = ActiveSlots[0], gpu = ActiveSlots[^1];
+                _running = (cpu.Editor.GetCurve(), gpu.Editor.GetCurve(), cpu.Editor.Temperatures, gpu.Editor.Temperatures);
+                _running.Cpu.Name = _running.Gpu.Name = e.PresetName;
                 UpdateBanner();
-                // Update smart fan control with the new curve
-                UpdateSmartFanCurve();
+                _smartFanControl?.UpdateCurve(_running.Cpu, _running.CpuTemps);
             }
             finally
             {
@@ -543,16 +482,17 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private BannerState GetBannerState()
         {
-            if (ActiveSlots.Any(slot => slot.Shown == "Off"))
+            EcFanCurve[] running = { _running.Cpu, _running.Gpu };
+            if (running.Any(curve => curve.Name == "Off"))
                 return BannerState.FanOff;
 
             // Zone 0 is always 0, so only zones 1-10 of the user's own curves are judged.
-            int[] highestDuties = ActiveSlots
-                .Where(slot => !EcFanCurve.IsDefault(slot.Shown))
-                .Select(slot => slot.Curve.Duties.Skip(1).Max())
+            int[] highestDuties = running
+                .Where(curve => !EcFanCurve.IsDefault(curve.Name))
+                .Select(curve => curve.Duties.Skip(1).Max())
                 .ToArray();
 
-            if (highestDuties.Length == ActiveSlots.Length && highestDuties.All(duty => duty == 0))
+            if (highestDuties.Length == running.Length && highestDuties.All(duty => duty == 0))
                 return BannerState.ZeroApplied;
 
             return highestDuties.Any(duty => duty <= 25) ? BannerState.LowCurve : BannerState.Info;
@@ -569,37 +509,54 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         #region Settings Persistence
 
-        private void ApplySettings(FanControlSettings settings)
+        /// <summary>Starts over from the saved settings, dropping what was not applied.</summary>
+        private void LoadDraft()
         {
-            // Apply temperature thresholds if user customized them
-            if (settings.CpuTempThresholds != null && settings.CpuTempThresholds.Length == 11)
-            {
-                CpuFanCurveEditor.Temperatures = settings.CpuTempThresholds;
-            }
-            else
-            {
-                CpuFanCurveEditor.Temperatures = EcFanCurve.CpuTemperatures;
-            }
+            _applied = LoadShown();
+            _draft = LoadShown();
+            _renames.Clear();
+            _running = _applied.ActiveCurves();
+            _applyFailed = false;
+            ShowDraft();
 
-            if (settings.GpuTempThresholds != null && settings.GpuTempThresholds.Length == 11)
-            {
-                GpuFanCurveEditor.Temperatures = settings.GpuTempThresholds;
-            }
-            else
-            {
-                GpuFanCurveEditor.Temperatures = EcFanCurve.GpuTemperatures;
-            }
+            Style? normal = FindResource("ProfileButtonStyle") as Style;
+            Style? active = FindResource("ProfileButtonActiveStyle") as Style;
+            btnAirFans.Style = _shown == CoolingVariant.Air ? active : normal;
+            btnWaterFans.Style = _shown == CoolingVariant.Water ? active : normal;
 
-            if (settings.UnifiedTempThresholds != null && settings.UnifiedTempThresholds.Length == 11)
-            {
-                FanCurveEditor.Temperatures = settings.UnifiedTempThresholds;
-            }
-            else
-            {
-                FanCurveEditor.Temperatures = EcFanCurve.CpuTemperatures;
-            }
+            UpdateBanner();
+        }
 
-            // Restore saved preset selections and Custom duties.
+        private void ShowDraft()
+        {
+            _loadingSettings = true;
+            try
+            {
+                FillControls(_draft);
+            }
+            finally
+            {
+                _loadingSettings = false;
+            }
+            ShowPending();
+        }
+
+        /// <summary>Enables Apply and Undo while the page shows something other than the applied settings.</summary>
+        private void ShowPending()
+        {
+            bool changed = !_draft.HasSameValues(_applied);
+            btnUndo.IsEnabled = changed;
+            btnApply.IsEnabled = changed || _applyFailed; // a failed apply can be repeated
+            if (changed)
+                SetStatusText(LocalizationService.Get("Ready")); // no longer "applied"
+        }
+
+        private void FillControls(FanControlSettings settings)
+        {
+            // All three, so the hidden ones hold their thresholds too.
+            foreach (CurveSlot slot in new[] { _unifiedSlot, _cpuSlot, _gpuSlot })
+                slot.Show(settings);
+
             if (settings.UnifiedMode)
             {
                 tsUnifiedCurve.IsChecked = true;
@@ -607,7 +564,6 @@ namespace Uniwill_Control_Utility.Views.Pages
                 SplitCurvePanel.Visibility = Visibility.Collapsed;
                 UnifiedTempsCard.Visibility = Visibility.Visible;
                 SmartFanCard.Visibility = Visibility.Visible;
-                _unifiedSlot.Show(settings);
             }
             else
             {
@@ -616,8 +572,6 @@ namespace Uniwill_Control_Utility.Views.Pages
                 SplitCurvePanel.Visibility = Visibility.Visible;
                 UnifiedTempsCard.Visibility = Visibility.Collapsed;
                 SmartFanCard.Visibility = Visibility.Collapsed;
-                _cpuSlot.Show(settings);
-                _gpuSlot.Show(settings);
             }
 
             // Restore Smart Fan Mode UI state
@@ -631,7 +585,9 @@ namespace Uniwill_Control_Utility.Views.Pages
             };
             cbxSmartFanTempSource.SelectedIndex = tempSourceIndex;
 
-            SetCurveEdited(false);
+            PopulateTempGrid(ugUnifiedTemps, ugUnifiedTempInputs, _unifiedSlot);
+            PopulateTempGrid(ugCpuTemps, ugCpuTempInputs, _cpuSlot);
+            PopulateTempGrid(ugGpuTemps, ugGpuTempInputs, _gpuSlot);
         }
 
         private void btnAirFans_Click(object sender, RoutedEventArgs e) => ShowCooling(CoolingVariant.Air);
@@ -643,33 +599,12 @@ namespace Uniwill_Control_Utility.Views.Pages
             if (cooling == _shown) return;
 
             _shown = cooling;
-            LoadShownProfile(LoadShown());
+            LoadDraft();
         }
 
-        private void LoadShownProfile(FanControlSettings settings)
+        private void PopulateTempGrid(UniformGrid labelsGrid, UniformGrid inputsGrid, CurveSlot slot)
         {
-            _loadingSettings = true;
-            ApplySettings(settings);
-            InitializeTempThresholdInputs();
-            _loadingSettings = false;
-
-            Style? normal = FindResource("ProfileButtonStyle") as Style;
-            Style? active = FindResource("ProfileButtonActiveStyle") as Style;
-            btnAirFans.Style = _shown == CoolingVariant.Air ? active : normal;
-            btnWaterFans.Style = _shown == CoolingVariant.Water ? active : normal;
-
-            UpdateBanner();
-        }
-
-        private void InitializeTempThresholdInputs()
-        {
-            PopulateTempGrid(ugUnifiedTemps, ugUnifiedTempInputs, FanCurveEditor.Temperatures, "Unified");
-            PopulateTempGrid(ugCpuTemps, ugCpuTempInputs, CpuFanCurveEditor.Temperatures, "CPU");
-            PopulateTempGrid(ugGpuTemps, ugGpuTempInputs, GpuFanCurveEditor.Temperatures, "GPU");
-        }
-
-        private void PopulateTempGrid(UniformGrid labelsGrid, UniformGrid inputsGrid, int[] temps, string prefix)
-        {
+            int[] temps = slot.Editor.Temperatures;
             labelsGrid.Children.Clear();
             inputsGrid.Children.Clear();
 
@@ -696,121 +631,57 @@ namespace Uniwill_Control_Utility.Views.Pages
                     Padding = new Thickness(2, 2, 2, 2),
                     FontSize = 11,
                     HorizontalContentAlignment = HorizontalAlignment.Center,
-                    Tag = new object[] { prefix, i },
                 };
-                WatchTempInput(textBox);
+                int zone = i;
+                textBox.TextChanged += (_, _) => EditTemperature(slot, zone, textBox.Text);
+                // Blank text gives way to the value the page took from it.
+                textBox.LostKeyboardFocus += (_, _) => textBox.Text = slot.Editor.Temperatures[zone].ToString();
                 inputsGrid.Children.Add(textBox);
             }
         }
 
-        /// <summary>Typing already enables Apply; clicking it moves the focus, which hands the value over.</summary>
-        private void WatchTempInput(TextBox textBox)
+        private void EditTemperature(CurveSlot slot, int zone, string text)
         {
-            textBox.TextChanged += (_, _) => SetCurveEdited(true);
-            textBox.LostKeyboardFocus += TempTextBox_LostFocus;
-        }
+            if (!int.TryParse(text, out int value)) return;
 
-        private void TempTextBox_LostFocus(object sender, KeyboardFocusChangedEventArgs e)
-        {
-            // A box replaced by a reload must not write its old value into the new curve.
-            if (sender is not TextBox { Parent: not null } tb) return;
-            if (tb.Tag is not object[] tag || tag.Length != 2) return;
-
-            string prefix = (string)tag[0];
-            int index = (int)tag[1];
-
-            if (!int.TryParse(tb.Text, out int value))
-            {
-                // Revert to original value on invalid input
-                tb.Text = "0";
-                value = 0;
-            }
-
-            value = Math.Clamp(value, 0, 127);
-            tb.Text = value.ToString();
-
-            // Update the corresponding editor's temperatures array
-            int[]? newTemps = null;
-            if (prefix == "Unified")
-                newTemps = (int[])FanCurveEditor.Temperatures.Clone();
-            else if (prefix == "CPU")
-                newTemps = (int[])CpuFanCurveEditor.Temperatures.Clone();
-            else if (prefix == "GPU")
-                newTemps = (int[])GpuFanCurveEditor.Temperatures.Clone();
-
-            if (newTemps != null && index < newTemps.Length)
-            {
-                newTemps[index] = value;
-                if (prefix == "Unified")
-                    FanCurveEditor.Temperatures = newTemps;
-                else if (prefix == "CPU")
-                    CpuFanCurveEditor.Temperatures = newTemps;
-                else
-                    GpuFanCurveEditor.Temperatures = newTemps;
-            }
+            int[] temps = (int[])slot.Editor.Temperatures.Clone();
+            temps[zone] = Math.Clamp(value, 0, 127);
+            slot.Editor.Temperatures = temps;
+            ChangeDraft(draft => slot.StoreTemperatures(draft, temps));
         }
 
         /// <summary>Reset unified temperature thresholds to XMG Control Center defaults.</summary>
         private void btnResetUnifiedTemps_Click(object sender, RoutedEventArgs e)
         {
-            ResetTempsToDefault(FanCurveEditor, ugUnifiedTemps, ugUnifiedTempInputs);
+            ResetTempsToDefault(_unifiedSlot);
         }
 
         /// <summary>Reset CPU temperature thresholds to XMG Control Center defaults.</summary>
         private void btnResetCpuTemps_Click(object sender, RoutedEventArgs e)
         {
-            ResetTempsToDefault(CpuFanCurveEditor, ugCpuTemps, ugCpuTempInputs);
+            ResetTempsToDefault(_cpuSlot);
         }
 
         /// <summary>Reset GPU temperature thresholds to XMG Control Center defaults.</summary>
         private void btnResetGpuTemps_Click(object sender, RoutedEventArgs e)
         {
-            ResetTempsToDefault(GpuFanCurveEditor, ugGpuTemps, ugGpuTempInputs);
+            ResetTempsToDefault(_gpuSlot);
         }
 
-        private void ResetTempsToDefault(
-            Uniwill_Control_Utility.Views.Controls.EcFanCurveEditor editor,
-            UniformGrid labelsGrid, UniformGrid inputsGrid)
-        {
-            int[] defaults = EcFanCurve.DefaultTemperatures;
-            editor.Temperatures = (int[])defaults.Clone();
-
-            // Refresh the input boxes
-            inputsGrid.Children.Clear();
-            foreach (var temp in defaults)
-            {
-                var textBox = new TextBox
-                {
-                    Text = temp.ToString(),
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Width = 40,
-                    Padding = new Thickness(2, 2, 2, 2),
-                    FontSize = 11,
-                    HorizontalContentAlignment = HorizontalAlignment.Center,
-                };
-                // Re-derive prefix from which grid we're updating
-                string prefix = labelsGrid == ugUnifiedTemps ? "Unified"
-                              : labelsGrid == ugCpuTemps ? "CPU"
-                              : "GPU";
-                int index = inputsGrid.Children.Count;
-                textBox.Tag = new object[] { prefix, index };
-                WatchTempInput(textBox);
-                inputsGrid.Children.Add(textBox);
-            }
-
-            SetCurveEdited(true);
-        }
+        private void ResetTempsToDefault(CurveSlot slot) =>
+            ChangeCurves(draft => slot.StoreTemperatures(draft, (int[])EcFanCurve.DefaultTemperatures.Clone()));
 
         #endregion
 
         #region Curve Profiles
 
-        /// <summary>One curve of the page: its picker, its editor and the setting that names it.</summary>
+        /// <summary>One curve of the page: its picker, its editor and the settings behind them.</summary>
         private sealed class CurveSlot
         {
             private readonly Func<FanControlSettings, string> _selection;
             private readonly Action<FanControlSettings, string> _select;
+            private readonly Func<FanControlSettings, int[]?> _temperatures;
+            private readonly Action<FanControlSettings, int[]> _storeTemperatures;
 
             public CurveProfilePicker Picker { get; }
             public EcFanCurveEditor Editor { get; }
@@ -821,42 +692,30 @@ namespace Uniwill_Control_Utility.Views.Pages
             /// </summary>
             public string? Shown { get; private set; }
 
-            /// <summary>
-            /// The curve in use. The editor may hold a changed one; only Apply takes it over,
-            /// so nothing but the editor itself reads an unapplied edit.
-            /// </summary>
-            public EcFanCurve Curve { get; private set; }
-
-            /// <summary>The temperature thresholds in use, like <see cref="Curve"/>.</summary>
-            public int[] Temperatures { get; private set; }
-
             public CurveSlot(CurveProfilePicker picker, EcFanCurveEditor editor,
-                Func<FanControlSettings, string> selection, Action<FanControlSettings, string> select)
+                Func<FanControlSettings, string> selection, Action<FanControlSettings, string> select,
+                Func<FanControlSettings, int[]?> temperatures, Action<FanControlSettings, int[]> storeTemperatures)
             {
                 Picker = picker;
                 Editor = editor;
                 _selection = selection;
                 _select = select;
-                TakeOverEditor();
+                _temperatures = temperatures;
+                _storeTemperatures = storeTemperatures;
             }
-
-            public string SelectionIn(FanControlSettings settings) => _selection(settings);
 
             public void SelectIn(FanControlSettings settings, string name) => _select(settings, name);
 
+            public void StoreTemperatures(FanControlSettings settings, int[] temperatures) =>
+                _storeTemperatures(settings, temperatures);
+
             public void Show(FanControlSettings settings)
             {
-                ShowNames(settings);
+                Shown = _selection(settings);
+                Picker.Show(EcFanCurve.DefaultNames, settings.CustomCurves.Select(c => c.Name), Shown);
+                Editor.Temperatures = _temperatures(settings) ?? EcFanCurve.DefaultTemperatures;
                 Editor.SetCurve(settings.CurveOf(Shown));
                 Editor.IsReadOnly = EcFanCurve.IsDefault(Shown);
-                TakeOverEditor();
-            }
-
-            /// <summary>Only the picker: after a rename the editor keeps what it holds.</summary>
-            public void ShowNames(FanControlSettings settings)
-            {
-                Shown = SelectionIn(settings);
-                Picker.Show(EcFanCurve.DefaultNames, settings.CustomCurves.Select(c => c.Name), Shown);
             }
 
             public void ShowOverride(EcFanCurve curve)
@@ -865,87 +724,55 @@ namespace Uniwill_Control_Utility.Views.Pages
                 Picker.Show(EcFanCurve.DefaultNames, Enumerable.Empty<string>(), curve.Name);
                 Editor.SetCurve(curve);
                 Editor.IsReadOnly = true;
-                TakeOverEditor();
             }
+        }
 
-            [MemberNotNull(nameof(Curve), nameof(Temperatures))]
-            public void TakeOverEditor()
-            {
-                Curve = Editor.GetCurve();
-                Curve.Name = Shown ?? string.Empty;
-                Temperatures = Editor.Temperatures;
-            }
+        private void ChangeDraft(Action<FanControlSettings> change)
+        {
+            if (_loadingSettings) return;
+            change(_draft);
+            ShowPending();
+        }
+
+        /// <summary>For a change that also alters what the pickers and editors show.</summary>
+        private void ChangeCurves(Action<FanControlSettings> change)
+        {
+            if (_loadingSettings) return;
+            change(_draft);
+            ShowDraft();
         }
 
         private void OnCurveEdited(CurveSlot slot)
         {
+            if (slot.Shown is not { } name) return;
+
             // CPU and GPU may share one custom profile: both editors show the edit.
-            foreach (CurveSlot other in ActiveSlots.Where(s => s != slot && s.Shown == slot.Shown))
+            foreach (CurveSlot other in ActiveSlots.Where(s => s != slot && s.Shown == name))
                 other.Editor.SetCurve(slot.Editor.GetCurve());
 
-            SetCurveEdited(true);
-            SetStatusText(LocalizationService.Get("Ready")); // no longer "applied"
-        }
-
-        /// <summary>An edited curve is neither saved nor run until the user presses Apply.</summary>
-        private void SetCurveEdited(bool edited) => btnApplyCurve.IsEnabled = edited;
-
-        private void btnApplyCurve_Click(object sender, RoutedEventArgs e)
-        {
-            FanControlSettings settings = LoadShown();
-            foreach (CurveSlot slot in ActiveSlots)
-            {
-                slot.TakeOverEditor();
-                if (slot.Shown is not null)
-                    settings.StoreCustomDuties(slot.Shown, slot.Curve.Duties);
-            }
-            settings.CpuTempThresholds = CpuFanCurveEditor.Temperatures;
-            settings.GpuTempThresholds = GpuFanCurveEditor.Temperatures;
-            settings.UnifiedTempThresholds = FanCurveEditor.Temperatures;
-            FanControlSettingsService.Save(settings);
-
-            SetCurveEdited(false);
-            UpdateBanner();
-            UpdateSmartFanCurve();
-            ApplyCurveInBackground();
+            ChangeDraft(draft => draft.StoreCustomDuties(name, slot.Editor.GetCurve().Duties));
         }
 
         private void SelectProfile(CurveSlot slot, string name) =>
-            ChangeProfiles(settings => slot.SelectIn(settings, name));
+            ChangeCurves(draft => slot.SelectIn(draft, name));
 
         /// <summary>A new profile starts as a copy of the curve shown, and is selected.</summary>
         private void AddProfile(CurveSlot slot, string name) =>
-            ChangeProfiles(settings =>
+            ChangeCurves(draft =>
             {
-                settings.CustomCurves.Add(new CustomFanCurve(name, slot.Editor.GetCurve().Duties));
-                slot.SelectIn(settings, name);
+                draft.CustomCurves.Add(new CustomFanCurve(name, slot.Editor.GetCurve().Duties));
+                slot.SelectIn(draft, name);
             });
 
-        /// <summary>The curve only changes its name, so nothing is applied and an edit stays in the editor.</summary>
         private void RenameProfile(CurveProfileRename rename)
         {
-            FanControlSettings settings = LoadShown();
-            settings.RenameCustomCurve(rename.From, rename.To);
-            foreach (CurveSlot slot in ActiveSlots)
-                slot.ShowNames(settings);
-            FanControlSettingsService.Save(settings);
-            PresetCurves.RenameFanCurve(_shown, rename.From, rename.To);
+            _renames.Add(rename);
+            ChangeCurves(draft => draft.RenameCustomCurve(rename.From, rename.To));
         }
 
         private void DeleteProfile(string name) =>
-            ChangeProfiles(settings => settings.RemoveCustomCurve(name));
+            ChangeCurves(draft => draft.RemoveCustomCurve(name));
 
-        /// <summary>Changes the shown cooling's profiles or selection, and runs the result.</summary>
-        private void ChangeProfiles(Action<FanControlSettings> change)
-        {
-            FanControlSettings settings = LoadShown();
-            change(settings);
-            FanControlSettingsService.Save(settings);
-            LoadShownProfile(settings);
-
-            UpdateSmartFanCurve();
-            ApplyCurveInBackground();
-        }
         #endregion
 
         #region Unified Curve
@@ -954,36 +781,13 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void tsUnifiedCurve_Unchecked(object sender, RoutedEventArgs e) => SwitchCurveMode(unified: false);
 
-        private void SwitchCurveMode(bool unified)
-        {
-            // Skip if triggered by ApplySettings
-            if (_loadingSettings) return;
-
-            FanControlSettings settings = LoadShown();
-            settings.UnifiedMode = unified;
-
-            // Smart Fan Mode requires unified mode.
-            if (!unified)
+        private void SwitchCurveMode(bool unified) =>
+            ChangeCurves(draft =>
             {
-                settings.EcSmartFanMode = false;
-                if (ShownIsLive)
-                    _smartFanControl?.Stop();
-            }
-
-            _loadingSettings = true;
-            try
-            {
-                ApplySettings(settings);
-            }
-            finally
-            {
-                _loadingSettings = false;
-            }
-
-            FanControlSettingsService.Save(settings);
-            ApplyCurveInBackground();
-            UpdateBanner();
-        }
+                draft.UnifiedMode = unified;
+                if (!unified)
+                    draft.EcSmartFanMode = false; // it runs the unified curve
+            });
 
         /// <summary>A click on the card's header expands it: the toggle follows, and switches the mode.</summary>
         private void UnifiedCard_Expanded(object sender, RoutedEventArgs e) => tsUnifiedCurve.IsChecked = true;
@@ -994,8 +798,50 @@ namespace Uniwill_Control_Utility.Views.Pages
 
        #region Apply / Restore
 
+        private void btnUndo_Click(object sender, RoutedEventArgs e) => LoadDraft();
+
+        private void btnApply_Click(object sender, RoutedEventArgs e)
+        {
+            bool smartFanWasOn = _applied.EcSmartFanMode;
+            CurveProfileRename[] renames = _renames.ToArray();
+
+            _applied = _draft;
+            FanControlSettingsService.Save(_applied);
+            foreach (CurveProfileRename rename in renames)
+                PresetCurves.RenameFanCurve(_shown, rename.From, rename.To);
+
+            LoadDraft();
+            RunApplied(smartFanWasOn);
+        }
+
+        /// <summary>Puts the applied settings on the fans.</summary>
+        private void RunApplied(bool smartFanWasOn)
+        {
+            // The other cooling's profile is only stored; it reaches the fans with its cooling.
+            if (!ShownIsLive)
+                return;
+
+            if (!_applied.EcSmartFanMode)
+            {
+                StopSmartFan();
+                ApplyCurveInBackground();
+                return;
+            }
+
+            if (tsTurbo.IsChecked == true)
+            {
+                // Turbo pauses the loop, which takes the new settings when Turbo ends. Turning
+                // Smart Fan Mode on ends it: the two are mutually exclusive.
+                if (smartFanWasOn)
+                    return;
+                tsTurbo.IsChecked = false;
+            }
+            StartSmartFan();
+            SetStatusText(LocalizationService.Get("Fan curve applied"));
+        }
+
         /// <summary>
-        /// Applies the curves in use, already saved, to the EC in the background.
+        /// Writes the curves in use to the EC in the background.
         /// Returns immediately — the UI never blocks.
         /// </summary>
         private void ApplyCurveInBackground()
@@ -1006,22 +852,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 return;
             }
 
-            // The other cooling's profile is only stored; it reaches the fans with its cooling.
-            if (!ShownIsLive)
-                return;
-
-            // Skip static curve apply when Smart Fan Mode is active — the polling
-            // loop manages the EC curve tables and would be overwritten.
-            if (_smartFanControl?.IsActive == true)
-            {
-                SetStatusText(LocalizationService.Get("Fan curve applied"));
-                return;
-            }
-
-            CurveSlot cpu = ActiveSlots[0];
-            CurveSlot gpu = ActiveSlots[^1];
-            var (cpuCurve, cpuTemps) = (cpu.Curve, cpu.Temperatures);
-            var (gpuCurve, gpuTemps) = (gpu.Curve, gpu.Temperatures);
+            var (cpuCurve, gpuCurve, cpuTemps, gpuTemps) = _running;
             SetStatusText("Applying fan curve...");
 
             _ = Task.Run(async () =>
@@ -1046,7 +877,8 @@ namespace Uniwill_Control_Utility.Views.Pages
                         if (!_isUnloaded)
                         {
                             SetStatusText($"Failed: {ex.Message}");
-                            SetCurveEdited(true); // offers the retry
+                            _applyFailed = true;
+                            ShowPending();
                         }
                     });
                     return;
@@ -1114,7 +946,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                     settings.CpuPreset = "Balanced";
                     settings.GpuPreset = "Balanced";
                     FanControlSettingsService.Save(settings);
-                    LoadShownProfile(settings);
+                    LoadDraft();
                 });
             });
         }
@@ -1130,25 +962,10 @@ namespace Uniwill_Control_Utility.Views.Pages
             // Reflection only — the page syncs the toggle to the EC's real state.
             if (_loadingSettings) return;
 
-            // Turbo acts on the fans; its Smart Fan bookkeeping is the live profile's.
+            // Turbo acts on the fans, so the page shows the live profile. It pauses Smart Fan
+            // Mode, which stays on in the settings and resumes when Turbo ends.
             ShowCooling(PresetProfiles.CurrentVariant);
-
-            // Remember whether Smart Fan Mode was active so we can restore it
-            // when Turbo is disabled. Do NOT overwrite the persisted setting —
-            // only track in-memory so the toggle survives the Turbo session.
-            _smartFanWasActiveBeforeTurbo = tsSmartFanMode.IsChecked == true;
-
-            // Stop smart fan mode if active — turbo and smart fan are mutually exclusive
             _smartFanControl?.Stop();
-            if (_smartFanWasActiveBeforeTurbo)
-            {
-                _loadingSettings = true;
-                tsSmartFanMode.IsChecked = false;
-                _loadingSettings = false;
-
-                // Do NOT persist EcSmartFanMode = false — we want to restore it
-                // when Turbo is disabled. Just stop the control loop in-memory.
-            }
 
             SetStatusText(LocalizationService.Get("Enabling turbo mode..."));
             SetTurboSwitchColor(true);
@@ -1196,41 +1013,8 @@ namespace Uniwill_Control_Utility.Views.Pages
             // Reflection only — the page syncs the toggle to the EC's real state.
             if (_loadingSettings) return;
 
-            // Restart smart fan mode if it was active before turbo was enabled.
-            // Use the in-memory flag instead of persisted settings because Turbo
-            // no longer overwrites EcSmartFanMode to false.
-            if (_smartFanWasActiveBeforeTurbo)
-            {
-                _loadingSettings = true;
-                tsSmartFanMode.IsChecked = true;
-                _loadingSettings = false;
-                _smartFanWasActiveBeforeTurbo = false;
-
-                var settings = LoadShown();
-
-                if (_smartFanControl == null)
-                {
-                    _smartFanTempProvider = new FlydigiTemperatureProvider();
-                    var curve = GetActiveCurve();
-                    var temps = GetActiveTemperatures();
-                    _smartFanControl = new EcSmartFanControl(
-                        _fan,
-                        _smartFanTempProvider,
-                        settings,
-                        curve,
-                        temps);
-
-                    _smartFanControl.TemperatureUpdated += (s, ev) =>
-                    {
-                        // Status text update removed — keep the "Smart Fan Mode enabled"
-                        // message static instead of spamming temperature/duty updates.
-                    };
-                }
-
-                _smartFanControl.UpdateCurve(GetActiveCurve(), GetActiveTemperatures());
-                _smartFanControl.UpdateSettings(settings);
-                _smartFanControl.Start();
-            }
+            if (ShownIsLive && _applied.EcSmartFanMode)
+                StartSmartFan();
 
             SetStatusText(LocalizationService.Get("Disabling turbo mode..."));
 
@@ -1322,114 +1106,40 @@ namespace Uniwill_Control_Utility.Views.Pages
 
        #region Smart Fan Mode
 
-        private void tsSmartFanMode_Checked(object sender, RoutedEventArgs e)
+        private void tsSmartFanMode_Checked(object sender, RoutedEventArgs e) => SwitchSmartFan(true);
+
+        private void tsSmartFanMode_Unchecked(object sender, RoutedEventArgs e) => SwitchSmartFan(false);
+
+        private void SwitchSmartFan(bool on)
+        {
+            if (_loadingSettings) return;
+
+            SmartFanCard.IsExpanded = on;
+            ChangeDraft(draft => draft.EcSmartFanMode = on);
+        }
+
+        private void cbxSmartFanTempSource_SelectionChanged(object sender, EventArgs e) =>
+            ChangeDraft(draft => draft.EcSmartFanTempSource = cbxSmartFanTempSource.SelectedIndex switch
+            {
+                1 => "cpu",
+                2 => "gpu",
+                _ => "max",
+            });
+
+        /// <summary>Runs the app-wide loop with the settings and curve in use; it may already be running.</summary>
+        private void StartSmartFan()
         {
             if (_fan is null) return;
 
-            // Skip if triggered by ApplySettings during startup
-            if (_loadingSettings) return;
-
-            var settings = LoadShown();
-            settings.EcSmartFanMode = true;
-            FanControlSettingsService.Save(settings);
-            SmartFanCard.IsExpanded = true;
-
-            // The other cooling's profile runs its loop when its cooling is attached.
-            if (!ShownIsLive) return;
-
-            // Stop turbo mode if active — smart fan mode and turbo are mutually exclusive
-            if (tsTurbo.IsChecked == true)
-            {
-                tsTurbo.IsChecked = false;
-            }
-
-            // Use the app-scoped singleton — may already be running from
-            // DashboardViewModel startup or MainWindow resume.
-            var curve = GetActiveCurve();
-            var temps = GetActiveTemperatures();
-
-            // If no provider yet, create one (needed for first call to GetOrCreate)
-            if (_smartFanTempProvider == null)
-                _smartFanTempProvider = new FlydigiTemperatureProvider();
-
-            _smartFanControl = EcSmartFanControl.GetOrCreate(
-                _fan,
-                _smartFanTempProvider,
-                settings,
-                curve,
-                temps);
-
-            // Subscribe to temperature updates (safe to add multiple times,
-            // but we only want one subscription per page lifetime)
-            if (!_smartFanControl.HasTemperatureSubscribers)
-            {
-                _smartFanControl.TemperatureUpdated += (s, ev) =>
-                {
-                    // Status text update removed — keep the "Smart Fan Mode enabled"
-                    // message static instead of spamming temperature/duty updates.
-                };
-            }
-
-            // Update curve and settings, then start (idempotent if already running)
-            _smartFanControl.UpdateCurve(GetActiveCurve(), GetActiveTemperatures());
-            _smartFanControl.UpdateSettings(settings);
+            _smartFanTempProvider ??= new FlydigiTemperatureProvider();
+            _smartFanControl = EcSmartFanControl.GetOrCreate(_fan, _smartFanTempProvider, _applied, _running.Cpu, _running.CpuTemps);
             _smartFanControl.Start();
-
-            SetStatusText("Smart Fan Mode enabled");
         }
 
-        private void tsSmartFanMode_Unchecked(object sender, RoutedEventArgs e)
+        private void StopSmartFan()
         {
-            // Skip if triggered by ApplySettings during startup
-            if (_loadingSettings) return;
-
-            // Collapse the card
-            SmartFanCard.IsExpanded = false;
-
-            var settings = LoadShown();
-            settings.EcSmartFanMode = false;
-            FanControlSettingsService.Save(settings);
-
-            if (!ShownIsLive) return;
-
-            // Stop the smart fan control loop and clear the singleton
             EcSmartFanControl.ClearInstance();
             _smartFanControl = null;
-
-            // Re-apply the normal fan curves so the EC stops using the flat
-            // smart fan tables and returns to the user's active curve.
-            ApplyCurveInBackground();
-
-            SetStatusText("Smart Fan Mode disabled");
-        }
-
-        private void cbxSmartFanTempSource_SelectionChanged(object sender, EventArgs e)
-        {
-            if (cbxSmartFanTempSource.SelectedItem is not System.Windows.Controls.ComboBoxItem item)
-                return;
-
-            var source = item.Tag switch
-            {
-                string name => name.ToLowerInvariant() switch
-                {
-                    "cpu" => "cpu",
-                    "gpu" => "gpu",
-                    _ => "max",
-                },
-                int code => code == 1 ? "cpu" : code == 2 ? "gpu" : "max",
-                _ => "max",
-            };
-
-            var settings = LoadShown();
-            settings.EcSmartFanTempSource = source;
-            FanControlSettingsService.Save(settings);
-
-            // Update smart control if active
-            if (_smartFanControl != null && ShownIsLive)
-            {
-                _smartFanControl.TempSource = source;
-                _smartFanControl.UpdateSettings(settings);
-            }
         }
 
         /// <summary>
@@ -1476,20 +1186,6 @@ namespace Uniwill_Control_Utility.Views.Pages
                 DispatcherPriority.Loaded);
         }
 
-        /// <summary>
-        /// Hands the curve in use to the running smart fan control.
-        /// Safe to call when smart fan mode is inactive (no-op).
-        /// </summary>
-        private void UpdateSmartFanCurve()
-        {
-            if (ShownIsLive)
-                _smartFanControl?.UpdateCurve(GetActiveCurve(), GetActiveTemperatures());
-        }
-
-        /// <summary>The curve Smart Fan Mode runs: the unified one, or the CPU's in split mode.</summary>
-        private EcFanCurve GetActiveCurve() => ActiveSlots[0].Curve;
-
-        private int[] GetActiveTemperatures() => ActiveSlots[0].Temperatures;
         #endregion
 
         #region Reset Fan State
@@ -1621,8 +1317,8 @@ namespace Uniwill_Control_Utility.Views.Pages
             // profile maps to a fan preset). Reloading keeps the UI in sync.
             // It opens on the fan profile for the cooling attached now.
             _shown = PresetProfiles.CurrentVariant;
-            var settings = LoadShown();
-            LoadShownProfile(settings);
+            LoadDraft();
+            FanControlSettings settings = _applied;
 
             _statusTimer?.Start();
 
@@ -1666,39 +1362,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             // (field, 2026-11-10: a stock/office boot ran the page's Full Speed curve).
             if (settings.EcSmartFanMode && _fan is not null && !_deviceApplier.IsManualControlLocked)
             {
-                // If no provider yet, create one
-                if (_smartFanTempProvider == null)
-                    _smartFanTempProvider = new FlydigiTemperatureProvider();
-
-                var curve = GetActiveCurve();
-                var temps = GetActiveTemperatures();
-
-                _smartFanControl = EcSmartFanControl.GetOrCreate(
-                    _fan,
-                    _smartFanTempProvider,
-                    settings,
-                    curve,
-                    temps);
-
-                // Subscribe to temperature updates if not already subscribed
-                if (!_smartFanControl.HasTemperatureSubscribers)
-                {
-                    _smartFanControl.TemperatureUpdated += (s, ev) =>
-                    {
-                        // Status text update removed — keep the "Smart Fan Mode enabled"
-                        // message static instead of spamming temperature/duty updates.
-                    };
-                }
-
-                _smartFanControl.UpdateCurve(GetActiveCurve(), GetActiveTemperatures());
-                _smartFanControl.UpdateSettings(settings);
-                _smartFanControl.Start();
-
-                // Restore toggle state and expand the card
-                _loadingSettings = true;
-                tsSmartFanMode.IsChecked = true;
-                SmartFanCard.IsExpanded = true;
-                _loadingSettings = false;
+                StartSmartFan();
             }
         }
 

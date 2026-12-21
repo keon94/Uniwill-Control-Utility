@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Uniwill_Control_Utility.Services.Hydro;
 
 namespace Uniwill_Control_Utility.Models
@@ -255,6 +257,39 @@ namespace Uniwill_Control_Utility.Models
             SmartModeCurveProfiles.RemoveAll(p => p.Name == name);
             SelectSmartModeCurve(SmartModeCurveProfile);
         }
+
+        /// <summary>
+        /// A detached copy of what the Hydro UI page edits; the rest keeps its defaults. Changing
+        /// the copy changes nothing here until <see cref="TakePageSettings"/> takes it over.
+        /// </summary>
+        public WaterCoolerSettings CopyPageSettings()
+        {
+            var copy = new WaterCoolerSettings();
+            copy.TakePageSettings(this);
+            return copy;
+        }
+
+        public void TakePageSettings(WaterCoolerSettings from)
+        {
+            PumpVoltage = from.PumpVoltage;
+            FanSpeed = from.FanSpeed;
+            RgbEnabled = from.RgbEnabled;
+            RgbMode = from.RgbMode;
+            RgbColor = from.RgbColor;
+            SmartModeEnabled = from.SmartModeEnabled;
+            SmartModeTempSource = from.SmartModeTempSource;
+            SmartModeHysteresis = from.SmartModeHysteresis;
+            SmartModeDwellSeconds = from.SmartModeDwellSeconds;
+            SmartModeTemperatureRgb = from.SmartModeTemperatureRgb;
+            SmartModeCurveProfiles = from.SmartModeCurveProfiles
+                .Select(p => new HydroCurveProfile { Name = p.Name, Curve = p.Curve })
+                .ToList();
+            SelectSmartModeCurve(from.SmartModeCurveProfile);
+        }
+
+        /// <summary>Whether both hold the same values for everything the Hydro UI page edits.</summary>
+        public bool HasSamePageSettings(WaterCoolerSettings other) =>
+            JToken.DeepEquals(JToken.FromObject(CopyPageSettings()), JToken.FromObject(other.CopyPageSettings()));
 
         /// <summary>The curve Smart Mode follows; never null.</summary>
         public IReadOnlyList<HydroCurvePoint> GetSmartModeCurve() => SmartModeCurve ?? HydroSmartCurve.CreateDefault();

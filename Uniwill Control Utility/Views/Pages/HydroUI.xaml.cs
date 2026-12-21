@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -37,16 +38,17 @@ namespace Uniwill_Control_Utility.Views.Pages
         // Temperature update timer
         private System.Threading.Timer? _tempUpdateTimer;
 
-        /// <summary>True while OnWatercoolerPresetApplied is updating UI controls. Suppresses selection-changed side effects.</summary>
-        private bool _isSyncingFromPreset;
+        // What the page shows and edits. Nothing of it runs or is saved until Apply; Undo goes
+        // back to the settings it started from.
+        private WaterCoolerSettings _draft = new();
+        private WaterCoolerSettings _applied = new();
+        private readonly List<CurveProfileRename> _renames = new();
 
-        /// <summary>True while LoadSmartModeSettings is populating controls. Suppresses SelectionChanged saves.</summary>
-        private bool _isSyncingSmartMode;
+        /// <summary>True while the page fills its own controls, so their events are not the user's.</summary>
+        private bool _showing = true;
+
         private const int MaxHysteresisC = 30;
         private const int MaxDwellSeconds = 600;
-
-        /// <summary>True while syncing UI from external settings change (tray menu). Suppresses SelectionChanged saves.</summary>
-        private bool _isSyncingFromExternal;
 
         public HydroUI()
         {
@@ -176,29 +178,6 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             var settings = _hydroUIService.GetSettings();
 
-            // Restore pump voltage selection
-            var pumpVoltage = settings.GetPumpVoltage();
-            cbxPumpVoltage.SelectedIndex = GetPumpVoltageIndex(pumpVoltage);
-
-            // Restore fan speed selection
-            var fanSpeed = settings.GetFanSpeed();
-            cbxFanSpeed.SelectedIndex = GetFanSpeedIndex(fanSpeed);
-
-            // Restore RGB toggle and mode/color selection
-            var rgbMode = settings.GetRgbMode();
-            tsRgbEnabled.IsChecked = settings.RgbEnabled && rgbMode != RgbState.Off;
-            cbxRgbMode.SelectedIndex = GetRgbModeIndex(rgbMode);
-
-            // Restore RGB color selection
-            var rgbColor = settings.GetRgbColor();
-            cbxRgbColor.SelectedIndex = GetRgbColorIndex(rgbColor);
-
-            // Update color picker visibility based on loaded mode
-            UpdateRgbColorVisibility();
-
-            // Expand/collapse RGB card based on enabled state
-            RgbCardExpander.IsExpanded = tsRgbEnabled.IsChecked == true;
-
             // Restore auto-connect toggle
             tsAutoConnect.IsChecked = settings.AutoConnect;
 
@@ -217,8 +196,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 SetControlsEnabled(false);
             }
 
-            // Load Smart Mode settings
-            LoadSmartModeSettings();
+            LoadDraft();
         }
 
         private static int GetPumpVoltageIndex(PumpVoltage voltage) => voltage switch
@@ -369,30 +347,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 // Restore saved settings to device (skip if Adaptive Mode is overriding)
                 if (_deviceApplier?.IsWatercoolerOverridden != true)
                 {
-                    // WriteWithResponse ensures reliable delivery — no artificial delays needed.
-                    try
-                    {
-                        var savedSettings = _hydroUIService.GetSettings();
-                        var pumpVoltage = GetSelectedPumpVoltage();
-                        if (pumpVoltage != PumpVoltage.Off)
-                            await _hydroUIService.WritePumpModeAsync(pumpVoltage);
-
-                        var fanSpeed = GetSelectedFanSpeed();
-                        if (fanSpeed != FanSpeed.Off)
-                            await _hydroUIService.WriteFanModeAsync(fanSpeed);
-
-                        if (savedSettings.RgbEnabled)
-                        {
-                            var rgbMode = GetSelectedRgbMode();
-                            var rgbColor = GetSelectedRgbColor();
-                            await _hydroUIService.WriteRgbModeAsync(rgbMode, rgbColor);
-                        }
-                        else
-                        {
-                            await _hydroUIService.WriteRgbModeAsync(RgbState.Off, RgbColor.Red);
-                        }
-                    }
-                    catch { /* non-critical during connect */ }
+                    await ReapplyUserSettingsAsync();
                 }
             }
             else
@@ -415,38 +370,16 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         #region Control Handlers
 
-        private async void cbxPumpVoltage_SelectionChanged(object sender, EventArgs e)
-        {
-            if (_isSyncingFromPreset || _isSyncingFromExternal) return;
-            if (_hydroUIService == null || !_hydroUIService.IsConnected) return;
+        private void cbxPumpVoltage_SelectionChanged(object sender, EventArgs e) =>
+            ChangeDraft(draft => draft.PumpVoltage = GetSelectedPumpVoltage().ToString());
 
-            var voltage = GetSelectedPumpVoltage();
-            await _hydroUIService.WritePumpModeAsync(voltage);
-            _hydroUIService.UpdatePumpVoltage(voltage);
-        }
+        private void cbxFanSpeed_SelectionChanged(object sender, EventArgs e) =>
+            ChangeDraft(draft => draft.FanSpeed = GetSelectedFanSpeed().ToString());
 
-        private async void cbxFanSpeed_SelectionChanged(object sender, EventArgs e)
-        {
-            if (_isSyncingFromPreset || _isSyncingFromExternal) return;
-            if (_hydroUIService == null || !_hydroUIService.IsConnected) return;
-
-            var speed = GetSelectedFanSpeed();
-            await _hydroUIService.WriteFanModeAsync(speed);
-            _hydroUIService.UpdateFanSpeed(speed);
-        }
-
-        private async void cbxRgbMode_SelectionChanged(object sender, EventArgs e)
+        private void cbxRgbMode_SelectionChanged(object sender, EventArgs e)
         {
             UpdateRgbColorVisibility();
-
-            if (_isSyncingFromPreset || _isSyncingFromExternal) return;
-            if (_hydroUIService == null || !_hydroUIService.IsConnected) return;
-            if (tsRgbEnabled.IsChecked != true) return;
-
-            var mode = GetSelectedRgbMode();
-            var color = GetSelectedRgbColor();
-            await _hydroUIService.WriteRgbModeAsync(mode, color);
-            _hydroUIService.UpdateRgbMode(mode);
+            ChangeDraft(draft => draft.RgbMode = GetSelectedRgbMode().ToString());
         }
 
         /// <summary>Show the color row (and divider) only for modes that accept a custom color (Static, Breathe).</summary>
@@ -458,52 +391,21 @@ namespace Uniwill_Control_Utility.Views.Pages
             RgbColorRow.Visibility = showColor ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        private async void cbxRgbColor_SelectionChanged(object sender, EventArgs e)
+        private void cbxRgbColor_SelectionChanged(object sender, EventArgs e) =>
+            ChangeDraft(draft => draft.RgbColor = GetSelectedRgbColor().ToString());
+
+        private void tsRgbEnabled_Checked(object sender, RoutedEventArgs e) => SwitchRgb(true);
+
+        private void tsRgbEnabled_Unchecked(object sender, RoutedEventArgs e) => SwitchRgb(false);
+
+        private void SwitchRgb(bool on)
         {
-            if (_isSyncingFromPreset || _isSyncingFromExternal) return;
-            if (_hydroUIService == null || !_hydroUIService.IsConnected) return;
-            if (tsRgbEnabled.IsChecked != true) return;
-
-            var mode = GetSelectedRgbMode();
-            var color = GetSelectedRgbColor();
-            await _hydroUIService.WriteRgbModeAsync(mode, color);
-            _hydroUIService.UpdateRgbColor(color);
-        }
-
-       private void tsRgbEnabled_Checked(object sender, RoutedEventArgs e)
-        {
-            if (_isSyncingFromPreset || _isSyncingFromExternal) return;
-            if (_hydroUIService == null) return;
-            var settings = _hydroUIService.GetSettings();
-            settings.RgbEnabled = true;
-            _hydroUIService.SaveSettings();
-
-            RgbCardExpander.IsExpanded = true;
-
-            // Apply current effect/color to device
-            if (_hydroUIService.IsConnected)
+            RgbCardExpander.IsExpanded = on;
+            ChangeDraft(draft =>
             {
-                var mode = GetSelectedRgbMode();
-                var color = GetSelectedRgbColor();
-                _ = _hydroUIService.WriteRgbModeAsync(mode, color);
-            }
-        }
-
-        private async void tsRgbEnabled_Unchecked(object sender, RoutedEventArgs e)
-        {
-            if (_isSyncingFromPreset || _isSyncingFromExternal) return;
-            if (_hydroUIService == null) return;
-            var settings = _hydroUIService.GetSettings();
-            settings.RgbEnabled = false;
-            _hydroUIService.SaveSettings();
-
-            RgbCardExpander.IsExpanded = false;
-
-            // Turn off RGB on device
-            if (_hydroUIService.IsConnected)
-            {
-                await _hydroUIService.WriteRgbModeAsync(RgbState.Off, RgbColor.Red);
-            }
+                draft.RgbEnabled = on;
+                draft.RgbMode = GetSelectedRgbMode().ToString(); // a stored "Off" shows as the first mode
+            });
         }
 
         private void tsAutoConnect_Checked(object sender, RoutedEventArgs e)
@@ -520,235 +422,215 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         #region Smart Mode Handlers
 
-        private void tsSmartMode_Checked(object sender, RoutedEventArgs e)
-        {
-            if (_isSyncingFromPreset || _isSyncingFromExternal) return;
-            if (_hydroUIService == null) return;
+        private void tsSmartMode_Checked(object sender, RoutedEventArgs e) =>
+            ChangeDraft(draft => draft.SmartModeEnabled = true);
 
-            var settings = _hydroUIService.GetSettings();
-            settings.SmartModeEnabled = true;
-            SaveSmartModeSettings();
+        private void tsSmartMode_Unchecked(object sender, RoutedEventArgs e) =>
+            ChangeDraft(draft => draft.SmartModeEnabled = false);
 
-            _hydroUIService.StartSmartMode();
-            // Hide manual pump and fan control while smart mode is active
-            PumpVoltageCard.Visibility = Visibility.Collapsed;
-            FanSpeedCard.Visibility = Visibility.Collapsed;
-        }
-
-        private async void tsSmartMode_Unchecked(object sender, RoutedEventArgs e)
-        {
-            if (_isSyncingFromPreset || _isSyncingFromExternal) return;
-            if (_hydroUIService == null) return;
-
-            var settings = _hydroUIService.GetSettings();
-            settings.SmartModeEnabled = false;
-            _hydroUIService.SaveSettings();
-
-            _hydroUIService.StopSmartMode();
-            PumpVoltageCard.Visibility = Visibility.Visible;
-            FanSpeedCard.Visibility = Visibility.Visible;
-
-            // Re-apply the current combobox values so pump/fan don't stay at the
-            // last smart-mode speed after disabling.
-            if (_hydroUIService.IsConnected)
+        private void cbxSmartModeTempSource_SelectionChanged(object sender, EventArgs e) =>
+            ChangeDraft(draft => draft.SmartModeTempSource = cbxSmartModeTempSource.SelectedIndex switch
             {
-                var voltage = GetSelectedPumpVoltage();
-                var fan = GetSelectedFanSpeed();
-                try
-                {
-                    if (voltage != PumpVoltage.Off)
-                        await _hydroUIService.WritePumpModeAsync(voltage);
-                    if (fan != FanSpeed.Off)
-                        await _hydroUIService.WriteFanModeAsync(fan);
-                }
-                catch { /* non-critical — device may have disconnected */ }
-            }
-        }
+                1 => "cpu",
+                2 => "gpu",
+                _ => "max"
+            });
 
-        private void cbxSmartModeTempSource_SelectionChanged(object sender, EventArgs e)
-        {
-            SaveSmartModeSettings();
-        }
+        private void SmartModeCurveEditor_CurveChanged(object? sender, EventArgs e) =>
+            ChangeDraft(draft => draft.EditSmartModeCurve(SmartModeCurveEditor.GetCurve()));
 
-        /// <summary>An edited curve is neither saved nor run until the user presses Apply.</summary>
-        private void SmartModeCurveEditor_CurveChanged(object? sender, EventArgs e) => btnApplyCurve.IsEnabled = true;
-
-        /// <summary>Smart Mode reads the curve from the settings on its next tick, so it needs no restart.</summary>
-        private void btnApplyCurve_Click(object sender, RoutedEventArgs e)
-        {
-            if (_hydroUIService == null) return;
-            _hydroUIService.GetSettings().EditSmartModeCurve(SmartModeCurveEditor.GetCurve());
-            _hydroUIService.SaveSettings();
-            btnApplyCurve.IsEnabled = false;
-        }
         private void SmartModeCurvePicker_ProfileSelected(object? sender, string name) =>
-            ChangeSmartModeCurve(settings => settings.SelectSmartModeCurve(name));
+            ChangeCurveProfiles(draft => draft.SelectSmartModeCurve(name));
 
         /// <summary>A new profile starts as a copy of the curve shown.</summary>
         private void SmartModeCurvePicker_ProfileAdded(object? sender, string name) =>
-            ChangeSmartModeCurve(settings => settings.AddSmartModeCurve(name, SmartModeCurveEditor.GetCurve()));
+            ChangeCurveProfiles(draft => draft.AddSmartModeCurve(name, SmartModeCurveEditor.GetCurve()));
 
-        private void SmartModeCurvePicker_ProfileDeleted(object? sender, string name) =>
-            ChangeSmartModeCurve(settings => settings.RemoveSmartModeCurve(name));
-
-        /// <summary>The curve only changes its name, so an unapplied edit stays in the editor.</summary>
         private void SmartModeCurvePicker_ProfileRenamed(object? sender, CurveProfileRename rename)
         {
-            if (_hydroUIService == null) return;
-            WaterCoolerSettings settings = _hydroUIService.GetSettings();
-            settings.RenameSmartModeCurve(rename.From, rename.To);
-            ShowSmartModeCurveNames(settings);
-            _hydroUIService.SaveSettings();
-            PresetCurves.RenameCoolingCurve(rename.From, rename.To);
+            _renames.Add(rename);
+            ChangeCurveProfiles(draft => draft.RenameSmartModeCurve(rename.From, rename.To));
         }
 
-        private void ChangeSmartModeCurve(Action<WaterCoolerSettings> change)
+        private void SmartModeCurvePicker_ProfileDeleted(object? sender, string name) =>
+            ChangeCurveProfiles(draft => draft.RemoveSmartModeCurve(name));
+
+        private void ChangeCurveProfiles(Action<WaterCoolerSettings> change)
         {
-            if (_hydroUIService == null) return;
-            WaterCoolerSettings settings = _hydroUIService.GetSettings();
-            change(settings);
-            ShowSmartModeCurve(settings);
-            _hydroUIService.SaveSettings();
+            ChangeDraft(change);
+            ShowSmartModeCurve();
         }
 
-        private void ShowSmartModeCurve(WaterCoolerSettings settings)
+        private void tbSmartModeHysteresis_TextChanged(object sender, TextChangedEventArgs e)
         {
-            bool isDefault = settings.SmartModeCurveProfile == WaterCoolerSettings.DefaultCurveProfile;
-
-            ShowSmartModeCurveNames(settings);
-            SmartModeCurveEditor.SetCurve(settings.GetSmartModeCurve());
-            SmartModeCurveEditor.IsReadOnly = isDefault;
-            btnApplyCurve.IsEnabled = false;
-            SmartModeCurveDragHint.Visibility = isDefault ? Visibility.Collapsed : Visibility.Visible;
-            SmartModeCurveDefaultHint.Visibility = isDefault ? Visibility.Visible : Visibility.Collapsed;
+            if (int.TryParse(tbSmartModeHysteresis.Text, out int degrees))
+                ChangeDraft(draft => draft.SmartModeHysteresis = Math.Clamp(degrees, 0, MaxHysteresisC));
         }
 
-        private void ShowSmartModeCurveNames(WaterCoolerSettings settings) =>
-            SmartModeCurvePicker.Show(
-                new[] { WaterCoolerSettings.DefaultCurveProfile },
-                settings.SmartModeCurveProfiles.Select(p => p.Name),
-                settings.SmartModeCurveProfile);
-
-        private void tbSmartModeTiming_LostFocus(object sender, RoutedEventArgs e)
+        private void tbSmartModeDwell_TextChanged(object sender, TextChangedEventArgs e)
         {
-            SaveSmartModeSettings();
+            if (int.TryParse(tbSmartModeDwell.Text, out int seconds))
+                ChangeDraft(draft => draft.SmartModeDwellSeconds = Math.Clamp(seconds, 0, MaxDwellSeconds));
         }
 
-        /// <summary>Reads a whole number from <paramref name="box"/>, clamped; falls back to <paramref name="current"/> when blank or invalid.</summary>
-        private static int ReadWholeNumber(TextBox box, int current, int min, int max)
-        {
-            int value = int.TryParse(box.Text, out int parsed) ? Math.Clamp(parsed, min, max) : current;
-            box.Text = value.ToString();
-            return value;
-        }
+        /// <summary>Blank or out-of-range text gives way to the value the page took from it.</summary>
+        private void tbSmartModeTiming_LostFocus(object sender, RoutedEventArgs e) => ShowSmartModeTiming();
 
-        private void tsSmartModeTemperatureRgb_Checked(object sender, RoutedEventArgs e)
-        {
-            SaveSmartModeSettings();
-            // Hide and disable manual RGB controls — Smart Mode takes over
-            RgbCardExpander.IsEnabled = false;
-            RgbCardExpander.Visibility = Visibility.Collapsed;
-            // Restart Smart Mode so it immediately applies temperature-based RGB
-            if (_hydroUIService?.IsSmartModeActive == true)
-                _hydroUIService.StartSmartMode();
-        }
+        private void tsSmartModeTemperatureRgb_Checked(object sender, RoutedEventArgs e) =>
+            ChangeDraft(draft => draft.SmartModeTemperatureRgb = true);
 
-        private async void tsSmartModeTemperatureRgb_Unchecked(object sender, RoutedEventArgs e)
-        {
-            SaveSmartModeSettings();
-            // Restore manual RGB controls
-            RgbCardExpander.IsEnabled = true;
-            RgbCardExpander.Visibility = Visibility.Visible;
-            // Re-apply the saved manual RGB state
-            if (_hydroUIService?.IsConnected == true)
-            {
-                var settings = _hydroUIService.GetSettings();
-                if (settings.RgbEnabled)
-                {
-                    await _hydroUIService.WriteRgbModeAsync(settings.GetRgbMode(), settings.GetRgbColor());
-                }
-                else
-                {
-                    await _hydroUIService.WriteRgbModeAsync(RgbState.Off, RgbColor.Red);
-                }
-            }
-            if (_hydroUIService?.IsSmartModeActive == true)
-                _hydroUIService.StartSmartMode(); // restart to pick up new setting
-        }
+        private void tsSmartModeTemperatureRgb_Unchecked(object sender, RoutedEventArgs e) =>
+            ChangeDraft(draft => draft.SmartModeTemperatureRgb = false);
 
         private void TextBox_NumericOnly(object sender, TextCompositionEventArgs e)
         {
             e.Handled = !Regex.IsMatch(e.Text, @"^\d+$");
         }
 
-        private void SaveSmartModeSettings()
+        #endregion
+
+        #region Draft, Apply and Undo
+
+        private void ChangeDraft(Action<WaterCoolerSettings> change)
         {
-            if (_hydroUIService == null) return;
-            // Skip save if controls are being populated from loaded settings (prevents circular save).
-            if (_isSyncingSmartMode) return;
-            var settings = _hydroUIService.GetSettings();
-
-            // Temperature source: 0=max, 1=cpu, 2=gpu
-            settings.SmartModeTempSource = cbxSmartModeTempSource.SelectedIndex switch
-            {
-                1 => "cpu",
-                2 => "gpu",
-                _ => "max"
-            };
-
-            settings.SmartModeHysteresis = ReadWholeNumber(tbSmartModeHysteresis, settings.SmartModeHysteresis, 0, MaxHysteresisC);
-            settings.SmartModeDwellSeconds = ReadWholeNumber(tbSmartModeDwell, settings.SmartModeDwellSeconds, 0, MaxDwellSeconds);
-            settings.SmartModeTemperatureRgb = tsSmartModeTemperatureRgb.IsChecked == true;
-
-            _hydroUIService.SaveSettings();
+            if (_showing) return;
+            change(_draft);
+            ShowPending();
         }
 
-        private void LoadSmartModeSettings()
+        /// <summary>Starts over from the settings in use, dropping what was not applied.</summary>
+        private void LoadDraft()
         {
             if (_hydroUIService == null) return;
-            var settings = _hydroUIService.GetSettings();
+            _applied = _hydroUIService.GetSettings().CopyPageSettings();
+            _draft = _applied.CopyPageSettings();
+            _renames.Clear();
+            ShowDraft();
+        }
 
-            // Prevent SelectionChanged handlers from saving back to disk while we populate controls.
-            _isSyncingSmartMode = true;
+        private void ShowDraft()
+        {
+            _showing = true;
             try
             {
-                // Toggle state
-                tsSmartMode.IsChecked = settings.SmartModeEnabled;
+                cbxPumpVoltage.SelectedIndex = GetPumpVoltageIndex(_draft.GetPumpVoltage());
+                cbxFanSpeed.SelectedIndex = GetFanSpeedIndex(_draft.GetFanSpeed());
+                ShowRgb(_draft.RgbEnabled, _draft.GetRgbMode(), _draft.GetRgbColor());
 
-                // Temperature source
-                cbxSmartModeTempSource.SelectedIndex = settings.SmartModeTempSource switch
+                tsSmartMode.IsChecked = _draft.SmartModeEnabled;
+                cbxSmartModeTempSource.SelectedIndex = _draft.SmartModeTempSource switch
                 {
                     "cpu" => 1,
                     "gpu" => 2,
                     _ => 0
                 };
-
-                ShowSmartModeCurve(settings);
-                tbSmartModeHysteresis.Text = settings.SmartModeHysteresis.ToString();
-                tbSmartModeDwell.Text = settings.SmartModeDwellSeconds.ToString();
-
-                // Temperature-based RGB toggle
-                tsSmartModeTemperatureRgb.IsChecked = settings.SmartModeTemperatureRgb;
-
-                // Hide manual RGB controls if temperature-based RGB is active
-                if (settings.SmartModeTemperatureRgb)
-                {
-                    RgbCardExpander.IsEnabled = false;
-                    RgbCardExpander.Visibility = Visibility.Collapsed;
-                }
-
-                // Apply smart mode enabled state
-                if (settings.SmartModeEnabled && _hydroUIService.IsConnected)
-                {
-                    _hydroUIService.StartSmartMode();
-                    PumpVoltageCard.Visibility = Visibility.Collapsed;
-                    FanSpeedCard.Visibility = Visibility.Collapsed;
-                }
+                ShowSmartModeCurve();
+                ShowSmartModeTiming();
+                tsSmartModeTemperatureRgb.IsChecked = _draft.SmartModeTemperatureRgb;
             }
             finally
             {
-                _isSyncingSmartMode = false;
+                _showing = false;
             }
+            ShowPending();
+        }
+
+        private void ShowRgb(bool enabled, RgbState mode, RgbColor color)
+        {
+            tsRgbEnabled.IsChecked = enabled && mode != RgbState.Off;
+            cbxRgbMode.SelectedIndex = GetRgbModeIndex(mode);
+            cbxRgbColor.SelectedIndex = GetRgbColorIndex(color);
+            UpdateRgbColorVisibility();
+            RgbCardExpander.IsExpanded = tsRgbEnabled.IsChecked == true;
+        }
+
+        private void ShowSmartModeCurve()
+        {
+            bool isDefault = _draft.SmartModeCurveProfile == WaterCoolerSettings.DefaultCurveProfile;
+
+            SmartModeCurvePicker.Show(
+                new[] { WaterCoolerSettings.DefaultCurveProfile },
+                _draft.SmartModeCurveProfiles.Select(p => p.Name),
+                _draft.SmartModeCurveProfile);
+            SmartModeCurveEditor.SetCurve(_draft.GetSmartModeCurve());
+            SmartModeCurveEditor.IsReadOnly = isDefault;
+            SmartModeCurveDragHint.Visibility = isDefault ? Visibility.Collapsed : Visibility.Visible;
+            SmartModeCurveDefaultHint.Visibility = isDefault ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void ShowSmartModeTiming()
+        {
+            tbSmartModeHysteresis.Text = _draft.SmartModeHysteresis.ToString();
+            tbSmartModeDwell.Text = _draft.SmartModeDwellSeconds.ToString();
+        }
+
+        /// <summary>The cards that fit the draft, and whether there is anything to apply or undo.</summary>
+        private void ShowPending()
+        {
+            // Smart Mode sets the pump and fan itself and, with its RGB option, the lights too.
+            PumpVoltageCard.Visibility = FanSpeedCard.Visibility =
+                _draft.SmartModeEnabled ? Visibility.Collapsed : Visibility.Visible;
+            RgbCardExpander.Visibility = _draft.SmartModeTemperatureRgb ? Visibility.Collapsed : Visibility.Visible;
+
+            btnApply.IsEnabled = btnUndo.IsEnabled = !_draft.HasSamePageSettings(_applied);
+        }
+
+        private void btnUndo_Click(object sender, RoutedEventArgs e) => LoadDraft();
+
+        private async void btnApply_Click(object sender, RoutedEventArgs e)
+        {
+            if (_hydroUIService == null) return;
+
+            WaterCoolerSettings before = _applied;
+            _applied = _draft.CopyPageSettings();
+            _hydroUIService.GetSettings().TakePageSettings(_applied);
+            _hydroUIService.SaveSettings();
+
+            foreach (CurveProfileRename rename in _renames)
+                PresetCurves.RenameCoolingCurve(rename.From, rename.To);
+            _renames.Clear();
+
+            ShowPending();
+            await RunAppliedAsync(before);
+        }
+
+        /// <summary>
+        /// Brings the cooler to the applied settings, writing only what changed. A running Smart
+        /// Mode reads its settings on every tick, so a new curve needs nothing more.
+        /// </summary>
+        private async Task RunAppliedAsync(WaterCoolerSettings before)
+        {
+            if (_hydroUIService == null || _deviceApplier == null || !_hydroUIService.IsConnected) return;
+
+            PumpVoltage? pump = null;
+            FanSpeed? fan = null;
+            if (_applied.SmartModeEnabled)
+            {
+                _hydroUIService.StartSmartMode();
+            }
+            else
+            {
+                if (_applied.PumpVoltage != before.PumpVoltage)
+                    pump = _applied.GetPumpVoltage();
+                if (_applied.FanSpeed != before.FanSpeed)
+                    fan = _applied.GetFanSpeed();
+
+                if (before.SmartModeEnabled)
+                {
+                    // Off is not sent: the cooler then keeps the last speeds Smart Mode set.
+                    _hydroUIService.StopSmartMode();
+                    pump ??= _applied.GetPumpVoltage() is var voltage and not PumpVoltage.Off ? voltage : null;
+                    fan ??= _applied.GetFanSpeed() is var speed and not FanSpeed.Off ? speed : null;
+                }
+            }
+
+            bool lightsChanged = before.SmartModeTemperatureRgb
+                || (_applied.RgbEnabled, _applied.RgbMode, _applied.RgbColor) != (before.RgbEnabled, before.RgbMode, before.RgbColor);
+            RgbState? lights = null;
+            if (lightsChanged && !_applied.SmartModeTemperatureRgb)
+                lights = _applied.RgbEnabled ? _applied.GetRgbMode() : RgbState.Off;
+
+            await _deviceApplier.ApplyWatercoolerAsync(pump, fan, lights, _applied.GetRgbColor());
         }
 
         #endregion
@@ -804,9 +686,6 @@ namespace Uniwill_Control_Utility.Views.Pages
                         if (settings?.SmartModeEnabled == true)
                         {
                             _hydroUIService.StartSmartMode();
-                            PumpVoltageCard.Visibility = Visibility.Collapsed;
-                            FanSpeedCard.Visibility = Visibility.Collapsed;
-                            tsSmartMode.IsChecked = true;
                         }
 
                         // Show bottom bar on connect
@@ -847,10 +726,6 @@ namespace Uniwill_Control_Utility.Views.Pages
                         // Reset page title
                         tbPageTitle.Text = LocalizationService.Get("Hydro UI");
 
-                        // Re-show manual pump and fan control on disconnect (smart mode is stopped by service)
-                        PumpVoltageCard.Visibility = Visibility.Visible;
-                        FanSpeedCard.Visibility = Visibility.Visible;
-
                         // Hide bottom bar on disconnect
                         bottomBar.Visibility = Visibility.Collapsed;
                         break;
@@ -868,69 +743,18 @@ namespace Uniwill_Control_Utility.Views.Pages
         }
 
         /// <summary>
-        /// Syncs page UI when settings change from external callers (e.g., tray menu).
+        /// Settings changed elsewhere (a preset, the tray menu) replace what the page shows, an
+        /// unapplied edit included. This page's own saves come through here too, and change nothing.
         /// </summary>
         private void OnWaterCoolerSettingsChanged(object? sender, EventArgs e)
         {
-            if (_hydroUIService == null) return;
-
-            this.Dispatcher.Invoke(() =>
+            Dispatcher.Invoke(() =>
             {
-                _isSyncingFromExternal = true;
-                try
-                {
-                    var settings = _hydroUIService.GetSettings();
+                // Adaptive Mode shows its own values; the draft is loaded when it lets go.
+                if (_hydroUIService == null || _deviceApplier?.IsWatercoolerOverridden == true) return;
 
-                    // Pump voltage
-                    var pumpVoltage = settings.GetPumpVoltage();
-                    cbxPumpVoltage.SelectedIndex = GetPumpVoltageIndex(pumpVoltage);
-
-                    // Fan speed
-                    var fanSpeed = settings.GetFanSpeed();
-                    cbxFanSpeed.SelectedIndex = GetFanSpeedIndex(fanSpeed);
-
-                    // RGB mode
-                    var rgbMode = settings.GetRgbMode();
-                    cbxRgbMode.SelectedIndex = GetRgbModeIndex(rgbMode);
-
-                    // RGB color
-                    var rgbColor = settings.GetRgbColor();
-                    cbxRgbColor.SelectedIndex = GetRgbColorIndex(rgbColor);
-
-                    // RGB enabled toggle
-                    tsRgbEnabled.IsChecked = settings.RgbEnabled && rgbMode != RgbState.Off;
-
-                    // Smart Mode toggle
-                    tsSmartMode.IsChecked = settings.SmartModeEnabled;
-
-                    // The curve, only when another one was selected: this page's own saves come
-                    // through here too, also while the editor holds an unapplied edit.
-                    if (SmartModeCurvePicker.Selected != settings.SmartModeCurveProfile)
-                    {
-                        _isSyncingSmartMode = true;
-                        ShowSmartModeCurve(settings);
-                        _isSyncingSmartMode = false;
-                    }
-
-                    // Update UI visibility based on Smart Mode state
-                    if (settings.SmartModeEnabled)
-                    {
-                        PumpVoltageCard.Visibility = Visibility.Collapsed;
-                        FanSpeedCard.Visibility = Visibility.Collapsed;
-                    }
-                    else
-                    {
-                        PumpVoltageCard.Visibility = Visibility.Visible;
-                        FanSpeedCard.Visibility = Visibility.Visible;
-                    }
-
-                    // Update color picker visibility based on loaded mode
-                    UpdateRgbColorVisibility();
-                }
-                finally
-                {
-                    _isSyncingFromExternal = false;
-                }
+                if (!_hydroUIService.GetSettings().HasSamePageSettings(_applied))
+                    LoadDraft();
             });
         }
 
@@ -987,8 +811,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             _adaptiveSnackbar = null;
 
             // An edit that was never applied does not wait for the next visit.
-            if (btnApplyCurve.IsEnabled && _hydroUIService != null)
-                ShowSmartModeCurve(_hydroUIService.GetSettings());
+            LoadDraft();
         }
 
         #endregion
@@ -1023,70 +846,32 @@ namespace Uniwill_Control_Utility.Views.Pages
                 // Override lifted — hide snackbar and overlay regardless of connection state.
                 HideAdaptiveSnackbar();
 
+                // DeviceApplier already restored the settings and re-applied them to the device.
+                LoadDraft();
                 if (_hydroUIService?.IsConnected == true)
-                {
-                    // DeviceApplier already re-applied settings to the device in DisableWatercoolerOverrideAsync.
-                    // We just need to sync the UI to reflect the restored settings.
-                    SyncUiFromSettings();
                     SetControlsEnabled(true);
-                }
             }
         }
 
-        /// <summary>
-        /// Re-applies the HydroUI page's saved settings to the device after override is lifted.
-        /// </summary>
-        private void ReapplyUserSettingsToDevice()
-        {
-            if (_hydroUIService == null || !_hydroUIService.IsConnected)
-                return;
-
-            try
-            {
-                var settings = _hydroUIService.GetSettings();
-                var pumpVoltage = settings.GetPumpVoltage();
-                var fanSpeed = settings.GetFanSpeed();
-                var rgbMode = settings.GetRgbMode();
-                var rgbColor = settings.GetRgbColor();
-
-                if (pumpVoltage != PumpVoltage.Off)
-                    _ = _hydroUIService.WritePumpModeAsync(pumpVoltage);
-
-                if (fanSpeed != FanSpeed.Off)
-                    _ = _hydroUIService.WriteFanModeAsync(fanSpeed);
-
-                if (settings.RgbEnabled)
-                    _ = _hydroUIService.WriteRgbModeAsync(rgbMode, rgbColor);
-                else
-                    _ = _hydroUIService.WriteRgbModeAsync(RgbState.Off, RgbColor.Red);
-            }
-            catch { /* non-critical on override-lift */ }
-        }
-
-        /// <summary>
-        /// Syncs UI controls from the service's restored settings after override is lifted.
-        /// </summary>
-        private void SyncUiFromSettings()
+        /// <summary>Writes the saved manual settings to a cooler that just connected.</summary>
+        private async Task ReapplyUserSettingsAsync()
         {
             if (_hydroUIService == null) return;
-            var settings = _hydroUIService.GetSettings();
 
-            _isSyncingFromPreset = true;
+            WaterCoolerSettings settings = _hydroUIService.GetSettings();
             try
             {
-                cbxPumpVoltage.SelectedIndex = GetPumpVoltageIndex(settings.GetPumpVoltage());
-                cbxFanSpeed.SelectedIndex = GetFanSpeedIndex(settings.GetFanSpeed());
-                var rgbMode = settings.GetRgbMode();
-                tsRgbEnabled.IsChecked = settings.RgbEnabled && rgbMode != RgbState.Off;
-                cbxRgbMode.SelectedIndex = GetRgbModeIndex(rgbMode);
-                cbxRgbColor.SelectedIndex = GetRgbColorIndex(settings.GetRgbColor());
-                UpdateRgbColorVisibility();
-                RgbCardExpander.IsExpanded = tsRgbEnabled.IsChecked == true;
+                if (settings.GetPumpVoltage() is var pump and not PumpVoltage.Off)
+                    await _hydroUIService.WritePumpModeAsync(pump);
+                if (settings.GetFanSpeed() is var fan and not FanSpeed.Off)
+                    await _hydroUIService.WriteFanModeAsync(fan);
+
+                if (settings.RgbEnabled)
+                    await _hydroUIService.WriteRgbModeAsync(settings.GetRgbMode(), settings.GetRgbColor());
+                else
+                    await _hydroUIService.WriteRgbModeAsync(RgbState.Off, RgbColor.Red);
             }
-            finally
-            {
-                _isSyncingFromPreset = false;
-            }
+            catch { /* non-critical during connect */ }
         }
 
         private void ShowAdaptiveSnackbar()
@@ -1124,31 +909,24 @@ namespace Uniwill_Control_Utility.Views.Pages
         /// Event handler for <see cref="DeviceApplier.WatercoolerPresetApplied"/>.
         /// Syncs the HydroUI page's UI controls to reflect the profile's values.
         /// </summary>
-        private void OnWatercoolerPresetApplied(object? sender, WatercoolerPresetAppliedEventArgs e)
-        {
-            _isSyncingFromPreset = true;
-            try
-            {
-                SyncUiFromPreset(e);
-            }
-            finally
-            {
-                _isSyncingFromPreset = false;
-            }
-        }
+        private void OnWatercoolerPresetApplied(object? sender, WatercoolerPresetAppliedEventArgs e) => SyncUiFromPreset(e);
 
         /// <summary>
-        /// Syncs UI controls from a preset (used by both the event handler and Page_Loaded).
+        /// Shows Adaptive Mode's values in place of the user's (event handler and Page_Loaded).
         /// </summary>
         private void SyncUiFromPreset(WatercoolerPresetAppliedEventArgs e)
         {
-            cbxPumpVoltage.SelectedIndex = GetPumpVoltageIndex(e.PumpVoltage);
-            cbxFanSpeed.SelectedIndex = GetFanSpeedIndex(e.FanSpeed);
-            tsRgbEnabled.IsChecked = e.RgbMode != RgbState.Off;
-            cbxRgbMode.SelectedIndex = GetRgbModeIndex(e.RgbMode);
-            cbxRgbColor.SelectedIndex = GetRgbColorIndex(e.RgbColor);
-            UpdateRgbColorVisibility();
-            RgbCardExpander.IsExpanded = tsRgbEnabled.IsChecked == true;
+            _showing = true;
+            try
+            {
+                cbxPumpVoltage.SelectedIndex = GetPumpVoltageIndex(e.PumpVoltage);
+                cbxFanSpeed.SelectedIndex = GetFanSpeedIndex(e.FanSpeed);
+                ShowRgb(true, e.RgbMode, e.RgbColor);
+            }
+            finally
+            {
+                _showing = false;
+            }
         }
 
         /* ------------------------------------------------------------------ */
