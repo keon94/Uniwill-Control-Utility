@@ -1,0 +1,99 @@
+name: release
+
+# Pushing a tag vX.Y.Z publishes that version: the full test suite and the installers are
+# built side by side, each installer is installed on a clean machine, and only then does the
+# release appear, with docs/release-notes/vX.Y.Z.md as its notes.
+# A pull request that touches packaging runs everything except the publish.
+on:
+  push:
+    tags: ['v*.*.*']
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - build/**
+      - Directory.Build.props
+      - dotnet-tools.json
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # A pull request already gets this run from build.yml itself.
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/build.yml
+
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          # 9.0 is for vpk, the packaging tool.
+          dotnet-version: |
+            9.0.x
+            10.0.x
+
+      - name: Version, tag and notes agree
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "Tag $env:GITHUB_REF_NAME does not match <Version> $version in Directory.Build.props"
+          }
+          if (-not (Test-Path "docs/release-notes/v$version.md")) { throw "docs/release-notes/v$version.md is missing" }
+
+      - name: Package
+        shell: pwsh
+        run: ./build/pack.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers
+          path: Releases/
+          if-no-files-found: error
+
+  install:
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        installer: [msi, exe]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: installers
+          path: Releases
+
+      - name: Install and check the app and its engine service
+        shell: pwsh
+        run: ./build/test-installer.ps1 -Kind ${{ matrix.installer }}
+
+  publish:
+    if: github.event_name == 'push'
+    needs: [test, package, install]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: installers
+          path: Releases
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            Releases/*.msi Releases/*.exe Releases/*.nupkg \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Version ${GITHUB_REF_NAME#v}" \
+            --notes-file "docs/release-notes/$GITHUB_REF_NAME.md"

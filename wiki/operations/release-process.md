@@ -8,11 +8,17 @@ The repository now owns its packaging end to end:
   (Velopack) to produce the per-machine MSI.
 - `vpk` is pinned in `dotnet-tools.json` (`dotnet tool restore`).
 - There is **no in-app updater**: installed builds update by downloading and running the release's `Uniwill-Control-Utility-win.msi`. The About card's `Check for updates` button only queries the GitHub latest-release API (`UpdateChecker`) and links to the release page. `VelopackUpdateService`, its two settings and `UCU.Updater.exe` were deleted on 2026-11-10; an installed build must never build Velopack's `UpdateManager` in-process.
-- vpk's outputs are shipped selectively: the **full nupkg** and `releases.win.json` stay, because `Uniwill-Control-Utility-win-Setup.exe` is a downloader that installs from that package (deleting them leaves the bootstrapper with nothing to install). The **delta** nupkg, `assets.win.json`, the Squirrel-era `RELEASES` and the portable zip are deleted — nothing reads them, since the app has no in-app updater.
+- vpk's outputs are shipped selectively: the MSI, `Setup.exe` and the **full nupkg**. The delta nupkg, `releases.win.json`, `assets.win.json`, the Squirrel-era `RELEASES` and the portable zip are deleted: only an in-app updater or vpk's deploy tool would read them.
 - Version has a single source of truth: `<Version>` in `Directory.Build.props`
   (3-part `a.b.c` — Velopack rejects 4-part versions).
-- Releases are published manually: run the script, upload the printed
-  manifest to a GitHub release tagged with the same version.
+- Releases are published by `.github/workflows/release.yml` when a version tag is pushed.
+
+## Publishing a release
+
+1. In a pull request, bump `<Version>` in `Directory.Build.props` and write `docs/release-notes/vX.Y.Z.md`. A pull request that touches packaging also builds both installers and installs each on a clean runner.
+2. After the merge, tag that commit and push the tag: `git tag vX.Y.Z; git push origin vX.Y.Z`.
+
+The tag runs the five test suites and `pack.ps1` side by side, then installs each installer on its own clean machine (`build\test-installer.ps1`: the app is in Program Files with the right version, and `UCUEngine` is registered). The release is published only when all of that passes. A tag that differs from `<Version>`, or has no notes file, fails.
 
 ## Version contract
 
@@ -25,7 +31,7 @@ The repository now owns its packaging end to end:
   let a release ship a new app over a stale engine, and the engine payload's
   file version is the freshness probe `pack.ps1` asserts.
 - The version must be 3-part SemVer2 (`0.9.5`). Bump the third part for every
-  release. The GitHub release tag must equal the version (e.g. tag `0.9.5`).
+  release. The GitHub release tag is the version with a `v` (e.g. `v0.10.0`).
 
 ## Release assets
 
@@ -43,9 +49,8 @@ sequenceDiagram
 
 Implications:
 
-- Four assets ship, forming two install routes rather than alternatives: **Setup.exe** (7 MB, the user-facing installer) installs the .NET 10 Desktop Runtime when missing and then **downloads the release's full nupkg and installs from it** - so the **full nupkg + releases.win.json** are its payload and must sit in the same release; the **MSI** (46 MB) is the direct per-machine route for admins, msiexec automation and VELOPACK_INSTALLDIR, and needs the runtime already present (README Prerequisites links it).
-- The two failure shapes to avoid: MSI-only leaves the runtime prerequisite to the user (launch-failure prompt is the only safety net), and Setup-only-without-its-nupkg/feed is worse - a bootstrapper with nothing to download.
-- The feed index here is Setup's install source, not an update channel: the app has no UpdateManager.
+- Three assets ship. **Setup.exe** (about 60 MB) installs the .NET 10 Desktop Runtime when missing, then the app it carries. The **MSI** is the direct per-machine route for admins, msiexec automation and VELOPACK_INSTALLDIR, and needs the runtime already present (README Prerequisites links it). The **full nupkg** is the raw package, for anyone who wants to inspect it.
+- `Setup.exe` is vpk's 7 MB template with the full nupkg appended. Anything that rewrites its resources, such as `mt.exe`, drops the package: upstream's 0.9.16 shipped a 7 MB Setup with nothing to install. `pack.ps1` changes the manifest in place instead and stops if the package is missing.
 - No portable ZIP ships, and no deltas are built: nothing consumes a delta without an updater, so vpk pack runs without --delta, the persistent Releases\ seeding step (vpk download github) is gone, and the script deletes the delta/assets/RELEASES leftovers.
 - No in-app apply path: the About card can only report that a newer release exists and link to it.
 ## Build and publish commands
@@ -68,7 +73,7 @@ runtime dependency). There is no portable artifact.
 
 - Bump `<Version>` (3-part) in `Directory.Build.props`.
 - Prepare a changelog for the average user (features, fixes, behavior
-  changes) for the GitHub release body — it is the only place users learn
+  changes) in `docs/release-notes/vX.Y.Z.md`, the GitHub release body — it is the only place users learn
   what changed; there is no in-app "what's new".
 - List the data migrations users will encounter (settings upgrade, install
   layout moves, scheduled-task re-pointing) in a "Migration" section of the
@@ -91,7 +96,7 @@ runtime dependency). There is no portable artifact.
 ### 4. Package
 
 - `dotnet tool restore; .\build\pack.ps1`.
-- Confirm the printed manifest lists only the MSI (and the `Setup` bootstrapper when vpk emits it). The update-package assets are deleted by the script by design.
+- Confirm the printed manifest lists the MSI, `Setup.exe` and the full nupkg.
 
 ### 5. Release validation
 
@@ -116,10 +121,8 @@ path. Each shipped route needs its own pass.
   retired service/bridge assembly name appears in the layout.
 - Install the MSI on a clean Windows account (Program Files, elevated).
   The MSI is the shipped installer (Windows Installer auto-elevates on
-  double-click). The Velopack `*-Setup.exe` is a 7 MB web-installer
-  bootstrapper, is not part of the upload manifest, and is stamped
-  `requireAdministrator` by pack.ps1 step 5b only as a convenience;
-  a failed asInvoker run of it can leave a partial per-user layout in
+  double-click). `*-Setup.exe` is changed to `requireAdministrator` by
+  pack.ps1 step 4d; a failed asInvoker run of it can leave a partial per-user layout in
   `%LOCALAPPDATA%\Uniwill-Control-Utility` that must be deleted before
   any install retry.
 - Install location: vpk's wizard has no destination page (its BrowseDlg
@@ -202,16 +205,8 @@ path. Each shipped route needs its own pass.
 
 ### 6. Publish and observe
 
-- Create the Git tag equal to the version (e.g. `0.9.5`).
-- Upload the printed manifest asset(s) — the MSI, plus `Setup` when emitted — to the GitHub release.
-- Verify the release carries `Uniwill-Control-Utility-win.msi`, and that the app's About → **Check for updates** answers "v<version> is available" for the new tag and offers the release page (it reads the GitHub latest-release API; nothing is downloaded or applied).
+- Push the version tag (see [Publishing a release](#publishing-a-release)).
+- Verify the release carries the MSI, `Setup.exe` and the full nupkg, and that the app's About → **Check for updates** answers "v<version> is available" for the new tag and offers the release page (it reads the GitHub latest-release API; nothing is downloaded or applied).
 - Monitor issue reports by device model and firmware.
-
-## Recommended automation
-
-The packaging script is the auditable chain today (local, no CI). A future
-workflow should restore, build x64 Release, run unit tests on every pull
-request, and run `build\pack.ps1` + draft-release on tags. Hardware approval
-remains a separate maintainership gate.
 
 [Back to documentation index](../README.md)

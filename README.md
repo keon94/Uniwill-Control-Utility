@@ -368,7 +368,7 @@ RTSS is required for the **Game Overlay**. UCU writes its metrics into RTSS's on
 ### Recommended: installer
 
 1. Head over to the [Releases](https://github.com/keon94/Uniwill-Control-Utility/releases) page
-2. Download and run **Uniwill-Control-Utility-win-Setup.exe** (the installer bootstrapper: it installs the .NET 10 Desktop Runtime if the machine lacks it, then the app). Already have the runtime, or deploying from a script? **Uniwill-Control-Utility-win.msi** installs the app alone; it needs .NET 10 Desktop Runtime present. Prefer another folder? Install with `msiexec /i Uniwill-Control-Utility-win.msi VELOPACK_INSTALLDIR="D:\UCU"`.
+2. Download and run **Uniwill-Control-Utility-win-Setup.exe** (it installs the .NET 10 Desktop Runtime if the machine lacks it, then the app). Already have the runtime, or deploying from a script? **Uniwill-Control-Utility-win.msi** installs the app alone; it needs .NET 10 Desktop Runtime present. Prefer another folder? Install with `msiexec /i Uniwill-Control-Utility-win.msi VELOPACK_INSTALLDIR="D:\UCU"`.
 3. Updating is the same route — see [Upgrading](#upgrading). There is no in-app updater; the About page's **Check for updates** button queries GitHub and, when a newer release exists, offers a link to the release page.
 
 ### No portable build
@@ -420,7 +420,7 @@ dotnet test '.\Uniwill Control Utility.sln' -c Release    # run the five test su
 dotnet tool restore; .\build\pack.ps1                      # make the installer in Releases\
 ```
 
-Bump `<Version>` in `Directory.Build.props` (3-part `a.b.c`) before packaging. `pack.ps1` produces the per-machine **Uniwill-Control-Utility-win.msi**, plus the `Setup` web installer and the package it installs from. There is no portable zip, because the engine is a machine-wide service, and no in-app updater: installed copies update by running the new MSI. Tag the GitHub release with the same version.
+Bump `<Version>` in `Directory.Build.props` (3-part `a.b.c`) before packaging. `pack.ps1` produces the per-machine **Uniwill-Control-Utility-win.msi**, `Setup.exe` (the same app plus the .NET runtime check) and the raw package. There is no portable zip, because the engine is a machine-wide service, and no in-app updater: installed copies update by running the new installer. To release, push a tag `vX.Y.Z`: the [release workflow](.github/workflows/release.yml) tests, packages, test-installs and publishes it.
 
 [wiki/operations/developer-guide.md](wiki/operations/developer-guide.md#build-test-and-package) walks through each step; [wiki/operations/release-process.md](wiki/operations/release-process.md) has the release checklist.
 ## Optional: ICC colour profiles
