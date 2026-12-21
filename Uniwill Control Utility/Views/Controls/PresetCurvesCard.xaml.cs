@@ -22,6 +22,18 @@ namespace Uniwill_Control_Utility.Views.Controls
         {
             InitializeComponent();
             IsVisibleChanged += (_, e) => { if (e.NewValue is true) Load(FanCurveName, CoolingCurveName, _cooling); };
+
+            // The card may hold the old name, unsaved or not, while the curve is renamed on its page.
+            PresetCurves.FanCurveRenamed += (cooling, from, to) =>
+            {
+                if (cooling == _cooling && FanCurveName == from)
+                    Load(to, CoolingCurveName, _cooling);
+            };
+            PresetCurves.CoolingCurveRenamed += (from, to) =>
+            {
+                if (CoolingCurveName == from)
+                    Load(FanCurveName, to, _cooling);
+            };
         }
 
         /// <summary>Raised when the user changes a switch or a curve.</summary>

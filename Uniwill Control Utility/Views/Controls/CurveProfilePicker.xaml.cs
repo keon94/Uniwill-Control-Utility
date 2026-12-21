@@ -12,22 +12,24 @@ using Uniwill_Control_Utility.Services;
 namespace Uniwill_Control_Utility.Views.Controls
 {
     /// <summary>
-    /// Picks a curve profile: the read-only defaults (gray) followed by the user's own. The +
-    /// button names a new one, and a right-click on one of the user's offers to delete it. The
-    /// picker owns no data: the page answers its events and calls <see cref="Show"/> again.
+    /// Picks a curve profile: the read-only defaults (gray) followed by the user's own. The
+    /// buttons add one, and rename or delete the selected one if it is the user's; a right-click
+    /// in the list does the same for any of the user's. The picker owns no data: the page
+    /// answers its events and calls <see cref="Show"/> again.
     /// With <see cref="IsSelectOnly"/> it only picks.
     /// </summary>
     public partial class CurveProfilePicker : UserControl
     {
         private readonly ContextMenu _entryMenu = new();
         private Entry? _menuEntry;
+        private Entry? _renaming;
         private bool _filling;
 
-        /// <summary>Hides the + button and the delete menu, for a page that only refers to profiles.</summary>
+        /// <summary>Hides the buttons and the entry menu, for a page that only refers to profiles.</summary>
         public bool IsSelectOnly
         {
-            get => AddButton.Visibility != Visibility.Visible;
-            set => AddButton.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
+            get => Actions.Visibility != Visibility.Visible;
+            set => Actions.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
         }
 
         /// <summary>The selected profile's name; null while the box is empty.</summary>
@@ -39,7 +41,10 @@ namespace Uniwill_Control_Utility.Views.Controls
         /// <summary>The user asked for a new profile of this (free) name.</summary>
         public event EventHandler<string>? ProfileAdded;
 
-        /// <summary>The user asked to delete one of their profiles.</summary>
+        /// <summary>The user renamed one of their profiles.</summary>
+        public event EventHandler<CurveProfileRename>? ProfileRenamed;
+
+        /// <summary>The user asked to delete one of their profiles, and confirmed it.</summary>
         public event EventHandler<string>? ProfileDeleted;
 
         public CurveProfilePicker()
@@ -47,9 +52,15 @@ namespace Uniwill_Control_Utility.Views.Controls
             InitializeComponent();
             Profiles.ItemContainerStyle = EntryStyle();
 
-            var delete = new MenuItem { Header = "Delete" };
-            delete.Click += (_, _) => { if (_menuEntry is { } entry) ProfileDeleted?.Invoke(this, entry.Name); };
-            _entryMenu.Items.Add(delete);
+            AddMenuItem("Rename", AskName);
+            AddMenuItem("Delete", ConfirmDelete);
+        }
+
+        private void AddMenuItem(string header, Action<Entry?> action)
+        {
+            var item = new MenuItem { Header = header };
+            item.Click += (_, _) => action(_menuEntry);
+            _entryMenu.Items.Add(item);
         }
 
         /// <summary>Lists the profiles and selects one; null leaves the box empty.</summary>
@@ -63,10 +74,15 @@ namespace Uniwill_Control_Utility.Views.Controls
             Profiles.ItemsSource = entries;
             Profiles.SelectedItem = entries.FirstOrDefault(e => e.Name == selected);
             _filling = false;
+            EnableActions();
         }
 
-        private IReadOnlyCollection<string> TakenNames() =>
-            Profiles.Items.OfType<Entry>().SelectMany(e => new[] { e.Name, e.Label }).ToArray();
+        /// <summary>A default can be neither renamed nor deleted.</summary>
+        private void EnableActions() =>
+            RenameButton.IsEnabled = DeleteButton.IsEnabled = Profiles.SelectedItem is Entry { IsDefault: false };
+
+        private IReadOnlyCollection<string> TakenNames(Entry? except = null) =>
+            Profiles.Items.OfType<Entry>().Where(e => e != except).SelectMany(e => new[] { e.Name, e.Label }).ToArray();
 
         private Style EntryStyle()
         {
@@ -81,6 +97,7 @@ namespace Uniwill_Control_Utility.Views.Controls
 
         private void Profiles_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            EnableActions();
             if (!_filling && Profiles.SelectedItem is Entry entry)
                 ProfileSelected?.Invoke(this, entry.Name);
         }
@@ -97,27 +114,49 @@ namespace Uniwill_Control_Utility.Views.Controls
             _entryMenu.IsOpen = true;
         }
 
-        private void AddButton_Click(object sender, RoutedEventArgs e)
+        private void AddButton_Click(object sender, RoutedEventArgs e) => AskName(renaming: null);
+
+        private void RenameButton_Click(object sender, RoutedEventArgs e) => AskName(Profiles.SelectedItem as Entry);
+
+        private void DeleteButton_Click(object sender, RoutedEventArgs e) => ConfirmDelete(Profiles.SelectedItem as Entry);
+
+        /// <summary>Asks for a new profile's name or, with <paramref name="renaming"/>, for that one's new name.</summary>
+        private void AskName(Entry? renaming)
         {
-            NameBox.Text = CurveProfileNames.Unused(LocalizationService.Get(CurveProfileNames.Custom), TakenNames());
-            NamePopup.IsOpen = true;
+            _renaming = renaming;
+            NameBox.Text = renaming?.Name ?? CurveProfileNames.Unused(LocalizationService.Get(CurveProfileNames.Custom), TakenNames());
+            CheckName();
+
+            // Queued: the entry menu that may have asked for this must close first.
             Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
             {
+                NamePopup.IsOpen = true;
                 NameBox.Focus();
                 NameBox.SelectAll();
             });
         }
 
-        private void NameBox_TextChanged(object sender, TextChangedEventArgs e)
+        private void ConfirmDelete(Entry? entry)
         {
-            string name = NameBox.Text.Trim();
-            ConfirmButton.IsEnabled = name.Length > 0 && !CurveProfileNames.IsTaken(name, TakenNames());
+            if (entry is null)
+                return;
+
+            string question = LocalizationService.Format("Delete {0}?", entry.Name);
+            if (MessageBox.Show(question, LocalizationService.Get("Delete"), MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+                ProfileDeleted?.Invoke(this, entry.Name);
         }
 
+        private void NameBox_TextChanged(object sender, TextChangedEventArgs e) => CheckName();
+
+        private void CheckName()
+        {
+            string name = NameBox.Text.Trim();
+            ConfirmButton.IsEnabled = name.Length > 0 && !CurveProfileNames.IsTaken(name, TakenNames(except: _renaming));
+        }
         private void NameBox_KeyDown(object sender, KeyEventArgs e)
         {
             if (e.Key == Key.Enter)
-                AddNamedProfile();
+                TakeName();
             else if (e.Key == Key.Escape)
                 NamePopup.IsOpen = false;
             else
@@ -125,17 +164,20 @@ namespace Uniwill_Control_Utility.Views.Controls
             e.Handled = true;
         }
 
-        private void ConfirmButton_Click(object sender, RoutedEventArgs e) => AddNamedProfile();
+        private void ConfirmButton_Click(object sender, RoutedEventArgs e) => TakeName();
 
-        private void AddNamedProfile()
+        private void TakeName()
         {
             if (!ConfirmButton.IsEnabled)
                 return;
 
             NamePopup.IsOpen = false;
-            ProfileAdded?.Invoke(this, NameBox.Text.Trim());
+            string name = NameBox.Text.Trim();
+            if (_renaming is not { } entry)
+                ProfileAdded?.Invoke(this, name);
+            else if (name != entry.Name)
+                ProfileRenamed?.Invoke(this, new CurveProfileRename(entry.Name, name));
         }
-
         /// <summary>One profile in the list. ToString is what a screen reader announces.</summary>
         private sealed record Entry(string Name, string Label, bool IsDefault)
         {

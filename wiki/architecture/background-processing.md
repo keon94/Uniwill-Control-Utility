@@ -50,7 +50,7 @@ flowchart TB
 | Surface | Work and cadence |
 | --- | --- |
 | Dashboard | Snapshot each second; EC battery details every 10 s while active. |
-| Fan Control | Temperature/RPM each second; debounce for curve writes. |
+| Fan Control | Temperature/RPM each second. |
 | Keyboard | 150 ms apply debounce; 1 s idle check; 500 ms wake check. |
 | Light Bar | 150 ms apply debounce. |
 | Display | Brightness slider debounced 400 ms before the WMI write (a drag is not one write per pixel); panel/refresh/ICC state read on navigation. |

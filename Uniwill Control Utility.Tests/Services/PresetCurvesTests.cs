@@ -48,6 +48,28 @@ public sealed class PresetCurvesTests
     }
 
     [Fact]
+    public void ARenamedCurve_StaysSelectedWhereverItWas()
+    {
+        var fans = new FanControlSettings
+        {
+            UnifiedPreset = "Quiet",
+            CpuPreset = "Silent",
+            GpuPreset = "Quiet",
+            CustomCurves = { new CustomFanCurve("Quiet", new int[EcFanCurve.ZoneCount]) },
+        };
+        var pump = new WaterCoolerSettings();
+        pump.AddSmartModeCurve("Pump", HydroSmartCurve.CreateDefault());
+
+        fans.RenameCustomCurve("Quiet", "Night");
+        pump.RenameSmartModeCurve("Pump", "Night");
+
+        Assert.Equal(("Night", "Silent", "Night"), (fans.UnifiedPreset, fans.CpuPreset, fans.GpuPreset));
+        Assert.False(fans.HasCurve("Quiet"));
+        Assert.Equal("Night", pump.SmartModeCurveProfile);
+        Assert.True(pump.HasSmartModeCurve("Night"));
+    }
+
+    [Fact]
     public void ADeletedCurve_LeavesThePagesAlone()
     {
         FanControlSettings fans = SplitFans();

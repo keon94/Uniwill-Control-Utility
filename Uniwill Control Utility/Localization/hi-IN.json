@@ -1199,5 +1199,6 @@
   "Runs on the water cooler's pump and fan, and turns Smart Mode on": "वॉटर कूलर के पंप और फैन पर चलता है, और स्मार्ट मोड चालू करता है",
   "Use Preset": "प्रीसेट का उपयोग करें",
   "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "इस गेम के लिए अपना कोई प्रीसेट चलाएँ। नीचे CPU/GPU, Hydro UI और फैन नियंत्रण बंद हो जाते हैं।",
-  "Your own preset returns when the game ends": "गेम समाप्त होने पर आपका अपना प्रीसेट लौट आता है"
+  "Your own preset returns when the game ends": "गेम समाप्त होने पर आपका अपना प्रीसेट लौट आता है",
+  "Rename": "नाम बदलें"
 }

@@ -134,6 +134,19 @@ namespace Uniwill_Control_Utility.Models
                 custom.Duties = duties.ToArray();
         }
 
+        /// <summary>Gives a custom curve a new, free name; every picker that had it selected keeps it.</summary>
+        public void RenameCustomCurve(string from, string to)
+        {
+            if (FindCustom(from) is not { } custom)
+                return;
+
+            custom.Name = to;
+            string Renamed(string selection) => selection == from ? to : selection;
+            UnifiedPreset = Renamed(UnifiedPreset);
+            CpuPreset = Renamed(CpuPreset);
+            GpuPreset = Renamed(GpuPreset);
+        }
+
         /// <summary>Deletes a custom curve; a picker that had it selected returns to Balanced.</summary>
         public void RemoveCustomCurve(string name)
         {

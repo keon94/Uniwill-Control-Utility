@@ -197,7 +197,8 @@ Set-and-forget rules that apply presets automatically when system state changes.
 Full control over system fan curves with real-time temperature monitoring.
 
 - **Unified or split curves** — Single curve for both fans, or independent CPU and GPU curves
-- Multi-point temperature-speed mapping with read-only defaults (Silent, Balanced, Performance, Full Speed, Off) and any number of your own named profiles: **+** adds one, a right-click on it in the list deletes it
+- Multi-point temperature-speed mapping with read-only defaults (Silent, Balanced, Performance, Full Speed, Off) and any number of your own named profiles, with buttons to add, rename and delete them
+- An edited curve runs once you press **Apply**; until then nothing is saved or sent to the fans
 - 11 thermal threshold zones per curve
 - Turbo mode (100% fans) and Restore Auto to return control to the EC firmware
 - Live CPU/GPU temperature display
@@ -288,7 +289,7 @@ Full control of LCT liquid cooling systems (e.g. XMG Oasis) via Bluetooth Low En
 - **Fan Speed** — Off, 25%, 50%, 75%, 90%, 95%, 100%
 - **RGB Effect** — Off, Static, Breathe, Colorful, Breathe Color with color picker
 - Auto-connect on system startup and auto-reconnect after system resume
-- **Smart Mode** — A temperature curve for the fan speed and pump voltage, with a read-only Default and any number of your own named profiles
+- **Smart Mode** — A temperature curve for the fan speed and pump voltage, with a read-only Default and any number of your own named profiles; an edit runs once you press **Apply**
 
 ![Hydro UI](screenshots/Hydro-UI.png)
 

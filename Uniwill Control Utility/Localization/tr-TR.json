@@ -1199,5 +1199,6 @@
   "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Su soğutucunun pompasında ve fanında çalışır, Akıllı Modu açar",
   "Use Preset": "Ön Ayar Kullan",
   "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "Bu oyun için ön ayarlarınızdan birini çalıştırır. Aşağıdaki CPU/GPU, Hydro UI ve Fan Kontrolü kapatılır.",
-  "Your own preset returns when the game ends": "Oyun bittiğinde kendi ön ayarınız geri gelir"
+  "Your own preset returns when the game ends": "Oyun bittiğinde kendi ön ayarınız geri gelir",
+  "Rename": "Yeniden adlandır"
 }

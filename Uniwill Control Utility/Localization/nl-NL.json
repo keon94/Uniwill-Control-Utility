@@ -1199,5 +1199,6 @@
   "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Werkt op de pomp en ventilator van de waterkoeler en schakelt de slimme modus in",
   "Use Preset": "Voorinstelling gebruiken",
   "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "Gebruik een van je voorinstellingen voor deze game. Schakelt CPU/GPU, Hydro UI en Ventilatorregeling hieronder uit.",
-  "Your own preset returns when the game ends": "Je eigen voorinstelling keert terug als de game eindigt"
+  "Your own preset returns when the game ends": "Je eigen voorinstelling keert terug als de game eindigt",
+  "Rename": "Naam wijzigen"
 }

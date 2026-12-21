@@ -238,6 +238,17 @@ namespace Uniwill_Control_Utility.Models
             SmartModeCurve = curve;
         }
 
+        /// <summary>Gives a custom profile a new, free name; it keeps running if it was.</summary>
+        public void RenameSmartModeCurve(string from, string to)
+        {
+            if (SmartModeCurveProfiles.Find(p => p.Name == from) is not { } profile)
+                return;
+
+            profile.Name = to;
+            if (SmartModeCurveProfile == from)
+                SmartModeCurveProfile = to;
+        }
+
         /// <summary>Deletes a custom profile; Default takes over if it was running.</summary>
         public void RemoveSmartModeCurve(string name)
         {

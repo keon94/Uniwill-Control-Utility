@@ -5,12 +5,12 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
-using System.Windows.Threading;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Services;
 
@@ -42,7 +42,6 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         /// <summary>True while LoadSmartModeSettings is populating controls. Suppresses SelectionChanged saves.</summary>
         private bool _isSyncingSmartMode;
-        private DispatcherTimer? _curveSaveDebounce;
         private const int MaxHysteresisC = 30;
         private const int MaxDwellSeconds = 600;
 
@@ -571,21 +570,17 @@ namespace Uniwill_Control_Utility.Views.Pages
             SaveSmartModeSettings();
         }
 
-        /// <summary>
-        /// A drag fires a change per step: Smart Mode picks the curve up from memory at once,
-        /// and the file is written once the dragging pauses.
-        /// </summary>
-        private void SmartModeCurveEditor_CurveChanged(object? sender, EventArgs e)
+        /// <summary>An edited curve is neither saved nor run until the user presses Apply.</summary>
+        private void SmartModeCurveEditor_CurveChanged(object? sender, EventArgs e) => btnApplyCurve.IsEnabled = true;
+
+        /// <summary>Smart Mode reads the curve from the settings on its next tick, so it needs no restart.</summary>
+        private void btnApplyCurve_Click(object sender, RoutedEventArgs e)
         {
-            if (_hydroUIService == null || _isSyncingSmartMode) return;
+            if (_hydroUIService == null) return;
             _hydroUIService.GetSettings().EditSmartModeCurve(SmartModeCurveEditor.GetCurve());
-
-            _curveSaveDebounce ??= new DispatcherTimer(TimeSpan.FromMilliseconds(400), DispatcherPriority.Background,
-                (_, _) => { _curveSaveDebounce!.Stop(); SaveSmartModeSettings(); }, Dispatcher);
-            _curveSaveDebounce.Stop();
-            _curveSaveDebounce.Start();
+            _hydroUIService.SaveSettings();
+            btnApplyCurve.IsEnabled = false;
         }
-
         private void SmartModeCurvePicker_ProfileSelected(object? sender, string name) =>
             ChangeSmartModeCurve(settings => settings.SelectSmartModeCurve(name));
 
@@ -596,7 +591,17 @@ namespace Uniwill_Control_Utility.Views.Pages
         private void SmartModeCurvePicker_ProfileDeleted(object? sender, string name) =>
             ChangeSmartModeCurve(settings => settings.RemoveSmartModeCurve(name));
 
-        /// <summary>Smart Mode reads the curve from the settings on its next tick, so a change needs no restart.</summary>
+        /// <summary>The curve only changes its name, so an unapplied edit stays in the editor.</summary>
+        private void SmartModeCurvePicker_ProfileRenamed(object? sender, CurveProfileRename rename)
+        {
+            if (_hydroUIService == null) return;
+            WaterCoolerSettings settings = _hydroUIService.GetSettings();
+            settings.RenameSmartModeCurve(rename.From, rename.To);
+            ShowSmartModeCurveNames(settings);
+            _hydroUIService.SaveSettings();
+            PresetCurves.RenameCoolingCurve(rename.From, rename.To);
+        }
+
         private void ChangeSmartModeCurve(Action<WaterCoolerSettings> change)
         {
             if (_hydroUIService == null) return;
@@ -610,15 +615,19 @@ namespace Uniwill_Control_Utility.Views.Pages
         {
             bool isDefault = settings.SmartModeCurveProfile == WaterCoolerSettings.DefaultCurveProfile;
 
+            ShowSmartModeCurveNames(settings);
+            SmartModeCurveEditor.SetCurve(settings.GetSmartModeCurve());
+            SmartModeCurveEditor.IsReadOnly = isDefault;
+            btnApplyCurve.IsEnabled = false;
+            SmartModeCurveDragHint.Visibility = isDefault ? Visibility.Collapsed : Visibility.Visible;
+            SmartModeCurveDefaultHint.Visibility = isDefault ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void ShowSmartModeCurveNames(WaterCoolerSettings settings) =>
             SmartModeCurvePicker.Show(
                 new[] { WaterCoolerSettings.DefaultCurveProfile },
                 settings.SmartModeCurveProfiles.Select(p => p.Name),
                 settings.SmartModeCurveProfile);
-            SmartModeCurveEditor.SetCurve(settings.GetSmartModeCurve());
-            SmartModeCurveEditor.IsReadOnly = isDefault;
-            SmartModeCurveDragHint.Visibility = isDefault ? Visibility.Collapsed : Visibility.Visible;
-            SmartModeCurveDefaultHint.Visibility = isDefault ? Visibility.Visible : Visibility.Collapsed;
-        }
 
         private void tbSmartModeTiming_LostFocus(object sender, RoutedEventArgs e)
         {
@@ -895,7 +904,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                     tsSmartMode.IsChecked = settings.SmartModeEnabled;
 
                     // The curve, only when another one was selected: this page's own saves come
-                    // through here too, also in the middle of a drag.
+                    // through here too, also while the editor holds an unapplied edit.
                     if (SmartModeCurvePicker.Selected != settings.SmartModeCurveProfile)
                     {
                         _isSyncingSmartMode = true;
@@ -976,6 +985,10 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             // Reset snackbar state so it can show again on next page visit
             _adaptiveSnackbar = null;
+
+            // An edit that was never applied does not wait for the next visit.
+            if (btnApplyCurve.IsEnabled && _hydroUIService != null)
+                ShowSmartModeCurve(_hydroUIService.GetSettings());
         }
 
         #endregion

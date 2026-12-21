@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Timers;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -33,9 +33,6 @@ namespace Uniwill_Control_Utility.Views.Pages
         private bool _loadingSettings;
         private DispatcherTimer? _statusTimer;
         private IDisposable? _monitoringLease;
-        private System.Timers.Timer? _applyDebounceTimer;
-        private System.Timers.Timer? _saveDebounceTimer;
-        private bool _savePending;
         private Wpf.Ui.Controls.Snackbar? _adaptiveSnackbar;
         private Wpf.Ui.Controls.Snackbar? _stockPresetSnackbar;
 
@@ -100,16 +97,12 @@ namespace Uniwill_Control_Utility.Views.Pages
             // so the page UI stays in sync when the user changes settings from niTray.
             FanControlSettingsService.SettingsChanged += OnFanSettingsChanged;
 
-            // Subscribe to curve changes for banner updates and auto-apply debounce.
-            // The save is debounced as well: the editors raise CurveChanged per slider
-            // tick, and a drag cascades between linked sliders, so saving inline meant
-            // a full serialize + fsync + rename of the settings file per value change,
-            // on the UI thread.
             foreach (CurveSlot slot in new[] { _unifiedSlot, _cpuSlot, _gpuSlot })
             {
                 slot.Editor.CurveChanged += (_, _) => OnCurveEdited(slot);
                 slot.Picker.ProfileSelected += (_, name) => SelectProfile(slot, name);
                 slot.Picker.ProfileAdded += (_, name) => AddProfile(slot, name);
+                slot.Picker.ProfileRenamed += (_, rename) => RenameProfile(rename);
                 slot.Picker.ProfileDeleted += (_, name) => DeleteProfile(name);
             }
 
@@ -130,77 +123,6 @@ namespace Uniwill_Control_Utility.Views.Pages
         private void SetStatusText(string message)
         {
             StatusText.Text = message;
-        }
-
-        /// <summary>
-        /// Saves the page state once the user stops moving a curve. FanControlSettingsService.Save
-        /// rewrites and fsyncs the whole file, so doing it per CurveChanged (which the editors
-        /// raise per slider tick, and which cascades between linked sliders) was tens to hundreds
-        /// of write+rename cycles inside one drag, on the UI thread.
-        /// </summary>
-        private void RequestSave()
-        {
-            if (_loadingSettings) return;
-
-            if (_saveDebounceTimer == null)
-            {
-                _saveDebounceTimer = new System.Timers.Timer(400) { AutoReset = false };
-                _saveDebounceTimer.Elapsed += (s, e) => Dispatcher.Invoke(FlushPendingSave);
-            }
-
-            _savePending = true;
-            _saveDebounceTimer.Stop();
-            _saveDebounceTimer.Start();
-        }
-
-        /// <summary>
-        /// Writes a pending debounced save now (page unload, next immediate save).
-        /// </summary>
-        private void FlushPendingSave()
-        {
-            if (!_savePending) return;
-
-            _savePending = false;
-            _saveDebounceTimer?.Stop();
-            SaveCurrentSettings();
-        }
-
-        /// <summary>
-        /// Schedules a debounced auto-apply of the current fan curve after 5 seconds
-        /// of slider inactivity. Each call resets the timer - the curve only applies
-        /// after the user stops dragging sliders. Used only for slider edits.
-        /// </summary>
-        private void ScheduleAutoApply()
-        {
-            if (_loadingSettings) return;
-
-            if (_applyDebounceTimer == null)
-            {
-                _applyDebounceTimer = new System.Timers.Timer(5000) { AutoReset = false };
-                _applyDebounceTimer.Elapsed += (s, e) =>
-                {
-                    Dispatcher.Invoke(() => ApplyCurveInBackground());
-                };
-            }
-
-            _applyDebounceTimer.Stop();
-            _applyDebounceTimer.Start();
-        }
-
-        /// <summary>
-        /// Applies the current fan curve to the EC immediately. Used for toggle
-        /// switches and preset changes where the user expects instant feedback.
-        /// Cancels any pending debounced apply from slider edits.
-        /// </summary>
-        private void ApplyCurveNow()
-        {
-            if (_loadingSettings) return;
-
-            // Cancel any pending debounced apply so we don't get a duplicate
-            _applyDebounceTimer?.Stop();
-
-            // Apply directly — the caller has already updated all UI state.
-            ApplyCurveInBackground();
         }
 
         #region Adaptive Mode Override
@@ -239,7 +161,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             if (_isUnloaded) return;
 
             // Skip if we're currently loading settings (avoid feedback loop from
-            // our own SaveCurrentSettings calls which also fire this event).
+            // our own saves, which also fire this event).
             if (_loadingSettings) return;
 
             Dispatcher.Invoke(() =>
@@ -298,7 +220,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                             EcSmartFanControl.ClearInstance();
                             _smartFanControl = null;
                             SmartFanCard.IsExpanded = false;
-                            // No need to ApplyCurveNow() — the tray handler already
+                            // No need to apply the curve here — the tray handler already
                             // applied the normal fan curve when it stopped Smart Fan.
                         }
                     }
@@ -337,10 +259,6 @@ namespace Uniwill_Control_Utility.Views.Pages
             // navigation will load settings from disk via ApplySettings.
             if (_isUnloaded) return;
 
-            // Cancel any pending auto-apply from the debounce timer. The preset
-            // was already applied to the EC by the caller (DeviceApplier).
-            _applyDebounceTimer?.Stop();
-
             // What was applied is on the fans now; show it over the live fan profile.
             ShowCooling(PresetProfiles.CurrentVariant);
 
@@ -356,10 +274,10 @@ namespace Uniwill_Control_Utility.Views.Pages
                     UnifiedCard.IsExpanded = true;
                     SplitCurvePanel.Visibility = Visibility.Collapsed;
 
-                    _unifiedSlot.ShowOverride(CurveFor(e.PresetName, e.CustomDuties));
-
                     if (e.CpuTemps != null)
                         FanCurveEditor.Temperatures = e.CpuTemps;
+
+                    _unifiedSlot.ShowOverride(CurveFor(e.PresetName, e.CustomDuties));
                 }
                 else
                 {
@@ -367,15 +285,16 @@ namespace Uniwill_Control_Utility.Views.Pages
                     UnifiedCard.IsExpanded = false;
                     SplitCurvePanel.Visibility = Visibility.Visible;
 
-                    _cpuSlot.ShowOverride(CurveFor(e.PresetName, e.CpuPresetDuties));
-                    _gpuSlot.ShowOverride(CurveFor(e.PresetName, e.GpuPresetDuties));
-
                     if (e.CpuTemps != null)
                         CpuFanCurveEditor.Temperatures = e.CpuTemps;
                     if (e.GpuTemps != null)
                         GpuFanCurveEditor.Temperatures = e.GpuTemps;
+
+                    _cpuSlot.ShowOverride(CurveFor(e.PresetName, e.CpuPresetDuties));
+                    _gpuSlot.ShowOverride(CurveFor(e.PresetName, e.GpuPresetDuties));
                 }
 
+                SetCurveEdited(false);
                 UpdateBanner();
                 // Update smart fan control with the new curve
                 UpdateSmartFanCurve();
@@ -506,8 +425,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
 
             // Also disable/enable the bottom bar buttons
-            btnResetFanState.IsEnabled = enabled;
-            btnRestore.IsEnabled = enabled;
+            ActionButtons.IsEnabled = enabled;
         }
 
         #endregion
@@ -566,7 +484,6 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void UpdateBanner()
         {
-            // Check all active curve editors for risk levels
             var bannerState = GetBannerState();
 
             string coolerName = GetCoolerName();
@@ -632,7 +549,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             // Zone 0 is always 0, so only zones 1-10 of the user's own curves are judged.
             int[] highestDuties = ActiveSlots
                 .Where(slot => !EcFanCurve.IsDefault(slot.Shown))
-                .Select(slot => slot.Editor.GetCurve().Duties.Skip(1).Max())
+                .Select(slot => slot.Curve.Duties.Skip(1).Max())
                 .ToArray();
 
             if (highestDuties.Length == ActiveSlots.Length && highestDuties.All(duty => duty == 0))
@@ -713,22 +630,17 @@ namespace Uniwill_Control_Utility.Views.Pages
                 _ => 0 // "max"
             };
             cbxSmartFanTempSource.SelectedIndex = tempSourceIndex;
+
+            SetCurveEdited(false);
         }
 
         private void btnAirFans_Click(object sender, RoutedEventArgs e) => ShowCooling(CoolingVariant.Air);
         private void btnWaterFans_Click(object sender, RoutedEventArgs e) => ShowCooling(CoolingVariant.Water);
 
-        /// <summary>
-        /// Shows the other cooling's fan profile. The shown one's pending edit lands first:
-        /// a curve waiting for its debounced apply is applied (or, off its cooling, saved).
-        /// </summary>
+        /// <summary>Shows the other cooling's fan profile.</summary>
         private void ShowCooling(CoolingVariant cooling)
         {
             if (cooling == _shown) return;
-
-            if (_applyDebounceTimer?.Enabled == true)
-                ApplyCurveNow();
-            FlushPendingSave();
 
             _shown = cooling;
             LoadShownProfile(LoadShown());
@@ -786,14 +698,22 @@ namespace Uniwill_Control_Utility.Views.Pages
                     HorizontalContentAlignment = HorizontalAlignment.Center,
                     Tag = new object[] { prefix, i },
                 };
-                textBox.LostKeyboardFocus += TempTextBox_LostFocus;
+                WatchTempInput(textBox);
                 inputsGrid.Children.Add(textBox);
             }
         }
 
+        /// <summary>Typing already enables Apply; clicking it moves the focus, which hands the value over.</summary>
+        private void WatchTempInput(TextBox textBox)
+        {
+            textBox.TextChanged += (_, _) => SetCurveEdited(true);
+            textBox.LostKeyboardFocus += TempTextBox_LostFocus;
+        }
+
         private void TempTextBox_LostFocus(object sender, KeyboardFocusChangedEventArgs e)
         {
-            if (sender is not TextBox tb) return;
+            // A box replaced by a reload must not write its old value into the new curve.
+            if (sender is not TextBox { Parent: not null } tb) return;
             if (tb.Tag is not object[] tag || tag.Length != 2) return;
 
             string prefix = (string)tag[0];
@@ -828,10 +748,6 @@ namespace Uniwill_Control_Utility.Views.Pages
                 else
                     GpuFanCurveEditor.Temperatures = newTemps;
             }
-
-            // Save settings when not loading
-            if (!_loadingSettings)
-                SaveCurrentSettings();
         }
 
         /// <summary>Reset unified temperature thresholds to XMG Control Center defaults.</summary>
@@ -879,38 +795,11 @@ namespace Uniwill_Control_Utility.Views.Pages
                               : "GPU";
                 int index = inputsGrid.Children.Count;
                 textBox.Tag = new object[] { prefix, index };
-                textBox.LostKeyboardFocus += TempTextBox_LostFocus;
+                WatchTempInput(textBox);
                 inputsGrid.Children.Add(textBox);
             }
 
-            if (!_loadingSettings)
-                SaveCurrentSettings();
-        }
-
-        private void SaveCurrentSettings()
-        {
-            // This write supersedes any save still sitting in the debounce timer.
-            _savePending = false;
-            _saveDebounceTimer?.Stop();
-
-            var settings = LoadShown(); // merge with existing
-
-            // Save unified mode toggle
-            settings.UnifiedMode = tsUnifiedCurve.IsChecked == true;
-
-            foreach (CurveSlot slot in ActiveSlots)
-                slot.StoreTo(settings);
-
-            // Save temperature thresholds
-            settings.CpuTempThresholds = CpuFanCurveEditor.Temperatures;
-            settings.GpuTempThresholds = GpuFanCurveEditor.Temperatures;
-            settings.UnifiedTempThresholds = FanCurveEditor.Temperatures;
-
-            // Save Smart Fan Mode state
-            settings.EcSmartFanMode = tsSmartFanMode.IsChecked == true;
-            settings.EcSmartFanTempSource = _smartFanControl?.TempSource ?? settings.EcSmartFanTempSource;
-
-            FanControlSettingsService.Save(settings);
+            SetCurveEdited(true);
         }
 
         #endregion
@@ -932,6 +821,15 @@ namespace Uniwill_Control_Utility.Views.Pages
             /// </summary>
             public string? Shown { get; private set; }
 
+            /// <summary>
+            /// The curve in use. The editor may hold a changed one; only Apply takes it over,
+            /// so nothing but the editor itself reads an unapplied edit.
+            /// </summary>
+            public EcFanCurve Curve { get; private set; }
+
+            /// <summary>The temperature thresholds in use, like <see cref="Curve"/>.</summary>
+            public int[] Temperatures { get; private set; }
+
             public CurveSlot(CurveProfilePicker picker, EcFanCurveEditor editor,
                 Func<FanControlSettings, string> selection, Action<FanControlSettings, string> select)
             {
@@ -939,6 +837,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 Editor = editor;
                 _selection = selection;
                 _select = select;
+                TakeOverEditor();
             }
 
             public string SelectionIn(FanControlSettings settings) => _selection(settings);
@@ -947,11 +846,17 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             public void Show(FanControlSettings settings)
             {
-                string name = SelectionIn(settings);
-                Shown = name;
-                Picker.Show(EcFanCurve.DefaultNames, settings.CustomCurves.Select(c => c.Name), name);
-                Editor.SetCurve(settings.CurveOf(name));
-                Editor.IsReadOnly = EcFanCurve.IsDefault(name);
+                ShowNames(settings);
+                Editor.SetCurve(settings.CurveOf(Shown));
+                Editor.IsReadOnly = EcFanCurve.IsDefault(Shown);
+                TakeOverEditor();
+            }
+
+            /// <summary>Only the picker: after a rename the editor keeps what it holds.</summary>
+            public void ShowNames(FanControlSettings settings)
+            {
+                Shown = SelectionIn(settings);
+                Picker.Show(EcFanCurve.DefaultNames, settings.CustomCurves.Select(c => c.Name), Shown);
             }
 
             public void ShowOverride(EcFanCurve curve)
@@ -960,13 +865,15 @@ namespace Uniwill_Control_Utility.Views.Pages
                 Picker.Show(EcFanCurve.DefaultNames, Enumerable.Empty<string>(), curve.Name);
                 Editor.SetCurve(curve);
                 Editor.IsReadOnly = true;
+                TakeOverEditor();
             }
 
-            public void StoreTo(FanControlSettings settings)
+            [MemberNotNull(nameof(Curve), nameof(Temperatures))]
+            public void TakeOverEditor()
             {
-                if (Shown is null) return;
-                SelectIn(settings, Shown);
-                settings.StoreCustomDuties(Shown, Editor.GetCurve().Duties);
+                Curve = Editor.GetCurve();
+                Curve.Name = Shown ?? string.Empty;
+                Temperatures = Editor.Temperatures;
             }
         }
 
@@ -976,10 +883,31 @@ namespace Uniwill_Control_Utility.Views.Pages
             foreach (CurveSlot other in ActiveSlots.Where(s => s != slot && s.Shown == slot.Shown))
                 other.Editor.SetCurve(slot.Editor.GetCurve());
 
+            SetCurveEdited(true);
+            SetStatusText(LocalizationService.Get("Ready")); // no longer "applied"
+        }
+
+        /// <summary>An edited curve is neither saved nor run until the user presses Apply.</summary>
+        private void SetCurveEdited(bool edited) => btnApplyCurve.IsEnabled = edited;
+
+        private void btnApplyCurve_Click(object sender, RoutedEventArgs e)
+        {
+            FanControlSettings settings = LoadShown();
+            foreach (CurveSlot slot in ActiveSlots)
+            {
+                slot.TakeOverEditor();
+                if (slot.Shown is not null)
+                    settings.StoreCustomDuties(slot.Shown, slot.Curve.Duties);
+            }
+            settings.CpuTempThresholds = CpuFanCurveEditor.Temperatures;
+            settings.GpuTempThresholds = GpuFanCurveEditor.Temperatures;
+            settings.UnifiedTempThresholds = FanCurveEditor.Temperatures;
+            FanControlSettingsService.Save(settings);
+
+            SetCurveEdited(false);
             UpdateBanner();
-            RequestSave();
-            ScheduleAutoApply();
             UpdateSmartFanCurve();
+            ApplyCurveInBackground();
         }
 
         private void SelectProfile(CurveSlot slot, string name) =>
@@ -993,28 +921,31 @@ namespace Uniwill_Control_Utility.Views.Pages
                 slot.SelectIn(settings, name);
             });
 
+        /// <summary>The curve only changes its name, so nothing is applied and an edit stays in the editor.</summary>
+        private void RenameProfile(CurveProfileRename rename)
+        {
+            FanControlSettings settings = LoadShown();
+            settings.RenameCustomCurve(rename.From, rename.To);
+            foreach (CurveSlot slot in ActiveSlots)
+                slot.ShowNames(settings);
+            FanControlSettingsService.Save(settings);
+            PresetCurves.RenameFanCurve(_shown, rename.From, rename.To);
+        }
+
         private void DeleteProfile(string name) =>
             ChangeProfiles(settings => settings.RemoveCustomCurve(name));
 
-        /// <summary>
-        /// Changes the shown cooling's profiles or selection, and runs the result. An edit still
-        /// waiting to be saved belongs to the profile shown until now, so it is saved first.
-        /// </summary>
+        /// <summary>Changes the shown cooling's profiles or selection, and runs the result.</summary>
         private void ChangeProfiles(Action<FanControlSettings> change)
         {
-            FlushPendingSave();
-
             FanControlSettings settings = LoadShown();
             change(settings);
             FanControlSettingsService.Save(settings);
-            foreach (CurveSlot slot in ActiveSlots)
-                slot.Show(settings);
+            LoadShownProfile(settings);
 
-            ApplyCurveNow();
             UpdateSmartFanCurve();
-            UpdateBanner();
+            ApplyCurveInBackground();
         }
-
         #endregion
 
         #region Unified Curve
@@ -1028,12 +959,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             // Skip if triggered by ApplySettings
             if (_loadingSettings) return;
 
-            // The toggle has already flipped: take the edits of the curves shown until now.
-            _savePending = false;
-            _saveDebounceTimer?.Stop();
             FanControlSettings settings = LoadShown();
-            foreach (CurveSlot slot in unified ? new[] { _cpuSlot, _gpuSlot } : new[] { _unifiedSlot })
-                slot.StoreTo(settings);
             settings.UnifiedMode = unified;
 
             // Smart Fan Mode requires unified mode.
@@ -1055,7 +981,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
 
             FanControlSettingsService.Save(settings);
-            ApplyCurveNow();
+            ApplyCurveInBackground();
             UpdateBanner();
         }
 
@@ -1069,7 +995,7 @@ namespace Uniwill_Control_Utility.Views.Pages
        #region Apply / Restore
 
         /// <summary>
-        /// Captures the current curve state and applies it to the EC in the background.
+        /// Applies the curves in use, already saved, to the EC in the background.
         /// Returns immediately — the UI never blocks.
         /// </summary>
         private void ApplyCurveInBackground()
@@ -1082,40 +1008,20 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             // The other cooling's profile is only stored; it reaches the fans with its cooling.
             if (!ShownIsLive)
-            {
-                SaveCurrentSettings();
                 return;
-            }
 
             // Skip static curve apply when Smart Fan Mode is active — the polling
             // loop manages the EC curve tables and would be overwritten.
             if (_smartFanControl?.IsActive == true)
+            {
+                SetStatusText(LocalizationService.Get("Fan curve applied"));
                 return;
-
-            // Capture the curve data on the UI thread, then send to EC in the background.
-            EcFanCurve cpuCurve;
-            EcFanCurve gpuCurve;
-            int[] cpuTemps;
-            int[] gpuTemps;
-
-            if (tsUnifiedCurve.IsChecked == true)
-            {
-                cpuCurve = FanCurveEditor.GetCurve();
-                cpuCurve.Name = _unifiedSlot.Shown ?? string.Empty;
-                gpuCurve = cpuCurve;
-                cpuTemps = FanCurveEditor.Temperatures;
-                gpuTemps = cpuTemps;
-            }
-            else
-            {
-                cpuCurve = CpuFanCurveEditor.GetCurve();
-                cpuCurve.Name = _cpuSlot.Shown ?? string.Empty;
-                gpuCurve = GpuFanCurveEditor.GetCurve();
-                gpuCurve.Name = _gpuSlot.Shown ?? string.Empty;
-                cpuTemps = CpuFanCurveEditor.Temperatures;
-                gpuTemps = GpuFanCurveEditor.Temperatures;
             }
 
+            CurveSlot cpu = ActiveSlots[0];
+            CurveSlot gpu = ActiveSlots[^1];
+            var (cpuCurve, cpuTemps) = (cpu.Curve, cpu.Temperatures);
+            var (gpuCurve, gpuTemps) = (gpu.Curve, gpu.Temperatures);
             SetStatusText("Applying fan curve...");
 
             _ = Task.Run(async () =>
@@ -1138,8 +1044,12 @@ namespace Uniwill_Control_Utility.Views.Pages
                     Dispatcher.Invoke(() =>
                     {
                         if (!_isUnloaded)
+                        {
                             SetStatusText($"Failed: {ex.Message}");
+                            SetCurveEdited(true); // offers the retry
+                        }
                     });
+                    return;
                 }
                 finally
                 {
@@ -1155,7 +1065,6 @@ namespace Uniwill_Control_Utility.Views.Pages
                 Dispatcher.Invoke(() =>
                 {
                     if (_isUnloaded) return;
-                    SaveCurrentSettings();
                     SetStatusText(LocalizationService.Get("Fan curve applied"));
                     UpdateBanner();
                 });
@@ -1204,7 +1113,6 @@ namespace Uniwill_Control_Utility.Views.Pages
                     settings.UnifiedPreset = "Balanced";
                     settings.CpuPreset = "Balanced";
                     settings.GpuPreset = "Balanced";
-                    _savePending = false;
                     FanControlSettingsService.Save(settings);
                     LoadShownProfile(settings);
                 });
@@ -1490,7 +1398,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             // Re-apply the normal fan curves so the EC stops using the flat
             // smart fan tables and returns to the user's active curve.
-            ApplyCurveNow();
+            ApplyCurveInBackground();
 
             SetStatusText("Smart Fan Mode disabled");
         }
@@ -1569,7 +1477,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         }
 
         /// <summary>
-        /// Updates the smart fan control with the current curve when the user edits it.
+        /// Hands the curve in use to the running smart fan control.
         /// Safe to call when smart fan mode is inactive (no-op).
         /// </summary>
         private void UpdateSmartFanCurve()
@@ -1578,27 +1486,10 @@ namespace Uniwill_Control_Utility.Views.Pages
                 _smartFanControl?.UpdateCurve(GetActiveCurve(), GetActiveTemperatures());
         }
 
-        /// <summary>
-        /// Gets the currently active curve based on unified/split mode.
-        /// </summary>
-        private EcFanCurve GetActiveCurve()
-        {
-            if (tsUnifiedCurve.IsChecked == true)
-                return FanCurveEditor.GetCurve();
-            // In split mode, use the CPU curve as the base for smart fan mode
-            return CpuFanCurveEditor.GetCurve();
-        }
+        /// <summary>The curve Smart Fan Mode runs: the unified one, or the CPU's in split mode.</summary>
+        private EcFanCurve GetActiveCurve() => ActiveSlots[0].Curve;
 
-        /// <summary>
-        /// Gets the currently active temperature thresholds based on unified/split mode.
-        /// </summary>
-        private int[] GetActiveTemperatures()
-        {
-            if (tsUnifiedCurve.IsChecked == true)
-                return FanCurveEditor.Temperatures;
-            return CpuFanCurveEditor.Temperatures;
-        }
-
+        private int[] GetActiveTemperatures() => ActiveSlots[0].Temperatures;
         #endregion
 
         #region Reset Fan State
@@ -1752,7 +1643,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             // NOTE: Fan curve auto-apply is handled in DashboardViewModel.OnNavigatedToAsync
             // (the app always launches on Dashboard). This page does not auto-apply on
-            // navigation — the user explicitly applies via the 5s debounce timer.
+            // navigation — the user explicitly applies with the Apply button.
 
             // Acquire hardware monitoring lease on a background thread to avoid
             // blocking the UI while LibreHardwareMonitor probes hardware.
@@ -1815,17 +1706,6 @@ namespace Uniwill_Control_Utility.Views.Pages
         {
             _isUnloaded = true;
             _statusTimer?.Stop();
-
-            // Land any curve edit still inside the save debounce window.
-            FlushPendingSave();
-
-            // Clean up debounce timer
-            _applyDebounceTimer?.Stop();
-            _applyDebounceTimer?.Dispose();
-            _applyDebounceTimer = null;
-
-            _saveDebounceTimer?.Dispose();
-            _saveDebounceTimer = null;
 
             // Hide adaptive snackbar
             HideAdaptiveSnackbar();

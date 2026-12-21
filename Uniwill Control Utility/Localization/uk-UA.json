@@ -1199,5 +1199,6 @@
   "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Працює на помпі та вентиляторі водяного охолоджувача й вмикає розумний режим",
   "Use Preset": "Використовувати пресет",
   "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "Запускає один із ваших пресетів для цієї гри. Вимикає CPU/GPU, Hydro UI та керування вентиляторами нижче.",
-  "Your own preset returns when the game ends": "Ваш власний пресет повернеться, коли гра завершиться"
+  "Your own preset returns when the game ends": "Ваш власний пресет повернеться, коли гра завершиться",
+  "Rename": "Перейменувати"
 }
