@@ -48,7 +48,7 @@ namespace Uniwill_Control_Utility.Views.Windows
 
         private void UpdateActivePresetBox()
         {
-            string preset = PresetProfileApplier.DisplayName(Settings.Default.presetProfile);
+            string preset = PresetProfileApplier.DisplayName(PresetProfiles.RunningKey);
             ActivePresetText.Text = AdaptiveGame.Current is { } game
                 ? LocalizationService.Format("{0} for {1}", preset, game)
                 : preset;

@@ -1196,5 +1196,8 @@
   "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "Krivulje na koje se ovaj predložak vraća pri svakoj primjeni. Isključeno ostavlja odabir stranice kakav jest.",
   "Fan Curve": "Krivulja ventilatora",
   "Runs on both the CPU and GPU fan": "Radi na ventilatorima CPU-a i GPU-a",
-  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Radi na pumpi i ventilatoru vodenog hladnjaka te uključuje pametni modus"
+  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Radi na pumpi i ventilatoru vodenog hladnjaka te uključuje pametni modus",
+  "Use Preset": "Koristi predložak",
+  "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "Pokreni jedan od svojih predložaka za ovu igru. Isključuje CPU/GPU, Hydro UI i kontrolu ventilatora u nastavku.",
+  "Your own preset returns when the game ends": "Vaš se predložak vraća kada igra završi"
 }

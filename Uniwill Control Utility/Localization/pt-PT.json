@@ -1196,5 +1196,8 @@
   "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "Curvas a que esta predefinição regressa sempre que é aplicada. Desativado, a escolha da página mantém-se.",
   "Fan Curve": "Curva da ventoinha",
   "Runs on both the CPU and GPU fan": "Funciona nas ventoinhas da CPU e da GPU",
-  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Funciona na bomba e na ventoinha do refrigerador a água e ativa o Modo Inteligente"
+  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Funciona na bomba e na ventoinha do refrigerador a água e ativa o Modo Inteligente",
+  "Use Preset": "Usar predefinição",
+  "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "Usa uma das suas predefinições neste jogo. Desativa CPU/GPU, Hydro UI e Controlo de ventoinhas abaixo.",
+  "Your own preset returns when the game ends": "A sua própria predefinição regressa quando o jogo termina"
 }

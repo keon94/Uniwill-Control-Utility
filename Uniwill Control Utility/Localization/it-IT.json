@@ -1196,5 +1196,8 @@
   "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "Curve a cui questo preset torna ogni volta che viene applicato. Se disattivato, la scelta della pagina resta invariata.",
   "Fan Curve": "Curva ventole",
   "Runs on both the CPU and GPU fan": "Vale per le ventole di CPU e GPU",
-  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Vale per la pompa e la ventola del raffreddatore ad acqua e attiva la modalità intelligente"
+  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Vale per la pompa e la ventola del raffreddatore ad acqua e attiva la modalità intelligente",
+  "Use Preset": "Usa preset",
+  "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "Usa uno dei tuoi preset per questo gioco. Disattiva CPU/GPU, Hydro UI e Controllo ventola qui sotto.",
+  "Your own preset returns when the game ends": "Il tuo preset torna al termine del gioco"
 }

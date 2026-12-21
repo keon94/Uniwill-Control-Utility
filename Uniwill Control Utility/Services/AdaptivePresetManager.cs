@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -12,6 +12,11 @@ namespace Uniwill_Control_Utility.Services
 {
     public class AdaptivePreset
     {
+        // "Use Preset": one of the user's presets (its stored key) runs for this game in place
+        // of the per-game CPU/GPU, Hydro UI and EC fan settings, which are off while it is on.
+        public bool PresetEnabled { get; set; } = false;
+        public string? PresetKey { get; set; }
+
         // HydroUI (Hydro UI) per-game settings
         public bool WcEnabled { get; set; } = false;
         public string WcPumpVoltage { get; set; } = "V7";

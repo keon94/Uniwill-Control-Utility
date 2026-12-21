@@ -179,12 +179,12 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         /// <summary>
         /// Shows/hides the adaptive override overlay and snackbar on the Presets page.
-        /// Only active when Adaptive Mode is running AND CPU or GPU override is enabled.
+        /// Only active when Adaptive Mode is running AND CPU or GPU override, or a game's own preset, is on.
         /// </summary>
         private void UpdateAdaptiveOverlay()
         {
             bool shouldShow = Settings.Default.isAdaptiveModeRunning
-                && (Settings.Default.AdaptiveCpuEnabled || Settings.Default.AdaptiveGpuEnabled);
+                && (Settings.Default.AdaptiveCpuEnabled || Settings.Default.AdaptiveGpuEnabled || AdaptiveGame.Preset is not null);
 
             if (shouldShow)
             {

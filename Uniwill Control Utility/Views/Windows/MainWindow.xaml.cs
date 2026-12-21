@@ -1120,7 +1120,7 @@ namespace Uniwill_Control_Utility.Views.Windows
             // Auto-apply the saved fan curve on startup.
             try
             {
-                PresetCurves.Select(Properties.Settings.Default.presetProfile);
+                PresetCurves.Select(PresetProfiles.RunningKey);
                 var settings = FanControlSettingsService.Load();
                 (Models.EcFanCurve cpuCurve, Models.EcFanCurve gpuCurve, int[] cpuTemps, int[] gpuTemps) = settings.ActiveCurves();
 
@@ -1487,8 +1487,8 @@ namespace Uniwill_Control_Utility.Views.Windows
                             }
 
                             // Re-apply the current active preset (power limits, V-F curve, etc.)
-                            // This covers regular preset mode (non-Adaptive).
-                            string activeProfile = Settings.Default.presetProfile;
+                            // This covers regular preset mode and a game's own preset.
+                            string activeProfile = PresetProfiles.RunningKey;
                             if (!string.IsNullOrEmpty(activeProfile))
                             {
                                 try
@@ -1998,7 +1998,7 @@ namespace Uniwill_Control_Utility.Views.Windows
         /// </summary>
         private void PopulateTrayPresets()
         {
-            string? running = PresetProfiles.Resolve(Settings.Default.presetProfile)?.Key;
+            string? running = PresetProfiles.Resolve(PresetProfiles.RunningKey)?.Key;
 
             foreach (MenuItem categoryMenu in new[] { miTrayOfficePresets, miTrayGamingPresets, miTrayTurboPresets })
             {
@@ -2709,7 +2709,7 @@ namespace Uniwill_Control_Utility.Views.Windows
         /// Fan Control customization (page, tray, resume) is Custom-preset-only:
         /// stock presets leave fans to the firmware's per-mode table.
         private static bool IsFanCustomizationAllowed() =>
-            !PresetProfileApplier.IsBuiltInProfile(Settings.Default.presetProfile);
+            !PresetProfileApplier.IsBuiltInProfile(PresetProfiles.RunningKey);
 
         #endregion
 
@@ -2935,9 +2935,10 @@ namespace Uniwill_Control_Utility.Views.Windows
 
             var deviceApplier = App.GetService<DeviceApplier>();
 
-            // Presets: disable if CPU or GPU tuning override is active
+            // Presets: disable if CPU or GPU tuning override, or a game's own preset, is active
             // CPU/GPU overrides are tracked in Settings (AdaptiveCpuEnabled/AdaptiveGpuEnabled)
-            bool cpuOrGpuOverridden = Settings.Default.AdaptiveCpuEnabled || Settings.Default.AdaptiveGpuEnabled;
+            bool cpuOrGpuOverridden = Settings.Default.AdaptiveCpuEnabled || Settings.Default.AdaptiveGpuEnabled
+                || AdaptiveGame.Preset is not null;
             miSectionPresets.IsEnabled = !cpuOrGpuOverridden;
 
             // Hydro UI: disable if watercooler override is active

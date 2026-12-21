@@ -1196,5 +1196,8 @@
   "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "Kurva yang dipulihkan preset ini setiap kali diterapkan. Jika nonaktif, pilihan di halaman tidak diubah.",
   "Fan Curve": "Kurva Kipas",
   "Runs on both the CPU and GPU fan": "Berjalan pada kipas CPU dan GPU",
-  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Berjalan pada pompa dan kipas pendingin air, serta mengaktifkan Mode Cerdas"
+  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Berjalan pada pompa dan kipas pendingin air, serta mengaktifkan Mode Cerdas",
+  "Use Preset": "Gunakan Preset",
+  "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "Jalankan salah satu preset Anda untuk game ini. Menonaktifkan CPU/GPU, Hydro UI, dan Kontrol Kipas di bawah.",
+  "Your own preset returns when the game ends": "Preset Anda sendiri kembali saat game berakhir"
 }

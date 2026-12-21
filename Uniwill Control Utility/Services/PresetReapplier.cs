@@ -24,7 +24,7 @@ namespace Uniwill_Control_Utility.Services
     /// waits <see cref="GpuResetSettle"/> for the driver to recover.</item>
     /// </list>
     /// Both requests go through the <see cref="PresetArbiter"/>, so they queue behind a
-    /// user's apply and yield to Adaptive Mode.
+    /// user's apply and yield to Adaptive Mode, unless a game's own preset is what runs.
     /// </summary>
     internal sealed class PresetReapplier : IHostedService, IDisposable
     {
@@ -158,8 +158,10 @@ namespace Uniwill_Control_Utility.Services
 
         private static Task ReapplySelection(PresetArbiter arbiter, PresetIntentSource source)
         {
-            string profile = Settings.Default.presetProfile;
-            return string.IsNullOrEmpty(profile) ? Task.CompletedTask : arbiter.RequestAsync(source, profile);
+            string profile = PresetProfiles.RunningKey;
+            return string.IsNullOrEmpty(profile)
+                ? Task.CompletedTask
+                : arbiter.RequestAsync(AdaptiveGame.SourceFor(source), profile);
         }
     }
 }

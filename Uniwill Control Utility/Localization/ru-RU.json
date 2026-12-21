@@ -1196,5 +1196,8 @@
   "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "Кривые, к которым этот пресет возвращается при каждом применении. Если выключено, выбор на странице не меняется.",
   "Fan Curve": "Кривая вентиляторов",
   "Runs on both the CPU and GPU fan": "Работает на вентиляторах CPU и GPU",
-  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Работает на помпе и вентиляторе водяного охладителя и включает умный режим"
+  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Работает на помпе и вентиляторе водяного охладителя и включает умный режим",
+  "Use Preset": "Использовать пресет",
+  "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "Запускает один из ваших пресетов для этой игры. Отключает CPU/GPU, Hydro UI и управление вентиляторами ниже.",
+  "Your own preset returns when the game ends": "Ваш собственный пресет вернётся, когда игра завершится"
 }

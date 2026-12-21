@@ -1196,5 +1196,8 @@
   "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "このプリセットが適用されるたびに戻るカーブです。オフの場合、ページの選択は変更されません。",
   "Fan Curve": "ファンカーブ",
   "Runs on both the CPU and GPU fan": "CPU ファンと GPU ファンの両方で動作します",
-  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "水冷クーラーのポンプとファンで動作し、スマートモードをオンにします"
+  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "水冷クーラーのポンプとファンで動作し、スマートモードをオンにします",
+  "Use Preset": "プリセットを使用",
+  "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "このゲームでプリセットの 1 つを使用します。下の CPU/GPU、Hydro UI、ファン制御はオフになります。",
+  "Your own preset returns when the game ends": "ゲームが終了すると元のプリセットに戻ります"
 }

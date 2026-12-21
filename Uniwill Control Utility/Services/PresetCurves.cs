@@ -1,3 +1,5 @@
+using System;
+using System.Threading.Tasks;
 using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Scripts.Misc;
 
@@ -10,6 +12,11 @@ namespace Uniwill_Control_Utility.Services
     /// </summary>
     public static class PresetCurves
     {
+        /// <summary>The user's own selections, noted while a game's preset runs.</summary>
+        private sealed record PageCurves(FanControlSettings Air, FanControlSettings Water, bool SmartMode, string? PumpCurve);
+
+        private static PageCurves? _userPages;
+
         /// <summary>Selects the curves of the half <paramref name="presetKey"/> applies now.</summary>
         public static void Select(string? presetKey)
         {
@@ -23,6 +30,82 @@ namespace Uniwill_Control_Utility.Services
                 SelectFanCurve(fanCurve);
             if (half.CoolingCurveProfile is { } coolingCurve)
                 SelectCoolingCurve(coolingCurve);
+        }
+
+        /// <summary>
+        /// Notes what the pages run before a game's preset puts its curves there. A second
+        /// game's preset keeps the first note: that is still the user's own.
+        /// </summary>
+        public static void RememberPages()
+        {
+            WaterCoolerSettings? pump = App.GetService<HydroUIService>()?.GetSettings();
+            _userPages ??= new PageCurves(
+                FanControlSettingsService.Load(CoolingVariant.Air),
+                FanControlSettingsService.Load(CoolingVariant.Water),
+                pump?.SmartModeEnabled == true,
+                pump?.SmartModeCurveProfile);
+        }
+
+        /// <summary>Puts the user's own selections back on the pages once no game's preset runs.</summary>
+        public static void RestorePages()
+        {
+            if (_userPages is not { } user)
+                return;
+
+            _userPages = null;
+            foreach (FanControlSettings before in new[] { user.Air, user.Water })
+            {
+                FanControlSettings now = FanControlSettingsService.Load(before.Cooling);
+                if (RestoreFanCurve(now, before))
+                    FanControlSettingsService.Save(now);
+            }
+
+            if (user.PumpCurve is { } pumpCurve && App.GetService<HydroUIService>() is { } cooler)
+                _ = RestoreCoolingCurveAsync(cooler, pumpCurve, user.SmartMode);
+        }
+
+        /// <summary>False when the page already runs what it did before.</summary>
+        internal static bool RestoreFanCurve(FanControlSettings now, FanControlSettings before)
+        {
+            if (now.UnifiedMode == before.UnifiedMode && now.UnifiedPreset == before.UnifiedPreset)
+                return false;
+
+            now.UnifiedMode = before.UnifiedMode;
+            if (now.HasCurve(before.UnifiedPreset))
+                now.UnifiedPreset = before.UnifiedPreset;
+            return true;
+        }
+
+        private static async Task RestoreCoolingCurveAsync(HydroUIService cooler, string curve, bool smartMode)
+        {
+            WaterCoolerSettings settings = cooler.GetSettings();
+            if (settings.SmartModeEnabled == smartMode && settings.SmartModeCurveProfile == curve)
+                return;
+
+            if (settings.HasSmartModeCurve(curve))
+                settings.SelectSmartModeCurve(curve);
+            settings.SmartModeEnabled = smartMode;
+            cooler.SaveSettings();
+
+            if (!cooler.IsConnected)
+                return;
+
+            if (smartMode)
+            {
+                cooler.StartSmartMode();
+                return;
+            }
+
+            cooler.StopSmartMode();
+            try
+            {
+                await cooler.WritePumpModeAsync(settings.GetPumpVoltage()).ConfigureAwait(false);
+                await cooler.WriteFanModeAsync(settings.GetFanSpeed()).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.LogError(ex, "[Presets] could not write the pump and fan speeds back");
+            }
         }
 
         private static void SelectFanCurve(string name)

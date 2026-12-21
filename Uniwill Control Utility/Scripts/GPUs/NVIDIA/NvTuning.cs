@@ -290,7 +290,7 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
         /// </summary>
         public static int ActiveMemoryOffsetMhz =>
             !Services.GpuTuner.OwnsClocks ||
-            Services.PresetProfileApplier.IsBuiltInProfile(Properties.Settings.Default.presetProfile)
+            Services.PresetProfileApplier.IsBuiltInProfile(Services.PresetProfiles.RunningKey)
                 ? 0
                 : (int)Properties.Settings.Default.customNvMem;
 

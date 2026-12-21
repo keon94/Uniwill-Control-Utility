@@ -361,7 +361,8 @@ namespace Uniwill_Control_Utility.Services
             try
             {
                 // An AC/DC automation re-applies its own choice on this edge; two
-                // applies racing the same transition is how a preset ping-pongs.
+                // applies racing the same transition is how a preset ping-pongs. It yields
+                // while a game's preset runs, so that one is re-applied here.
                 //
                 // The gate is the EDGE's automation, not the master switch: with
                 // automation on but this edge set to "None" (the common case) the
@@ -370,12 +371,12 @@ namespace Uniwill_Control_Utility.Services
                 // hook exists to close (found in review, 2026-11-02).
                 bool automationOwnsEdge = Properties.Settings.Default.EnableAutoNavigation
                     && PowerStateSettings.For(change.Source).HasPreset;
-                if (automationOwnsEdge)
+                if (automationOwnsEdge && AdaptiveGame.Preset is null)
                     return;
 
                 // Stock presets are the firmware's to apply (no app-side clamp), so
                 // only a Custom preset needs the re-apply.
-                string profile = Properties.Settings.Default.presetProfile;
+                string profile = PresetProfiles.RunningKey;
                 if (PresetProfileApplier.IsBuiltInProfile(profile))
                     return;
 
@@ -392,7 +393,7 @@ namespace Uniwill_Control_Utility.Services
                     profile);
 
                 await arbiter.RequestAsync(
-                    online ? PresetIntentSource.AutomationAc : PresetIntentSource.AutomationBattery,
+                    AdaptiveGame.SourceFor(online ? PresetIntentSource.AutomationAc : PresetIntentSource.AutomationBattery),
                     profile,
                     change.Token).ConfigureAwait(false);
             }

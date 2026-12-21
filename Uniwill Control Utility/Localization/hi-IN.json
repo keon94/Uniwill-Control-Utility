@@ -1196,5 +1196,8 @@
   "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "वे कर्व जिन पर यह प्रीसेट हर बार लागू होने पर लौटता है। बंद होने पर पेज का चुनाव वैसा ही रहता है।",
   "Fan Curve": "फैन कर्व",
   "Runs on both the CPU and GPU fan": "CPU और GPU दोनों फैन पर चलता है",
-  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "वॉटर कूलर के पंप और फैन पर चलता है, और स्मार्ट मोड चालू करता है"
+  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "वॉटर कूलर के पंप और फैन पर चलता है, और स्मार्ट मोड चालू करता है",
+  "Use Preset": "प्रीसेट का उपयोग करें",
+  "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "इस गेम के लिए अपना कोई प्रीसेट चलाएँ। नीचे CPU/GPU, Hydro UI और फैन नियंत्रण बंद हो जाते हैं।",
+  "Your own preset returns when the game ends": "गेम समाप्त होने पर आपका अपना प्रीसेट लौट आता है"
 }

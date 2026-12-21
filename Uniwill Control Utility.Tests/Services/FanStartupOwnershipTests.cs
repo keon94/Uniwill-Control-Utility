@@ -48,7 +48,7 @@ public sealed class FanStartupOwnershipTests
         int end = applier.IndexOf("\n        }", start, StringComparison.Ordinal);
         string liftBody = applier.Substring(start, end - start);
 
-        int gate = liftBody.IndexOf("PresetProfileApplier.IsBuiltInProfile(Properties.Settings.Default.presetProfile)", StringComparison.Ordinal);
+        int gate = liftBody.IndexOf("PresetProfileApplier.IsBuiltInProfile(PresetProfiles.RunningKey)", StringComparison.Ordinal);
         int write = liftBody.IndexOf("PresetProfileApplier.ApplyFanPageSettingsAsync(_fan)", StringComparison.Ordinal);
         Assert.True(gate >= 0, "The override lift must ask whether a stock preset owns the fans.");
         Assert.True(write >= 0, "The override lift still restores the settings for a Custom preset.");
@@ -76,7 +76,7 @@ public sealed class FanStartupOwnershipTests
         Assert.True(body.IndexOf("await ApplyFanPageSettingsAsync()", StringComparison.Ordinal) > select);
         Assert.DoesNotContain("HasFanChanges", source, StringComparison.Ordinal);
         Assert.Contains(
-            "public static bool ActiveProfileOwnsFans() => IsBuiltInProfile(Settings.Default.presetProfile);",
+            "public static bool ActiveProfileOwnsFans() => IsBuiltInProfile(PresetProfiles.RunningKey);",
             source,
             StringComparison.Ordinal);
         Assert.DoesNotContain("FanUnifiedPreset", ReadAppFile("Models", "CustomPreset.cs"), StringComparison.Ordinal);
