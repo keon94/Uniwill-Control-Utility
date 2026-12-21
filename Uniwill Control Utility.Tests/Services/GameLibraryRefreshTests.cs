@@ -59,19 +59,19 @@ public sealed class GameLibraryRefreshTests
 
             // The game picked before the refresh is still picked afterwards...
             (List<string> items, int selected) = Game_Manager.BuildGamePickerItems(
-                Game_Manager.installedGames, "Doom Eternal", "Default");
+                Game_Manager.installedGames, "Doom Eternal");
             Assert.Equal(items.IndexOf("Doom Eternal"), selected);
             Assert.Equal("Doom Eternal", items[selected]);
 
             // ... and the game installed mid-session is in the list.
             Assert.Contains("RESIDENT EVIL 9", items);
 
-            // A selection that the refresh removed falls back to the Default entry.
+            // A selection that the refresh removed falls back to the first game.
             (List<string> after, int fallback) = Game_Manager.BuildGamePickerItems(
                 new List<Game_Manager.GameLauncherItem> { new() { gameName = "Doom Eternal" } },
-                "RESIDENT EVIL 9", "Default");
+                "RESIDENT EVIL 9");
             Assert.Equal(0, fallback);
-            Assert.Equal("Default", after[0]);
+            Assert.Equal("Doom Eternal", after[0]);
         }
         finally
         {

@@ -250,9 +250,9 @@ namespace Uniwill_Control_Utility.Services
                 if (!Settings.Default.EnableQKeyButtonIntercept)
                     return;
 
-                if (Settings.Default.isAdaptiveModeRunning)
+                if (AdaptiveGame.ReplacesPreset)
                 {
-                    Log.Information("[QKey] Ignoring button press - Adaptive Mode is running");
+                    Log.Information("[QKey] Ignoring button press - a game's settings replace the preset");
                     return;
                 }
 

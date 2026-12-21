@@ -179,7 +179,7 @@ namespace UCU.Core.Supervision
 
             if (ShouldSuppressByAdaptive(source, adaptiveRunning))
                 return new PresetArbiterDecision(PresetArbiterAction.SuppressAdaptiveRunning,
-                    "Adaptive Mode is running - this source yields to it");
+                    "a game's settings replace the preset - this source yields to them");
 
             if (sinceLastApplied is TimeSpan since && ShouldSuppressDuplicate(profile, lastAppliedProfile, since, DebounceWindow))
                 return new PresetArbiterDecision(PresetArbiterAction.SuppressDuplicate,

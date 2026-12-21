@@ -57,26 +57,11 @@ namespace Uniwill_Control_Utility.Views.Pages
             _gameWatcher = new GameWindowWatcher(IsGameWindow, TimeSpan.FromMilliseconds(500));
             _gameWatcher.Changed += OnGameWindowsChanged;
 
-            // Started in Page_Loaded, not here. The page is cached, but
-            // PageService.InvalidateBoostDependentPages drops it on every Power Boost
-            // toggle and a new instance is built: without a Stop in Page_Unloaded each
-            // discarded page kept its 5 s hardware timer and game watcher running for the
-            // rest of the session, plus the DeviceApplier reference that kept it alive.
+            // Games are detected whichever page is open: there is one Adaptive page for the
+            // app's lifetime (see PageService), and it drives the hardware off screen.
+            PresetProfiles.Changed += OnPresetProfilesChanged;
 
             nudPolling.Value = 5;
-
-            cbAutoSwitch.IsChecked = Settings.Default.autoSwitch;
-
-            // Initialize override checkboxes from persisted settings so they reflect
-            // the state from the previous session. This must happen before setUp()
-            // calls ToggleAdaptiveMode(), otherwise the checkboxes stay at their
-            // XAML default (false) and get captured by loadPreset as "wasEnabled=false".
-            cbxBs2ProEnabled.IsChecked = Settings.Default.AdaptiveBs2ProEnabled;
-            cbxWcEnabled.IsChecked = Settings.Default.AdaptiveWcEnabled;
-            cbxKbEnabled.IsChecked = Settings.Default.AdaptiveKeyboardEnabled;
-            cbxEcFanEnabled.IsChecked = Settings.Default.AdaptiveEcFanEnabled;
-            cbxTuningEnabled.IsChecked = Settings.Default.AdaptiveCpuEnabled || Settings.Default.AdaptiveGpuEnabled;
-            cbxLbEnabled.IsChecked = Settings.Default.AdaptiveLbEnabled;
 
             // Probe watercooler connection on a background thread.
             // Always show the card on supported hardware — the toggle and command
@@ -102,6 +87,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                     _hydroUIService.SmartModeStateChanged += OnSmartModeStateChanged;
 
                     ApplyFeatureVisibilityGates();
+                    ReloadShownGame();
                 });
             });
 
@@ -125,6 +111,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 {
                     if (uniwillAvailable)
                         sdEcFan.Visibility = Visibility.Visible;
+                    ReloadShownGame();
                 });
             });
 
@@ -142,6 +129,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                             sdLightBar.Visibility = Visibility.Visible;
 
                         ApplyFeatureVisibilityGates();
+                        ReloadShownGame();
                     });
                 }
                 catch (Exception) { /* HID not available */ }
@@ -162,7 +150,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 sdBs2Pro.Visibility = Visibility.Collapsed;
                 // Ensure override is turned off when Flydigi is disabled
                 cbxBs2ProEnabled.IsChecked = false;
-                if (start && _deviceApplier?.IsFlydigiOverridden == true)
+                if (_deviceApplier?.IsFlydigiOverridden == true)
                     _ = _deviceApplier.DisableFlydigiOverrideAsync();
                 return;
             }
@@ -272,16 +260,12 @@ namespace Uniwill_Control_Utility.Views.Pages
             {
                 sdHydroUI.Visibility = Visibility.Collapsed;
                 cbxWcEnabled.IsChecked = false;
-                Settings.Default.AdaptiveWcEnabled = false;
-                Settings.Default.Save();
             }
 
             if (!Settings.Default.EnableLightBarNavigation && sdLightBar.Visibility == Visibility.Visible)
             {
                 sdLightBar.Visibility = Visibility.Collapsed;
                 cbxLbEnabled.IsChecked = false;
-                Settings.Default.AdaptiveLbEnabled = false;
-                Settings.Default.Save();
             }
         }
 
@@ -362,20 +346,11 @@ namespace Uniwill_Control_Utility.Views.Pages
                 // The startup scan ran with the base list; this page's list also carries
                 // the emulator entries, so it re-scans once here.
                 await Game_Manager.RefreshGameLibraryAsync("Adaptive page setup", force: true);
-                RebuildGamePicker(keepSelection: false);
-
-                IEnumerable<string> presetNames = adaptivePresetManager.GetPresetNames();
-
-                foreach (GameLauncherItem item in Game_Manager.AdaptiveGames
-                    .Where(item => !presetNames.Any(name => name.Contains(item.gameName))))
-                {
-                    adaptivePresetManager.SavePreset(item.gameName, NewGamePreset());
-                }
-
-                btnStart.IsEnabled = true;
+                RebuildGamePicker();
                 btnSave.IsEnabled = true;
 
-                if (Settings.Default.isStartAdpative && !start && !CrashRecovery.Active) await ToggleAdaptiveMode();
+                if (Settings.Default.EnableAdaptiveNavigation)
+                    await DetectGamesAsync(true);
             }
             catch (Exception ex)
             {
@@ -383,104 +358,109 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
         }
 
-        private const string DefaultProfileName = "Default";
+        private string? ShownGame => cbxPowerPreset.SelectedItem as string;
 
-        // Guard flag to prevent cbxPowerPreset_SelectionChanged from calling loadPreset
-        // when getRunningGame already called it directly with resetTracking: false.
-        private bool _isUpdatingPresetSelection;
+        /// <summary>
+        /// Whether the page shows the running game. Only then do its controls drive the hardware;
+        /// another game, or none running, is edited without touching anything.
+        /// </summary>
+        private bool Live => AdaptiveGame.Current is { } game && game == ShownGame;
 
-        // Voltage control (Curve Optimizer) is AMD-only and gated by the EnableCpuVoltageControl setting.
-        private bool start = false;
-        private void btnStart_Click(object sender, RoutedEventArgs e)
+        /// <summary>
+        /// Starts or stops looking for games: on for as long as the feature is on in Settings.
+        /// Stopping also ends the running game's settings.
+        /// </summary>
+        public async Task DetectGamesAsync(bool detect)
         {
-            _ = ToggleAdaptiveMode();
+            if (detect)
+            {
+                _gameWatcher.Start();
+                return;
+            }
+
+            _gameWatcher.Stop();
+            await TuneForAsync(null);
         }
 
-        private async Task ToggleAdaptiveMode()
+        /// <summary>Hands the machine to a game's settings; null gives every device back to the user's own.</summary>
+        private async Task TuneForAsync(string? game)
         {
+            _gameMissingSince = null;
+            if (game is null && AdaptiveGame.Current is null)
+                return;
+
+            DiagnosticLogger.LogInfo($"[Adaptive] tuning for: {game ?? "no game"}");
+            adaptiveMode.Stop();
+            AdaptiveGame.Set(game);
+            if (game is not null)
+                ShowRunningGame(game);
+
+            // After an apply in flight: it stops at its next step once its game is not live.
+            await _updateSemaphore.WaitAsync();
             try
             {
-                if (start)
-                {
-                    start = false;
-                    AdaptiveGame.Set(null);
-                    btnStart.Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary;
-                    btnStart.Icon = new Wpf.Ui.Controls.FontIcon { FontFamily = new FontFamily("Segoe Fluent Icons"), Glyph = "\uE768", FontSize = 16 }; // Play icon
-                    btnStart.ToolTip = LocalizationService.Get("Start Adaptive Mode");
-                    GetSensor.CloseSensor();
-                    Settings.Default.isAdaptiveModeRunning = false;
-                    Settings.Default.isStartAdpative = false;
-
-                    // Disable auto-switch when Adaptive Mode stops
-                    cbAutoSwitch.IsChecked = false;
-                    Settings.Default.autoSwitch = false;
-                    Settings.Default.Save();
-
-                    // Stop smart control when Adaptive Mode stops
-                    StopBs2ProSmartControl();
-                    StopFlydigiBs1SmartControl();
-
-                    // Lift DeviceApplier overrides when Adaptive Mode stops so that
-                    // the Flydigi/HydroUI pages regain control and hide their overlays.
-                    if (_deviceApplier != null)
-                    {
-                        _ = _deviceApplier.DisableFlydigiOverrideAsync();
-                        _ = _deviceApplier.DisableWatercoolerOverrideAsync();
-                        await _deviceApplier.DisableEcFanOverrideAsync().ConfigureAwait(true);
-                        _deviceApplier.DisableKeyboardOverride();
-                        _deviceApplier.DisableLightBarOverride();
-                        _tuningOverridesPreset = false;
-                        SyncGamePreset();
-                        _ = _deviceApplier.DisableCpuGpuOverrideAsync();
-                    }
-
-                }
-                else
-                {
-                    start = true;
-                    btnStart.Appearance = Wpf.Ui.Controls.ControlAppearance.Primary;
-                    btnStart.Icon = new Wpf.Ui.Controls.FontIcon { FontFamily = new FontFamily("Segoe Fluent Icons"), Glyph = "\uE71A", FontSize = 16 }; // Stop icon
-                    btnStart.ToolTip = LocalizationService.Get("Stop Adaptive Mode");
-                    // Set synchronously before async work so RestoreAdaptiveButtonState()
-                    // can read it if the user navigates away and back before OpenSensor finishes.
-                    Settings.Default.isStartAdpative = true;
-                    Settings.Default.Save();
-                    await Task.Run(() => GetSensor.OpenSensor());
-                    Settings.Default.isAdaptiveModeRunning = true;
-
-                    // Enable auto-switch when Adaptive Mode starts
-                    cbAutoSwitch.IsChecked = true;
-                    Settings.Default.autoSwitch = true;
-                    Settings.Default.Save();
-
-                    // Look for a game that is already running.
-                    _gameWatcher.Rescan();
-
-                    // Sync DeviceApplier override state to the current checkbox values
-                    // when Adaptive Mode starts. This ensures the override state matches
-                    // what the user has configured in the active profile.
-                    if (_deviceApplier != null)
-                    {
-                        if (Settings.Default.EnableFlydigi && (cbxBs2ProEnabled.IsChecked ?? false) && !_deviceApplier.IsFlydigiOverridden)
-                            _deviceApplier.EnableFlydigiOverride();
-                        if (Settings.Default.EnableHydroUiNavigation && _hydroConnected && (cbxWcEnabled.IsChecked ?? false) && !_deviceApplier.IsWatercoolerOverridden)
-                            _deviceApplier.EnableWatercoolerOverride();
-                        if ((cbxEcFanEnabled.IsChecked ?? false) && !_deviceApplier.IsEcFanOverridden)
-                            _deviceApplier.EnableEcFanOverride();
-                        if ((cbxKbEnabled.IsChecked ?? false) && !_deviceApplier.IsKeyboardOverridden)
-                            _deviceApplier.EnableKeyboardOverride();
-                        if (Settings.Default.EnableLightBarNavigation && (cbxLbEnabled.IsChecked ?? false) && sdLightBar.Visibility == Visibility.Visible && !_deviceApplier.IsLightBarOverridden)
-                            _deviceApplier.EnableLightBarOverride();
-                        if (cbxTuningEnabled.IsChecked ?? false)
-                            _deviceApplier.EnableCpuGpuOverride();
-                        SyncGamePreset();
-                    }
-                }
+                await SyncOverridesAsync();
             }
-            catch (Exception ex)
+            finally
             {
-                DiagnosticLogger.LogError(ex, "Failed to toggle adaptive mode");
+                _updateSemaphore.Release();
             }
+
+            if (AdaptiveGame.Current is null)
+            {
+                StopBs2ProSmartControl();
+                StopFlydigiBs1SmartControl();
+                return;
+            }
+
+            adaptiveMode.Start();
+            update();
+        }
+
+        private void ShowRunningGame(string game)
+        {
+            if (!cbxPowerPreset.Items.Contains(game))
+                RebuildGamePicker();
+
+            if (ShownGame == game)
+                loadPreset(game);
+            else
+                cbxPowerPreset.SelectedItem = game;
+        }
+
+        /// <summary>Takes over the devices whose card is on for the live game, and gives back the others.</summary>
+        private async Task SyncOverridesAsync()
+        {
+            if (_deviceApplier is not { } devices || (AdaptiveGame.Current is not null && !Live))
+                return;
+
+            bool On(System.Windows.Controls.Primitives.ToggleButton card) => Live && card.IsChecked == true;
+
+            if (On(cbxBs2ProEnabled)) devices.EnableFlydigiOverride();
+            else await devices.DisableFlydigiOverrideAsync();
+
+            if (On(cbxWcEnabled)) devices.EnableWatercoolerOverride();
+            else await devices.DisableWatercoolerOverrideAsync();
+
+            if (On(cbxEcFanEnabled)) devices.EnableEcFanOverride();
+            else await devices.DisableEcFanOverrideAsync();
+
+            if (On(cbxKbEnabled)) devices.EnableKeyboardOverride();
+            else devices.DisableKeyboardOverride();
+
+            if (On(cbxLbEnabled)) devices.EnableLightBarOverride();
+            else devices.DisableLightBarOverride();
+
+            // Last: ending "Use Preset" or the game's tuning applies the user's preset again.
+            bool ownPreset = AdaptiveGame.Preset is not null && !On(cbxPresetEnabled);
+            bool ownTuning = AdaptiveGame.TunesCpuGpu && !On(cbxTuningEnabled);
+            if (ownTuning)
+                AdaptiveGame.SetTunesCpuGpu(false);
+
+            if (ownPreset)
+                await devices.SetGamePresetAsync(null);
+            else if (ownTuning)
+                await devices.DisableCpuGpuOverrideAsync();
         }
 
  #pragma warning disable CS0649 // Field is never assigned to — set via XAML bindings
@@ -488,40 +468,6 @@ namespace Uniwill_Control_Utility.Views.Pages
         private static int CPUTemp, CPULoad, CPUClock, CPUPower, GPULoad, GPUClock, GPUMemClock;
 #pragma warning restore CS0649
 #pragma warning restore CS0169
-
-        /// <summary>
-        /// Restores the btnStart ToggleButton icon, text, and IsChecked state
-        /// from Settings so the button reflects the actual Adaptive Mode state.
-        /// Called from Page_Loaded when navigating back to this page.
-        /// 
-        /// Checks isStartAdpative as a fallback because isAdaptiveModeRunning is set
-        /// asynchronously inside ToggleAdaptiveMode() (after GetSensor.OpenSensor).
-        /// When navigating back, setUp()'s async work may not have reached that line
-        /// yet, so isAdaptiveModeRunning could still be false even though the user
-        /// previously started Adaptive Mode.
-        /// </summary>
-        private void RestoreAdaptiveButtonState()
-        {
-            bool wasRunning = Settings.Default.isAdaptiveModeRunning || Settings.Default.isStartAdpative;
-
-            if (wasRunning)
-            {
-                start = true;
-                btnStart.Appearance = Wpf.Ui.Controls.ControlAppearance.Primary;
-                btnStart.Icon = new Wpf.Ui.Controls.FontIcon { FontFamily = new FontFamily("Segoe Fluent Icons"), Glyph = "\uE71A", FontSize = 16 };
-                btnStart.ToolTip = LocalizationService.Get("Stop Adaptive Mode");
-            }
-            else
-            {
-                start = false;
-                btnStart.Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary;
-                btnStart.Icon = new Wpf.Ui.Controls.FontIcon { FontFamily = new FontFamily("Segoe Fluent Icons"), Glyph = "\uE768", FontSize = 16 };
-                btnStart.ToolTip = LocalizationService.Get("Start Adaptive Mode");
-            }
-
-            // The tray can start and stop Adaptive Mode without this page.
-            SyncGamePreset();
-        }
 
         /// <summary>
         /// Updates the preset mode label in the bottom bar and the boost accent stroke.
@@ -550,31 +496,28 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
         }
 
-        private async void adaptive_Tick(object? sender, EventArgs e)
-        {
-            if (start)
-            {
-                update();
-            }
-        }
+        private void adaptive_Tick(object? sender, EventArgs e) => update();
 
         private void cbxPowerPreset_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            ShowRemoveAppButton();
+            // With no games there is nothing to edit.
+            mainCon.IsEnabled = ShownGame is not null;
+            btnRemoveApp.Visibility = ShownGame is null ? Visibility.Collapsed : Visibility.Visible;
 
-            // Skip if getRunningGame already called loadPreset directly.
-            if (_isUpdatingPresetSelection)
-                return;
-
-            string? presetName = (sender as ComboBox)?.SelectedItem as string;
-            if (presetName == null)
-                return;
-            loadPreset(presetName);
+            if (ShownGame is { } game)
+                loadPreset(game);
         }
 
         private void loadPreset(string presetName)
         {
             loadPreset(presetName, resetTracking: true);
+        }
+
+        /// <summary>A hardware check at startup revealed its card: a card loads a game's values only once shown.</summary>
+        private void ReloadShownGame()
+        {
+            if (ShownGame is { } game)
+                loadPreset(game);
         }
 
         #region Preset load helpers
@@ -790,7 +733,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
         }
 
-        private void SyncOverridesFromPreset(AdaptivePreset preset)
+        private void LoadSwitchesToUI(AdaptivePreset preset)
         {
             // Apply the preset's per-profile override flags only when resetTracking
             // is true (profile switch). When resetTracking is false (Page_Loaded,
@@ -806,16 +749,6 @@ namespace Uniwill_Control_Utility.Views.Pages
                 cbxTuningEnabled.IsChecked = preset.TuningEnabled;
             if (cbxLbEnabled.IsChecked != preset.LbEnabled)
                 cbxLbEnabled.IsChecked = preset.LbEnabled;
-
-            // Sync global settings to the active preset's override state so that
-            // App.xaml.cs startup restoration reads the correct values.
-            Settings.Default.AdaptiveBs2ProEnabled = preset.Bs2ProEnabled;
-            Settings.Default.AdaptiveWcEnabled = preset.WcEnabled;
-            Settings.Default.AdaptiveKeyboardEnabled = preset.KbEnabled;
-            Settings.Default.AdaptiveCpuEnabled = preset.TuningEnabled;
-            Settings.Default.AdaptiveGpuEnabled = preset.TuningEnabled;
-            Settings.Default.AdaptiveLbEnabled = preset.LbEnabled;
-            Settings.Default.Save();
         }
 
         private void ResetDiffTracking()
@@ -877,10 +810,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             try
             {
                 adaptivePresetManager = new AdaptivePresetManager(Settings.Default.Path + "adaptivePresets.json");
-                AdaptivePreset? preset = adaptivePresetManager.GetPreset(presetName);
-
-                if (preset is null)
-                    return;
+                AdaptivePreset preset = adaptivePresetManager.GetPreset(presetName) ?? NewGamePreset();
 
                 cbExcludeFromSwitching.IsChecked = !preset.isAutoSwitch;
 
@@ -896,16 +826,20 @@ namespace Uniwill_Control_Utility.Views.Pages
 
                 if (resetTracking)
                 {
-                    SyncOverridesFromPreset(preset);
+                    LoadSwitchesToUI(preset);
                     ResetDiffTracking();
                 }
                 // When resetTracking is false (Page_Loaded, game detection), leave
                 // tracking vars unchanged so update() won't re-send device commands
                 // for values that are already applied.
 
-                // Stop any existing smart control (curve mode) so it restarts with the new profile
-                StopBs2ProSmartControl();
-                StopFlydigiBs1SmartControl();
+                // Restart a smart control (curve mode) with the new profile. A look at another
+                // game leaves the running one's alone.
+                if (Live)
+                {
+                    StopBs2ProSmartControl();
+                    StopFlydigiBs1SmartControl();
+                }
             }
             catch (Exception ex)
             {
@@ -991,15 +925,16 @@ namespace Uniwill_Control_Utility.Views.Pages
         }
 
         /// <summary>The settings a game starts with before the owner saves its own.</summary>
-        private AdaptivePreset NewGamePreset() =>
+        /// <summary>A game starts with every card off: nothing changes for it until the user says so.</summary>
+        private static AdaptivePreset NewGamePreset() =>
             new AdaptivePreset
             {
-                WcEnabled = true,
+                WcEnabled = false,
                 WcPumpVoltage = "V7",
                 WcFanSpeed = "Percent50",
                 WcRgbMode = "Static",
                 WcRgbColor = "Red",
-                Bs2ProEnabled = true,
+                Bs2ProEnabled = false,
                 Bs2ProFanMode = "Off",
                 Bs2ProGear = 1,
                 Bs2ProRpm = 2000,
@@ -1011,7 +946,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 Bs2ProBrightness = 100,
                 Bs2ProRgbSpeed = 5,
                 Bs2ProCurvePointsJson = string.Empty,
-                EcFanEnabled = true,
+                EcFanEnabled = false,
                 EcFanUnifiedMode = false,
                 EcFanPreset = "Balanced",
                 EcFanCpuPreset = "Balanced",
@@ -1019,7 +954,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 EcFanCustomDuties = null,
                 EcFanCpuCustomDuties = null,
                 EcFanGpuCustomDuties = null,
-                isAutoSwitch = !(cbExcludeFromSwitching.IsChecked ?? false),
+                isAutoSwitch = true,
 
                 // Light Bar defaults
                 LbEnabled = false,
@@ -1091,10 +1026,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         /// <summary>Shows a game or app that just joined the list, with its earlier settings if it had any.</summary>
         private void ShowNewEntry(string name)
         {
-            if (adaptivePresetManager.GetPreset(name) is null)
-                adaptivePresetManager.SavePreset(name, NewGamePreset());
-
-            RebuildGamePicker(keepSelection: false);
+            RebuildGamePicker();
             cbxPowerPreset.SelectedItem = name;
         }
 
@@ -1104,17 +1036,12 @@ namespace Uniwill_Control_Utility.Views.Pages
         /// </summary>
         private void btnRemoveApp_Click(object sender, RoutedEventArgs e)
         {
-            if (cbxPowerPreset.SelectedItem is not string name || name == DefaultProfileName)
+            if (ShownGame is not { } name)
                 return;
 
             Game_Manager.RemoveFromAdaptive(name);
-            RebuildGamePicker(keepSelection: false);
+            RebuildGamePicker();
         }
-
-        private void ShowRemoveAppButton() =>
-            btnRemoveApp.Visibility = cbxPowerPreset.SelectedItem is string name && name != DefaultProfileName
-                ? Visibility.Visible
-                : Visibility.Collapsed;
 
         private async void btnReloadApps_Click(object sender, RoutedEventArgs e)
         {
@@ -1123,7 +1050,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 // The button exists to pull in games installed since the last scan, so it
                 // bypasses the debounce cap.
                 await Game_Manager.RefreshGameLibraryAsync("Adaptive reload button", force: true);
-                RebuildGamePicker(keepSelection: false);
+                RebuildGamePicker();
             }
             catch (Exception ex)
             {
@@ -1132,21 +1059,19 @@ namespace Uniwill_Control_Utility.Views.Pages
         }
 
         /// <summary>
-        /// Rebuilds the game picker from the published list. The owner's selection is kept
-        /// when that game survived the refresh (a game installed mid-session must appear
-        /// without losing the preset being edited), and falls back to Default when it is gone.
+        /// Rebuilds the game picker from the published list. The owner's selection is kept when
+        /// that game survived the refresh, so a game installed mid-session appears without losing
+        /// the preset being edited.
         /// </summary>
-        private void RebuildGamePicker(bool keepSelection)
+        private void RebuildGamePicker()
         {
-            (List<string> items, int selectedIndex) = Game_Manager.BuildGamePickerItems(
-                Game_Manager.AdaptiveGames,
-                keepSelection ? cbxPowerPreset.SelectedItem as string : null,
-                DefaultProfileName);
+            (List<string> items, int selectedIndex) = Game_Manager.BuildGamePickerItems(Game_Manager.AdaptiveGames, ShownGame);
 
             cbxPowerPreset.Items.Clear();
             foreach (string item in items)
                 cbxPowerPreset.Items.Add(item);
             cbxPowerPreset.SelectedIndex = selectedIndex;
+            mainCon.IsEnabled = ShownGame is not null;
             _gameWatcher.Rescan();
         }
 
@@ -1159,7 +1084,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             try
             {
                 if (await Game_Manager.RefreshGameLibraryAsync("Adaptive page shown") && IsLoaded)
-                    RebuildGamePicker(keepSelection: true);
+                    RebuildGamePicker();
             }
             catch (Exception ex)
             {
@@ -1169,17 +1094,11 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void btnSave_Click(object sender, RoutedEventArgs e)
         {
-            string presetName = cbxPowerPreset.SelectedItem?.ToString() ?? DefaultProfileName;
-            savePreset(presetName);
+            if (ShownGame is not { } game)
+                return;
 
-            // Sync active settings so other pages can detect the change immediately
-            Settings.Default.AdaptiveBs2ProEnabled = cbxBs2ProEnabled.IsChecked ?? false;
-            Settings.Default.AdaptiveWcEnabled = cbxWcEnabled.IsChecked ?? false;
-            Settings.Default.AdaptiveEcFanEnabled = cbxEcFanEnabled.IsChecked ?? false;
-            Settings.Default.AdaptiveCpuEnabled = cbxTuningEnabled.IsChecked ?? false;
-            Settings.Default.AdaptiveGpuEnabled = cbxTuningEnabled.IsChecked ?? false;
-            Settings.Default.AdaptiveLbEnabled = cbxLbEnabled.IsChecked ?? false;
-            Settings.Default.Save();
+            savePreset(game);
+            _gameWatcher.Rescan(); // "Exclude from switching" may have changed
         }
 
         private void cbxBs2ProEnabled_Toggled(object sender, RoutedEventArgs e)
@@ -1192,11 +1111,8 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
 
             bool enabled = cbxBs2ProEnabled.IsChecked ?? false;
-            Settings.Default.AdaptiveBs2ProEnabled = enabled;
-            Settings.Default.Save();
-
-            // Only apply override when Adaptive Mode is running
-            if (!start) return;
+            // Only the running game's cards take a device over
+            if (!Live) return;
 
             // Route through DeviceApplier so subscribed pages get the event notification
             if (enabled)
@@ -1227,13 +1143,11 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
 
             bool enabled = cbxWcEnabled.IsChecked ?? false;
-            Settings.Default.AdaptiveWcEnabled = enabled;
-            Settings.Default.Save();
             if (enabled)
                 cbxPresetEnabled.IsChecked = false;
 
-            // Only apply override when Adaptive Mode is running
-            if (!start) return;
+            // Only the running game's cards take a device over
+            if (!Live) return;
 
             // Route through DeviceApplier so subscribed pages get the event notification
             if (enabled)
@@ -1252,13 +1166,11 @@ namespace Uniwill_Control_Utility.Views.Pages
         private async void cbxEcFanEnabled_Toggled(object sender, RoutedEventArgs e)
         {
             bool enabled = cbxEcFanEnabled.IsChecked ?? false;
-            Settings.Default.AdaptiveEcFanEnabled = enabled;
-            Settings.Default.Save();
             if (enabled)
                 cbxPresetEnabled.IsChecked = false;
 
-            // Only apply override when Adaptive Mode is running
-            if (!start) return;
+            // Only the running game's cards take a device over
+            if (!Live) return;
 
             if (enabled)
             {
@@ -1338,12 +1250,10 @@ namespace Uniwill_Control_Utility.Views.Pages
             "Matrix", "Static", "Ripple", "Rainbow", "Quicksand", "Current",
         };
         // CPU/GPU tuning: the halves the editor edits for the shown game (copies of the saved
-        // ones until Save), what the tick last applied ("" for the running preset's own
-        // values), and whether a game's half is in force over the running preset.
+        // ones until Save), and what the tick last applied ("" for the running preset's own values).
         private Models.CustomPreset _tuningAir = new();
         private Models.CustomPreset _tuningWater = new();
         private string? _lastTuningKey;
-        private bool _tuningOverridesPreset;
         // Light Bar diff-tracking
         private bool lastLbPower = false;
         private byte lastLbColorR = 0;
@@ -1364,16 +1274,15 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             try
             {
-                if (start)
-                {
-                    await _presetSwitch.ConfigureAwait(true);
-                    await ApplyWatercoolerIfNeeded();
-                    await ApplyBs2ProIfNeeded();
-                    await ApplyEcFanIfNeededAsync().ConfigureAwait(true);
-                    ApplyKeyboardIfNeeded();
-                    await ApplyTuningIfNeededAsync().ConfigureAwait(true);
-                    ApplyLightBarIfNeeded();
-                }
+                // Each step reads the controls, so it asks again whether they still show the
+                // running game: the user may pick another while a step awaits its device.
+                if (Live) await _presetSwitch.ConfigureAwait(true);
+                if (Live) await ApplyWatercoolerIfNeeded();
+                if (Live) await ApplyBs2ProIfNeeded();
+                if (Live) await ApplyEcFanIfNeededAsync().ConfigureAwait(true);
+                if (Live) ApplyKeyboardIfNeeded();
+                if (Live) await ApplyTuningIfNeededAsync().ConfigureAwait(true);
+                if (Live) ApplyLightBarIfNeeded();
             }
             catch (Exception ex)
             {
@@ -1742,14 +1651,13 @@ namespace Uniwill_Control_Utility.Views.Pages
             _lastTuningKey = key;
             if (key.Length > 0)
             {
-                string game = cbxPowerPreset.SelectedItem as string ?? DefaultProfileName;
-                await PresetProfileApplier.ApplyTuningAsync(half, $"Adaptive Mode ({game})").ConfigureAwait(true);
-                _tuningOverridesPreset = true;
+                AdaptiveGame.SetTunesCpuGpu(true);
+                await PresetProfileApplier.ApplyTuningAsync(half, $"Adaptive Mode ({AdaptiveGame.Current})").ConfigureAwait(true);
             }
-            else if (_tuningOverridesPreset && _deviceApplier is not null)
+            else if (AdaptiveGame.TunesCpuGpu && _deviceApplier is not null)
             {
+                AdaptiveGame.SetTunesCpuGpu(false);
                 await _deviceApplier.DisableCpuGpuOverrideAsync().ConfigureAwait(true);
-                _tuningOverridesPreset = false;
             }
         }
 
@@ -1805,49 +1713,14 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         #endregion
 
-        private void cbAutoSwitch_Click(object sender, RoutedEventArgs e)
-        {
-            Settings.Default.autoSwitch = cbAutoSwitch.IsChecked ?? false;
-            Settings.Default.Save();
-        }
-
-        /// <summary>
-        /// Restores the btnStart button state when the page becomes visible.
-        /// Page.Loaded only fires once (wpfui reuses the same scoped instance),
-        /// so we use IsVisibleChanged which fires on every navigation back to this page.
-        ///
-        /// Deferred to ContextIdle so it runs AFTER LocalizationService.ApplyTree()
-        /// has finished re-applying translations (which fires at Loaded priority and
-        /// would otherwise overwrite our button text).
-        /// </summary>
         private void Page_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
         {
             if ((bool)e.NewValue)
-            {
-                Dispatcher.InvokeAsync(new Action(RestoreAdaptiveButtonState), DispatcherPriority.Normal);
                 _ = RefreshGameLibraryOnOpenAsync();
-            }
         }
 
         private void Page_Loaded(object sender, RoutedEventArgs e)
         {
-            // Restart this instance's timer and game watcher, and re-take the DeviceApplier reference
-            // (Page_Unloaded released both). Start() on a running timer is a no-op, and
-            // the -= before += keeps a re-enter from stacking handlers.
-            adaptiveMode.Start();
-            _gameWatcher.Start();
-
-            if (_deviceApplier is not null)
-            {
-                _deviceApplier.ManualControlLockChanged -= OnManualControlLockChanged;
-                _deviceApplier.ManualControlLockChanged += OnManualControlLockChanged;
-            }
-
-            // Profiles may have been added, renamed or deleted while the page was away.
-            PresetProfiles.Changed -= OnPresetProfilesChanged;
-            PresetProfiles.Changed += OnPresetProfilesChanged;
-            FillGamePresets(GamePresetKey);
-
             // Recheck Flydigi card visibility on navigation (device may have connected/disconnected)
             UpdateFlydigiCardVisibility();
 
@@ -1888,10 +1761,6 @@ namespace Uniwill_Control_Utility.Views.Pages
             // appears immediately and control updates happen in a second pass.
             if (cbxPowerPreset.SelectedItem is string presetName)
             {
-                // Sync _lastDetectedGame with the current combobox selection so that
-                // the first detection doesn't trigger a spurious switch on navigation.
-                _lastDetectedGame = presetName;
-
                 Dispatcher.InvokeAsync(() =>
                 {
                     adaptivePresetManager = new AdaptivePresetManager(Settings.Default.Path + "adaptivePresets.json");
@@ -1939,31 +1808,10 @@ namespace Uniwill_Control_Utility.Views.Pages
                     Debug.WriteLine($"[Adaptive] Page_Unloaded save failed: {ex.Message}");
                 }
             }
-
-            // Unsubscribe from HydroUIService events to allow this scoped instance to be GC'd.
-            if (_hydroUIService != null)
-            {
-                _hydroUIService.ConnectionStateChanged -= OnWaterCoolerConnectionStateChanged;
-                _hydroUIService.SmartModeStateChanged -= OnSmartModeStateChanged;
-            }
-
-            // Stop this instance's timer and game watcher, and release the singleton's
-            // reference to it: a discarded page (a Power Boost toggle rebuilds it) must not
-            // keep a 5 s hardware timer and window hooks alive behind the live page.
-            adaptiveMode.Stop();
-            _gameWatcher.Stop();
-            PresetProfiles.Changed -= OnPresetProfilesChanged;
-
-            if (_deviceApplier is not null)
-                _deviceApplier.ManualControlLockChanged -= OnManualControlLockChanged;
         }
-
 
         private static readonly TimeSpan GameExitGrace = TimeSpan.FromSeconds(10);
 
-        private string runningGameName = DefaultProfileName;
-        private string lastConfirmedGame = DefaultProfileName;
-        private string _lastDetectedGame = DefaultProfileName;
         private DateTime? _gameMissingSince;
         private bool _detecting;
         private bool _detectAgain;
@@ -2011,91 +1859,37 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private async Task DetectRunningGameAsync()
         {
-            if (!start)
+            // After a crash, a game's tuning is a suspect like the preset's: not until the user
+            // picks a preset again.
+            if (!_gameWatcher.IsRunning || CrashRecovery.Active)
                 return;
 
             IReadOnlyList<GameLauncherItem> games = AdaptiveGames;
             string? detected = await Task.Run(() => AdaptiveGameDetector.Detect(games, AutoSwitchEnabled));
+            if (!_gameWatcher.IsRunning)
+                return; // switched off meanwhile
 
-            if (CommitGameDetection(detected) is TimeSpan checkAgain)
-                _gameWatcher.CheckAgainIn(checkAgain);
-
-            SwitchToRunningGame();
+            if (detected is null && ExitGraceLeft() is { } left)
+                _gameWatcher.CheckAgainIn(left);
+            else if (detected != AdaptiveGame.Current)
+                await TuneForAsync(detected);
+            else
+                _gameMissingSince = null;
         }
 
         /// <summary>
-        /// Takes a detection. A game that is gone keeps its preset for <see cref="GameExitGrace"/>
-        /// (a launcher restarting its game) before Default returns; while that grace runs, this
-        /// returns when to look again.
+        /// A game that is gone keeps its settings for <see cref="GameExitGrace"/>, as a launcher
+        /// may be restarting it. Null once that is over, or with no game to miss.
         /// </summary>
-        private TimeSpan? CommitGameDetection(string? detected)
+        private TimeSpan? ExitGraceLeft()
         {
-            if (detected != null)
-            {
-                lastConfirmedGame = detected;
-                runningGameName = detected;
-                _gameMissingSince = null;
-                return null;
-            }
-
-            if (lastConfirmedGame == DefaultProfileName)
+            if (AdaptiveGame.Current is null)
                 return null;
 
             DateTime now = DateTime.UtcNow;
             _gameMissingSince ??= now;
             TimeSpan left = GameExitGrace - (now - _gameMissingSince.Value);
-            if (left > TimeSpan.Zero)
-                return left;
-
-            runningGameName = DefaultProfileName;
-            lastConfirmedGame = DefaultProfileName;
-            _gameMissingSince = null;
-            return null;
-        }
-
-        /// <summary>
-        /// Switches the page to the detected game when it changed. Compared against the last
-        /// detection, not the picker, so a game picked by hand is not overwritten by a stale one.
-        /// </summary>
-        private void SwitchToRunningGame()
-        {
-            if (cbxPowerPreset.Items.Count == 0 || cbAutoSwitch.IsChecked != true || _lastDetectedGame == runningGameName)
-                return;
-
-            _lastDetectedGame = runningGameName;
-            getRunningGame(runningGameName);
-        }
-
-        private void getRunningGame(string presetName)
-        {
-            foreach (var item in cbxPowerPreset.Items)
-            {
-                if (item.ToString() == presetName)
-                {
-                    // Update the combo box selection to reflect the detected game.
-                    _isUpdatingPresetSelection = true;
-                    cbxPowerPreset.SelectedItem = item;
-                    _isUpdatingPresetSelection = false;
-
-                    // Load the new preset's UI values. The device override flags being
-                    // active does not prevent profile switching — the new profile may
-                    // have different override settings (ON vs OFF) that need to apply.
-                    // Use resetTracking: true so the next update() tick applies the
-                    // new preset's settings to the device and CPU/GPU controls.
-                    loadPreset(presetName, resetTracking: true);
-                    AdaptiveGame.Set(presetName == DefaultProfileName ? null : presetName);
-                    return;
-                }
-            }
-
-            // Fallback to Default if the preset wasn't found.
-            _isUpdatingPresetSelection = true;
-            cbxPowerPreset.SelectedIndex = 0;
-            _isUpdatingPresetSelection = false;
-
-             // Use resetTracking: true so the next update() tick applies the Default preset.
-            loadPreset(DefaultProfileName, resetTracking: true);
-            AdaptiveGame.Set(null);
+            return left > TimeSpan.Zero ? left : null;
         }
 
         #region Watercooler Helpers
@@ -2116,16 +1910,18 @@ namespace Uniwill_Control_Utility.Views.Pages
                     // Cooler just connected — show the card (respecting Settings gate).
                     sdHydroUI.Visibility = Visibility.Visible;
                     ApplyFeatureVisibilityGates();
+
+                    // Its switch stays off without a cooler; a game that wants it gets it now.
+                    if (Live && adaptivePresetManager.GetPreset(ShownGame!)?.WcEnabled == true)
+                        cbxWcEnabled.IsChecked = true;
                 }
                 else if (!_hydroConnected && wasConnected)
                 {
                     // Cooler just disconnected — hide card, disable checkbox, stop override.
                     sdHydroUI.Visibility = Visibility.Collapsed;
                     cbxWcEnabled.IsChecked = false;
-                    Settings.Default.AdaptiveWcEnabled = false;
-                    Settings.Default.Save();
 
-                    if (start && _deviceApplier?.IsWatercoolerOverridden == true)
+                    if (_deviceApplier?.IsWatercoolerOverridden == true)
                         _ = _deviceApplier.DisableWatercoolerOverrideAsync();
                 }
             });
@@ -2655,11 +2451,8 @@ namespace Uniwill_Control_Utility.Views.Pages
         private void cbxKbEnabled_Toggled(object sender, RoutedEventArgs e)
         {
             bool enabled = cbxKbEnabled.IsChecked ?? false;
-            Settings.Default.AdaptiveKeyboardEnabled = enabled;
-            Settings.Default.Save();
-
-            // Only apply override when Adaptive Mode is running
-            if (!start) return;
+            // Only the running game's cards take a device over
+            if (!Live) return;
 
             if (enabled)
             {
@@ -3476,26 +3269,18 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void cbxTuningEnabled_Toggled(object sender, RoutedEventArgs e)
         {
-            // One switch for both: the tray and the startup restore still read the pair.
             bool enabled = cbxTuningEnabled.IsChecked ?? false;
-            Settings.Default.AdaptiveCpuEnabled = enabled;
-            Settings.Default.AdaptiveGpuEnabled = enabled;
-            Settings.Default.Save();
             if (enabled)
                 cbxPresetEnabled.IsChecked = false;
 
-            if (!start)
+            if (!Live)
                 return;
 
-            _lastTuningKey = null;
-            if (enabled)
+            _lastTuningKey = null; // the next tick applies the shown half
+            if (!enabled && AdaptiveGame.TunesCpuGpu)
             {
-                _deviceApplier?.EnableCpuGpuOverride();
-            }
-            else if (_deviceApplier is not null)
-            {
-                _tuningOverridesPreset = false;
-                _ = _deviceApplier.DisableCpuGpuOverrideAsync();
+                AdaptiveGame.SetTunesCpuGpu(false);
+                _ = _deviceApplier?.DisableCpuGpuOverrideAsync();
             }
         }
 
@@ -3512,11 +3297,8 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
 
             bool enabled = cbxLbEnabled.IsChecked ?? false;
-            Settings.Default.AdaptiveLbEnabled = enabled;
-            Settings.Default.Save();
-
-            // Only apply override when Adaptive Mode is running
-            if (!start) return;
+            // Only the running game's cards take a device over
+            if (!Live) return;
 
             if (enabled)
             {
@@ -3538,8 +3320,8 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void AdpTsLightBarPower_Toggled(object sender, RoutedEventArgs e)
         {
-            // Only apply when Adaptive Mode is running AND Light Bar override is enabled.
-            if (!start || !(cbxLbEnabled.IsChecked ?? false))
+            // Only for the running game, with its Light Bar card on.
+            if (!Live || !(cbxLbEnabled.IsChecked ?? false))
                 return;
 
             bool isOn = AdpTsLightBarPower.IsChecked == true;
@@ -3641,13 +3423,13 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         /// <summary>
         /// Immediately applies the current Light Bar override settings to the HID device.
-        /// Only applies when Adaptive Mode is running AND Light Bar override is enabled.
+        /// Only for the running game, with its Light Bar card on.
         /// Resets the relevant last* tracking variables so update() doesn't re-apply.
         /// </summary>
         private void ApplyLbOverrideImmediate()
         {
-            // Only apply when Adaptive Mode is running AND Light Bar override is enabled.
-            if (!start || !(cbxLbEnabled.IsChecked ?? false))
+            // Only for the running game, with its Light Bar card on.
+            if (!Live || !(cbxLbEnabled.IsChecked ?? false))
                 return;
 
             if (_hidService == null)

@@ -433,7 +433,7 @@ namespace Uniwill_Control_Utility
                         services.AddScoped<Views.Pages.DashboardPage>();
                         services.AddScoped<ViewModels.DashboardViewModel>();
                         services.AddScoped<Views.Pages.Presets>();
-                        services.AddScoped<Views.Pages.Adaptive>();
+                        services.AddSingleton<Views.Pages.Adaptive>();
                         services.AddScoped<Views.Pages.Automations>();
                         services.AddScoped<Views.Pages.FanControl>();
                         services.AddScoped<Views.Pages.Keyboard>();
@@ -854,13 +854,6 @@ namespace Uniwill_Control_Utility
                 // Wait for all independent Phase 1 tasks to complete.
                 await Task.WhenAll(phase1Tasks);
                 startupWindow?.SetProgressValue(92);
-
-                // --- Phase 2: restore Adaptive Mode (depends on devices being connected) ---
-                if (Settings.Default.isAdaptiveModeRunning)
-                {
-                    await startupProgressReporter.ReportAsync(StartupStage.RestoringAdaptiveMode);
-                }
-                await RestoreAdaptiveModeAsync();
 
                 if (startupWindow is not null)
                     Views.Windows.MainWindow.GateFirstShowWindow = true;
@@ -1297,40 +1290,6 @@ namespace Uniwill_Control_Utility
                 await Task.WhenAll(tasks);
         }
 
-        private static async Task RestoreAdaptiveModeAsync()
-        {
-            // Restore Adaptive Mode override state from previous session.
-            // Only restore if Adaptive Mode was actually running when the app closed.
-            try
-            {
-                var deviceApplier = _host?.Services.GetService<DeviceApplier>();
-                if (deviceApplier != null && Settings.Default.isAdaptiveModeRunning)
-                {
-                    if (Settings.Default.EnableFlydigi && Settings.Default.AdaptiveBs2ProEnabled)
-                        deviceApplier.EnableFlydigiOverride();
-
-                    if (Settings.Default.AdaptiveWcEnabled)
-                        deviceApplier.EnableWatercoolerOverride();
-
-                    if (Settings.Default.AdaptiveKeyboardEnabled)
-                        deviceApplier.EnableKeyboardOverride();
-
-                    if (Settings.Default.AdaptiveEcFanEnabled)
-                        deviceApplier.EnableEcFanOverride();
-
-                    if (Settings.Default.AdaptiveLbEnabled)
-                        deviceApplier.EnableLightBarOverride();
-
-                    if (Settings.Default.AdaptiveCpuEnabled || Settings.Default.AdaptiveGpuEnabled)
-                        deviceApplier.EnableCpuGpuOverride();
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger?.LogError(ex, "Failed to restore Adaptive Mode override state");
-            }
-        }
-
         /// <summary>
         /// Applies startup settings (presets, keyboard RGB, EC fan curve, battery charge limit)
         /// during the pre-loading phase. All three run in parallel so the total wait is the
@@ -1338,6 +1297,8 @@ namespace Uniwill_Control_Utility
         /// </summary>
         private static async Task ApplyStartupSettingsAsync()
         {
+            KeyboardSettingsService.RestoreAfterOverride();
+
             // The EC branches below need the engine, and keeping the engine alive is
             // the app's job (the XMG Control Center shell does the same for GCUBridge).
             // So the engine is ensured first, inside the splash: the SCM query is

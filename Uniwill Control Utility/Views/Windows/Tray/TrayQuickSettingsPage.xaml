@@ -155,37 +155,6 @@
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <!-- Adaptive Mode -->
-        <StackPanel x:Name="SlotAdaptiveMode"
-                    Orientation="Vertical"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Top">
-            <ToggleButton x:Name="BtnAdaptiveMode"
-                          Width="95"
-                          Height="46"
-                          Style="{StaticResource QuickToggleStyle}"
-                          Tag="Adaptive"
-                          ContextMenu="{StaticResource NavigateContextMenu}"
-                          Click="BtnAdaptiveMode_Click">
-                <ui:FontIcon FontFamily="Segoe Fluent Icons"
-                             Glyph="&#xEB44;"
-                             FontSize="16">
-                    <ui:FontIcon.Foreground>
-                        <Binding RelativeSource="{RelativeSource AncestorType=ToggleButton}"
-                                 Path="Foreground" />
-                    </ui:FontIcon.Foreground>
-                </ui:FontIcon>
-            </ToggleButton>
-            <ui:TextBlock FontSize="11"
-                          Margin="0,12,0,0"
-                          TextWrapping="Wrap"
-                          TextAlignment="Center"
-                          MaxWidth="95"
-                          HorizontalAlignment="Center"
-                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                          Text="Adaptive Mode" />
-        </StackPanel>
-
         <!-- Keyboard RGB -->
         <StackPanel x:Name="SlotKeyboardBacklight"
                     Orientation="Vertical"

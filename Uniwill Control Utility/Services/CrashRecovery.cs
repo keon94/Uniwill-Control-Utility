@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics.Eventing.Reader;
 using System.IO;
 using Uniwill_Control_Utility.Models;
+using Uniwill_Control_Utility.Properties;
 using Uniwill_Control_Utility.Scripts.Misc;
 
 namespace Uniwill_Control_Utility.Services
@@ -9,8 +10,8 @@ namespace Uniwill_Control_Utility.Services
     /// <summary>
     /// Starts UCU conservatively after Windows went down uncleanly (a bugcheck, a hang
     /// reset or a power cut): the startup restore applies Office (Default) instead of the
-    /// saved preset, and Adaptive Mode does not auto-start. A tuned preset (a Curve
-    /// Optimizer undervolt, raised limits) is the likeliest cause of a crash, and
+    /// saved preset, and Adaptive Mode tunes for no game until the user picks another preset.
+    /// A tuned preset (a Curve Optimizer undervolt, raised limits) is the likeliest cause of a crash, and
     /// re-applying it at every boot turns one crash into a boot loop (2026-12-10).
     ///
     /// The signal is Windows' own: Kernel-Power event 41, which this boot logs when the
@@ -30,8 +31,10 @@ namespace Uniwill_Control_Utility.Services
         private static string HandledFile => Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UCU", "crash_recovery_handled.txt");
 
-        /// <summary>True for this session once <see cref="Begin"/> found a crash to recover from.</summary>
-        public static bool Active { get; private set; }
+        private static bool _recovering;
+
+        /// <summary>True once <see cref="Begin"/> found a crash to recover from, until another preset is picked.</summary>
+        public static bool Active => _recovering && Settings.Default.presetProfile == SafePresetKey;
 
         /// <summary>
         /// Decides, once per app start, whether this start recovers from a crash; marks the
@@ -44,7 +47,7 @@ namespace Uniwill_Control_Utility.Services
                 return false;
 
             MarkHandled(crash!.Value);
-            Active = true;
+            _recovering = true;
             return true;
         }
 

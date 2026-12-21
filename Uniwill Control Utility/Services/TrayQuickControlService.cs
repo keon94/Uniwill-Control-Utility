@@ -16,7 +16,6 @@ namespace Uniwill_Control_Utility.Services
 {
     public sealed record TrayQuickControlSnapshot(
         TrayQuickControlPolicy Policy,
-        bool AdaptiveModeRunning,
         bool HydroSmartMode,
         bool HydroRgbOn,
         bool KeyboardRgbOn,
@@ -81,7 +80,6 @@ namespace Uniwill_Control_Utility.Services
         public TrayQuickControlSnapshot GetSnapshot()
         {
             bool hasGpu = !string.IsNullOrWhiteSpace(NvTuning.GetGpuName());
-            bool adaptiveRunning = Settings.Default.isAdaptiveModeRunning;
             bool hydroSupported = WaterCoolerHardwareDetector.IsSupportedHardware();
             bool hasMiniLed = App.HasMiniLEDPanel;
             bool flydigiAvailable = FlydigiCoolerHidService.IsDeviceAvailable();
@@ -178,25 +176,18 @@ namespace Uniwill_Control_Utility.Services
                 Overlay: Settings.Default.EnableOverlayNavigation,
                 Auto: Settings.Default.EnableAutoNavigation);
 
-            /*
-             * Use persisted adaptive settings as the source of truth for button
-             * disable state, NOT runtime override flags (IsWatercoolerOverridden,
-             * IsFlydigiOverridden, etc.).  The runtime flags are set asynchronously
-             * during RestoreAdaptiveModeAsync and the tray may snapshot before they
-             * are restored, causing buttons to appear enabled when they shouldn't.
-             */
             var policy = TrayQuickControlPolicy.Create(
                 hasNvidiaGpu: hasGpu,
                 hasSupportedWaterCooler: hydroSupported,
                 waterCoolerConnected: _waterCooler.IsConnected,
-                adaptiveCpuEnabled: adaptiveRunning && (Settings.Default.AdaptiveCpuEnabled || AdaptiveGame.Preset is not null),
-                adaptiveGpuEnabled: adaptiveRunning && (Settings.Default.AdaptiveGpuEnabled || AdaptiveGame.Preset is not null),
-                adaptiveFanEnabled: adaptiveRunning && Settings.Default.AdaptiveEcFanEnabled,
-                adaptiveWaterCoolerEnabled: adaptiveRunning && Settings.Default.AdaptiveWcEnabled,
-                adaptiveKeyboardEnabled: adaptiveRunning && Settings.Default.AdaptiveKeyboardEnabled,
-                adaptiveLightBarEnabled: adaptiveRunning && Settings.Default.AdaptiveLbEnabled,
+                adaptiveCpuEnabled: AdaptiveGame.ReplacesPreset,
+                adaptiveGpuEnabled: AdaptiveGame.ReplacesPreset,
+                adaptiveFanEnabled: _deviceApplier.IsEcFanOverridden,
+                adaptiveWaterCoolerEnabled: _deviceApplier.IsWatercoolerOverridden,
+                adaptiveKeyboardEnabled: _deviceApplier.IsKeyboardOverridden,
+                adaptiveLightBarEnabled: _deviceApplier.IsLightBarOverridden,
                 lightBarSyncActive: App.GetService<BetterRgbStreamService>()?.IsLightBarSyncActive == true,
-                adaptiveFlydigiEnabled: adaptiveRunning && Settings.Default.AdaptiveBs2ProEnabled,
+                adaptiveFlydigiEnabled: _deviceApplier.IsFlydigiOverridden,
                 hasMiniLedPanel: hasMiniLed,
                 flydigiDeviceAvailable: flydigiAvailable,
                 flydigiEnabled: flydigiEnabled,
@@ -211,7 +202,6 @@ namespace Uniwill_Control_Utility.Services
 
             return new TrayQuickControlSnapshot(
                 Policy: policy,
-                AdaptiveModeRunning: adaptiveRunning,
                 HydroSmartMode: waterSettings.SmartModeEnabled,
                 HydroRgbOn: waterSettings.RgbEnabled && waterSettings.GetRgbMode() != RgbState.Off,
                 KeyboardRgbOn: keyboardSettings.PowerOn,
@@ -229,34 +219,6 @@ namespace Uniwill_Control_Utility.Services
         }
 
         #region Toggle Handlers
-
-        /// <summary>Toggles Adaptive Mode on/off. Lifts/applies overrides and updates the page.</summary>
-        public async Task SetAdaptiveModeAsync(bool enabled)
-        {
-            if (enabled)
-            {
-                Settings.Default.isAdaptiveModeRunning = true;
-                Settings.Default.isStartAdpative = true;
-            }
-            else
-            {
-                Settings.Default.isAdaptiveModeRunning = false;
-                Settings.Default.isStartAdpative = false;
-
-                // Lift all DeviceApplier overrides so pages regain control.
-                if (_deviceApplier != null)
-                {
-                    await _deviceApplier.DisableFlydigiOverrideAsync();
-                    await _deviceApplier.DisableWatercoolerOverrideAsync();
-                    await _deviceApplier.DisableEcFanOverrideAsync();
-                    _deviceApplier.DisableKeyboardOverride();
-                    _deviceApplier.DisableLightBarOverride();
-                    await _deviceApplier.SetGamePresetAsync(null);
-                    await _deviceApplier.DisableCpuGpuOverrideAsync();
-                }
-            }
-            Settings.Default.Save();
-        }
 
         /// <summary>Toggles Hydro UI Smart Mode on/off.</summary>
         public async Task SetHydroSmartModeAsync(bool enabled)

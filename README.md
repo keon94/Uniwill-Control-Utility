@@ -154,7 +154,7 @@ Intelligent, game-aware performance optimization that automatically adjusts sett
 - **Keyboard RGB** — Per-game lighting profiles with auto-detection of running games: firmware Effects, Per-Key RGB, or the BetterRGB streamer (effect, colors, FPS and software brightness per game; the Adaptive page mirrors the Keyboard page's full per-effect control set — direction buttons, speed/smoothness sliders, random/reverse toggles, style/layout buttons — all saved per profile)
 - **Hydro UI** - per-game configuration of the liquid cooler RGB and fan/pump speed
 - **Light Bar** - per-game customization of the light bar
-- **Per-game presets** — Automatic profile switching when games launch or close
+- **Only while a game runs** — Detected when its window opens, whichever page is open; otherwise your own preset and automations apply
 
 ![Adaptive](screenshots/Adaptive.png)
 
@@ -299,7 +299,7 @@ Full control of LCT liquid cooling systems (e.g. XMG Oasis) via Bluetooth Low En
 
 Application preferences, diagnostics, updates, and embedded system information.
 
-- **Application behaviour** — Display language, start on boot, startup delay, startup progress window, start minimised, minimise instead of closing, the quick-controls pop-up and notification pop-up toggles, reapply GPU clock offsets / CPU Curve Optimizer at startup, and auto-start Adaptive Mode
+- **Application behaviour** — Display language, start on boot, startup delay, startup progress window, start minimised, minimise instead of closing, the quick-controls pop-up and notification pop-up toggles, reapply GPU clock offsets / CPU Curve Optimizer at startup
 - **Thermal failsafe** — Off by default (it costs performance by design): holds the GPU at its base power (Dynamic Boost off) above the GPU temperature threshold and the CPU at 50 W above the CPU one
 - **Preset backup** — Export and import custom and adaptive mode presets as JSON
 - **Feature control** — enable/disable sidebar pages (Flydigi, Adaptive, Hydro UI, Light Bar, Overlay, Auto) and the GPU clock / CPU voltage control groups

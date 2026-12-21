@@ -654,16 +654,6 @@ namespace Uniwill_Control_Utility.Services
         /* ------------------------------------------------------------------ */
 
         /// <summary>
-        /// Enables Adaptive Mode override for CPU/GPU power settings. Nothing is captured:
-        /// lifting the override applies the running preset again.
-        /// </summary>
-        public void EnableCpuGpuOverride()
-        {
-            // No capture needed — DisableCpuGpuOverride re-applies the last
-            // known preset profile from Settings.
-        }
-
-        /// <summary>
         /// Runs a preset for a game in place of the user's own; null gives the user's back,
         /// with the curves the Fan Control and Hydro UI pages had. The user's saved choice is
         /// never overwritten.

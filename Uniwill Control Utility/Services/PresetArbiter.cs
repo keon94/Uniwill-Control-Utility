@@ -48,15 +48,14 @@ namespace Uniwill_Control_Utility.Services
         private DateTime _lastAppliedUtc;
 
         /// <summary>Production wiring: apply through the full preset pipeline,
-        /// persist the selection to user settings, read the Adaptive flag from
-        /// settings as the existing writers do. The startup flag tells the applier
-        /// this is the boot restore, the one apply that honours
+        /// persist the selection to user settings, ask whether a game replaces the
+        /// preset. The startup flag tells the applier this is the boot restore, the one apply that honours
         /// "Apply GPU clock offsets at startup".</summary>
         public PresetArbiter()
             : this(
                 (profile, display, startup) => PresetProfileApplier.ApplyProfileAsync(
                     profile, display ?? PresetProfileApplier.DisplayName(profile), startup),
-                () => Settings.Default.isAdaptiveModeRunning,
+                () => AdaptiveGame.ReplacesPreset,
                 profile =>
                 {
                     Settings.Default.presetProfile = profile;
@@ -118,6 +117,10 @@ namespace Uniwill_Control_Utility.Services
                 {
                     Log.Information("[Arbiter] Preset intent {Source}:'{Profile}' suppressed — {Reason}",
                         source, profile, decision.Reason);
+
+                    // The charger moved during a game: its preset is the one to come back to.
+                    if (decision.Action == PresetArbiterAction.SuppressAdaptiveRunning && PresetArbiterPolicy.IsAutomaticSource(source))
+                        PersistSelection(profile);
                     return new PresetArbiterResult(false, decision.Action, decision.Reason);
                 }
 
@@ -154,18 +157,7 @@ namespace Uniwill_Control_Utility.Services
                 }
 
                 if (PresetArbiterPolicy.ShouldPersistSelection(source))
-                {
-                    try
-                    {
-                        _persistSelection(profile);
-                    }
-                    catch (Exception ex)
-                    {
-                        // The hardware moved; the selection save is best-effort
-                        // (settings corruption self-heal covers a bad file).
-                        Log.Warning(ex, "[Arbiter] Failed to persist selection '{Profile}'", profile);
-                    }
-                }
+                    PersistSelection(profile);
 
                 Log.Information("[Arbiter] Preset intent {Source}:'{Profile}' applied", source, profile);
                 return new PresetArbiterResult(true, PresetArbiterAction.Apply, "applied");
@@ -173,6 +165,19 @@ namespace Uniwill_Control_Utility.Services
             finally
             {
                 _gate.Release();
+            }
+        }
+
+        /// <summary>Best effort: settings corruption self-heal covers a bad file.</summary>
+        private void PersistSelection(string profile)
+        {
+            try
+            {
+                _persistSelection(profile);
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "[Arbiter] Failed to persist selection '{Profile}'", profile);
             }
         }
 

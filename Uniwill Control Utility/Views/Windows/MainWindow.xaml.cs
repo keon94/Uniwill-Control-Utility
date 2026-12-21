@@ -513,7 +513,7 @@ namespace Uniwill_Control_Utility.Views.Windows
             Services.PowerContractStore.ClearAll();
 
             Scripts.Misc.DiagnosticLogger.LogWarning(
-                $"[CrashRecovery] Windows did not shut down cleanly: starting in {Services.CrashRecovery.SafePresetKey} instead of '{savedName}', Adaptive Mode not auto-started");
+                $"[CrashRecovery] Windows did not shut down cleanly: starting in {Services.CrashRecovery.SafePresetKey} instead of '{savedName}', no game tuning until another preset is picked");
             return savedName;
         }
 
@@ -1294,9 +1294,6 @@ namespace Uniwill_Control_Utility.Views.Windows
         /// </summary>
         private async void HandlePowerSourceChange(object? sender, PowerSourceChange e)
         {
-            if (Settings.Default.isAdaptiveModeRunning)
-                return;
-
             try
             {
                 // One ticket per change, from the monitor's one reading. On a quick replug
@@ -1321,6 +1318,10 @@ namespace Uniwill_Control_Utility.Views.Windows
                 // plugged in â†’ restore the 60FPS streamer; battery â†’ hardware
                 // firmware effects at the same params (0% CPU).
                 if (!PowerSource.StillHolds(change, "lighting power policy"))
+                    return;
+
+                // A game's own lighting stays; its end brings the user's back.
+                if (App.GetService<DeviceApplier>() is { } devices && (devices.IsKeyboardOverridden || devices.IsLightBarOverridden))
                     return;
 
                 try
@@ -2091,8 +2092,6 @@ namespace Uniwill_Control_Utility.Views.Windows
 
         private void miClose_Click(object? sender, RoutedEventArgs e)
         {
-            Settings.Default.isAdaptiveModeRunning = false;
-            Settings.Default.Save();
             Application.Current.Shutdown();
         }
 
@@ -2102,11 +2101,7 @@ namespace Uniwill_Control_Utility.Views.Windows
             {
                 WindowState = WindowState.Minimized;
                 e.Cancel = true;
-                return;
             }
-            
-            Settings.Default.isAdaptiveModeRunning = false;
-            Settings.Default.Save();
         }
 
         private void mainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -2139,19 +2134,9 @@ namespace Uniwill_Control_Utility.Views.Windows
 
             _ = Task.Run(PremadePresets.SetPremadePresets);
 
-            // Eagerly instantiate the Adaptive page so its constructor runs (starts the
-            // sensor polling timer and auto-starts Adaptive Mode if isStartAdpative is set).
-            // Without this, the page is lazily created on first navigation, meaning the
-            // timer never starts and Adaptive Mode doesn't activate on app launch.
-            // Set isAdaptiveModeRunning synchronously so other pages (Flydigi) can detect
-            // the override state before ToggleAdaptiveMode() completes its async work.
-            // Not after a crash: Adaptive Mode would re-apply a game's tuning over the safe preset.
-            if (Settings.Default.isStartAdpative && !Services.CrashRecovery.Active)
-            {
-                Settings.Default.isAdaptiveModeRunning = true;
-                Settings.Default.Save();
-                var adaptivePage = App.GetService<Views.Pages.Adaptive>();
-            }
+            // Create the Adaptive page now: it detects games for as long as UCU runs, opened or not.
+            if (Settings.Default.EnableAdaptiveNavigation)
+                _ = App.GetService<Views.Pages.Adaptive>();
 
             // Eagerly instantiate Hydro UI and Flydigi cooler pages to avoid a 1-2 second
             // delay on first navigation. These pages do heavy work in Loaded (service
@@ -2916,30 +2901,16 @@ namespace Uniwill_Control_Utility.Views.Windows
         }
 
         /// <summary>
-        /// Disables or enables tray controls based on Adaptive Mode override state.
-        /// Only applies when Adaptive Mode is actually running (isAdaptiveModeRunning = true).
+        /// Disables the tray controls of whatever the running game's Adaptive settings drive.
         /// Fan Control is additionally disabled while a stock power preset is active,
         /// since stock presets own their fan curves in firmware.
         /// </summary>
         private void UpdateTrayAdaptiveOverrideState()
         {
-            // Only apply override restrictions when Adaptive Mode is running
-            if (!Settings.Default.isAdaptiveModeRunning)
-            {
-                // All controls enabled when Adaptive Mode is off
-                miSectionPresets.IsEnabled = true;
-                miSectionHydro.IsEnabled = true;
-                miSectionFanControl.IsEnabled = IsFanCustomizationAllowed();
-                return;
-            }
-
             var deviceApplier = App.GetService<DeviceApplier>();
 
             // Presets: disable if CPU or GPU tuning override, or a game's own preset, is active
-            // CPU/GPU overrides are tracked in Settings (AdaptiveCpuEnabled/AdaptiveGpuEnabled)
-            bool cpuOrGpuOverridden = Settings.Default.AdaptiveCpuEnabled || Settings.Default.AdaptiveGpuEnabled
-                || AdaptiveGame.Preset is not null;
-            miSectionPresets.IsEnabled = !cpuOrGpuOverridden;
+            miSectionPresets.IsEnabled = !AdaptiveGame.ReplacesPreset;
 
             // Hydro UI: disable if watercooler override is active
             bool wcOverridden = deviceApplier != null && deviceApplier.IsWatercoolerOverridden;
