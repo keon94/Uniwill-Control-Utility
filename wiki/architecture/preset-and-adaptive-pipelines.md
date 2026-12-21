@@ -8,7 +8,7 @@ UCU has three related but distinct profile systems:
 | --- | --- | --- | --- |
 | Category defaults | Firmware + `SkuData/skus.json` | Presets page, tray, automation, resume | The firmware's own Office, Gaming and Turbo modes; read-only, shown as "Office (Default)". |
 | Custom profiles | `%LOCALAPPDATA%/UCU/power_profiles.json` | Presets page, tray, automation, resume | Named profiles inside a category, each with an Air and a Water set of CPU/GPU/V-F values. A set can also name a fan curve and, for Water, a cooling curve (see [Preset curves](#preset-curves)). |
-| Adaptive profiles | Application-directory `adaptivePresets.json` | Per-game polling in Adaptive page | One of the user's presets, or CPU, GPU, EC fans and Hydro UI of its own; Flydigi, keyboard, light bar. |
+| Adaptive profiles | Application-directory `adaptivePresets.json` | Window events and a 5 s apply timer in the Adaptive page | One of the user's presets, or CPU, GPU, EC fans and Hydro UI of its own; Flydigi, keyboard, light bar. |
 
 The code also retains legacy `PresetManager` files in the application directory for backup/import compatibility.
 
@@ -143,7 +143,7 @@ Rules, in evaluation order at the moment the gate is taken (a queued intent re-c
 
 0. **Superseded charger change:** an AC/battery intent carries its change's token (`PowerSourceTicket.Token`). If the charger moved again while the intent queued, it is dropped, whatever the other rules say. If it moved while the apply ran, the apply finishes but is not remembered for the debounce, so the next change's preset is never taken for a duplicate.
 1. **Boot grace (10 s):** AC/battery automation edges are dropped during the first seconds after app start — Windows emits uncalibrated power-status events while the WMI battery probe settles, and those used to race the startup restore. UI clicks, the Q-key button, boot restore, resume, and Adaptive are never grace-suppressed.
-2. **Adaptive ownership:** while `isAdaptiveModeRunning`, the AC/DC edges, the physical button and the cooler and GPU-reset re-applies yield to Adaptive (the rule `QKeyButtonService` enforced locally, centralized so no writer can forget it). A UI click passes: it is the documented way to take control back.
+2. **Adaptive ownership:** while a running game's preset or CPU/GPU tuning replaces the user's preset (`AdaptiveGame.ReplacesPreset`), the AC/DC edges, the physical button and the cooler and GPU-reset re-applies yield to it. An AC/DC choice is still saved, so it is what returns when the game ends. A UI click passes: it is the documented way to take control back.
 3. **Duplicate debounce (600 ms):** the same profile applied twice within the window applies once; a **failed** apply does not poison the state, so a retry of the same profile stays open.
 4. **Persistence:** UI, Q-key, and automation intents persist the selection to `presetProfile`; boot-restore and resume intents re-apply without overwriting the saved choice, and the Adaptive engine never writes it.
 
@@ -168,7 +168,7 @@ The first card runs one of the user's presets for a game: its firmware mode, tun
 - **Either side, never both:** switching it on switches the CPU/GPU, Hydro UI and Fan Control cards off, and switching one of those on switches it off.
 - **The running preset:** `DeviceApplier.SetGamePresetAsync` sets `AdaptiveGame.Preset`. `PresetProfiles.RunningKey` is that key, or the user's saved `presetProfile` without one. Code that asks what the machine runs (fan ownership, resume, the title bar, the tray) reads `RunningKey`. The saved selection is never overwritten.
 - **Applying:** through the arbiter as `AdaptiveMode`. Cooler changes, GPU driver resets and charger changes re-apply the game's preset; without one they yield to Adaptive Mode.
-- **Ending:** game exit, switch off, or Adaptive Mode stopped puts back the curves the Fan Control and Hydro UI pages had, then applies the user's preset. App exit puts the curves back too. A curve picked on those pages meanwhile is not kept.
+- **Ending:** game exit or switch off puts back the curves the Fan Control and Hydro UI pages had, then applies the user's preset. App exit puts the curves back too. A curve picked on those pages meanwhile is not kept.
 - **A deleted preset:** the card falls back to the user's own.
 
 ### CPU/GPU tuning per game
@@ -178,9 +178,8 @@ A game's **CPU/GPU** card is an extension of the running preset. It holds two ha
 - **What applies:** while the game runs with the switch on, the half for the cooling now (`PresetProfiles.CurrentVariant`) is applied through `PresetProfileApplier.ApplyTuningAsync`. That is the profile pipeline's CPU and GPU step: power and thermal limits, Curve Optimizer, GPU power and clocks or the V-F curve, and the EC CPU limits. The running preset's firmware mode (Office, Gaming or Turbo) and its fans stay.
 - **External GPU tuning:** a half's tuner profile applies; a half that names none keeps the running preset's profile.
 - **Untouched halves:** a half never edited (`HasTuningChanges` false) shows the running category's Default values and applies nothing, so that cooling keeps the preset's own values.
-- **When it reapplies:** on a change only: an edit (edits apply live while Adaptive Mode runs, and Save stores them), a cooler switch, or the GPU tuner switching. Resume reapplies too.
-- **Restore:** when the game's half stops applying (game exit, switch off, Adaptive Mode stopped), `DeviceApplier.DisableCpuGpuOverrideAsync` applies the running preset again, whole. Its firmware mode drops the game's EC limits and the power contract they noted; a Default then writes the stock CPU curve back.
-- **Settings:** the one switch writes both `AdaptiveCpuEnabled` and `AdaptiveGpuEnabled`, which the tray and startup still read.
+- **When it reapplies:** on a change only: an edit (edits of the running game apply live, and Save stores them), a cooler switch, or the GPU tuner switching. Resume reapplies too.
+- **Restore:** when the game's half stops applying (game exit, switch off), `DeviceApplier.DisableCpuGpuOverrideAsync` applies the running preset again, whole. Its firmware mode drops the game's EC limits and the power contract they noted; a Default then writes the stock CPU curve back.
 
 ### Games and apps
 
@@ -204,30 +203,27 @@ Detection runs on window events, not on a timer. `GameWindowWatcher` hooks top-l
   - games marked "Exclude from switching" are passed over.
 
   Each pass reads the process list once, instead of once per game.
-- **Game exit:** a game that is gone keeps its preset for 10 s (a launcher restarting its game) before Default returns. The watcher checks again when that grace ends.
-- **Rescans:** the watcher re-reads the open windows when Adaptive Mode starts and when the game list changes.
+- **Game exit:** a game that is gone keeps its settings for 10 s (a launcher restarting its game) before the user's own return. The watcher checks again when that grace ends.
+- **Whichever page is open:** the watcher runs for as long as the Adaptive feature is on in Settings. One `Adaptive` page (a DI singleton, created at startup) lives as long as the app.
+- **Rescans:** the watcher re-reads the open windows when it starts, when the game list changes and when a game is saved.
 - **Known gap:** a game that never shows a window is not detected.
 
 ### Runtime loop
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Stopped
-    Stopped --> Running: User starts Adaptive Mode
-    Running --> Scan: A game window opened, closed or took a game's title
-    Scan --> Match: Enumerate processes and match configured executable
-    Scan --> Idle: No configured game found
-    Match --> Apply: Profile differs or tracked values invalidated
-    Apply --> Running: Update last-applied values
-    Idle --> Running: Keep waiting / restore applicable state
-    Running --> Suspended: Windows suspend
-    Suspended --> Running: Resume invalidates all tracked values
-    Running --> Stopped: User stops Adaptive Mode
-    Stopped --> Restore: Disable overrides
-    Restore --> [*]: Reapply captured user state
+    [*] --> NoGame
+    NoGame --> Tuning: A listed game opened a window
+    Tuning --> Tuning: Another game is found, or the 5 s tick applies what changed
+    Tuning --> NoGame: The game is gone for 10 s, or the feature is switched off
+    NoGame --> [*]
 ```
 
-The apply loop still runs on its own 5 s timer, and it uses last-applied values to avoid writing unchanged state on every tick. Resume invalidates the cache so every enabled domain is applied again after firmware/driver state may have reset.
+With no game, Adaptive Mode touches nothing: the user's preset, pages and AC/DC automations rule. There is no start switch and no "Default" entry; every card of a new game is off, so listing a game changes nothing either. After a crash no game is tuned for until the user picks another preset (`CrashRecovery.Active`).
+
+`Adaptive.Live` is true while the page shows the running game. Only then do its controls drive the hardware, so another game can be edited meanwhile. `SyncOverridesAsync` takes over the devices whose card is on and gives back the others when the game changes or ends.
+
+The apply loop runs on its own 5 s timer while a game does, and it uses last-applied values to avoid writing unchanged state on every tick. Resume invalidates the cache so every enabled domain is applied again after firmware/driver state may have reset.
 
 ### Override ownership
 
@@ -256,11 +252,11 @@ Manual pages subscribe to these events so their controls reflect the active prof
 
 ### Persistence across restart
 
-`isAdaptiveModeRunning` and per-domain enable flags are stored in .NET user settings. Startup restores override flags before the user returns to the Adaptive page. Keyboard override state has a separate `keyboard_saved_settings.json` backup so the pre-override state survives process restart. Other domain state is held by service settings and in-memory snapshots; maintainers should validate restart behavior when changing override ownership.
+Which game runs and what it overrides is held in memory only (`AdaptiveGame`, `DeviceApplier.Is…Overridden`); a restart detects the game again. Keyboard override state has a separate `keyboard_saved_settings.json` backup so the pre-override state survives process restart: `RestoreAfterOverride` puts it back at startup. Other domain state is held by service settings and in-memory snapshots; maintainers should validate restart behavior when changing override ownership.
 
 ## AC/DC and resume interaction
 
-- AC/DC automations and the Q-key button are suppressed while Adaptive Mode is running (the preset arbiter enforces this ownership rule for every source).
+- AC/DC automations and the Q-key button are suppressed while a game replaces the preset (the preset arbiter enforces this ownership rule for every source).
 - AC/DC automation edges within the 10 s startup grace window are dropped by the arbiter; the startup restore itself is a `BootRestore` intent and always applies.
 - Resume re-applies the current profile through the arbiter (serialized against racing applies) and invalidates Adaptive diff tracking.
 - Adaptive device domains then reapply on their next cycle.

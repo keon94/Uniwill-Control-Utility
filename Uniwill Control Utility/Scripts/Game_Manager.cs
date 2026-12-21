@@ -176,18 +176,16 @@ namespace Uniwill_Control_Utility.Scripts
             _installedGames?.FirstOrDefault(g => string.Equals(g.gameName, name, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>
-        /// The Adaptive page's game picker is a plain string list led by its Default entry.
-        /// Rebuilding it after a refresh keeps the owner's selection when that game survived,
-        /// and falls back to Default when it is gone.
+        /// The Adaptive page's game picker: every game's name, and the index to select. Rebuilding
+        /// it after a refresh keeps the owner's selection when that game survived, else shows the
+        /// first game; -1 with none.
         /// </summary>
         internal static (List<string> Items, int SelectedIndex) BuildGamePickerItems(
-            IEnumerable<GameLauncherItem>? games, string? previousSelection, string defaultEntry)
+            IEnumerable<GameLauncherItem>? games, string? previousSelection)
         {
-            var items = new List<string> { defaultEntry };
-            items.AddRange((games ?? Enumerable.Empty<GameLauncherItem>()).Select(item => item.gameName));
-
-            int selected = previousSelection is null ? 0 : items.IndexOf(previousSelection);
-            return (items, selected < 0 ? 0 : selected);
+            List<string> items = (games ?? Enumerable.Empty<GameLauncherItem>()).Select(item => item.gameName).ToList();
+            int previous = previousSelection is null ? -1 : items.IndexOf(previousSelection);
+            return (items, previous >= 0 || items.Count == 0 ? previous : 0);
         }
 
         /// <summary>

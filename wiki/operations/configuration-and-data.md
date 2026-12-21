@@ -110,7 +110,7 @@ Adaptive presets resolve through `Settings.Default.Path`, whose default is empty
 - Overlay, fan, keyboard, Flydigi, and watercooler settings.
 - Most user-scoped .NET settings.
 
-Runtime-only settings such as `isAdaptiveModeRunning`, `FirstBoot`, migration flags, and transient tracking flags are intentionally excluded.
+Runtime-only settings such as `FirstBoot`, migration flags, and transient tracking flags are intentionally excluded.
 
 Import validates the top-level shape, accepts legacy version `1`, prepares data before writing, and uses temporary-file replacement. Legacy preset-file writes are rolled back if the grouped operation fails. Other grouped locations are written after preparation but do not share one cross-location transaction.
 

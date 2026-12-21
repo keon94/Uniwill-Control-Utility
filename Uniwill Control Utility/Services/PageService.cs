@@ -8,9 +8,9 @@ namespace Uniwill_Control_Utility.Services
     {
         private readonly IServiceProvider _serviceProvider;
 
-        // Cached scoped instances (one per page type)
+        // Cached until Power Boost changes. Every other page is the container's own: Adaptive
+        // must be, as the instance built at startup is the one that detects games.
         private Views.Pages.Presets? _presetsInstance;
-        private Views.Pages.Adaptive? _adaptiveInstance;
 
         public PageService(IServiceProvider serviceProvider)
         {
@@ -18,13 +18,12 @@ namespace Uniwill_Control_Utility.Services
         }
 
         /// <summary>
-        /// Call when Power Boost mode is toggled to invalidate cached page instances.
-        /// The next navigation to Presets or Adaptive will create a fresh instance.
+        /// Call when Power Boost mode is toggled: the next navigation to Presets creates a
+        /// fresh instance. Adaptive re-reads its limits whenever it is shown.
         /// </summary>
-        public void InvalidateBoostDependentPages()
+        public void InvalidatePresetsPage()
         {
             _presetsInstance = null;
-            _adaptiveInstance = null;
         }
 
         public object? GetPage(Type pageType)
@@ -44,17 +43,6 @@ namespace Uniwill_Control_Utility.Services
                     _presetsInstance = new Views.Pages.Presets(logger!, navRequest!, deviceApplier, qKeyButton!);
                 }
                 return _presetsInstance;
-            }
-
-            // Adaptive — reuse cached instance unless invalidated
-            if (pageType == typeof(Views.Pages.Adaptive))
-            {
-                if (_adaptiveInstance == null)
-                {
-                    var gpuInventory = _serviceProvider.GetService(typeof(Services.GpuInventoryService)) as Services.GpuInventoryService;
-                    _adaptiveInstance = new Views.Pages.Adaptive(gpuInventory!);
-                }
-                return _adaptiveInstance;
             }
 
             return _serviceProvider.GetService(pageType);

@@ -11,8 +11,6 @@ namespace Uniwill_Control_Utility.Services
         bool LocalDimmingEnabled,
         bool HydroEnabled,
         bool AdaptiveFanEnabled,
-        /// <summary>Whether the Adaptive Mode toggle row should be visible (feature enabled in Settings).</summary>
-        bool ShowAdaptiveMode,
         /// <summary>Whether the Hydro UI Smart Mode toggle should be visible (hardware + feature enabled).</summary>
         bool ShowHydroSmartMode,
         /// <summary>Whether the Hydro UI RGB toggle should be visible (hardware + feature enabled).</summary>
@@ -72,7 +70,6 @@ namespace Uniwill_Control_Utility.Services
                 LocalDimmingEnabled: true,
                 HydroEnabled: !adaptiveWaterCoolerEnabled,
                 AdaptiveFanEnabled: adaptiveFanEnabled,
-                ShowAdaptiveMode: features.Adaptive,
                 ShowHydroSmartMode: features.HydroUi && hasSupportedWaterCooler && waterCoolerConnected,
                 ShowHydroRgb: features.HydroUi && hasSupportedWaterCooler && waterCoolerConnected,
                 ShowKeyboardBacklight: true,
