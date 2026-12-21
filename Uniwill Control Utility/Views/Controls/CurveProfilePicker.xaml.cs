@@ -15,12 +15,23 @@ namespace Uniwill_Control_Utility.Views.Controls
     /// Picks a curve profile: the read-only defaults (gray) followed by the user's own. The +
     /// button names a new one, and a right-click on one of the user's offers to delete it. The
     /// picker owns no data: the page answers its events and calls <see cref="Show"/> again.
+    /// With <see cref="IsSelectOnly"/> it only picks.
     /// </summary>
     public partial class CurveProfilePicker : UserControl
     {
         private readonly ContextMenu _entryMenu = new();
         private Entry? _menuEntry;
         private bool _filling;
+
+        /// <summary>Hides the + button and the delete menu, for a page that only refers to profiles.</summary>
+        public bool IsSelectOnly
+        {
+            get => AddButton.Visibility != Visibility.Visible;
+            set => AddButton.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        /// <summary>The selected profile's name; null while the box is empty.</summary>
+        public string? Selected => (Profiles.SelectedItem as Entry)?.Name;
 
         /// <summary>The user selected a profile. Not raised by <see cref="Show"/>.</summary>
         public event EventHandler<string>? ProfileSelected;
@@ -77,7 +88,7 @@ namespace Uniwill_Control_Utility.Views.Controls
         private void Entry_RightClick(object sender, MouseButtonEventArgs e)
         {
             e.Handled = true;
-            if (sender is not ComboBoxItem { DataContext: Entry { IsDefault: false } entry } item)
+            if (IsSelectOnly || sender is not ComboBoxItem { DataContext: Entry { IsDefault: false } entry } item)
                 return;
 
             _menuEntry = entry;

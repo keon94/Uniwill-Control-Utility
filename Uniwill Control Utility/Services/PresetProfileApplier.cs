@@ -201,7 +201,9 @@ namespace Uniwill_Control_Utility.Services
             await ApplyTuningCoreAsync(preset, display, startup, preset.GpuTunerProfileId, announce: true).ConfigureAwait(false);
 
             // 5. The Fan Control page's curve: the firmware mode above handed the fans to the
-            //    category's table, and a profile runs the page's (global) settings instead.
+            //    category's table, and a profile runs the page's settings instead. The curves
+            //    this half names go back on the pages first.
+            PresetCurves.Select(preset);
             await ApplyFanPageSettingsAsync().ConfigureAwait(false);
 
             // The Extra GPU power unlock is not part of a preset: its target and its rail
@@ -645,7 +647,7 @@ namespace Uniwill_Control_Utility.Services
 
         /// <summary>
         /// Puts the Fan Control page's fan profile for the cooling attached now (Air or Water)
-        /// on the fans. No preset carries fan values, so a profile apply does this after its
+        /// on the fans. A preset only names a curve of that page, so a profile apply does this after its
         /// firmware mode took the fans over, and a cooler change re-applies the preset and
         /// with it the other fan profile. A profile with Smart Fan Mode on runs its control
         /// loop instead of a fixed curve; one with it off stops a loop the other left running.

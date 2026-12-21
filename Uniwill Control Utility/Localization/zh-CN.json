@@ -1191,5 +1191,10 @@
   "Max Frequency": "最高频率",
   "Highest CPU clock, set in the Windows power plan": "CPU 最高时钟频率，在 Windows 电源计划中设置",
   "No limit": "无限制",
-  "No release has been published yet.": "尚未发布任何版本。"
+  "No release has been published yet.": "尚未发布任何版本。",
+  "Fan and Cooling Curves": "风扇和散热曲线",
+  "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "每次应用此预设时都会恢复到这些曲线。关闭时不改变页面上的选择。",
+  "Fan Curve": "风扇曲线",
+  "Runs on both the CPU and GPU fan": "同时用于 CPU 和 GPU 风扇",
+  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "用于水冷散热器的水泵和风扇，并开启智能模式"
 }

@@ -1191,5 +1191,10 @@
   "Max Frequency": "Maksimum Frekans",
   "Highest CPU clock, set in the Windows power plan": "En yüksek CPU saati, Windows güç planında ayarlanır",
   "No limit": "Sınır yok",
-  "No release has been published yet.": "Henüz yayımlanmış bir sürüm yok."
+  "No release has been published yet.": "Henüz yayımlanmış bir sürüm yok.",
+  "Fan and Cooling Curves": "Fan ve Soğutma Eğrileri",
+  "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "Bu ön ayarın her uygulandığında geri döndüğü eğriler. Kapalıyken sayfadaki seçim değişmez.",
+  "Fan Curve": "Fan Eğrisi",
+  "Runs on both the CPU and GPU fan": "Hem CPU hem GPU fanında çalışır",
+  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Su soğutucunun pompasında ve fanında çalışır, Akıllı Modu açar"
 }

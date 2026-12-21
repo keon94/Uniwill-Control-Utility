@@ -209,6 +209,10 @@ namespace Uniwill_Control_Utility.Models
                 SelectSmartModeCurve(SmartModeCurveProfile);
         }
 
+        /// <summary>Whether a name is Default or one of the custom profiles.</summary>
+        public bool HasSmartModeCurve(string? name) =>
+            name == DefaultCurveProfile || SmartModeCurveProfiles.Exists(p => p.Name == name);
+
         /// <summary>Runs the named profile; Default for a name that is not (or no longer) in the list.</summary>
         public void SelectSmartModeCurve(string? name)
         {

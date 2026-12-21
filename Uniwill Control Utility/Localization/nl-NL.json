@@ -1191,5 +1191,10 @@
   "Max Frequency": "Maximale frequentie",
   "Highest CPU clock, set in the Windows power plan": "Hoogste CPU-klok, ingesteld in het Windows-energiebeheerschema",
   "No limit": "Geen limiet",
-  "No release has been published yet.": "Er is nog geen release gepubliceerd."
+  "No release has been published yet.": "Er is nog geen release gepubliceerd.",
+  "Fan and Cooling Curves": "Ventilator- en koelcurves",
+  "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "Curves waarnaar deze voorinstelling terugkeert telkens als ze wordt toegepast. Uit laat de keuze van de pagina ongemoeid.",
+  "Fan Curve": "Ventilatorcurve",
+  "Runs on both the CPU and GPU fan": "Werkt op zowel de CPU- als de GPU-ventilator",
+  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Werkt op de pomp en ventilator van de waterkoeler en schakelt de slimme modus in"
 }

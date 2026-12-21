@@ -331,6 +331,7 @@ namespace Uniwill_Control_Utility.Services
                     {
                         // The fan profile for the cooling attached now: the cooler may have
                         // changed while Adaptive Mode held the fans.
+                        PresetCurves.Select(Properties.Settings.Default.presetProfile);
                         await PresetProfileApplier.ApplyFanPageSettingsAsync(_fan).ConfigureAwait(false);
                     }
                 }

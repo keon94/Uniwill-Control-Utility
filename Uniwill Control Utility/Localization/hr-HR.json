@@ -1191,5 +1191,10 @@
   "Max Frequency": "Maksimalna frekvencija",
   "Highest CPU clock, set in the Windows power plan": "Najviši takt CPU-a, postavljen u Windows planu napajanja",
   "No limit": "Bez ograničenja",
-  "No release has been published yet.": "Još nije objavljeno nijedno izdanje."
+  "No release has been published yet.": "Još nije objavljeno nijedno izdanje.",
+  "Fan and Cooling Curves": "Krivulje ventilatora i hlađenja",
+  "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "Krivulje na koje se ovaj predložak vraća pri svakoj primjeni. Isključeno ostavlja odabir stranice kakav jest.",
+  "Fan Curve": "Krivulja ventilatora",
+  "Runs on both the CPU and GPU fan": "Radi na ventilatorima CPU-a i GPU-a",
+  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Radi na pumpi i ventilatoru vodenog hladnjaka te uključuje pametni modus"
 }

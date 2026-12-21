@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:controls="clr-namespace:Uniwill_Control_Utility.Views.Controls"
              mc:Ignorable="d"
              d:DesignWidth="900">
 
@@ -699,5 +700,8 @@
                 </StackPanel>
             </StackPanel>
         </ui:CardExpander>
+
+        <!-- The fan and cooling curves this half names (Presets page only) -->
+        <controls:PresetCurvesCard x:Name="cardCurves" Visibility="Collapsed" Edited="cardCurves_Edited" />
     </StackPanel>
 </UserControl>

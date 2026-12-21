@@ -1191,5 +1191,10 @@
   "Max Frequency": "Frekuensi Maksimum",
   "Highest CPU clock, set in the Windows power plan": "Jam CPU tertinggi, ditetapkan dalam pelan kuasa Windows",
   "No limit": "Tiada had",
-  "No release has been published yet.": "Belum ada keluaran yang diterbitkan."
+  "No release has been published yet.": "Belum ada keluaran yang diterbitkan.",
+  "Fan and Cooling Curves": "Lengkung Kipas dan Penyejukan",
+  "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "Lengkung yang dipulihkan oleh pratetap ini setiap kali ia digunakan. Jika dimatikan, pilihan halaman tidak diubah.",
+  "Fan Curve": "Lengkung Kipas",
+  "Runs on both the CPU and GPU fan": "Berjalan pada kipas CPU dan GPU",
+  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Berjalan pada pam dan kipas penyejuk air, serta menghidupkan Mod Pintar"
 }

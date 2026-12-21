@@ -54,7 +54,7 @@ Most of these stores return defaults when files are absent or unreadable. Writes
 
 | File | Owner | Content |
 | --- | --- | --- |
-| `power_profiles.json` | `PowerProfileStore` | Custom power profiles: id, category (Office, Gaming, Turbo), name, `Air` and `Water` settings, and the old Custom keys a migrated profile still answers to (`LegacyKeys`). The read-only Default profiles are not stored. |
+| `power_profiles.json` | `PowerProfileStore` | Custom power profiles: id, category (Office, Gaming, Turbo), name, `Air` and `Water` settings (each may name a fan curve in `FanCurveProfile`; `Water` also a pump curve in `CoolingCurveProfile`), and the old Custom keys a migrated profile still answers to (`LegacyKeys`). The read-only Default profiles are not stored. |
 | `custom_presets_normal.json` | `CustomPresetStore` | Five custom Normal-mode CPU/GPU profile slots (pre-category; read once by the migration). |
 | `custom_presets_boost.json` | `CustomPresetStore` | Five custom Boost-mode CPU/GPU profile slots (pre-category; read once by the migration). |
 | `vf_presets.json` | `VfCurvePresetStore` | V-F curve preset slots. |

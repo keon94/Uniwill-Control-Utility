@@ -1191,5 +1191,10 @@
   "Max Frequency": "Pinakamataas na Frequency",
   "Highest CPU clock, set in the Windows power plan": "Pinakamataas na clock ng CPU, itinakda sa Windows power plan",
   "No limit": "Walang limitasyon",
-  "No release has been published yet.": "Wala pang nailalabas na release."
+  "No release has been published yet.": "Wala pang nailalabas na release.",
+  "Fan and Cooling Curves": "Mga Curve ng Fan at Pagpapalamig",
+  "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "Mga curve na binabalikan ng preset na ito tuwing inilalapat ito. Kapag naka-off, hindi binabago ang pinili sa page.",
+  "Fan Curve": "Curve ng Fan",
+  "Runs on both the CPU and GPU fan": "Tumatakbo sa parehong fan ng CPU at GPU",
+  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Tumatakbo sa pump at fan ng water cooler, at ino-on ang Smart Mode"
 }
