@@ -23,6 +23,7 @@ namespace Uniwill_Control_Utility.Services
         public bool FrequencyEnabled { get; set; } = false;
         public int CpuMinFrequencyMhz { get; set; }
         public int CpuMaxFrequencyMhz { get; set; }
+        public bool CpuKeepCoresAwake { get; set; }
 
         // HydroUI (Hydro UI) per-game settings
         public bool WcEnabled { get; set; } = false;
@@ -123,7 +124,10 @@ namespace Uniwill_Control_Utility.Services
             }
 
             foreach (Models.CustomPreset half in new[] { TuningAir, TuningWater })
+            {
                 half.CpuMinFrequencyMhz = half.CpuMaxFrequencyMhz = 0;
+                half.CpuKeepCoresAwake = false;
+            }
         }
 
         /// <summary>

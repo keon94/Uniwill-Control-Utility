@@ -472,7 +472,7 @@ namespace Uniwill_Control_Utility.Views.Controls
             sdSustained.Value = sustained;
             sdBoost.Value = boost;
             sdTjMax.Value = tjMax;
-            frequencyWindow.Show(0, 0); // a Default lifts the floor and the cap
+            frequencyWindow.Show(0, 0, keepAwake: false); // a Default lifts the floor and the cap
 
             // Curve Optimizer
             sdCoCcd0.Value = coCcd0;
@@ -509,7 +509,7 @@ namespace Uniwill_Control_Utility.Views.Controls
             sdSustained.Value = preset.CpuSustained;
             sdBoost.Value = preset.CpuBoost;
             sdTjMax.Value = preset.CpuTjMax;
-            frequencyWindow.Show(preset.CpuMinFrequencyMhz, preset.CpuMaxFrequencyMhz);
+            frequencyWindow.Show(preset.CpuMinFrequencyMhz, preset.CpuMaxFrequencyMhz, preset.CpuKeepCoresAwake);
             sdIntelPl1.Value = preset.IntelPl1;
             sdIntelPl2.Value = preset.IntelPl2;
             sdIntelVolt.Value = preset.IntelVolt;
@@ -559,6 +559,7 @@ namespace Uniwill_Control_Utility.Views.Controls
             {
                 preset.CpuMinFrequencyMhz = frequencyWindow.Floor;
                 preset.CpuMaxFrequencyMhz = frequencyWindow.Cap;
+                preset.CpuKeepCoresAwake = frequencyWindow.KeepAwake;
             }
             preset.IntelPl1 = sdIntelPl1.Value;
             preset.IntelPl2 = sdIntelPl2.Value;
@@ -694,9 +695,7 @@ namespace Uniwill_Control_Utility.Views.Controls
         private void ConfigureFrequency()
         {
             panelFrequency.Visibility = _showFrequency && frequencyWindow.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
-            tbFrequencyHint.Text = LocalizationService.Format(
-                "Lowest and highest CPU clock, set in the Windows power plan. Windows holds no lowest clock above the {0} MHz base clock.",
-                frequencyWindow.BaseMhz.ToString("N0"));
+            tbFrequencyHint.Text = frequencyWindow.Hint;
         }
 
         private bool FrequencyShown => panelFrequency.Visibility == Visibility.Visible;
