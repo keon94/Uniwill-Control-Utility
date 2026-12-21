@@ -98,266 +98,463 @@
                         <StackPanel x:Name="mainCon" Grid.Row="1" Margin="12,16,16,18">
 
 
-                    <!-- Use Preset: one of the user's presets runs for this game -->
+                    <!-- Use Preset: the base preset this game runs, and the overrides on top of it -->
                     <ui:CardExpander x:Name="sdGamePreset"
-                                     IsExpanded="False"
+                                     IsExpanded="True"
                                      Margin="0,0,0,8">
                         <ui:CardExpander.Icon>
                             <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE945;" FontSize="20" Margin="6,0,6,0" />
                         </ui:CardExpander.Icon>
                         <ui:CardExpander.Header>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0">
-                                    <ui:TextBlock FontTypography="Body" Text="Use Preset" />
-                                    <ui:TextBlock Margin="0,2,0,0"
-                                                   FontTypography="Caption"
-                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                   Text="Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below."
-                                                   TextWrapping="Wrap" />
-                                </StackPanel>
-                                <ui:ToggleSwitch x:Name="cbxPresetEnabled"
-                                                 Grid.Column="1"
-                                                 VerticalAlignment="Center"
-                                                 Margin="0,0,9,0"
-                                                 LabelPosition="Left"
-                                                 OnContent="On"
-                                                 OffContent="Off"
-                                                 Checked="cbxPresetEnabled_Toggled"
-                                                 Unchecked="cbxPresetEnabled_Toggled" />
-                            </Grid>
-                        </ui:CardExpander.Header>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
-                                <ui:TextBlock FontTypography="Body" Text="Preset" />
+                            <StackPanel>
+                                <ui:TextBlock FontTypography="Body" Text="Use Preset" />
                                 <ui:TextBlock Margin="0,2,0,0"
-                                              FontTypography="Caption"
-                                              Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                              Text="Your own preset returns when the game ends"
-                                              TextWrapping="Wrap" />
+                                               FontTypography="Caption"
+                                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                               Text="The preset this game runs, and what it changes over it. Each override has its own switch."
+                                               TextWrapping="Wrap" />
                             </StackPanel>
-                            <ComboBox x:Name="cbxGamePreset"
-                                      Grid.Column="1"
-                                      MinWidth="240"
-                                      Margin="8,0,0,0"
-                                      VerticalAlignment="Center"
-                                      DisplayMemberPath="DisplayName"
-                                      SelectionChanged="cbxGamePreset_SelectionChanged" />
-                        </Grid>
-                    </ui:CardExpander>
-
-                    <!-- CPU/GPU: this game's tuning over the running preset, one half per
-                         cooling mode, in the Presets page's editor -->
-                    <ui:CardExpander x:Name="sdTuning"
-                                    IsEnabled="True"
-                                    IsExpanded="False"
-                                    Margin="0,0,0,8">
-                        <ui:CardExpander.Icon>
-                            <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE950;" FontSize="20" Margin="6,0,6,0" />
-                        </ui:CardExpander.Icon>
-                        <ui:CardExpander.Header>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0">
-                                    <ui:TextBlock FontTypography="Body" Text="CPU/GPU" />
-                                    <ui:TextBlock Margin="0,2,0,0"
-                                                   FontTypography="Caption"
-                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                   Text="This game's CPU and GPU tuning for air and water cooling, over the running preset"
-                                                   TextWrapping="Wrap" />
-                                </StackPanel>
-                                <ui:ToggleSwitch x:Name="cbxTuningEnabled"
-                                                 Grid.Column="1"
-                                                 VerticalAlignment="Center"
-                                                 Margin="0,0,9,0"
-                                                 LabelPosition="Left"
-                                                 OnContent="On"
-                                                 OffContent="Off"
-                                                 ToolTip="Tune the CPU and GPU for this game"
-                                                 Checked="cbxTuningEnabled_Toggled"
-                                                 Unchecked="cbxTuningEnabled_Toggled" />
-                            </Grid>
-                        </ui:CardExpander.Header>
-                        <controls:PresetTuningEditor x:Name="tuningEditor"
-                                                     ShowVariantTabs="True"
-                                                     Edited="tuningEditor_Edited"
-                                                     VfCurveSaved="tuningEditor_Edited" />
-                    </ui:CardExpander>
-
-                    <!-- Hydro UI - only visible on supported hardware -->
-                    <ui:CardExpander Name="sdHydroUI"
-                                     Visibility="Collapsed"
-                                     IsEnabled="True"
-                                     IsExpanded="False"
-                                     Margin="0,0,0,8">
-                        <ui:CardExpander.Icon>
-                            <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xEB42;" FontSize="20" Margin="6,0,6,0" />
-                        </ui:CardExpander.Icon>
-                        <ui:CardExpander.Header>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0  ">
-                                    <ui:TextBlock FontTypography="Body" Text="Hydro UI" />
-                                    <ui:TextBlock Margin="0,2,0,0"
-                                                   FontTypography="Caption"
-                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                   Text="Per-game pump voltage, fan speed, and RGB for the LCT watercooler" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="1"
-                                            Orientation="Horizontal"
-                                            VerticalAlignment="Center">
-                                    <ui:ToggleSwitch Name="cbxWcEnabled"
-                                                      Margin="0,0,9,0"
-                                                      LabelPosition="Left"
-                                                      OnContent="On"
-                                                      OffContent="Off"
-                                                      ToolTip="Enable Hydro UI controls for this game"
-                                                      Checked="cbxWcEnabled_Toggled"
-                                                      Unchecked="cbxWcEnabled_Toggled" />
-                                </StackPanel>
-                            </Grid>
                         </ui:CardExpander.Header>
                         <StackPanel>
-                            <!-- Smart Mode ON badge (shown when Smart Mode is active) -->
-                            <Grid x:Name="spWcSmartModeBadge" Visibility="Collapsed" Margin="0,0,0,4">
-                                <TextBlock x:Name="tbWcSmartModeBadgeText" Text="Smart Mode ON"
-                                           FontWeight="Bold"
-                                           FontSize="14"
-                                           HorizontalAlignment="Center"
-                                           VerticalAlignment="Center"
-                                           Foreground="{DynamicResource AccentFillColorDefaultBrush}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <ui:TextBlock FontTypography="Body" Text="Base Preset" />
+                                    <ui:TextBlock Margin="0,2,0,0"
+                                                  FontTypography="Caption"
+                                                  Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                  Text="Current keeps the preset that runs. Your own preset returns when the game ends."
+                                                  TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ComboBox x:Name="cbxGamePreset"
+                                          Grid.Column="1"
+                                          MinWidth="240"
+                                          Margin="8,0,0,0"
+                                          VerticalAlignment="Center"
+                                          DisplayMemberPath="DisplayName"
+                                          SelectionChanged="cbxGamePreset_SelectionChanged" />
                             </Grid>
-                            <!-- Pump & Fan controls (hidden when Smart Mode is active) -->
-                            <StackPanel x:Name="spWcPumpFan">
-                                <!-- Row: Pump Voltage -->
+                        <!-- CPU/GPU: this game's tuning over the running preset, one half per
+                             cooling mode, in the Presets page's editor -->
+                        <ui:CardExpander x:Name="sdTuning"
+                                        IsEnabled="True"
+                                        IsExpanded="False"
+                                        Margin="0,8,0,0">
+                            <ui:CardExpander.Icon>
+                                <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE950;" FontSize="20" Margin="6,0,6,0" />
+                            </ui:CardExpander.Icon>
+                            <ui:CardExpander.Header>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <ui:TextBlock FontTypography="Body" Text="Pump Voltage" />
+                                        <ui:TextBlock FontTypography="Body" Text="CPU/GPU" />
                                         <ui:TextBlock Margin="0,2,0,0"
                                                        FontTypography="Caption"
                                                        Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                       Text="Select the pump voltage for this game. Higher voltage = more cooling" />
+                                                       Text="This game's CPU and GPU tuning for air and water cooling, over the running preset"
+                                                       TextWrapping="Wrap" />
                                     </StackPanel>
-                                    <ComboBox Name="cbxWcPumpVoltage"
-                                              Grid.Column="1"
-                                              MinWidth="160"
-                                              Margin="4,0,0,0"
-                                              SelectedIndex="1">
-                                        <ComboBoxItem>Off</ComboBoxItem>
-                                        <ComboBoxItem>7V</ComboBoxItem>
-                                        <ComboBoxItem>8V</ComboBoxItem>
-                                        <ComboBoxItem>11V</ComboBoxItem>
-                                    </ComboBox>
+                                    <ui:ToggleSwitch x:Name="cbxTuningEnabled"
+                                                     Grid.Column="1"
+                                                     VerticalAlignment="Center"
+                                                     Margin="0,0,9,0"
+                                                     LabelPosition="Left"
+                                                     OnContent="On"
+                                                     OffContent="Off"
+                                                     ToolTip="Tune the CPU and GPU for this game"
+                                                     Checked="CpuOverride_Toggled"
+                                                     Unchecked="CpuOverride_Toggled" />
                                 </Grid>
-                                <!-- Divider -->
-                                <Border Height="1" Margin="-58,12,-46,12"
-                                        Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
-                                <!-- Row: Fan Speed -->
+                            </ui:CardExpander.Header>
+                            <controls:PresetTuningEditor x:Name="tuningEditor"
+                                                         ShowFrequency="False"
+                                                         ShowVariantTabs="True"
+                                                         Edited="tuningEditor_Edited"
+                                                         VfCurveSaved="tuningEditor_Edited" />
+                        </ui:CardExpander>
+
+                        <!-- CPU Frequency: this game's frequency window over the base preset;
+                             collapsed when the CPU's clocks are unknown -->
+                        <ui:CardExpander x:Name="sdFrequency"
+                                         IsExpanded="False"
+                                         Margin="0,8,0,0">
+                            <ui:CardExpander.Icon>
+                                <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xEC4A;" FontSize="20" Margin="6,0,6,0" />
+                            </ui:CardExpander.Icon>
+                            <ui:CardExpander.Header>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <ui:TextBlock FontTypography="Body" Text="Fan Speed" />
+                                        <ui:TextBlock FontTypography="Body" Text="CPU Frequency" />
                                         <ui:TextBlock Margin="0,2,0,0"
                                                        FontTypography="Caption"
                                                        Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                       Text="Select the fan duty cycle for this game. Higher = more airflow, more noise" />
+                                                       Text="This game's lowest and highest CPU clock, over the base preset"
+                                                       TextWrapping="Wrap" />
                                     </StackPanel>
-                                    <ComboBox Name="cbxWcFanSpeed"
-                                              Grid.Column="1"
-                                              MinWidth="160"
-                                              Margin="4,0,0,0"
-                                              SelectedIndex="2">
-                                        <ComboBoxItem>Off</ComboBoxItem>
-                                        <ComboBoxItem>25%</ComboBoxItem>
-                                        <ComboBoxItem>50%</ComboBoxItem>
-                                        <ComboBoxItem>75%</ComboBoxItem>
-                                        <ComboBoxItem>90%</ComboBoxItem>
-                                        <ComboBoxItem>95%</ComboBoxItem>
-                                        <ComboBoxItem>100%</ComboBoxItem>
-                                    </ComboBox>
+                                    <ui:ToggleSwitch x:Name="cbxFrequencyEnabled"
+                                                     Grid.Column="1"
+                                                     VerticalAlignment="Center"
+                                                     Margin="0,0,9,0"
+                                                     LabelPosition="Left"
+                                                     OnContent="On"
+                                                     OffContent="Off"
+                                                     Checked="CpuOverride_Toggled"
+                                                     Unchecked="CpuOverride_Toggled" />
                                 </Grid>
+                            </ui:CardExpander.Header>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ui:TextBlock x:Name="tbFrequencyHint"
+                                              Margin="0,0,12,0"
+                                              VerticalAlignment="Center"
+                                              FontTypography="Caption"
+                                              Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                              TextWrapping="Wrap" />
+                                <controls:CpuFrequencyWindow x:Name="frequencyWindow" Grid.Column="1" />
+                            </Grid>
+                        </ui:CardExpander>
+                        <!-- Hydro UI - only visible on supported hardware -->
+                        <ui:CardExpander Name="sdHydroUI"
+                                         Visibility="Collapsed"
+                                         IsEnabled="True"
+                                         IsExpanded="False"
+                                         Margin="0,8,0,0">
+                            <ui:CardExpander.Icon>
+                                <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xEB42;" FontSize="20" Margin="6,0,6,0" />
+                            </ui:CardExpander.Icon>
+                            <ui:CardExpander.Header>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0  ">
+                                        <ui:TextBlock FontTypography="Body" Text="Hydro UI" />
+                                        <ui:TextBlock Margin="0,2,0,0"
+                                                       FontTypography="Caption"
+                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                       Text="Per-game pump voltage, fan speed, and RGB for the LCT watercooler" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1"
+                                                Orientation="Horizontal"
+                                                VerticalAlignment="Center">
+                                        <ui:ToggleSwitch Name="cbxWcEnabled"
+                                                          Margin="0,0,9,0"
+                                                          LabelPosition="Left"
+                                                          OnContent="On"
+                                                          OffContent="Off"
+                                                          ToolTip="Enable Hydro UI controls for this game"
+                                                          Checked="cbxWcEnabled_Toggled"
+                                                          Unchecked="cbxWcEnabled_Toggled" />
+                                    </StackPanel>
+                                </Grid>
+                            </ui:CardExpander.Header>
+                            <StackPanel>
+                                <!-- Smart Mode ON badge (shown when Smart Mode is active) -->
+                                <Grid x:Name="spWcSmartModeBadge" Visibility="Collapsed" Margin="0,0,0,4">
+                                    <TextBlock x:Name="tbWcSmartModeBadgeText" Text="Smart Mode ON"
+                                               FontWeight="Bold"
+                                               FontSize="14"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource AccentFillColorDefaultBrush}" />
+                                </Grid>
+                                <!-- Pump & Fan controls (hidden when Smart Mode is active) -->
+                                <StackPanel x:Name="spWcPumpFan">
+                                    <!-- Row: Pump Voltage -->
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <ui:TextBlock FontTypography="Body" Text="Pump Voltage" />
+                                            <ui:TextBlock Margin="0,2,0,0"
+                                                           FontTypography="Caption"
+                                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                           Text="Select the pump voltage for this game. Higher voltage = more cooling" />
+                                        </StackPanel>
+                                        <ComboBox Name="cbxWcPumpVoltage"
+                                                  Grid.Column="1"
+                                                  MinWidth="160"
+                                                  Margin="4,0,0,0"
+                                                  SelectedIndex="1">
+                                            <ComboBoxItem>Off</ComboBoxItem>
+                                            <ComboBoxItem>7V</ComboBoxItem>
+                                            <ComboBoxItem>8V</ComboBoxItem>
+                                            <ComboBoxItem>11V</ComboBoxItem>
+                                        </ComboBox>
+                                    </Grid>
+                                    <!-- Divider -->
+                                    <Border Height="1" Margin="-58,12,-46,12"
+                                            Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                                    <!-- Row: Fan Speed -->
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <ui:TextBlock FontTypography="Body" Text="Fan Speed" />
+                                            <ui:TextBlock Margin="0,2,0,0"
+                                                           FontTypography="Caption"
+                                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                           Text="Select the fan duty cycle for this game. Higher = more airflow, more noise" />
+                                        </StackPanel>
+                                        <ComboBox Name="cbxWcFanSpeed"
+                                                  Grid.Column="1"
+                                                  MinWidth="160"
+                                                  Margin="4,0,0,0"
+                                                  SelectedIndex="2">
+                                            <ComboBoxItem>Off</ComboBoxItem>
+                                            <ComboBoxItem>25%</ComboBoxItem>
+                                            <ComboBoxItem>50%</ComboBoxItem>
+                                            <ComboBoxItem>75%</ComboBoxItem>
+                                            <ComboBoxItem>90%</ComboBoxItem>
+                                            <ComboBoxItem>95%</ComboBoxItem>
+                                            <ComboBoxItem>100%</ComboBoxItem>
+                                        </ComboBox>
+                                    </Grid>
+                                </StackPanel>
+                                <!-- RGB controls (shown/hidden together when Smart Mode temperature-based RGB is active) -->
+                                <StackPanel x:Name="spWcRgb">
+                                    <!-- Divider before RGB -->
+                                    <Border x:Name="WcPumpFanRgbDivider" Height="1" Margin="-58,12,-46,12"
+                                            Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                                    <!-- Row: RGB Mode -->
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <ui:TextBlock FontTypography="Body" Text="RGB Mode" />
+                                            <ui:TextBlock Margin="0,2,0,0"
+                                                           FontTypography="Caption"
+                                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                           Text="Select the RGB lighting mode for this game" />
+                                        </StackPanel>
+                                        <ComboBox Name="cbxWcRgbMode"
+                                                  Grid.Column="1"
+                                                  MinWidth="160"
+                                                  Margin="4,0,0,0"
+                                                  SelectedIndex="1"
+                                                  SelectionChanged="cbxWcRgbMode_SelectionChanged">
+                                            <ComboBoxItem>Off</ComboBoxItem>
+                                            <ComboBoxItem>Static</ComboBoxItem>
+                                            <ComboBoxItem>Breathe</ComboBoxItem>
+                                            <ComboBoxItem>Colorful</ComboBoxItem>
+                                            <ComboBoxItem>Breathe Color</ComboBoxItem>
+                                        </ComboBox>
+                                    </Grid>
+                                    <!-- Divider (hidden for modes without color) -->
+                                    <Border x:Name="WcRgbColorDivider"
+                                            Height="1" Margin="-58,12,-46,12"
+                                            Background="{DynamicResource CardStrokeColorDefaultSolidBrush}"
+                                            Visibility="Collapsed" />
+                                    <!-- Row: RGB Color (hidden for Off/Colorful/Breathe Color) -->
+                                    <Grid x:Name="spWcRgbColor">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <ui:TextBlock FontTypography="Body" Text="RGB Color" />
+                                            <ui:TextBlock Margin="0,2,0,0"
+                                                           FontTypography="Caption"
+                                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                           Text="Select the RGB color for this game" />
+                                        </StackPanel>
+                                        <ComboBox Name="cbxWcRgbColor"
+                                                  Grid.Column="1"
+                                                  MinWidth="160"
+                                                  Margin="4,0,0,0"
+                                                  SelectedIndex="0">
+                                            <ComboBoxItem>Red</ComboBoxItem>
+                                            <ComboBoxItem>Green</ComboBoxItem>
+                                            <ComboBoxItem>Blue</ComboBoxItem>
+                                            <ComboBoxItem>White</ComboBoxItem>
+                                        </ComboBox>
+                                    </Grid>
+                                </StackPanel>
                             </StackPanel>
-                            <!-- RGB controls (shown/hidden together when Smart Mode temperature-based RGB is active) -->
-                            <StackPanel x:Name="spWcRgb">
-                                <!-- Divider before RGB -->
-                                <Border x:Name="WcPumpFanRgbDivider" Height="1" Margin="-58,12,-46,12"
-                                        Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
-                                <!-- Row: RGB Mode -->
+                        </ui:CardExpander>
+
+                        <!-- Fan Control - only visible on supported hardware -->
+                        <ui:CardExpander x:Name="sdEcFan"
+                                        Visibility="Collapsed"
+                                        IsEnabled="True"
+                                        IsExpanded="False"
+                                        Margin="0,8,0,0">
+                            <ui:CardExpander.Header>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- Left side: Icon + Title/Subtitle stacked properly -->
+                                    <Grid Grid.Column="0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <!-- Icon -->
+                                        <iconPacks:PackIconLucide Grid.Column="0"
+                                          Kind="Fan" 
+                                          Width="20" 
+                                          Height="20" 
+                                          Margin="6,0,19,0" 
+                                          VerticalAlignment="Center" />
+
+                                        <!-- Title & Subtitle Stack -->
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <ui:TextBlock FontTypography="Body" Text="Fan Control" />
+                                            <ui:TextBlock Margin="0,2,0,0"
+                                   FontTypography="Caption"
+                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                   Text="Per-game fan curve control for the EC fan controller"
+                                   TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <!-- Right side: Toggle Switch -->
+                                    <StackPanel Grid.Column="1"
+                        Orientation="Horizontal"
+                        VerticalAlignment="Center">
+                                        <ui:ToggleSwitch x:Name="cbxEcFanEnabled"
+                                 Margin="0,0,9,0"
+                                 LabelPosition="Left"
+                                 OnContent="On"
+                                 OffContent="Off"
+                                 ToolTip="Enable EC fan controls for this game"
+                                 Checked="cbxEcFanEnabled_Toggled"
+                                 Unchecked="cbxEcFanEnabled_Toggled" />
+                                    </StackPanel>
+                                </Grid>
+                            </ui:CardExpander.Header>
+                            <StackPanel>
+                                <!-- Fan Curve Mode selector -->
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <ui:TextBlock FontTypography="Body" Text="RGB Mode" />
+                                        <StackPanel Orientation="Horizontal">
+                                            <ui:TextBlock FontTypography="Body" Text="Fan Curve Mode" />
+                                            <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE946;" FontSize="16" Margin="6,0,0,-2" Foreground="{DynamicResource TextFillColorPrimaryBrush}" ToolTip="Select Unified (single curve) or Split (separate CPU/GPU curves)." VerticalAlignment="Bottom" />
+                                        </StackPanel>
                                         <ui:TextBlock Margin="0,2,0,0"
                                                        FontTypography="Caption"
                                                        Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                       Text="Select the RGB lighting mode for this game" />
+                                                       Text="Unified uses a single curve, while Split allows separate CPU and GPU curves" />
                                     </StackPanel>
-                                    <ComboBox Name="cbxWcRgbMode"
-                                              Grid.Column="1"
-                                              MinWidth="160"
-                                              Margin="4,0,0,0"
-                                              SelectedIndex="1"
-                                              SelectionChanged="cbxWcRgbMode_SelectionChanged">
-                                        <ComboBoxItem>Off</ComboBoxItem>
-                                        <ComboBoxItem>Static</ComboBoxItem>
-                                        <ComboBoxItem>Breathe</ComboBoxItem>
-                                        <ComboBoxItem>Colorful</ComboBoxItem>
-                                        <ComboBoxItem>Breathe Color</ComboBoxItem>
+                                    <ComboBox Name="cbxEcFanMode" Grid.Column="1" Width="180" HorizontalAlignment="Right" VerticalAlignment="Center" SelectedIndex="0" SelectionChanged="cbxEcFanMode_SelectionChanged">
+                                        <ComboBoxItem>Unified</ComboBoxItem>
+                                        <ComboBoxItem>Split (CPU + GPU)</ComboBoxItem>
                                     </ComboBox>
                                 </Grid>
-                                <!-- Divider (hidden for modes without color) -->
-                                <Border x:Name="WcRgbColorDivider"
-                                        Height="1" Margin="-58,12,-46,12"
-                                        Background="{DynamicResource CardStrokeColorDefaultSolidBrush}"
-                                        Visibility="Collapsed" />
-                                <!-- Row: RGB Color (hidden for Off/Colorful/Breathe Color) -->
-                                <Grid x:Name="spWcRgbColor">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0">
-                                        <ui:TextBlock FontTypography="Body" Text="RGB Color" />
-                                        <ui:TextBlock Margin="0,2,0,0"
-                                                       FontTypography="Caption"
-                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                       Text="Select the RGB color for this game" />
-                                    </StackPanel>
-                                    <ComboBox Name="cbxWcRgbColor"
-                                              Grid.Column="1"
-                                              MinWidth="160"
-                                              Margin="4,0,0,0"
-                                              SelectedIndex="0">
-                                        <ComboBoxItem>Red</ComboBoxItem>
-                                        <ComboBoxItem>Green</ComboBoxItem>
-                                        <ComboBoxItem>Blue</ComboBoxItem>
-                                        <ComboBoxItem>White</ComboBoxItem>
-                                    </ComboBox>
-                                </Grid>
+
+                                <!-- Unified preset selector -->
+                                <StackPanel Name="spEcFanUnified" Visibility="Visible">
+                                    <!-- Divider -->
+                                    <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                                    <!-- Profile -->
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <ui:TextBlock FontTypography="Body" Text="Fan Curve Profile" />
+                                                <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE946;" FontSize="16" Margin="6,0,0,-2" Foreground="{DynamicResource TextFillColorPrimaryBrush}" ToolTip="Select a fan curve profile for this game." VerticalAlignment="Bottom" />
+                                            </StackPanel>
+                                            <ui:TextBlock Margin="0,2,0,0"
+                                                           FontTypography="Caption"
+                                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                           Text="Preset or custom fan curve applied to both CPU and GPU" />
+                                        </StackPanel>
+                                        <ComboBox Name="cbxEcFanPreset" Grid.Column="1" Width="180" HorizontalAlignment="Right" VerticalAlignment="Center" SelectedIndex="1">
+                                            <ComboBoxItem>Silent</ComboBoxItem>
+                                            <ComboBoxItem>Balanced</ComboBoxItem>
+                                            <ComboBoxItem>Performance</ComboBoxItem>
+                                            <ComboBoxItem>Full Speed</ComboBoxItem>
+                                            <ComboBoxItem>Off</ComboBoxItem>
+                                            <ComboBoxItem>Custom</ComboBoxItem>
+                                        </ComboBox>
+                                    </Grid>
+                                </StackPanel>
+
+                                <!-- Split CPU/GPU preset selectors -->
+                                <StackPanel Name="spEcFanSplit" Visibility="Collapsed">
+                                    <!-- Divider -->
+                                    <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                                    <!-- CPU Fan Curve -->
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <ui:TextBlock FontTypography="Body" Text="CPU Fan Curve" />
+                                            <ui:TextBlock Margin="0,2,0,0"
+                                                           FontTypography="Caption"
+                                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                           Text="Fan curve driven by CPU temperature" />
+                                        </StackPanel>
+                                        <ComboBox Name="cbxEcFanCpuPreset" Grid.Column="1" Width="180" HorizontalAlignment="Right" VerticalAlignment="Center" SelectedIndex="1">
+                                            <ComboBoxItem>Silent</ComboBoxItem>
+                                            <ComboBoxItem>Balanced</ComboBoxItem>
+                                            <ComboBoxItem>Performance</ComboBoxItem>
+                                            <ComboBoxItem>Full Speed</ComboBoxItem>
+                                            <ComboBoxItem>Off</ComboBoxItem>
+                                            <ComboBoxItem>Custom</ComboBoxItem>
+                                        </ComboBox>
+                                    </Grid>
+                                    <!-- Divider -->
+                                    <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                                    <!-- GPU Fan Curve -->
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <ui:TextBlock FontTypography="Body" Text="GPU Fan Curve" />
+                                            <ui:TextBlock Margin="0,2,0,0"
+                                                           FontTypography="Caption"
+                                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                           Text="Fan curve driven by GPU temperature" />
+                                        </StackPanel>
+                                        <ComboBox Name="cbxEcFanGpuPreset" Grid.Column="1" Width="180" HorizontalAlignment="Right" VerticalAlignment="Center" SelectedIndex="1">
+                                            <ComboBoxItem>Silent</ComboBoxItem>
+                                            <ComboBoxItem>Balanced</ComboBoxItem>
+                                            <ComboBoxItem>Performance</ComboBoxItem>
+                                            <ComboBoxItem>Full Speed</ComboBoxItem>
+                                            <ComboBoxItem>Off</ComboBoxItem>
+                                            <ComboBoxItem>Custom</ComboBoxItem>
+                                        </ComboBox>
+                                    </Grid>
+                                </StackPanel>
                             </StackPanel>
+                        </ui:CardExpander>
+
                         </StackPanel>
                     </ui:CardExpander>
 
@@ -708,168 +905,6 @@
                                             ValueChanged="Bs2ProRgbSpeedSlider_ValueChanged" />
                                 </StackPanel>
                             </Grid>
-                        </StackPanel>
-                    </ui:CardExpander>
-
-                    <!-- Fan Control - only visible on supported hardware -->
-                    <ui:CardExpander x:Name="sdEcFan"
-                                    Visibility="Collapsed"
-                                    IsEnabled="True"
-                                    IsExpanded="False"
-                                    Margin="0,0,0,8">
-                        <ui:CardExpander.Header>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-
-                                <!-- Left side: Icon + Title/Subtitle stacked properly -->
-                                <Grid Grid.Column="0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-
-                                    <!-- Icon -->
-                                    <iconPacks:PackIconLucide Grid.Column="0"
-                                      Kind="Fan" 
-                                      Width="20" 
-                                      Height="20" 
-                                      Margin="6,0,19,0" 
-                                      VerticalAlignment="Center" />
-
-                                    <!-- Title & Subtitle Stack -->
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                        <ui:TextBlock FontTypography="Body" Text="Fan Control" />
-                                        <ui:TextBlock Margin="0,2,0,0"
-                               FontTypography="Caption"
-                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                               Text="Per-game fan curve control for the EC fan controller"
-                               TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </Grid>
-
-                                <!-- Right side: Toggle Switch -->
-                                <StackPanel Grid.Column="1"
-                    Orientation="Horizontal"
-                    VerticalAlignment="Center">
-                                    <ui:ToggleSwitch x:Name="cbxEcFanEnabled"
-                             Margin="0,0,9,0"
-                             LabelPosition="Left"
-                             OnContent="On"
-                             OffContent="Off"
-                             ToolTip="Enable EC fan controls for this game"
-                             Checked="cbxEcFanEnabled_Toggled"
-                             Unchecked="cbxEcFanEnabled_Toggled" />
-                                </StackPanel>
-                            </Grid>
-                        </ui:CardExpander.Header>
-                        <StackPanel>
-                            <!-- Fan Curve Mode selector -->
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0">
-                                    <StackPanel Orientation="Horizontal">
-                                        <ui:TextBlock FontTypography="Body" Text="Fan Curve Mode" />
-                                        <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE946;" FontSize="16" Margin="6,0,0,-2" Foreground="{DynamicResource TextFillColorPrimaryBrush}" ToolTip="Select Unified (single curve) or Split (separate CPU/GPU curves)." VerticalAlignment="Bottom" />
-                                    </StackPanel>
-                                    <ui:TextBlock Margin="0,2,0,0"
-                                                   FontTypography="Caption"
-                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                   Text="Unified uses a single curve, while Split allows separate CPU and GPU curves" />
-                                </StackPanel>
-                                <ComboBox Name="cbxEcFanMode" Grid.Column="1" Width="180" HorizontalAlignment="Right" VerticalAlignment="Center" SelectedIndex="0" SelectionChanged="cbxEcFanMode_SelectionChanged">
-                                    <ComboBoxItem>Unified</ComboBoxItem>
-                                    <ComboBoxItem>Split (CPU + GPU)</ComboBoxItem>
-                                </ComboBox>
-                            </Grid>
-
-                            <!-- Unified preset selector -->
-                            <StackPanel Name="spEcFanUnified" Visibility="Visible">
-                                <!-- Divider -->
-                                <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
-                                <!-- Profile -->
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0">
-                                        <StackPanel Orientation="Horizontal">
-                                            <ui:TextBlock FontTypography="Body" Text="Fan Curve Profile" />
-                                            <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE946;" FontSize="16" Margin="6,0,0,-2" Foreground="{DynamicResource TextFillColorPrimaryBrush}" ToolTip="Select a fan curve profile for this game." VerticalAlignment="Bottom" />
-                                        </StackPanel>
-                                        <ui:TextBlock Margin="0,2,0,0"
-                                                       FontTypography="Caption"
-                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                       Text="Preset or custom fan curve applied to both CPU and GPU" />
-                                    </StackPanel>
-                                    <ComboBox Name="cbxEcFanPreset" Grid.Column="1" Width="180" HorizontalAlignment="Right" VerticalAlignment="Center" SelectedIndex="1">
-                                        <ComboBoxItem>Silent</ComboBoxItem>
-                                        <ComboBoxItem>Balanced</ComboBoxItem>
-                                        <ComboBoxItem>Performance</ComboBoxItem>
-                                        <ComboBoxItem>Full Speed</ComboBoxItem>
-                                        <ComboBoxItem>Off</ComboBoxItem>
-                                        <ComboBoxItem>Custom</ComboBoxItem>
-                                    </ComboBox>
-                                </Grid>
-                            </StackPanel>
-
-                            <!-- Split CPU/GPU preset selectors -->
-                            <StackPanel Name="spEcFanSplit" Visibility="Collapsed">
-                                <!-- Divider -->
-                                <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
-                                <!-- CPU Fan Curve -->
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0">
-                                        <ui:TextBlock FontTypography="Body" Text="CPU Fan Curve" />
-                                        <ui:TextBlock Margin="0,2,0,0"
-                                                       FontTypography="Caption"
-                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                       Text="Fan curve driven by CPU temperature" />
-                                    </StackPanel>
-                                    <ComboBox Name="cbxEcFanCpuPreset" Grid.Column="1" Width="180" HorizontalAlignment="Right" VerticalAlignment="Center" SelectedIndex="1">
-                                        <ComboBoxItem>Silent</ComboBoxItem>
-                                        <ComboBoxItem>Balanced</ComboBoxItem>
-                                        <ComboBoxItem>Performance</ComboBoxItem>
-                                        <ComboBoxItem>Full Speed</ComboBoxItem>
-                                        <ComboBoxItem>Off</ComboBoxItem>
-                                        <ComboBoxItem>Custom</ComboBoxItem>
-                                    </ComboBox>
-                                </Grid>
-                                <!-- Divider -->
-                                <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
-                                <!-- GPU Fan Curve -->
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0">
-                                        <ui:TextBlock FontTypography="Body" Text="GPU Fan Curve" />
-                                        <ui:TextBlock Margin="0,2,0,0"
-                                                       FontTypography="Caption"
-                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                       Text="Fan curve driven by GPU temperature" />
-                                    </StackPanel>
-                                    <ComboBox Name="cbxEcFanGpuPreset" Grid.Column="1" Width="180" HorizontalAlignment="Right" VerticalAlignment="Center" SelectedIndex="1">
-                                        <ComboBoxItem>Silent</ComboBoxItem>
-                                        <ComboBoxItem>Balanced</ComboBoxItem>
-                                        <ComboBoxItem>Performance</ComboBoxItem>
-                                        <ComboBoxItem>Full Speed</ComboBoxItem>
-                                        <ComboBoxItem>Off</ComboBoxItem>
-                                        <ComboBoxItem>Custom</ComboBoxItem>
-                                    </ComboBox>
-                                </Grid>
-                            </StackPanel>
                         </StackPanel>
                     </ui:CardExpander>
 

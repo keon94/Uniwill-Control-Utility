@@ -156,17 +156,7 @@
                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                           TextWrapping="Wrap" />
                         </StackPanel>
-                        <StackPanel Grid.Column="1"
-                                    Orientation="Horizontal"
-                                    HorizontalAlignment="Right"
-                                    VerticalAlignment="Center">
-                            <TextBlock x:Name="lblFrequency"
-                                       Width="120"
-                                       VerticalAlignment="Center"
-                                       TextAlignment="Center"
-                                       Margin="0,0,8,0" />
-                            <controls:RangeSlider x:Name="sdFrequency" Width="220" VerticalAlignment="Center" />
-                        </StackPanel>
+                        <controls:CpuFrequencyWindow x:Name="frequencyWindow" Grid.Column="1" Edited="frequencyWindow_Edited" />
                     </Grid>
                 </StackPanel>
                 <!-- CO controls container (hidden when EnableCpuVoltageControl is OFF) -->

@@ -1,18 +1,17 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Windows;
 using System.Windows.Controls;
 using Uniwill_Control_Utility.Models;
-using Uniwill_Control_Utility.Properties;
 using Uniwill_Control_Utility.Services;
 
 namespace Uniwill_Control_Utility.Views.Pages
 {
     /// <summary>
-    /// "Use Preset": one of the user's presets runs for the shown game in place of the page's
-    /// own CPU/GPU, Hydro UI and Fan Control settings. Those cards and this one switch each
-    /// other off, so exactly one side drives the hardware.
+    /// "Use Preset": the base preset a game runs, and the overrides it carries over it. The
+    /// base preset "Current preset" switches nothing; another one runs in place of the user's own while
+    /// the game does. CPU/GPU tuning, the CPU frequency window, Hydro UI and Fan Control each go
+    /// on top of whichever preset runs, switched on one by one.
     /// </summary>
     public partial class Adaptive
     {
@@ -20,30 +19,26 @@ namespace Uniwill_Control_Utility.Views.Pages
         private Task _presetSwitch = Task.CompletedTask;
         private bool _fillingGamePresets;
 
-        private string? GamePresetKey => (cbxGamePreset.SelectedItem as PresetSelection)?.Key;
+        /// <summary>A base preset in the list; a null key is "Current preset".</summary>
+        private sealed record BasePreset(string? Key, string DisplayName);
 
-        /// <summary>
-        /// Shows a game's saved choice. Called before the other cards load: off comes first so
-        /// their switches may go on, and the list is set while off so nothing applies twice.
-        /// </summary>
-        private void LoadGamePresetToUI(AdaptivePreset game)
-        {
-            if (!game.PresetEnabled)
-                cbxPresetEnabled.IsChecked = false;
+        /// <summary>The chosen base preset's key; null for "Current preset".</summary>
+        private string? GamePresetKey => (cbxGamePreset.SelectedItem as BasePreset)?.Key;
 
-            FillGamePresets(game.PresetKey);
-            cbxPresetEnabled.IsChecked = game.PresetEnabled;
-        }
+        private void LoadGamePresetToUI(AdaptivePreset game) => FillGamePresets(game.PresetKey);
 
-        /// <summary>Lists every preset and selects one: the user's own when none is saved, or that one was deleted.</summary>
+        /// <summary>Lists "Current preset" and every preset, and selects one: "Current preset" when none is saved, or that one was deleted.</summary>
         private void FillGamePresets(string? key)
         {
-            string? selected = (PresetProfiles.Resolve(key) ?? PresetProfiles.Resolve(Settings.Default.presetProfile))?.Key;
-            PresetSelection[] presets = PresetProfiles.Catalog.All().ToArray();
+            BasePreset[] presets = PresetProfiles.Catalog.All()
+                .Select(p => new BasePreset(p.Key, p.DisplayName))
+                .Prepend(new BasePreset(null, LocalizationService.Get("Current preset")))
+                .ToArray();
+            string? selected = PresetProfiles.Resolve(key)?.Key;
 
             _fillingGamePresets = true;
             cbxGamePreset.ItemsSource = presets;
-            cbxGamePreset.SelectedItem = presets.FirstOrDefault(p => p.Key == selected);
+            cbxGamePreset.SelectedItem = presets.First(p => p.Key == selected);
             _fillingGamePresets = false;
             SyncGamePreset();
         }
@@ -57,33 +52,35 @@ namespace Uniwill_Control_Utility.Views.Pages
                 SyncGamePreset();
         }
 
-        private void cbxPresetEnabled_Toggled(object sender, RoutedEventArgs e)
-        {
-            bool enabled = cbxPresetEnabled.IsChecked == true;
-            if (enabled)
-            {
-                // Before the preset: switching these off puts the pages' own settings back,
-                // and the preset's curves go on top of them.
-                cbxWcEnabled.IsChecked = false;
-                cbxEcFanEnabled.IsChecked = false;
-            }
-
-            SyncGamePreset();
-
-            // After it: switching this off re-applies the running preset, by now the game's.
-            if (enabled)
-                cbxTuningEnabled.IsChecked = false;
-        }
-
-        /// <summary>Runs the chosen preset while its game does and the switch is on, else the user's own.</summary>
+        /// <summary>Runs the base preset while its game does, else the user's own.</summary>
         private void SyncGamePreset()
         {
             if (!Live)
                 return;
 
-            string? key = cbxPresetEnabled.IsChecked == true ? GamePresetKey : null;
+            string? key = GamePresetKey;
             if (_deviceApplier is not null && key != AdaptiveGame.Preset)
                 _presetSwitch = _deviceApplier.SetGamePresetAsync(key);
         }
+
+        /// <summary>
+        /// A whole preset apply (a base preset switch, a cooler change, a charger change) writes
+        /// the preset's own CPU, frequency and curves over the game's overrides: the next tick
+        /// puts back the ones that are on.
+        /// </summary>
+        private void OnPresetApplied(object? sender, EventArgs e) =>
+            Dispatcher.InvokeAsync(() =>
+            {
+                if (!Live)
+                    return;
+
+                _lastTuningKey = null;
+                _halfApplied = false;
+                lastWcPump = PumpVoltage.Off;
+                lastWcFan = FanSpeed.Off;
+                lastWcRgbMode = RgbState.Off;
+                lastWcRgbColor = RgbColor.Red;
+                lastEcFanPreset = lastEcFanCpuPreset = lastEcFanGpuPreset = "";
+            });
     }
 }

@@ -63,6 +63,23 @@ public sealed class AdaptiveTuningTests : IDisposable
     }
 
     [Fact]
+    public void AGameSavedBeforeBasePresets_RunsCurrentPreset_AndItsWindowBecomesTheFrequencyOverride()
+    {
+        File.WriteAllText(_file, """
+            {
+              "Doom": { "PresetEnabled": false, "PresetKey": "Turbo", "TuningEnabled": true,
+                        "TuningAir": { "CpuSustained": 90, "CpuMaxFrequencyMhz": 4200 } }
+            }
+            """);
+
+        AdaptivePreset game = new AdaptivePresetManager(_file).GetPreset("Doom")!;
+
+        Assert.Null(game.PresetKey);
+        Assert.Equal((true, 0, 4200), (game.FrequencyEnabled, game.CpuMinFrequencyMhz, game.CpuMaxFrequencyMhz));
+        Assert.Equal(0, game.TuningAir.CpuMaxFrequencyMhz);
+        Assert.Equal(90, game.TuningAir.CpuSustained);
+    }
+    [Fact]
     public void CardsUcuOnceSwitchedOnForEveryGame_LoadAsOff_UnlessTheUserChangedTheGame()
     {
         const string written = """
