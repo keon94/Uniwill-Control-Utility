@@ -61,6 +61,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             // app's lifetime (see PageService), and it drives the hardware off screen.
             PresetProfiles.Changed += OnPresetProfilesChanged;
             PresetProfileApplier.Applied += OnPresetApplied;
+            PresetCurves.CoolingCurveRenamed += OnCoolingCurveRenamed;
             sdFrequency.Visibility = frequencyWindow.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
             tbFrequencyHint.Text = frequencyWindow.Hint;
 
@@ -531,6 +532,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void LoadWatercoolerToUI(AdaptivePreset preset)
         {
+            FillWcCurves(preset.WcCoolingCurve);
             cbxWcPumpVoltage.SelectedIndex = GetPumpVoltageIndex(preset.WcPumpVoltage);
             cbxWcFanSpeed.SelectedIndex = GetFanSpeedIndex(preset.WcFanSpeed);
             if (Enum.TryParse<RgbState>(preset.WcRgbMode, true, out var pvLoad))
@@ -777,6 +779,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             lastWcFan = FanSpeed.Off;
             lastWcRgbMode = RgbState.Off;
             lastWcRgbColor = RgbColor.Red;
+            _lastWcCurve = WcCurveUnknown;
 
             lastEcFanUnifiedMode = false;
             lastEcFanPreset = "";
@@ -877,6 +880,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                     WcFanSpeed = GetFanSpeedFromIndex(cbxWcFanSpeed.SelectedIndex).ToString(),
                     WcRgbMode = GetRgbModeFromIndex(cbxWcRgbMode.SelectedIndex).ToString(),
                     WcRgbColor = GetRgbColorFromIndex(cbxWcRgbColor.SelectedIndex).ToString(),
+                    WcCoolingCurve = WcCurve,
                     Bs2ProEnabled = cbxBs2ProEnabled.IsChecked ?? false,
                     Bs2ProFanMode = GetBs2ProFanModeFromIndex(cbxBs2ProFanMode.SelectedIndex),
                     Bs2ProGear = cbxBs2ProGear.SelectedIndex + 1,
@@ -1166,6 +1170,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             {
                 _deviceApplier?.EnableWatercoolerOverride();
                 // Reset tracking so the next update() tick force-applies the profile to the device.
+                _lastWcCurve = WcCurveUnknown;
                 lastWcPump = PumpVoltage.Off;
                 lastWcFan = FanSpeed.Off;
                 lastWcRgbMode = RgbState.Off;
@@ -1313,6 +1318,8 @@ namespace Uniwill_Control_Utility.Views.Pages
         {
             if (!Settings.Default.EnableHydroUiNavigation || !_hydroConnected || !(cbxWcEnabled.IsChecked ?? false))
                 return;
+
+            RunWcCurveIfChanged();
 
             bool smartModeActive = _hydroUIService?.IsSmartModeActive == true;
             // Also check if Smart Mode is configured in the service settings.
@@ -1989,7 +1996,6 @@ namespace Uniwill_Control_Utility.Views.Pages
             {
                 if (isActive)
                 {
-                    spWcPumpFan.Visibility = Visibility.Collapsed;
                     spWcSmartModeBadge.Visibility = Visibility.Visible;
                     tbWcSmartModeBadgeText.Text = LocalizationService.Get("Smart Mode ON");
 
@@ -1999,10 +2005,11 @@ namespace Uniwill_Control_Utility.Views.Pages
                 }
                 else
                 {
-                    spWcPumpFan.Visibility = Visibility.Visible;
                     spWcSmartModeBadge.Visibility = Visibility.Collapsed;
                     spWcRgb.Visibility = Visibility.Visible;
                 }
+
+                SyncWcRows();
 
                 // Reset pump/fan tracking so the next update() tick picks up the
                 // correct state (null when Smart Mode is active, profile values
