@@ -366,7 +366,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
                 IEnumerable<string> presetNames = adaptivePresetManager.GetPresetNames();
 
-                foreach (GameLauncherItem item in (Game_Manager.installedGames ?? Enumerable.Empty<GameLauncherItem>())
+                foreach (GameLauncherItem item in Game_Manager.AdaptiveGames
                     .Where(item => !presetNames.Any(name => name.Contains(item.gameName))))
                 {
                     adaptivePresetManager.SavePreset(item.gameName, NewGamePreset());
@@ -1033,11 +1033,46 @@ namespace Uniwill_Control_Utility.Views.Pages
             };
 
         /// <summary>
+        /// Adds a game or app: asks for one with Browse, or, when discovered games were removed,
+        /// opens a menu that also offers to put each of them back.
+        /// </summary>
+        private void btnAddApp_Click(object sender, RoutedEventArgs e)
+        {
+            IReadOnlyList<string> removed = Game_Manager.RemovedAdaptiveGames;
+            if (removed.Count == 0)
+            {
+                BrowseForApp();
+                return;
+            }
+
+            var menu = new ContextMenu { PlacementTarget = btnAddApp, Placement = System.Windows.Controls.Primitives.PlacementMode.Top };
+            AddMenuItem(LocalizationService.Get("Browse..."), BrowseForApp);
+            menu.Items.Add(new Separator());
+            foreach (string name in removed)
+                AddMenuItem(LocalizationService.Format("Put back {0}", name), () => PutBackGame(name));
+            menu.IsOpen = true;
+
+            // A TextBlock header, because a plain string would lose the underscores in a name.
+            void AddMenuItem(string label, Action action)
+            {
+                var item = new MenuItem { Header = new TextBlock { Text = label } };
+                item.Click += (_, _) => action();
+                menu.Items.Add(item);
+            }
+        }
+
+        private void PutBackGame(string name)
+        {
+            AdaptiveRemovedGames.PutBack(name);
+            ShowNewEntry(name);
+        }
+
+        /// <summary>
         /// Adds a game or app no launcher scan finds, from one dialog: pick its .exe, or open a
         /// folder and choose Open to add the folder (any .exe in it or a subfolder matches). It
         /// joins the list with a starting preset and is shown for editing.
         /// </summary>
-        private void btnAddApp_Click(object sender, RoutedEventArgs e)
+        private void BrowseForApp()
         {
             var dialog = new Microsoft.Win32.OpenFileDialog
             {
@@ -1051,9 +1086,11 @@ namespace Uniwill_Control_Utility.Views.Pages
                 AddApp(picked.Path, picked.IsFolder);
         }
 
-        private void AddApp(string path, bool isFolder)
+        private void AddApp(string path, bool isFolder) => ShowNewEntry(Game_Manager.AddCustomApp(path, isFolder));
+
+        /// <summary>Shows a game or app that just joined the list, with its earlier settings if it had any.</summary>
+        private void ShowNewEntry(string name)
         {
-            string name = Game_Manager.AddCustomApp(path, isFolder);
             if (adaptivePresetManager.GetPreset(name) is null)
                 adaptivePresetManager.SavePreset(name, NewGamePreset());
 
@@ -1062,25 +1099,22 @@ namespace Uniwill_Control_Utility.Views.Pages
         }
 
         /// <summary>
-        /// Takes an added app off the list. Its preset stays, so adding the same .exe again
-        /// brings its settings back.
+        /// Takes the shown game or app off the list. Its preset stays, so adding it again brings
+        /// its settings back.
         /// </summary>
         private void btnRemoveApp_Click(object sender, RoutedEventArgs e)
         {
-            if (cbxPowerPreset.SelectedItem is not string name || !IsAddedApp(name))
+            if (cbxPowerPreset.SelectedItem is not string name || name == DefaultProfileName)
                 return;
 
-            Game_Manager.RemoveCustomApp(name);
+            Game_Manager.RemoveFromAdaptive(name);
             RebuildGamePicker(keepSelection: false);
         }
 
         private void ShowRemoveAppButton() =>
-            btnRemoveApp.Visibility = IsAddedApp(cbxPowerPreset.SelectedItem as string)
+            btnRemoveApp.Visibility = cbxPowerPreset.SelectedItem is string name && name != DefaultProfileName
                 ? Visibility.Visible
                 : Visibility.Collapsed;
-
-        private static bool IsAddedApp(string? name) =>
-            AdaptiveCustomApps.IsCustom(Game_Manager.FindGame(name));
 
         private async void btnReloadApps_Click(object sender, RoutedEventArgs e)
         {
@@ -1105,7 +1139,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         private void RebuildGamePicker(bool keepSelection)
         {
             (List<string> items, int selectedIndex) = Game_Manager.BuildGamePickerItems(
-                Game_Manager.installedGames,
+                Game_Manager.AdaptiveGames,
                 keepSelection ? cbxPowerPreset.SelectedItem as string : null,
                 DefaultProfileName);
 
@@ -1941,7 +1975,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         }
 
         private static bool IsGameWindow(WindowFacts window) =>
-            AdaptiveGameDetector.IsGameWindow(installedGames ?? new List<GameLauncherItem>(), window);
+            AdaptiveGameDetector.IsGameWindow(AdaptiveGames, window);
 
         /// <summary>
         /// A game window opened, closed or took a game's title: look for the running game.
@@ -1980,7 +2014,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             if (!start)
                 return;
 
-            IReadOnlyList<GameLauncherItem> games = installedGames ?? new List<GameLauncherItem>();
+            IReadOnlyList<GameLauncherItem> games = AdaptiveGames;
             string? detected = await Task.Run(() => AdaptiveGameDetector.Detect(games, AutoSwitchEnabled));
 
             if (CommitGameDetection(detected) is TimeSpan checkAgain)

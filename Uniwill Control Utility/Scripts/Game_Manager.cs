@@ -131,15 +131,39 @@ namespace Uniwill_Control_Utility.Scripts
         internal static string AddCustomApp(string path, bool isFolder)
         {
             List<GameLauncherItem> current = _installedGames ?? new List<GameLauncherItem>();
-            GameLauncherItem app = Services.AdaptiveCustomApps.Add(path, isFolder, current.Select(g => g.gameName));
+            GameLauncherItem app = Services.AdaptiveCustomApps.Add(path, isFolder, AdaptiveGames.Select(g => g.gameName));
             _installedGames = WithCustomApps(current.Where(g => !Services.AdaptiveCustomApps.IsCustom(g)),
                 Services.AdaptiveCustomApps.All());
             return app.gameName;
         }
 
-        /// <summary>Removes an app added with Browse and publishes the list without it.</summary>
-        internal static void RemoveCustomApp(string name)
+        /// <summary>The games Adaptive Mode lists and detects: every installed one the owner has not removed.</summary>
+        internal static IReadOnlyList<GameLauncherItem> AdaptiveGames =>
+            (_installedGames ?? new List<GameLauncherItem>())
+                .Where(g => !Services.AdaptiveRemovedGames.Contains(g))
+                .ToList();
+
+        /// <summary>The names of the installed games the owner removed from Adaptive Mode.</summary>
+        internal static IReadOnlyList<string> RemovedAdaptiveGames =>
+            (_installedGames ?? new List<GameLauncherItem>())
+                .Where(Services.AdaptiveRemovedGames.Contains)
+                .Select(g => g.gameName)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+
+        /// <summary>
+        /// Takes a game or app off the Adaptive list: an app added with Browse is deleted, a
+        /// discovered game is remembered as removed, because the next scan finds it again.
+        /// </summary>
+        internal static void RemoveFromAdaptive(string name)
         {
+            if (!Services.AdaptiveCustomApps.IsCustom(FindGame(name)))
+            {
+                Services.AdaptiveRemovedGames.Add(name);
+                return;
+            }
+
             Services.AdaptiveCustomApps.Remove(name);
             _installedGames = (_installedGames ?? new List<GameLauncherItem>())
                 .Where(g => !(Services.AdaptiveCustomApps.IsCustom(g)

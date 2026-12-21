@@ -69,6 +69,16 @@ public sealed class AdaptiveCustomAppsTests
     }
 
     [Fact]
+    public void ARemovedNameHidesTheScannedGame_ButNotAnAppAddedUnderIt()
+    {
+        var removed = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase) { "Doom" };
+
+        Assert.True(AdaptiveRemovedGames.IsRemoved(new() { gameName = "DOOM", appType = "Steam" }, removed));
+        Assert.False(AdaptiveRemovedGames.IsRemoved(new() { gameName = "Doom", appType = AdaptiveCustomApps.AppType }, removed));
+        Assert.False(AdaptiveRemovedGames.IsRemoved(new() { gameName = "Hades", appType = "Steam" }, removed));
+    }
+
+    [Fact]
     public void TheOneAddDialog_TakesAnExe_OrTheFolderItWasOpenOn()
     {
         string folder = System.IO.Directory.CreateTempSubdirectory("ucu-add-").FullName;

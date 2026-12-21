@@ -46,6 +46,7 @@ At startup, `Settings.Default.Upgrade()` migrates compatible settings from the p
 | `bs2pro_settings.json` | `FlydigiCoolerHidService` | HID cooler fan/RGB/device/curve settings. |
 | `bs1_settings.json` | `FlydigiCoolerBleService` | BLE cooler settings. |
 | `adaptive_custom_apps.json` | `AdaptiveCustomApps` | Games and apps added to Adaptive Mode with Browse: a name, a path, and whether the path is a folder. |
+| `adaptive_removed_games.json` | `AdaptiveRemovedGames` | Names of discovered games the user removed from Adaptive Mode. |
 | `watercooler_settings.json` | `WaterCoolerService` | Hydro UI connection, pump/fan/RGB/smart-mode state, including the Smart Mode curve (`smartModeCurve`: fan % and pump voltage every 5 °C from 30 to 100 °C), `smartModeHysteresis` (°C) and `smartModeDwellSeconds`. The user's own curves are in `smartModeCurveProfiles`, and `smartModeCurveProfile` names the running one ("Default" is read-only, `HydroSmartCurve.CreateDefault`); `smartModeCurve` stays a copy of it for older builds. |
 
 Most of these stores return defaults when files are absent or unreadable. Writes are not uniformly atomic: the central backup importer and overlay store use temporary-file replacement, while several individual settings services write directly.

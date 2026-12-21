@@ -353,7 +353,7 @@
   "Raindrop": "Goccia di pioggia",
   "Random": "Casuale",
   "Reactive": "Reattivo",
-  "Remove this added app": "Rimuovi questa app aggiunta",
+  "Remove this game or app": "Rimuovi questo gioco o questa app",
   "Reset every core to 0? This discards your per-core offsets.": "Azzerare tutti i core? Gli offset per core andranno persi.",
   "Restore OEM Control Center": "Ripristina il Control Center OEM",
   "Restore stack": "Ripristina lo stack",
@@ -1200,5 +1200,7 @@
   "Use Preset": "Usa preset",
   "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "Usa uno dei tuoi preset per questo gioco. Disattiva CPU/GPU, Hydro UI e Controllo ventola qui sotto.",
   "Your own preset returns when the game ends": "Il tuo preset torna al termine del gioco",
-  "Rename": "Rinomina"
+  "Rename": "Rinomina",
+  "Browse...": "Sfoglia...",
+  "Put back {0}": "Ripristina {0}"
 }

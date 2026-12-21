@@ -353,7 +353,7 @@
   "Raindrop": "빗방울",
   "Random": "랜덤",
   "Reactive": "리액티브",
-  "Remove this added app": "추가한 이 앱 제거",
+  "Remove this game or app": "이 게임 또는 앱 제거",
   "Reset every core to 0? This discards your per-core offsets.": "모든 코어를 0으로 초기화하시겠습니까? 코어별 오프셋이 삭제됩니다.",
   "Restore OEM Control Center": "OEM Control Center 복원",
   "Restore stack": "스택 복원",
@@ -1200,5 +1200,7 @@
   "Use Preset": "프리셋 사용",
   "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "이 게임에 내 프리셋 중 하나를 실행합니다. 아래의 CPU/GPU, Hydro UI, 팬 제어가 꺼집니다.",
   "Your own preset returns when the game ends": "게임이 끝나면 원래 프리셋으로 돌아갑니다",
-  "Rename": "이름 바꾸기"
+  "Rename": "이름 바꾸기",
+  "Browse...": "찾아보기...",
+  "Put back {0}": "{0} 다시 추가"
 }

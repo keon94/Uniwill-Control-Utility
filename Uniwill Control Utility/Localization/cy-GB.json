@@ -353,7 +353,7 @@
   "Raindrop": "Diferydd Glaw",
   "Random": "Ar Hap",
   "Reactive": "Adweithiol",
-  "Remove this added app": "Tynnu'r ap ychwanegol hwn",
+  "Remove this game or app": "Tynnu'r gêm neu'r ap hwn",
   "Reset every core to 0? This discards your per-core offsets.": "Ailosod pob craidd i 0? Bydd hyn yn taflu eich gwrthbwysiadau fesul craidd.",
   "Restore OEM Control Center": "Adfer OEM Control Center",
   "Restore stack": "Adfer y pecyn",
@@ -1200,5 +1200,7 @@
   "Use Preset": "Defnyddio Rhagosodiad",
   "Run one of your presets for this game. Turns off CPU/GPU, Hydro UI and Fan Control below.": "Rhedeg un o'ch rhagosodiadau ar gyfer y gêm hon. Yn diffodd CPU/GPU, Hydro UI a Rheolaeth Gwyntyll isod.",
   "Your own preset returns when the game ends": "Mae eich rhagosodiad eich hun yn dychwelyd pan ddaw'r gêm i ben",
-  "Rename": "Ailenwi"
+  "Rename": "Ailenwi",
+  "Browse...": "Pori...",
+  "Put back {0}": "Rhoi {0} yn ôl"
 }

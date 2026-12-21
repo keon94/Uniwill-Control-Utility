@@ -1772,9 +1772,9 @@
                  Padding="12,8">
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
                 <!-- Left: Games/Apps selector -->
@@ -1787,7 +1787,7 @@
                     <ui:Button Name="btnAddApp" Margin="6,0,0,0" ToolTip="Add a game or app: pick its .exe, or a folder for any .exe inside it" Click="btnAddApp_Click">
                         <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE710;" FontSize="16"/>
                     </ui:Button>
-                    <ui:Button Name="btnRemoveApp" Margin="6,0,0,0" ToolTip="Remove this added app" Click="btnRemoveApp_Click" Visibility="Collapsed">
+                    <ui:Button Name="btnRemoveApp" Margin="6,0,0,0" ToolTip="Remove this game or app" Click="btnRemoveApp_Click" Visibility="Collapsed">
                         <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE74D;" FontSize="16"/>
                     </ui:Button>
                 </StackPanel>
