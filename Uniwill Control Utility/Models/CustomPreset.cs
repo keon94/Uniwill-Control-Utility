@@ -57,6 +57,12 @@ namespace Uniwill_Control_Utility.Models
         /// </summary>
         public int CpuMinFrequencyMhz { get; set; } = 0;
 
+        /// <summary>
+        /// Whether the plan's CPU idle states are off while this half applies, which lets
+        /// <see cref="CpuMinFrequencyMhz"/> pass the base clock. Costs power and heat at idle.
+        /// </summary>
+        public bool CpuKeepCoresAwake { get; set; }
+
         /// <summary> CPU Curve Optimizer offset for CCD0 (signed, -50 to 0) </summary>
         public double CpuCoCcd0 { get; set; } = 0;
 
@@ -220,7 +226,7 @@ namespace Uniwill_Control_Utility.Models
         /// <summary>True when any CPU/GPU/V-F tuning control differs from its default.</summary>
         [System.Text.Json.Serialization.JsonIgnore]
         public bool HasTuningChanges => Differs(CpuSustained, 75) || Differs(CpuBoost, 85) || Differs(CpuTjMax, 95) ||
-            CpuMaxFrequencyMhz != 0 || CpuMinFrequencyMhz != 0 ||
+            CpuMaxFrequencyMhz != 0 || CpuMinFrequencyMhz != 0 || CpuKeepCoresAwake ||
             Differs(CpuCoCcd0, 0) || Differs(CpuCoCcd1, 0) ||
             (CpuCoPerCore is not null && CpuCoPerCore.Any(value => value != 0)) ||
             Differs(IntelPl1, 45) || Differs(IntelPl2, 60) || Differs(IntelVolt, 0) ||

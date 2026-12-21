@@ -47,6 +47,21 @@ public sealed class CpuFrequencyRangeTests
         Assert.Equal(100, range.MinimumStatePercent(4000));  // Windows holds nothing above base
     }
 
+    [Fact]
+    public void ThePlansCurrentValues_AreTheLastTwoNumbersPowercfgPrints_InAnyLanguage()
+    {
+        const string output = """
+            Power Setting GUID: 36687f9e-e3a5-4dbf-b1dc-15eb381c6863  (Préférence de performances)
+              Paramètre minimal possible : 0x00000000
+              Paramètre maximal possible : 0x00000064
+              Paramètre CA actuel : 0x00000028
+              Paramètre CC actuel : 0x00000050
+            """;
+
+        Assert.Equal((40, 80), Uniwill_Control_Utility.Scripts.WindowsProcessorPower.CurrentAcDc(output));
+        Assert.Null(Uniwill_Control_Utility.Scripts.WindowsProcessorPower.CurrentAcDc("no values"));
+    }
+
     private static byte[] Table(params byte[][] records)
     {
         var bytes = new List<byte>(new byte[8]);

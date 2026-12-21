@@ -62,9 +62,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             PresetProfiles.Changed += OnPresetProfilesChanged;
             PresetProfileApplier.Applied += OnPresetApplied;
             sdFrequency.Visibility = frequencyWindow.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
-            tbFrequencyHint.Text = LocalizationService.Format(
-                "Lowest and highest CPU clock, set in the Windows power plan. Windows holds no lowest clock above the {0} MHz base clock.",
-                frequencyWindow.BaseMhz.ToString("N0"));
+            tbFrequencyHint.Text = frequencyWindow.Hint;
 
             nudPolling.Value = 5;
 
@@ -721,7 +719,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             _tuningWater = CopyOf(preset.TuningWater);
             PresetCategory running = PresetProfiles.Resolve(Settings.Default.presetProfile)?.Category ?? PresetCategory.Gaming;
             tuningEditor.Load(_tuningAir, _tuningWater, PresetProfiles.CurrentVariant, running);
-            frequencyWindow.Show(preset.CpuMinFrequencyMhz, preset.CpuMaxFrequencyMhz);
+            frequencyWindow.Show(preset.CpuMinFrequencyMhz, preset.CpuMaxFrequencyMhz, preset.CpuKeepCoresAwake);
         }
 
         private static Models.CustomPreset CopyOf(Models.CustomPreset half) =>
@@ -873,6 +871,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                     FrequencyEnabled = cbxFrequencyEnabled.IsChecked ?? false,
                     CpuMinFrequencyMhz = frequencyWindow.IsAvailable ? frequencyWindow.Floor : existing?.CpuMinFrequencyMhz ?? 0,
                     CpuMaxFrequencyMhz = frequencyWindow.IsAvailable ? frequencyWindow.Cap : existing?.CpuMaxFrequencyMhz ?? 0,
+                    CpuKeepCoresAwake = frequencyWindow.IsAvailable ? frequencyWindow.KeepAwake : existing?.CpuKeepCoresAwake ?? false,
                     WcEnabled = cbxWcEnabled.IsChecked ?? false,
                     WcPumpVoltage = GetPumpVoltageFromIndex(cbxWcPumpVoltage.SelectedIndex).ToString(),
                     WcFanSpeed = GetFanSpeedFromIndex(cbxWcFanSpeed.SelectedIndex).ToString(),
@@ -1660,7 +1659,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             Models.CustomPreset half = variant == Models.CoolingVariant.Water ? _tuningWater : _tuningAir;
             bool tunes = tune && half.HasTuningChanges;
             string key = $"{variant}|{GpuTuner.IsExternal}|{(tunes ? System.Text.Json.JsonSerializer.Serialize(half) : "")}" +
-                $"|{(window ? $"{frequencyWindow.Floor}-{frequencyWindow.Cap}" : "")}";
+                $"|{(window ? $"{frequencyWindow.Floor}-{frequencyWindow.Cap}-{frequencyWindow.KeepAwake}" : "")}";
             if (key == _lastTuningKey)
                 return;
 
@@ -1686,7 +1685,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             if (window)
             {
                 AdaptiveGame.SetTunesCpuGpu(true);
-                await PresetProfileApplier.ApplyFrequencyWindowAsync(frequencyWindow.Floor, frequencyWindow.Cap).ConfigureAwait(true);
+                await PresetProfileApplier.ApplyFrequencyWindowAsync(frequencyWindow.Floor, frequencyWindow.Cap, frequencyWindow.KeepAwake).ConfigureAwait(true);
             }
         }
 
@@ -1701,16 +1700,16 @@ namespace Uniwill_Control_Utility.Views.Pages
             Models.CustomPreset run = CopyOf(half);
             if (window)
             {
-                (run.CpuMinFrequencyMhz, run.CpuMaxFrequencyMhz) = (frequencyWindow.Floor, frequencyWindow.Cap);
+                (run.CpuMinFrequencyMhz, run.CpuMaxFrequencyMhz, run.CpuKeepCoresAwake) = (frequencyWindow.Floor, frequencyWindow.Cap, frequencyWindow.KeepAwake);
             }
             else if (PresetProfiles.Resolve(PresetProfiles.RunningKey)?.Profile is { } preset)
             {
                 Models.CustomPreset own = variant == Models.CoolingVariant.Water ? preset.Water : preset.Air;
-                (run.CpuMinFrequencyMhz, run.CpuMaxFrequencyMhz) = (own.CpuMinFrequencyMhz, own.CpuMaxFrequencyMhz);
+                (run.CpuMinFrequencyMhz, run.CpuMaxFrequencyMhz, run.CpuKeepCoresAwake) = (own.CpuMinFrequencyMhz, own.CpuMaxFrequencyMhz, own.CpuKeepCoresAwake);
             }
             else
             {
-                (run.CpuMinFrequencyMhz, run.CpuMaxFrequencyMhz) = (0, 0); // a Default has none
+                (run.CpuMinFrequencyMhz, run.CpuMaxFrequencyMhz, run.CpuKeepCoresAwake) = (0, 0, false); // a Default has none
             }
 
             return run;
