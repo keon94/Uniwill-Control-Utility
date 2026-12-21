@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Uniwill_Control_Utility.Scripts;
 using Uniwill_Control_Utility.Services;
 using Game = Uniwill_Control_Utility.Scripts.Game_Manager.GameLauncherItem;
@@ -69,6 +70,27 @@ public sealed class AdaptiveGameDetectorTests
         Assert.False(AdaptiveGameDetector.IsGameWindow(games, Window("Notes", "Notepad", @"C:\Windows\notepad.exe")));
     }
 
-    private static WindowFacts Window(string title, string className, string imagePath) =>
-        new(IntPtr.Zero, title, className, imagePath, System.IO.Path.GetFileNameWithoutExtension(imagePath));
+    [Fact]
+    public void AdaptedProcesses_AreTheGamesMatches_ElseTheProcessesShowingItsName()
+    {
+        var processes = new List<Running>
+        {
+            new(@"D:\Epic\Hades\Hades.exe", "Hades", 30),
+            new(@"D:\Epic\Hades\x64\CrashHandler.exe", "CrashHandler", 12),
+            new(@"C:\Chrome\chrome.exe", "chrome", 7),
+        };
+        var windows = new List<WindowFacts>
+        {
+            Window("Hades", "SDL_app", @"C:\Other\game.exe", 40),
+            Window("Hades wiki - Chrome", "Chrome_WidgetWin_1", @"C:\Chrome\chrome.exe", 7),
+        };
+
+        Assert.Equal(new[] { "CrashHandler.exe (12)", "Hades.exe (30)" },
+            AdaptiveGameDetector.ProcessesOf(Hades, processes, windows).Select(p => p.ToString()));
+        Assert.Equal(new[] { "game.exe (40)" },
+            AdaptiveGameDetector.ProcessesOf(Hades, new List<Running>(), windows).Select(p => p.ToString()));
+    }
+
+    private static WindowFacts Window(string title, string className, string imagePath, int processId = 0) =>
+        new(IntPtr.Zero, title, className, imagePath, System.IO.Path.GetFileNameWithoutExtension(imagePath), processId);
 }

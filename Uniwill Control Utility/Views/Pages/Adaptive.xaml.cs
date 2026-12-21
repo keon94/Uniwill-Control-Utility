@@ -380,6 +380,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             _gameWatcher.Stop();
             await TuneForAsync(null);
+            await RefreshRunningAppsAsync();
         }
 
         /// <summary>Hands the machine to a game's settings; null gives every device back to the user's own.</summary>
@@ -1875,6 +1876,8 @@ namespace Uniwill_Control_Utility.Views.Pages
                 await TuneForAsync(detected);
             else
                 _gameMissingSince = null;
+
+            await RefreshRunningAppsAsync();
         }
 
         /// <summary>

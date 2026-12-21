@@ -63,16 +63,36 @@
                         </Grid.RowDefinitions>
 
                         <!-- Row 0: Page title block -->
-                <StackPanel Grid.Row="0" Margin="14,16,16,12">
-                            <TextBlock FontSize="26"
-                                       FontWeight="Medium"
-                                       Text="Adaptive Mode" />
-                            <TextBlock Margin="0,8,0,8"
-                                       FontSize="12"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                       Text="Per-game profile presets with automatic switching."
-                                       TextWrapping="Wrap" />
-                        </StackPanel>
+                <Grid Grid.Row="0" Margin="14,16,16,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock FontSize="26"
+                                           FontWeight="Medium"
+                                           Text="Adaptive Mode" />
+                                <TextBlock Margin="0,8,0,8"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Text="Per-game profile presets with automatic switching."
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+
+                            <!-- The processes of the game being tuned for, "foo.exe (1234)" -->
+                            <ui:DropDownButton x:Name="btnRunningApps"
+                                               Grid.Column="1"
+                                               Margin="12,4,0,0"
+                                               VerticalAlignment="Top"
+                                               Icon="{ui:SymbolIcon Apps24}"
+                                               Content="Running adapted apps">
+                                <ui:DropDownButton.Flyout>
+                                    <ContextMenu x:Name="menuRunningApps" Opened="menuRunningApps_Opened">
+                                        <MenuItem Header="No adapted app is running" IsEnabled="False" />
+                                    </ContextMenu>
+                                </ui:DropDownButton.Flyout>
+                            </ui:DropDownButton>
+                        </Grid>
 
                         <!-- Row 1: Content cards -->
                         <StackPanel x:Name="mainCon" Grid.Row="1" Margin="12,16,16,18">
