@@ -1191,5 +1191,10 @@
   "Max Frequency": "ความถี่สูงสุด",
   "Highest CPU clock, set in the Windows power plan": "สัญญาณนาฬิกา CPU สูงสุด ตั้งค่าในแผนการใช้พลังงานของ Windows",
   "No limit": "ไม่จำกัด",
-  "No release has been published yet.": "ยังไม่มีการเผยแพร่รุ่นใด"
+  "No release has been published yet.": "ยังไม่มีการเผยแพร่รุ่นใด",
+  "Fan and Cooling Curves": "เคิร์ฟพัดลมและการระบายความร้อน",
+  "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "เคิร์ฟที่พรีเซ็ตนี้จะกลับไปใช้ทุกครั้งที่ถูกนำไปใช้ หากปิดอยู่ จะไม่เปลี่ยนตัวเลือกของหน้านั้น",
+  "Fan Curve": "เคิร์ฟพัดลม",
+  "Runs on both the CPU and GPU fan": "ทำงานกับทั้งพัดลม CPU และ GPU",
+  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "ทำงานกับปั๊มและพัดลมของชุดน้ำ และเปิดโหมดอัจฉริยะ"
 }

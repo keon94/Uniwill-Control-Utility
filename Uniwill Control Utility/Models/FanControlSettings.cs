@@ -108,6 +108,9 @@ namespace Uniwill_Control_Utility.Models
                 ? EcFanCurve.FromDuties(custom.Name, custom.Duties)
                 : EcFanCurve.CreateDefault(name);
 
+        /// <summary>Whether a name is a default or one of this profile's own curves.</summary>
+        public bool HasCurve(string? name) => EcFanCurve.IsDefault(name) || FindCustom(name) is not null;
+
         /// <summary>The curves and temperature thresholds this profile puts on the fans.</summary>
         public (EcFanCurve Cpu, EcFanCurve Gpu, int[] CpuTemps, int[] GpuTemps) ActiveCurves()
         {
@@ -166,6 +169,6 @@ namespace Uniwill_Control_Utility.Models
         }
 
         private string ExistingOrFallback(string preset) =>
-            EcFanCurve.IsDefault(preset) || FindCustom(preset) is not null ? preset : FallbackPreset;
+            HasCurve(preset) ? preset : FallbackPreset;
     }
 }

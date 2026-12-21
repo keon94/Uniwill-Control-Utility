@@ -1191,5 +1191,10 @@
   "Max Frequency": "أقصى تردد",
   "Highest CPU clock, set in the Windows power plan": "أعلى تردد للمعالج، يُضبط في خطة طاقة Windows",
   "No limit": "بلا حد",
-  "No release has been published yet.": "لم يُنشر أي إصدار بعد."
+  "No release has been published yet.": "لم يُنشر أي إصدار بعد.",
+  "Fan and Cooling Curves": "منحنيات المراوح والتبريد",
+  "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "المنحنيات التي يعود إليها هذا الإعداد المسبق في كل مرة يُطبَّق فيها. عند الإيقاف يبقى اختيار الصفحة كما هو.",
+  "Fan Curve": "منحنى المروحة",
+  "Runs on both the CPU and GPU fan": "يعمل على مروحتي المعالج وبطاقة الرسومات معًا",
+  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "يعمل على مضخة المبرد المائي ومروحته ويشغّل الوضع الذكي"
 }

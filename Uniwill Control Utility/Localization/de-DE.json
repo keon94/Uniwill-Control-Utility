@@ -1191,5 +1191,10 @@
   "Max Frequency": "Maximale Frequenz",
   "Highest CPU clock, set in the Windows power plan": "Höchster CPU-Takt, im Windows-Energiesparplan festgelegt",
   "No limit": "Keine Begrenzung",
-  "No release has been published yet.": "Es wurde noch keine Version veröffentlicht."
+  "No release has been published yet.": "Es wurde noch keine Version veröffentlicht.",
+  "Fan and Cooling Curves": "Lüfter- und Kühlkurven",
+  "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "Kurven, zu denen diese Voreinstellung bei jeder Anwendung zurückkehrt. Aus lässt die Auswahl der Seite unverändert.",
+  "Fan Curve": "Lüfterkurve",
+  "Runs on both the CPU and GPU fan": "Läuft auf dem CPU- und dem GPU-Lüfter",
+  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Läuft auf Pumpe und Lüfter des Wasserkühlers und schaltet den Smart-Modus ein"
 }

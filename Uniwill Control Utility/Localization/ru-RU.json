@@ -1191,5 +1191,10 @@
   "Max Frequency": "Максимальная частота",
   "Highest CPU clock, set in the Windows power plan": "Наибольшая частота ЦП, задаётся в схеме электропитания Windows",
   "No limit": "Без ограничения",
-  "No release has been published yet.": "Пока не опубликовано ни одного выпуска."
+  "No release has been published yet.": "Пока не опубликовано ни одного выпуска.",
+  "Fan and Cooling Curves": "Кривые вентиляторов и охлаждения",
+  "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "Кривые, к которым этот пресет возвращается при каждом применении. Если выключено, выбор на странице не меняется.",
+  "Fan Curve": "Кривая вентиляторов",
+  "Runs on both the CPU and GPU fan": "Работает на вентиляторах CPU и GPU",
+  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Работает на помпе и вентиляторе водяного охладителя и включает умный режим"
 }

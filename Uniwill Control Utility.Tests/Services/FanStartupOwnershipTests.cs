@@ -8,9 +8,9 @@ namespace Uniwill_Control_Utility.Tests.Services;
 /// Who drives the fans. A stock preset (a Default) hands them to the EC firmware,
 /// and no writer of the Fan Control page's settings may fight that (field,
 /// 2026-11-02: "Office applied" with the fans blasting the page's Full Speed
-/// curve). Every profile runs the page's settings: the page is global and no
-/// preset carries fan values (decided 2026-12-14, after a profile's silent fan
-/// copy reset the page to Balanced on every apply).
+/// curve). Every profile runs the page's settings and at most names one of its
+/// curves: a silent copy of the page in the profile once reset it to Balanced on
+/// every apply (2026-12-14).
 /// </summary>
 public sealed class FanStartupOwnershipTests
 {
@@ -62,16 +62,18 @@ public sealed class FanStartupOwnershipTests
     }
 
     [Fact]
-    public void ProfileApply_RunsTheGlobalFanPageSettings_AndNoPresetFanBlock()
+    public void ProfileApply_SelectsTheHalfsCurves_ThenRunsTheFanPageSettings()
     {
         // A profile's firmware mode hands the fans to the category's table, so the
-        // apply ends by writing the Fan Control page's curve back - never a copy the
-        // preset took when it was saved (that copy reset the page to Balanced on
-        // every startup, 2026-12-14).
+        // apply ends by writing the Fan Control page's curve back. The preset only names
+        // a curve of that page, selected first - never a copy it took when it was saved
+        // (that copy reset the page to Balanced on every startup, 2026-12-14).
         string source = ReadAppFile("Services", "PresetProfileApplier.cs");
         string body = MethodBody(source, "private static async Task ApplySelectionAsync");
 
-        Assert.Contains("await ApplyFanPageSettingsAsync()", body, StringComparison.Ordinal);
+        int select = body.IndexOf("PresetCurves.Select(preset);", StringComparison.Ordinal);
+        Assert.True(select > 0, "the half's curves are not selected");
+        Assert.True(body.IndexOf("await ApplyFanPageSettingsAsync()", StringComparison.Ordinal) > select);
         Assert.DoesNotContain("HasFanChanges", source, StringComparison.Ordinal);
         Assert.Contains(
             "public static bool ActiveProfileOwnsFans() => IsBuiltInProfile(Settings.Default.presetProfile);",

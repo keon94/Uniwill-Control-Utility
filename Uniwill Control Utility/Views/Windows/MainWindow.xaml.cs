@@ -1120,6 +1120,7 @@ namespace Uniwill_Control_Utility.Views.Windows
             // Auto-apply the saved fan curve on startup.
             try
             {
+                PresetCurves.Select(Properties.Settings.Default.presetProfile);
                 var settings = FanControlSettingsService.Load();
                 (Models.EcFanCurve cpuCurve, Models.EcFanCurve gpuCurve, int[] cpuTemps, int[] gpuTemps) = settings.ActiveCurves();
 

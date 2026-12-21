@@ -1191,5 +1191,10 @@
   "Max Frequency": "最大周波数",
   "Highest CPU clock, set in the Windows power plan": "CPU の最高クロック (Windows の電源プランで設定)",
   "No limit": "制限なし",
-  "No release has been published yet.": "まだリリースは公開されていません。"
+  "No release has been published yet.": "まだリリースは公開されていません。",
+  "Fan and Cooling Curves": "ファンと冷却のカーブ",
+  "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "このプリセットが適用されるたびに戻るカーブです。オフの場合、ページの選択は変更されません。",
+  "Fan Curve": "ファンカーブ",
+  "Runs on both the CPU and GPU fan": "CPU ファンと GPU ファンの両方で動作します",
+  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "水冷クーラーのポンプとファンで動作し、スマートモードをオンにします"
 }

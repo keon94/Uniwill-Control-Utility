@@ -99,6 +99,16 @@ namespace Uniwill_Control_Utility.Views.Controls
             set => cardVariantTabs.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        /// <summary>
+        /// Shows the half's fan and cooling curves. Adaptive Mode leaves this off: a game has
+        /// its own Fan Control and Hydro UI cards.
+        /// </summary>
+        public bool ShowCurves
+        {
+            get => cardCurves.Visibility == Visibility.Visible;
+            set => cardCurves.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+        }
+
         /// <summary>Whether the NVIDIA card is shown: assumed until <see cref="RefreshAsync"/> looked.</summary>
         public bool HasNvidia => sdNvidia.Visibility == Visibility.Visible;
 
@@ -331,6 +341,8 @@ namespace Uniwill_Control_Utility.Views.Controls
                 if (ShownHalf is { } half)
                     LoadEditor(half);
                 ShowTunerProfile(ShownHalf?.GpuTunerProfileId);
+                if (ShowCurves)
+                    cardCurves.Load(ShownHalf, _shown);
 
                 updateAllLabels();
 
@@ -535,9 +547,7 @@ namespace Uniwill_Control_Utility.Views.Controls
 
         /// <summary>
         /// Copies the controls into <paramref name="preset"/>. A touched core slider means
-        /// the offset replaces the V-F curve, so the curve is dropped. The fan block is the
-        /// Fan Control page's state, so each profile keeps its own fans; only a preset that
-        /// tunes something takes it, or an untouched one would look saved.
+        /// the offset replaces the V-F curve, so the curve is dropped.
         /// </summary>
         private void WriteEditorTo(CustomPreset preset)
         {
@@ -573,6 +583,9 @@ namespace Uniwill_Control_Utility.Views.Controls
             // The picker is only shown, and so only meaningful, while tuning is External.
             if (GpuTuner.IsExternal)
                 preset.GpuTunerProfileId = SelectedGpuTunerProfileId();
+
+            if (ShowCurves)
+                cardCurves.WriteTo(preset);
         }
 
         /// <summary>The summary reports what was written: take the sliders' values.</summary>
@@ -624,6 +637,8 @@ namespace Uniwill_Control_Utility.Views.Controls
             updateAllLabels();
             RaiseEdited();
         }
+
+        private void cardCurves_Edited(object? sender, EventArgs e) => RaiseEdited();
 
         private void cbTunerProfile_SelectionChanged(object sender, SelectionChangedEventArgs e) => RaiseEdited();
 

@@ -894,6 +894,15 @@ namespace Uniwill_Control_Utility.Views.Pages
                     // Smart Mode toggle
                     tsSmartMode.IsChecked = settings.SmartModeEnabled;
 
+                    // The curve, only when another one was selected: this page's own saves come
+                    // through here too, also in the middle of a drag.
+                    if (SmartModeCurvePicker.Selected != settings.SmartModeCurveProfile)
+                    {
+                        _isSyncingSmartMode = true;
+                        ShowSmartModeCurve(settings);
+                        _isSyncingSmartMode = false;
+                    }
+
                     // Update UI visibility based on Smart Mode state
                     if (settings.SmartModeEnabled)
                     {

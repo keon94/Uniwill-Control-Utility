@@ -126,9 +126,20 @@ namespace Uniwill_Control_Utility.Models
             set => GpuTunerProfileId ??= value;
         }
 
-        // No fan fields: the Fan Control page is global and independent of presets (decided
-        // 2026-12-14). Presets used to copy the page silently when saved and write it back on
-        // every apply, so a page change lasted only until the next preset apply. Older files'
+        /// <summary>
+        /// The fan curve (by name, from this cooling's list on the Fan Control page) that both
+        /// fans go back to whenever this half applies; null leaves the page's choice alone.
+        /// </summary>
+        public string? FanCurveProfile { get; set; }
+
+        /// <summary>
+        /// The pump's Smart Mode curve (by name, from the Hydro UI page) that runs again whenever
+        /// this half applies; null leaves the page's choice alone. Only a Water half names one.
+        /// </summary>
+        public string? CoolingCurveProfile { get; set; }
+
+        // The curves themselves stay on their pages. Presets once carried a silent copy of the
+        // Fan Control page and wrote it back on every apply (until 2026-12-14); older files'
         // Fan* entries are ignored on load and dropped on the next save.
 
         private static bool Differs(double value, double defaultValue) => Math.Abs(value - defaultValue) > 1e-9;

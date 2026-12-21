@@ -1191,5 +1191,10 @@
   "Max Frequency": "최대 주파수",
   "Highest CPU clock, set in the Windows power plan": "CPU 최고 클럭, Windows 전원 관리 옵션에서 설정",
   "No limit": "제한 없음",
-  "No release has been published yet.": "아직 게시된 릴리스가 없습니다."
+  "No release has been published yet.": "아직 게시된 릴리스가 없습니다.",
+  "Fan and Cooling Curves": "팬 및 냉각 곡선",
+  "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "이 프리셋이 적용될 때마다 되돌아가는 곡선입니다. 끄면 해당 페이지의 선택을 그대로 둡니다.",
+  "Fan Curve": "팬 곡선",
+  "Runs on both the CPU and GPU fan": "CPU 팬과 GPU 팬 모두에서 실행됩니다",
+  "Runs on the water cooler's pump and fan, and turns Smart Mode on": "수랭 쿨러의 펌프와 팬에서 실행되며 스마트 모드를 켭니다"
 }

@@ -1,0 +1,87 @@
+<UserControl x:Class="Uniwill_Control_Utility.Views.Controls.PresetCurvesCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:controls="clr-namespace:Uniwill_Control_Utility.Views.Controls">
+
+    <ui:CardExpander Margin="0,0,0,8" IsExpanded="False">
+        <ui:CardExpander.Icon>
+            <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE9CA;" FontSize="20" Margin="4,0,6,0" />
+        </ui:CardExpander.Icon>
+        <ui:CardExpander.Header>
+            <StackPanel>
+                <ui:TextBlock FontTypography="Body" Text="Fan and Cooling Curves" />
+                <ui:TextBlock Margin="0,2,0,0"
+                              FontTypography="Caption"
+                              Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                              Text="Curves this preset returns to every time it applies. Off leaves the page's choice alone."
+                              TextWrapping="Wrap" />
+            </StackPanel>
+        </ui:CardExpander.Header>
+        <StackPanel>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <ui:TextBlock FontTypography="Body" Text="Fan Curve" />
+                    <ui:TextBlock Margin="0,2,0,0"
+                                  FontTypography="Caption"
+                                  Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                  Text="Runs on both the CPU and GPU fan"
+                                  TextWrapping="Wrap" />
+                </StackPanel>
+                <controls:CurveProfilePicker x:Name="FanCurve"
+                                             Grid.Column="1"
+                                             Width="200"
+                                             Margin="8,0,12,0"
+                                             VerticalAlignment="Center"
+                                             IsSelectOnly="True"
+                                             ProfileSelected="Curve_Selected" />
+                <ui:ToggleSwitch x:Name="UseFanCurve"
+                                 Grid.Column="2"
+                                 VerticalAlignment="Center"
+                                 LabelPosition="Left"
+                                 OnContent="On"
+                                 OffContent="Off"
+                                 Checked="UseFanCurve_Toggled"
+                                 Unchecked="UseFanCurve_Toggled" />
+            </Grid>
+            <StackPanel x:Name="CoolingRow">
+                <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <ui:TextBlock FontTypography="Body" Text="Cooling Curve" />
+                        <ui:TextBlock Margin="0,2,0,0"
+                                      FontTypography="Caption"
+                                      Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                      Text="Runs on the water cooler's pump and fan, and turns Smart Mode on"
+                                      TextWrapping="Wrap" />
+                    </StackPanel>
+                    <controls:CurveProfilePicker x:Name="CoolingCurve"
+                                                 Grid.Column="1"
+                                                 Width="200"
+                                                 Margin="8,0,12,0"
+                                                 VerticalAlignment="Center"
+                                                 IsSelectOnly="True"
+                                                 ProfileSelected="Curve_Selected" />
+                    <ui:ToggleSwitch x:Name="UseCoolingCurve"
+                                     Grid.Column="2"
+                                     VerticalAlignment="Center"
+                                     LabelPosition="Left"
+                                     OnContent="On"
+                                     OffContent="Off"
+                                     Checked="UseCoolingCurve_Toggled"
+                                     Unchecked="UseCoolingCurve_Toggled" />
+                </Grid>
+            </StackPanel>
+        </StackPanel>
+    </ui:CardExpander>
+</UserControl>
