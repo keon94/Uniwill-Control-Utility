@@ -1,5 +1,6 @@
 using Newtonsoft.Json;
 using Uniwill_Control_Utility.Models;
+using Uniwill_Control_Utility.Services.Hydro;
 
 namespace Uniwill_Control_Utility.Tests.Models;
 
@@ -35,13 +36,40 @@ public sealed class WaterCoolerSettingsCurveTests
     public void AStoredCurveAndHysteresisSurviveASaveAndReload()
     {
         var settings = Load(PreCurveFile);
-        settings.SmartModeCurve![0].FanPercent = 37;
+        var edited = settings.GetSmartModeCurve().ToList();
+        edited[0] = new HydroCurvePoint(30, 37, PumpVoltage.V7);
+        settings.EditSmartModeCurve(edited);
         settings.SmartModeHysteresis = 8;
 
         var reloaded = Load(JsonConvert.SerializeObject(settings));
 
         Assert.Equal(37, reloaded.SmartModeCurve![0].FanPercent);
         Assert.Equal(8, reloaded.SmartModeHysteresis);
+        Assert.Equal("Custom", reloaded.SmartModeCurveProfile);
+    }
+
+    [Fact]
+    public void ANewInstallStartsOnTheDefaultCurve_WhichEditsLeaveAlone()
+    {
+        var settings = Load("{}");
+
+        settings.EditSmartModeCurve(new List<HydroCurvePoint> { new(30, 99, PumpVoltage.V11) });
+
+        Assert.Equal(WaterCoolerSettings.DefaultCurveProfile, settings.SmartModeCurveProfile);
+        Assert.Empty(settings.SmartModeCurveProfiles);
+        Assert.True(HydroSmartCurve.AreEqual(HydroSmartCurve.CreateDefault(), settings.GetSmartModeCurve()));
+    }
+
+    [Fact]
+    public void DeletingTheRunningProfileReturnsToDefault_AndTheOthersStay()
+    {
+        var settings = Load(PreCurveFile);
+        settings.AddSmartModeCurve("Night", HydroSmartCurve.CreateDefault());
+
+        settings.RemoveSmartModeCurve("Night");
+
+        Assert.Equal(WaterCoolerSettings.DefaultCurveProfile, settings.SmartModeCurveProfile);
+        Assert.Equal("Custom", Assert.Single(settings.SmartModeCurveProfiles).Name);
     }
 
     private static WaterCoolerSettings Load(string json)

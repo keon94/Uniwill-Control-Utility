@@ -109,7 +109,34 @@ namespace Uniwill_Control_Utility.Models
         /// </summary>
         public FanCurveDto ToCurveDto() => new FanCurveDto { Name = Name, DutyPercentByZone = Duties };
 
+        /// <summary>Number of zones a curve sets, zone 0 (off) included.</summary>
+        public const int ZoneCount = 11;
+
+        /// <summary>A curve from stored duties, each brought into 0-100 %.</summary>
+        public static EcFanCurve FromDuties(string name, IEnumerable<int> duties) => new()
+        {
+            Name = name,
+            Duties = duties.Select(d => Math.Clamp(d, 0, 100)).ToList(),
+        };
+
         #region Presets
+
+        /// <summary>The read-only curves, in the order the pickers list them.</summary>
+        public static readonly IReadOnlyList<string> DefaultNames =
+            new[] { "Silent", "Balanced", "Performance", "Full Speed", "Off" };
+
+        public static bool IsDefault(string? name) => name is not null && DefaultNames.Contains(name);
+
+        /// <summary>The default curve of that name; Balanced for any other name.</summary>
+        public static EcFanCurve CreateDefault(string? name) => name switch
+        {
+            "Silent" => CreateSilent(),
+            "Performance" => CreatePerformance(),
+            "Full Speed" => CreateFullSpeed(),
+            "Off" => CreateOff(),
+            _ => CreateBalanced(),
+        };
+
         /// Each preset has 11 duty values for zones 0-10.
         /// Zone 0 is always 0 (fan off below zone 1's threshold).
         /// Zones 1-10 map to the thresholds, 30-97 °C by default.

@@ -50,12 +50,23 @@ namespace Uniwill_Control_Utility.Models
         public string SmartModeTempSource { get; set; } = "max";
 
         /// <summary>
-        /// Temperature → fan/pump curve on the <see cref="HydroSmartCurve"/> grid. Null in
-        /// settings files written before the curve existed; <see cref="EnsureSmartModeCurve"/>
-        /// then builds it from the threshold fields below.
+        /// Temperature → fan/pump curve on the <see cref="HydroSmartCurve"/> grid: a copy of the
+        /// selected profile's curve, so older UCU versions sharing the file run it too. Null in
+        /// files written before the curve existed; see <see cref="EnsureSmartModeCurve"/>.
         /// </summary>
         [JsonProperty("smartModeCurve", NullValueHandling = NullValueHandling.Ignore)]
         public List<HydroCurvePoint>? SmartModeCurve { get; set; }
+
+        /// <summary>The read-only profile, <see cref="HydroSmartCurve.CreateDefault"/>.</summary>
+        public const string DefaultCurveProfile = "Default";
+
+        /// <summary>The user's own curves.</summary>
+        [JsonProperty("smartModeCurveProfiles", NullValueHandling = NullValueHandling.Ignore)]
+        public List<HydroCurveProfile> SmartModeCurveProfiles { get; set; } = new();
+
+        /// <summary>The selected profile's name; null only in files from before the profiles.</summary>
+        [JsonProperty("smartModeCurveProfile", NullValueHandling = NullValueHandling.Ignore)]
+        public string? SmartModeCurveProfile { get; set; }
 
         /// <summary>
         /// How far (°C) the temperature must fall below the one Smart Mode is acting on
@@ -169,24 +180,69 @@ namespace Uniwill_Control_Utility.Models
         }
 
         /// <summary>
-        /// Makes <see cref="SmartModeCurve"/> usable: normalizes a stored curve, or builds one
-        /// from the thresholds when the file predates it. Call once after deserialization.
+        /// Makes the curve and its profiles usable. A file without a curve gets one from its
+        /// thresholds, and a file without profiles (from before them, or saved by an older
+        /// build) keeps its curve as a custom profile unless it is the Default. Call once
+        /// after deserialization.
         /// </summary>
         public void EnsureSmartModeCurve()
         {
-            SmartModeCurve = HydroSmartCurve.Normalize(SmartModeCurve);
-            if (SmartModeCurve != null)
+            List<HydroCurvePoint>? stored = HydroSmartCurve.Normalize(SmartModeCurve);
+            if (stored is null)
+            {
+                // Before the curve, the stored hysteresis was never applied (and files carry the
+                // old default of 10), so start from the grid step instead of an untested value.
+                SmartModeHysteresis = DefaultHysteresisC;
+                stored = CurveFromThresholds();
+
+                // Thresholds nobody touched are not a choice worth keeping as a profile.
+                if (HydroSmartCurve.AreEqual(stored, new WaterCoolerSettings().CurveFromThresholds()))
+                    stored = HydroSmartCurve.CreateDefault();
+            }
+
+            foreach (HydroCurveProfile profile in SmartModeCurveProfiles)
+                profile.Curve = HydroSmartCurve.Normalize(profile.Curve) ?? HydroSmartCurve.CreateDefault();
+
+            if (SmartModeCurveProfile is null && !HydroSmartCurve.AreEqual(stored, HydroSmartCurve.CreateDefault()))
+                AddSmartModeCurve(CurveProfileNames.Custom, stored);
+            else
+                SelectSmartModeCurve(SmartModeCurveProfile);
+        }
+
+        /// <summary>Runs the named profile; Default for a name that is not (or no longer) in the list.</summary>
+        public void SelectSmartModeCurve(string? name)
+        {
+            HydroCurveProfile? profile = SmartModeCurveProfiles.Find(p => p.Name == name);
+            SmartModeCurveProfile = profile?.Name ?? DefaultCurveProfile;
+            SmartModeCurve = profile?.Curve ?? HydroSmartCurve.CreateDefault();
+        }
+
+        /// <summary>Adds a custom profile and runs it.</summary>
+        public void AddSmartModeCurve(string name, List<HydroCurvePoint> curve)
+        {
+            SmartModeCurveProfiles.Add(new HydroCurveProfile { Name = name, Curve = curve });
+            SelectSmartModeCurve(name);
+        }
+
+        /// <summary>Stores an edit of the running profile. Default is read-only and stays as it is.</summary>
+        public void EditSmartModeCurve(List<HydroCurvePoint> curve)
+        {
+            if (SmartModeCurveProfiles.Find(p => p.Name == SmartModeCurveProfile) is not { } profile)
                 return;
 
-            SmartModeCurve = CurveFromThresholds();
+            profile.Curve = curve;
+            SmartModeCurve = curve;
+        }
 
-            // Before the curve, the stored hysteresis was never applied (and files carry the
-            // old default of 10), so start from the grid step instead of an untested value.
-            SmartModeHysteresis = DefaultHysteresisC;
+        /// <summary>Deletes a custom profile; Default takes over if it was running.</summary>
+        public void RemoveSmartModeCurve(string name)
+        {
+            SmartModeCurveProfiles.RemoveAll(p => p.Name == name);
+            SelectSmartModeCurve(SmartModeCurveProfile);
         }
 
         /// <summary>The curve Smart Mode follows; never null.</summary>
-        public IReadOnlyList<HydroCurvePoint> GetSmartModeCurve() => SmartModeCurve ?? CurveFromThresholds();
+        public IReadOnlyList<HydroCurvePoint> GetSmartModeCurve() => SmartModeCurve ?? HydroSmartCurve.CreateDefault();
 
         private List<HydroCurvePoint> CurveFromThresholds() =>
             HydroSmartCurve.FromThresholds(

@@ -1121,33 +1121,7 @@ namespace Uniwill_Control_Utility.Views.Windows
             try
             {
                 var settings = FanControlSettingsService.Load();
-                Models.EcFanCurve cpuCurve;
-                Models.EcFanCurve gpuCurve;
-
-                if (settings.UnifiedMode)
-                {
-                    var unifiedCurve = settings.UnifiedPreset == "Custom" && settings.UnifiedDuties?.Length == 11
-                        ? BuildCustomEcCurve(settings.UnifiedDuties)
-                        : GetPresetEcCurve(settings.UnifiedPreset);
-                    cpuCurve = unifiedCurve;
-                    gpuCurve = unifiedCurve;
-                }
-                else
-                {
-                    cpuCurve = settings.CpuPreset == "Custom" && settings.CpuDuties?.Length == 11
-                        ? BuildCustomEcCurve(settings.CpuDuties)
-                        : GetPresetEcCurve(settings.CpuPreset);
-                    gpuCurve = settings.GpuPreset == "Custom" && settings.GpuDuties?.Length == 11
-                        ? BuildCustomEcCurve(settings.GpuDuties)
-                        : GetPresetEcCurve(settings.GpuPreset);
-                }
-
-                var cpuTemps = settings.UnifiedMode
-                    ? (settings.UnifiedTempThresholds ?? Models.EcFanCurve.CpuTemperatures)
-                    : (settings.CpuTempThresholds ?? Models.EcFanCurve.CpuTemperatures);
-                var gpuTemps = settings.UnifiedMode
-                    ? cpuTemps
-                    : (settings.GpuTempThresholds ?? Models.EcFanCurve.GpuTemperatures);
+                (Models.EcFanCurve cpuCurve, Models.EcFanCurve gpuCurve, int[] cpuTemps, int[] gpuTemps) = settings.ActiveCurves();
 
                 // If Smart Fan Mode is enabled, start it instead of applying
                 // the normal curve.
@@ -1199,25 +1173,6 @@ namespace Uniwill_Control_Utility.Views.Windows
                 }
             }
             catch { /* EC read failed */ }
-        }
-
-        private static Models.EcFanCurve GetPresetEcCurve(string? name) => name switch
-        {
-            "Silent" => Models.EcFanCurve.CreateSilent(),
-            "Balanced" => Models.EcFanCurve.CreateBalanced(),
-            "Performance" => Models.EcFanCurve.CreatePerformance(),
-            "Full Speed" => Models.EcFanCurve.CreateFullSpeed(),
-            "Off" => Models.EcFanCurve.CreateOff(),
-            _ => Models.EcFanCurve.CreateBalanced()
-        };
-
-        private static Models.EcFanCurve BuildCustomEcCurve(int[] duties)
-        {
-            var curve = new Models.EcFanCurve { Name = "Custom" };
-            curve.Duties.Clear();
-            foreach (var d in duties)
-                curve.Duties.Add(Math.Clamp(d, 0, 100));
-            return curve;
         }
 
         /// <summary>Parses a comma-separated hex color string, padded to the requested count.</summary>
@@ -1641,26 +1596,7 @@ namespace Uniwill_Control_Utility.Views.Windows
                                 else if (fan != null)
                                 {
                                     var fanSettings = FanControlSettingsService.Load();
-                                    EcFanCurve cpuCurve;
-                                    EcFanCurve gpuCurve;
-
-                                    if (fanSettings.UnifiedMode)
-                                    {
-                                        cpuCurve = GetFanPresetCurve(fanSettings.UnifiedPreset);
-                                        gpuCurve = cpuCurve;
-                                    }
-                                    else
-                                    {
-                                        cpuCurve = GetFanPresetCurve(fanSettings.CpuPreset);
-                                        gpuCurve = GetFanPresetCurve(fanSettings.GpuPreset);
-                                    }
-
-                                    var cpuTemps = fanSettings.UnifiedMode
-                                        ? (fanSettings.UnifiedTempThresholds ?? EcFanCurve.CpuTemperatures)
-                                        : (fanSettings.CpuTempThresholds ?? EcFanCurve.CpuTemperatures);
-                                    var gpuTemps = fanSettings.UnifiedMode
-                                        ? cpuTemps
-                                        : (fanSettings.GpuTempThresholds ?? EcFanCurve.GpuTemperatures);
+                                    (EcFanCurve cpuCurve, EcFanCurve gpuCurve, int[] cpuTemps, int[] gpuTemps) = fanSettings.ActiveCurves();
 
                                     if (fanSettings.EcSmartFanMode)
                                     {
@@ -2727,217 +2663,52 @@ namespace Uniwill_Control_Utility.Views.Windows
             if (sender is not MenuItem item)
                 return;
 
-            bool enabled = item.IsChecked is true;
-            var settings = FanControlSettingsService.Load();
-            settings.UnifiedMode = enabled;
-            FanControlSettingsService.Save(settings);
-
-            // Apply the curve
-            var fan = App.GetService<IFanCapability>();
-            if (fan != null && IsFanCustomizationAllowed())
+            await ChangeFanSettingsAsync(settings =>
             {
-                var curve = GetFanPresetCurve(settings.UnifiedPreset);
-                if (enabled)
-                {
-                    await fan.ApplyCurveAsync(curve.ToCurveDto(), curve.ToCurveDto(), EcFanCurve.CpuTemperatures, EcFanCurve.CpuTemperatures).ConfigureAwait(false);
-                }
-                else
-                {
-                    var cpuCurve = GetFanPresetCurve(settings.CpuPreset);
-                    var gpuCurve = GetFanPresetCurve(settings.GpuPreset);
-                    await fan.ApplyCurveAsync(cpuCurve.ToCurveDto(), gpuCurve.ToCurveDto(), EcFanCurve.CpuTemperatures, EcFanCurve.GpuTemperatures).ConfigureAwait(false);
-                }
-            }
+                settings.UnifiedMode = item.IsChecked;
+                settings.EcSmartFanMode &= item.IsChecked; // Smart Fan Mode requires unified mode.
+            });
 
             // Update visibility of Smart Mode + Profile/CPU/GPU submenus
             UpdateTrayFanProfileVisibility();
         }
 
-        private async void TrayFanProfile_Click(object? sender, RoutedEventArgs e)
+        private async void TrayFanSmartMode_Click(object? sender, RoutedEventArgs e)
         {
-            if (sender is not MenuItem item || item.Tag is not string tag)
-                return;
-
-            string presetName = tag switch
-            {
-                "FullSpeed" => "Full Speed",
-                _ => tag
-            };
-
-            foreach (MenuItem mi in miFanCurveProfile.Items)
-                mi.IsChecked = mi.Header?.ToString() == presetName;
-
-            var settings = FanControlSettingsService.Load();
-            settings.UnifiedPreset = presetName;
-            if (!settings.UnifiedMode)
-            {
-                settings.CpuPreset = presetName;
-                settings.GpuPreset = presetName;
-            }
-            FanControlSettingsService.Save(settings);
-
-            var fan = App.GetService<IFanCapability>();
-            if (fan != null && IsFanCustomizationAllowed())
-            {
-                Models.EcFanCurve curve = presetName == "Custom"
-                    ? GetFanCustomCurve(settings.UnifiedDuties)
-                    : GetFanPresetCurve(presetName);
-                if (settings.UnifiedMode)
-                {
-                    await fan.ApplyCurveAsync(curve.ToCurveDto(), curve.ToCurveDto(), EcFanCurve.CpuTemperatures, EcFanCurve.CpuTemperatures).ConfigureAwait(false);
-                }
-                else
-                {
-                    await fan.ApplyCurveAsync(curve.ToCurveDto(), curve.ToCurveDto(), EcFanCurve.CpuTemperatures, EcFanCurve.GpuTemperatures).ConfigureAwait(false);
-                }
-            }
+            if (sender is MenuItem item)
+                await ChangeFanSettingsAsync(settings => settings.EcSmartFanMode = item.IsChecked);
         }
 
-        private async void TrayFanCpuProfile_Click(object? sender, RoutedEventArgs e)
+        /// <summary>Saves a tray change to the live fan profile and runs it.</summary>
+        private static async Task ChangeFanSettingsAsync(Action<Models.FanControlSettings> change)
         {
-            if (sender is not MenuItem item || item.Tag is not string tag)
-                return;
-
-            string presetName = tag switch
-            {
-                "FullSpeed" => "Full Speed",
-                _ => tag
-            };
-
-            foreach (MenuItem mi in miFanCpuProfile.Items)
-                mi.IsChecked = mi.Header?.ToString() == presetName;
-
-            var settings = FanControlSettingsService.Load();
-            settings.CpuPreset = presetName;
+            Models.FanControlSettings settings = FanControlSettingsService.Load();
+            change(settings);
             FanControlSettingsService.Save(settings);
 
-            var fan = App.GetService<IFanCapability>();
-            if (fan != null && IsFanCustomizationAllowed())
-            {
-                Models.EcFanCurve cpuCurve = presetName == "Custom"
-                    ? GetFanCustomCurve(settings.CpuDuties)
-                    : GetFanPresetCurve(presetName);
-                Models.EcFanCurve gpuCurve = settings.GpuPreset == "Custom"
-                    ? GetFanCustomCurve(settings.GpuDuties)
-                    : GetFanPresetCurve(settings.GpuPreset);
-                await fan.ApplyCurveAsync(cpuCurve.ToCurveDto(), gpuCurve.ToCurveDto(), EcFanCurve.CpuTemperatures, EcFanCurve.GpuTemperatures).ConfigureAwait(false);
-            }
+            if (App.GetService<IFanCapability>() is { } fan && IsFanCustomizationAllowed())
+                await PresetProfileApplier.ApplyFanPageSettingsAsync(fan);
         }
 
-        private async void TrayFanGpuProfile_Click(object? sender, RoutedEventArgs e)
+        /// <summary>Lists the default and custom curves in a tray submenu, the selected one checked.</summary>
+        private static void FillFanProfileMenu(MenuItem menu, Models.FanControlSettings settings, string selected,
+            Action<Models.FanControlSettings, string> select)
         {
-            if (sender is not MenuItem item || item.Tag is not string tag)
-                return;
-
-            string presetName = tag switch
+            menu.Items.Clear();
+            foreach (string name in EcFanCurve.DefaultNames.Concat(settings.CustomCurves.Select(c => c.Name)))
             {
-                "FullSpeed" => "Full Speed",
-                _ => tag
-            };
-
-            foreach (MenuItem mi in miFanGpuProfile.Items)
-                mi.IsChecked = mi.Header?.ToString() == presetName;
-
-            var settings = FanControlSettingsService.Load();
-            settings.GpuPreset = presetName;
-            FanControlSettingsService.Save(settings);
-
-            var fan = App.GetService<IFanCapability>();
-            if (fan != null && IsFanCustomizationAllowed())
-            {
-                Models.EcFanCurve cpuCurve = settings.CpuPreset == "Custom"
-                    ? GetFanCustomCurve(settings.CpuDuties)
-                    : GetFanPresetCurve(settings.CpuPreset);
-                Models.EcFanCurve gpuCurve = presetName == "Custom"
-                    ? GetFanCustomCurve(settings.GpuDuties)
-                    : GetFanPresetCurve(presetName);
-                await fan.ApplyCurveAsync(cpuCurve.ToCurveDto(), gpuCurve.ToCurveDto(), EcFanCurve.CpuTemperatures, EcFanCurve.GpuTemperatures).ConfigureAwait(false);
+                // A TextBlock, as a plain header would read an underscore as an access key.
+                string label = EcFanCurve.IsDefault(name) ? LocalizationService.Get(name) : name;
+                var item = new MenuItem { Header = new System.Windows.Controls.TextBlock { Text = label }, IsChecked = name == selected };
+                item.Click += async (_, _) => await ChangeFanSettingsAsync(s => select(s, name));
+                menu.Items.Add(item);
             }
-        }
-
-        /// <summary>
-        /// Returns a built-in EC fan curve preset by name.
-        /// </summary>
-        private static EcFanCurve GetFanPresetCurve(string? name) => name switch
-        {
-            "Silent" => EcFanCurve.CreateSilent(),
-            "Balanced" => EcFanCurve.CreateBalanced(),
-            "Performance" => EcFanCurve.CreatePerformance(),
-            "Full Speed" => EcFanCurve.CreateFullSpeed(),
-            "Off" => EcFanCurve.CreateOff(),
-            _ => EcFanCurve.CreateBalanced()
-        };
-
-        /// <summary>
-        /// Builds a Custom fan curve from saved duty values, or falls back to Performance.
-        /// </summary>
-        private static EcFanCurve GetFanCustomCurve(int[]? duties)
-        {
-            if (duties != null && duties.Length == 11)
-            {
-                var curve = new EcFanCurve { Name = "Custom" };
-                curve.Duties.Clear();
-                foreach (var d in duties)
-                    curve.Duties.Add(Math.Clamp(d, 0, 100));
-                return curve;
-            }
-            return EcFanCurve.CreatePerformance();
         }
 
         /// Fan Control customization (page, tray, resume) is Custom-preset-only:
         /// stock presets leave fans to the firmware's per-mode table.
         private static bool IsFanCustomizationAllowed() =>
             !PresetProfileApplier.IsBuiltInProfile(Settings.Default.presetProfile);
-
-        private async void TrayFanSmartMode_Click(object? sender, RoutedEventArgs e)
-        {
-            if (sender is not MenuItem item)
-                return;
-
-            bool enabled = item.IsChecked == true;
-            var settings = FanControlSettingsService.Load();
-            settings.EcSmartFanMode = enabled;
-            FanControlSettingsService.Save(settings);
-
-            var fan = App.GetService<IFanCapability>();
-            if (fan == null || !IsFanCustomizationAllowed())
-                return;
-
-            if (enabled)
-            {
-                // Start Smart Fan Mode
-                var cpuCurve = settings.UnifiedMode
-                    ? (settings.UnifiedPreset == "Custom" ? GetFanCustomCurve(settings.UnifiedDuties) : GetFanPresetCurve(settings.UnifiedPreset))
-                    : (settings.CpuPreset == "Custom" ? GetFanCustomCurve(settings.CpuDuties) : GetFanPresetCurve(settings.CpuPreset));
-                var temps = settings.UnifiedMode
-                    ? (settings.UnifiedTempThresholds ?? EcFanCurve.CpuTemperatures)
-                    : (settings.CpuTempThresholds ?? EcFanCurve.CpuTemperatures);
-
-                var tempProvider = new Models.FlydigiTemperatureProvider();
-                var smartFan = Services.EcSmartFanControl.GetOrCreate(fan, tempProvider, settings, cpuCurve, temps);
-                smartFan.Start();
-            }
-            else
-            {
-                // Stop Smart Fan Mode and re-apply the normal fan curve
-                Services.EcSmartFanControl.ClearInstance();
-
-                var cpuCurve = settings.UnifiedMode
-                    ? (settings.UnifiedPreset == "Custom" ? GetFanCustomCurve(settings.UnifiedDuties) : GetFanPresetCurve(settings.UnifiedPreset))
-                    : (settings.CpuPreset == "Custom" ? GetFanCustomCurve(settings.CpuDuties) : GetFanPresetCurve(settings.CpuPreset));
-                var gpuCurve = settings.UnifiedMode
-                    ? cpuCurve
-                    : (settings.GpuPreset == "Custom" ? GetFanCustomCurve(settings.GpuDuties) : GetFanPresetCurve(settings.GpuPreset));
-                var cpuTemps = settings.UnifiedMode
-                    ? (settings.UnifiedTempThresholds ?? EcFanCurve.CpuTemperatures)
-                    : (settings.CpuTempThresholds ?? EcFanCurve.CpuTemperatures);
-                var gpuTemps = settings.UnifiedMode
-                    ? cpuTemps
-                    : (settings.GpuTempThresholds ?? EcFanCurve.GpuTemperatures);
-
-                await fan.ApplyCurveAsync(cpuCurve.ToCurveDto(), gpuCurve.ToCurveDto(), cpuTemps, gpuTemps).ConfigureAwait(false);
-            }
-        }
 
         #endregion
 
@@ -3092,35 +2863,9 @@ namespace Uniwill_Control_Utility.Views.Windows
                 // Smart Fan Mode toggle (only visible in unified mode)
                 miFanSmartMode.IsChecked = settings.EcSmartFanMode;
 
-                if (settings.UnifiedMode)
-                {
-                    // Unified mode: show Profile + Smart Mode, hide CPU/GPU Profile
-                    string presetName = settings.UnifiedPreset switch
-                    {
-                        "Full Speed" => "FullSpeed",
-                        _ => settings.UnifiedPreset
-                    };
-                    foreach (MenuItem mi in miFanCurveProfile.Items)
-                        mi.IsChecked = mi.Tag?.ToString() == presetName;
-                }
-                else
-                {
-                    // Separate mode: check CPU and GPU profiles
-                    string cpuPreset = settings.CpuPreset switch
-                    {
-                        "Full Speed" => "FullSpeed",
-                        _ => settings.CpuPreset
-                    };
-                    string gpuPreset = settings.GpuPreset switch
-                    {
-                        "Full Speed" => "FullSpeed",
-                        _ => settings.GpuPreset
-                    };
-                    foreach (MenuItem mi in miFanCpuProfile.Items)
-                        mi.IsChecked = mi.Tag?.ToString() == cpuPreset;
-                    foreach (MenuItem mi in miFanGpuProfile.Items)
-                        mi.IsChecked = mi.Tag?.ToString() == gpuPreset;
-                }
+                FillFanProfileMenu(miFanCurveProfile, settings, settings.UnifiedPreset, (s, name) => s.UnifiedPreset = name);
+                FillFanProfileMenu(miFanCpuProfile, settings, settings.CpuPreset, (s, name) => s.CpuPreset = name);
+                FillFanProfileMenu(miFanGpuProfile, settings, settings.GpuPreset, (s, name) => s.GpuPreset = name);
             }
             catch { /* Non-critical: failing to sync Fan Control tray checkmarks only affects visual state */ }
         }

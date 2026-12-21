@@ -578,12 +578,46 @@ namespace Uniwill_Control_Utility.Views.Pages
         private void SmartModeCurveEditor_CurveChanged(object? sender, EventArgs e)
         {
             if (_hydroUIService == null || _isSyncingSmartMode) return;
-            _hydroUIService.GetSettings().SmartModeCurve = SmartModeCurveEditor.GetCurve();
+            _hydroUIService.GetSettings().EditSmartModeCurve(SmartModeCurveEditor.GetCurve());
 
             _curveSaveDebounce ??= new DispatcherTimer(TimeSpan.FromMilliseconds(400), DispatcherPriority.Background,
                 (_, _) => { _curveSaveDebounce!.Stop(); SaveSmartModeSettings(); }, Dispatcher);
             _curveSaveDebounce.Stop();
             _curveSaveDebounce.Start();
+        }
+
+        private void SmartModeCurvePicker_ProfileSelected(object? sender, string name) =>
+            ChangeSmartModeCurve(settings => settings.SelectSmartModeCurve(name));
+
+        /// <summary>A new profile starts as a copy of the curve shown.</summary>
+        private void SmartModeCurvePicker_ProfileAdded(object? sender, string name) =>
+            ChangeSmartModeCurve(settings => settings.AddSmartModeCurve(name, SmartModeCurveEditor.GetCurve()));
+
+        private void SmartModeCurvePicker_ProfileDeleted(object? sender, string name) =>
+            ChangeSmartModeCurve(settings => settings.RemoveSmartModeCurve(name));
+
+        /// <summary>Smart Mode reads the curve from the settings on its next tick, so a change needs no restart.</summary>
+        private void ChangeSmartModeCurve(Action<WaterCoolerSettings> change)
+        {
+            if (_hydroUIService == null) return;
+            WaterCoolerSettings settings = _hydroUIService.GetSettings();
+            change(settings);
+            ShowSmartModeCurve(settings);
+            _hydroUIService.SaveSettings();
+        }
+
+        private void ShowSmartModeCurve(WaterCoolerSettings settings)
+        {
+            bool isDefault = settings.SmartModeCurveProfile == WaterCoolerSettings.DefaultCurveProfile;
+
+            SmartModeCurvePicker.Show(
+                new[] { WaterCoolerSettings.DefaultCurveProfile },
+                settings.SmartModeCurveProfiles.Select(p => p.Name),
+                settings.SmartModeCurveProfile);
+            SmartModeCurveEditor.SetCurve(settings.GetSmartModeCurve());
+            SmartModeCurveEditor.IsReadOnly = isDefault;
+            SmartModeCurveDragHint.Visibility = isDefault ? Visibility.Collapsed : Visibility.Visible;
+            SmartModeCurveDefaultHint.Visibility = isDefault ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void tbSmartModeTiming_LostFocus(object sender, RoutedEventArgs e)
@@ -653,7 +687,6 @@ namespace Uniwill_Control_Utility.Views.Pages
                 _ => "max"
             };
 
-            settings.SmartModeCurve = SmartModeCurveEditor.GetCurve();
             settings.SmartModeHysteresis = ReadWholeNumber(tbSmartModeHysteresis, settings.SmartModeHysteresis, 0, MaxHysteresisC);
             settings.SmartModeDwellSeconds = ReadWholeNumber(tbSmartModeDwell, settings.SmartModeDwellSeconds, 0, MaxDwellSeconds);
             settings.SmartModeTemperatureRgb = tsSmartModeTemperatureRgb.IsChecked == true;
@@ -681,7 +714,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                     _ => 0
                 };
 
-                SmartModeCurveEditor.SetCurve(settings.GetSmartModeCurve());
+                ShowSmartModeCurve(settings);
                 tbSmartModeHysteresis.Text = settings.SmartModeHysteresis.ToString();
                 tbSmartModeDwell.Text = settings.SmartModeDwellSeconds.ToString();
 

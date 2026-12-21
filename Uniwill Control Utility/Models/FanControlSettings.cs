@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using Newtonsoft.Json;
 
 namespace Uniwill_Control_Utility.Models
@@ -9,6 +12,8 @@ namespace Uniwill_Control_Utility.Models
     /// </summary>
     public class FanControlSettings
     {
+        private const string FallbackPreset = "Balanced";
+
         /// <summary>
         /// The cooling this profile belongs to. Not stored: the service sets it on load and
         /// saves the profile back to the same cooling.
@@ -22,39 +27,19 @@ namespace Uniwill_Control_Utility.Models
         public bool UnifiedMode { get; set; }
 
         /// <summary>
-        /// Selected preset name for unified mode (Silent, Balanced, Performance, Full Speed, Off, Custom).
+        /// The curve both fans run in unified mode: one of <see cref="EcFanCurve.DefaultNames"/>
+        /// or of <see cref="CustomCurves"/>.
         /// </summary>
-        public string UnifiedPreset { get; set; } = "Balanced";
+        public string UnifiedPreset { get; set; } = FallbackPreset;
 
-        /// <summary>
-        /// Custom duty values (0-100%) for unified mode, 11 zone indices.
-        /// Only meaningful when UnifiedPreset == "Custom".
-        /// </summary>
-        public int[]? UnifiedDuties { get; set; }
+        /// <summary>The CPU curve's name when UnifiedMode is false.</summary>
+        public string CpuPreset { get; set; } = FallbackPreset;
 
-        /// <summary>
-        /// CPU preset name (Silent, Balanced, Performance, Full Speed, Off, Custom).
-        /// Only used when UnifiedMode is false.
-        /// </summary>
-        public string CpuPreset { get; set; } = "Balanced";
+        /// <summary>The GPU curve's name when UnifiedMode is false.</summary>
+        public string GpuPreset { get; set; } = FallbackPreset;
 
-        /// <summary>
-        /// Custom duty values (0-100%) for CPU, 11 zone indices.
-        /// Only meaningful when CpuPreset == "Custom".
-        /// </summary>
-        public int[]? CpuDuties { get; set; }
-
-        /// <summary>
-        /// GPU preset name (Silent, Balanced, Performance, Full Speed, Off, Custom).
-        /// Only used when UnifiedMode is false.
-        /// </summary>
-        public string GpuPreset { get; set; } = "Balanced";
-
-        /// <summary>
-        /// Custom duty values (0-100%) for GPU, 11 zone indices.
-        /// Only meaningful when GpuPreset == "Custom".
-        /// </summary>
-        public int[]? GpuDuties { get; set; }
+        /// <summary>The user's own curves, offered to the unified, CPU and GPU pickers alike.</summary>
+        public List<CustomFanCurve> CustomCurves { get; set; } = new();
 
         /// <summary>
         /// User-defined CPU temperature thresholds (temp_up values), 11 zone indices.
@@ -75,18 +60,6 @@ namespace Uniwill_Control_Utility.Models
         public int[]? UnifiedTempThresholds { get; set; }
 
         /// <summary>
-        /// Brings loaded settings into the current shape: thresholds saved at the previous
-        /// default take the current one (see <see cref="EcFanCurve.UpgradeDefaultTemperatures"/>).
-        /// Idempotent; it never writes.
-        /// </summary>
-        public void Normalize()
-        {
-            CpuTempThresholds = EcFanCurve.UpgradeDefaultTemperatures(CpuTempThresholds);
-            GpuTempThresholds = EcFanCurve.UpgradeDefaultTemperatures(GpuTempThresholds);
-            UnifiedTempThresholds = EcFanCurve.UpgradeDefaultTemperatures(UnifiedTempThresholds);
-        }
-
-        /// <summary>
         /// Whether Smart Fan Mode is enabled (software polling loop that drives both fans
         /// from a single temperature source). When true, both fans react to the same sensor
         /// as defined by EcSmartFanTempSource.
@@ -98,5 +71,101 @@ namespace Uniwill_Control_Utility.Models
         /// Only meaningful when EcSmartFanMode is true.
         /// </summary>
         public string EcSmartFanTempSource { get; set; } = "max";
+
+        /* -- The single "Custom" slot each picker had before CustomCurves: read, never written. -- */
+
+        [JsonProperty("UnifiedDuties", NullValueHandling = NullValueHandling.Ignore)]
+        private int[]? _legacyUnifiedDuties;
+
+        [JsonProperty("CpuDuties", NullValueHandling = NullValueHandling.Ignore)]
+        private int[]? _legacyCpuDuties;
+
+        [JsonProperty("GpuDuties", NullValueHandling = NullValueHandling.Ignore)]
+        private int[]? _legacyGpuDuties;
+
+        /// <summary>
+        /// Brings loaded settings into the current shape: thresholds saved at the previous
+        /// default take the current one (see <see cref="EcFanCurve.UpgradeDefaultTemperatures"/>),
+        /// the old Custom slots become named curves, and every picker names a curve that exists.
+        /// Idempotent; it never writes.
+        /// </summary>
+        public void Normalize()
+        {
+            CpuTempThresholds = EcFanCurve.UpgradeDefaultTemperatures(CpuTempThresholds);
+            GpuTempThresholds = EcFanCurve.UpgradeDefaultTemperatures(GpuTempThresholds);
+            UnifiedTempThresholds = EcFanCurve.UpgradeDefaultTemperatures(UnifiedTempThresholds);
+
+            CustomCurves.RemoveAll(c => c.Duties?.Length != EcFanCurve.ZoneCount);
+            UnifiedPreset = AdoptLegacySlot(UnifiedPreset, ref _legacyUnifiedDuties);
+            CpuPreset = AdoptLegacySlot(CpuPreset, ref _legacyCpuDuties);
+            GpuPreset = AdoptLegacySlot(GpuPreset, ref _legacyGpuDuties);
+            DropMissingSelections();
+        }
+
+        /// <summary>The curve a name stands for; Balanced for a name this profile does not have.</summary>
+        public EcFanCurve CurveOf(string? name) =>
+            FindCustom(name) is { } custom
+                ? EcFanCurve.FromDuties(custom.Name, custom.Duties)
+                : EcFanCurve.CreateDefault(name);
+
+        /// <summary>The curves and temperature thresholds this profile puts on the fans.</summary>
+        public (EcFanCurve Cpu, EcFanCurve Gpu, int[] CpuTemps, int[] GpuTemps) ActiveCurves()
+        {
+            if (UnifiedMode)
+            {
+                EcFanCurve curve = CurveOf(UnifiedPreset);
+                int[] temps = UnifiedTempThresholds ?? EcFanCurve.CpuTemperatures;
+                return (curve, curve, temps, temps);
+            }
+
+            return (CurveOf(CpuPreset),
+                    CurveOf(GpuPreset),
+                    CpuTempThresholds ?? EcFanCurve.CpuTemperatures,
+                    GpuTempThresholds ?? EcFanCurve.GpuTemperatures);
+        }
+
+        /// <summary>Stores an edited custom curve; a default's name changes nothing.</summary>
+        public void StoreCustomDuties(string name, IEnumerable<int> duties)
+        {
+            if (FindCustom(name) is { } custom)
+                custom.Duties = duties.ToArray();
+        }
+
+        /// <summary>Deletes a custom curve; a picker that had it selected returns to Balanced.</summary>
+        public void RemoveCustomCurve(string name)
+        {
+            CustomCurves.RemoveAll(c => c.Name == name);
+            DropMissingSelections();
+        }
+
+        private CustomFanCurve? FindCustom(string? name) => CustomCurves.Find(c => c.Name == name);
+
+        private string AdoptLegacySlot(string preset, ref int[]? duties)
+        {
+            int[]? slot = duties;
+            duties = null;
+            if (slot?.Length != EcFanCurve.ZoneCount)
+                return preset;
+
+            CustomFanCurve? curve = CustomCurves.Find(c => c.Duties.SequenceEqual(slot));
+            if (curve is null)
+            {
+                string[] taken = CustomCurves.Select(c => c.Name).ToArray();
+                curve = new CustomFanCurve(CurveProfileNames.Unused(CurveProfileNames.Custom, taken), slot);
+                CustomCurves.Add(curve);
+            }
+
+            return preset == CurveProfileNames.Custom ? curve.Name : preset;
+        }
+
+        private void DropMissingSelections()
+        {
+            UnifiedPreset = ExistingOrFallback(UnifiedPreset);
+            CpuPreset = ExistingOrFallback(CpuPreset);
+            GpuPreset = ExistingOrFallback(GpuPreset);
+        }
+
+        private string ExistingOrFallback(string preset) =>
+            EcFanCurve.IsDefault(preset) || FindCustom(preset) is not null ? preset : FallbackPreset;
     }
 }

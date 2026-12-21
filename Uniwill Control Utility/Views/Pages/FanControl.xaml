@@ -195,17 +195,7 @@
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         
-                                        <ComboBox x:Name="cbPreset"
-                                                  Width="140"
-                                                  FontSize="12"
-                                                  SelectionChanged="cbPreset_SelectionChanged">
-                                            <ComboBoxItem Content="Silent" Tag="Silent" />
-                                            <ComboBoxItem Content="Balanced" Tag="Balanced" />
-                                            <ComboBoxItem Content="Performance" Tag="Performance" />
-                                            <ComboBoxItem Content="Full Speed" Tag="Full Speed" />
-                                            <ComboBoxItem Content="Off" Tag="Off" />
-                                            <ComboBoxItem Content="Custom" Tag="Custom" />
-                                        </ComboBox>
+                                        <controls:CurveProfilePicker x:Name="UnifiedPicker" Width="184" />
                                     </Grid>
                                 </Grid>
                                 <Border Height="1" Margin="-58,12,-46,12"
@@ -365,19 +355,7 @@
                                                               Text="CPU"
                                                               Grid.Column="1"
                                                               VerticalAlignment="Center"/>
-                                                <ComboBox x:Name="cbCpuPreset"
-                                                  Grid.Column="2"
-                                                  Width="120"
-                                                  FontSize="12"
-                                                  SelectionChanged="cbCpuPreset_SelectionChanged"
-                                                  HorizontalAlignment="Right">
-                                            <ComboBoxItem Content="Silent" Tag="Silent" />
-                                            <ComboBoxItem Content="Balanced" Tag="Balanced" />
-                                            <ComboBoxItem Content="Performance" Tag="Performance" />
-                                            <ComboBoxItem Content="Full Speed" Tag="Full Speed" />
-                                            <ComboBoxItem Content="Off" Tag="Off" />
-                                            <ComboBoxItem Content="Custom" Tag="Custom" />
-                                        </ComboBox>
+                                                <controls:CurveProfilePicker x:Name="CpuPicker" Grid.Column="2" HorizontalAlignment="Right" Width="164" />
                                     </Grid>
                                             <Border Height="1" 
                                                     Grid.Row="1"
@@ -414,19 +392,7 @@
                                                       Text="GPU"  
                                                       Grid.Column="1"
                                                       VerticalAlignment="Center"/>
-                                                <ComboBox x:Name="cbGpuPreset"
-                                                  Grid.Column="2"
-                                                  Width="120"
-                                                  FontSize="12"
-                                                  SelectionChanged="cbGpuPreset_SelectionChanged"
-                                                  HorizontalAlignment="Right">
-                                                    <ComboBoxItem Content="Silent" Tag="Silent" />
-                                                    <ComboBoxItem Content="Balanced" Tag="Balanced" />
-                                                    <ComboBoxItem Content="Performance" Tag="Performance" />
-                                                    <ComboBoxItem Content="Full Speed" Tag="Full Speed" />
-                                                    <ComboBoxItem Content="Off" Tag="Off" />
-                                                    <ComboBoxItem Content="Custom" Tag="Custom" />
-                                                </ComboBox>
+                                                <controls:CurveProfilePicker x:Name="GpuPicker" Grid.Column="2" HorizontalAlignment="Right" Width="164" />
                                             </Grid>
                                             <Border Height="1" 
                                                     Grid.Row="1"

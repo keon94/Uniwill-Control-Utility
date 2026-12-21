@@ -262,11 +262,36 @@
                                 <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
                                 <!-- Cooling curve -->
                                 <StackPanel Margin="0,4,0,4">
-                                    <ui:TextBlock FontTypography="Body" Text="Cooling Curve" />
-                                    <ui:TextBlock Margin="0,2,0,0"
-                               FontTypography="Caption"
-                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                               Text="Drag the dots to set the fan speed and the squares to set the pump voltage for each temperature" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <ui:TextBlock FontTypography="Body" Text="Cooling Curve" />
+                                            <ui:TextBlock x:Name="SmartModeCurveDragHint"
+                                       Margin="0,2,0,0"
+                                       FontTypography="Caption"
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                       Text="Drag the dots to set the fan speed and the squares to set the pump voltage for each temperature"
+                                       TextWrapping="Wrap" />
+                                            <ui:TextBlock x:Name="SmartModeCurveDefaultHint"
+                                       Margin="0,2,0,0"
+                                       FontTypography="Caption"
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                       Text="Default profiles cannot be edited. Press + to add your own; right-click one of yours in the list to delete it."
+                                       TextWrapping="Wrap"
+                                       Visibility="Collapsed" />
+                                        </StackPanel>
+                                        <controls:CurveProfilePicker x:Name="SmartModeCurvePicker"
+                                       Grid.Column="1"
+                                       Width="204"
+                                       Margin="12,0,0,0"
+                                       VerticalAlignment="Center"
+                                       ProfileSelected="SmartModeCurvePicker_ProfileSelected"
+                                       ProfileAdded="SmartModeCurvePicker_ProfileAdded"
+                                       ProfileDeleted="SmartModeCurvePicker_ProfileDeleted" />
+                                    </Grid>
                                     <controls:HydroCurveEditor x:Name="SmartModeCurveEditor"
                                Margin="0,8,0,0"
                                CurveChanged="SmartModeCurveEditor_CurveChanged" />

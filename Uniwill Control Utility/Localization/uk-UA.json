@@ -443,7 +443,7 @@
   "DCI-P3": "DCI-P3",
   "Debug": "Зневадження (Debug)",
   "Default": "Стандартно",
-  "Default fan curve profiles cannot be edited, switch to Custom in order to make a personalized curve.": "Стандартні профілі кривих вентилятора не можна редагувати; перейдіть на «Користувацький», щоб створити власну криву.",
+  "Default profiles cannot be edited. Press + to add your own; right-click one of yours in the list to delete it.": "Стандартні профілі не можна редагувати. Натисніть +, щоб додати власний; клацніть свій профіль у списку правою кнопкою миші, щоб видалити його.",
   "Delayed": "Із затримкою",
   "Density": "Щільність",
   "Description": "Опис",

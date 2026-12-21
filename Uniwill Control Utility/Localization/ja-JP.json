@@ -443,7 +443,7 @@
   "DCI-P3": "DCI-P3",
   "Debug": "デバッグ",
   "Default": "既定",
-  "Default fan curve profiles cannot be edited, switch to Custom in order to make a personalized curve.": "デフォルトのファンカーブプロファイルは編集できません。独自のカーブを作成するには「カスタム」に切り替えてください。",
+  "Default profiles cannot be edited. Press + to add your own; right-click one of yours in the list to delete it.": "デフォルトのプロファイルは編集できません。+ を押すと独自のプロファイルを追加できます。削除するには、一覧で自分のプロファイルを右クリックしてください。",
   "Delayed": "遅延",
   "Density": "密度",
   "Description": "説明",

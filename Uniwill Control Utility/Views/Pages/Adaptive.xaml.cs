@@ -637,10 +637,9 @@ namespace Uniwill_Control_Utility.Views.Pages
                 cbxEcFanPreset.SelectedIndex = GetEcFanPresetIndex(preset.EcFanPreset);
                 cbxEcFanCpuPreset.SelectedIndex = GetEcFanPresetIndex(preset.EcFanCpuPreset);
                 cbxEcFanGpuPreset.SelectedIndex = GetEcFanPresetIndex(preset.EcFanGpuPreset);
-                // Gap 1: Restore EC Fan custom curves per-game
-                ApplyEcFanCustomDuties(preset.EcFanPreset, preset.EcFanCustomDuties,
-                    preset.EcFanCpuPreset, preset.EcFanCpuCustomDuties,
-                    preset.EcFanGpuPreset, preset.EcFanGpuCustomDuties);
+                _gameFanCurve = preset.EcFanCustomDuties;
+                _gameCpuFanCurve = preset.EcFanCpuCustomDuties;
+                _gameGpuFanCurve = preset.EcFanGpuCustomDuties;
                 UpdateEcFanModeUI();
             }
         }
@@ -940,12 +939,9 @@ namespace Uniwill_Control_Utility.Views.Pages
                     EcFanCpuPreset = sdEcFan.Visibility == Visibility.Visible ? GetEcFanPresetFromIndex(cbxEcFanCpuPreset.SelectedIndex) : EcFanPresetBalanced,
                     EcFanGpuPreset = sdEcFan.Visibility == Visibility.Visible ? GetEcFanPresetFromIndex(cbxEcFanGpuPreset.SelectedIndex) : EcFanPresetBalanced,
                     // Gap 1: Save EC Fan custom curves per-game
-                    EcFanCustomDuties = sdEcFan.Visibility == Visibility.Visible && GetEcFanPresetFromIndex(cbxEcFanPreset.SelectedIndex) == EcFanPresetCustom
-                        ? FanControlSettingsService.Load().UnifiedDuties?.ToArray() : null,
-                    EcFanCpuCustomDuties = sdEcFan.Visibility == Visibility.Visible && GetEcFanPresetFromIndex(cbxEcFanCpuPreset.SelectedIndex) == EcFanPresetCustom
-                        ? FanControlSettingsService.Load().CpuDuties?.ToArray() : null,
-                    EcFanGpuCustomDuties = sdEcFan.Visibility == Visibility.Visible && GetEcFanPresetFromIndex(cbxEcFanGpuPreset.SelectedIndex) == EcFanPresetCustom
-                        ? FanControlSettingsService.Load().GpuDuties?.ToArray() : null,
+                    EcFanCustomDuties = _gameFanCurve = CustomDutiesToSave(cbxEcFanPreset, _gameFanCurve, s => s.UnifiedPreset),
+                    EcFanCpuCustomDuties = _gameCpuFanCurve = CustomDutiesToSave(cbxEcFanCpuPreset, _gameCpuFanCurve, s => s.CpuPreset),
+                    EcFanGpuCustomDuties = _gameGpuFanCurve = CustomDutiesToSave(cbxEcFanGpuPreset, _gameGpuFanCurve, s => s.GpuPreset),
                     KbEnabled = cbxKbEnabled.IsChecked ?? false,
                     KbPerKeyMode = cbxKbMode.SelectedIndex == 1,
                     KbBrightness = (int)sdKbBrightness.Value,
@@ -1547,7 +1543,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             if (unified)
             {
-                var cpuCurve = GetEcFanPresetCurve(unifiedPreset);
+                var cpuCurve = GetEcFanCurve(unifiedPreset, _gameFanCurve, s => s.UnifiedPreset);
                 var cpuTemps = Uniwill_Control_Utility.Models.EcFanCurve.CpuTemperatures;
 
                 await _deviceApplier.ApplyEcFanFromPresetAsync(true, unifiedPreset,
@@ -1558,8 +1554,8 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
             else
             {
-                var cpuCurve = GetEcFanPresetCurve(cpuPreset);
-                var gpuCurve = GetEcFanPresetCurve(gpuPreset);
+                var cpuCurve = GetEcFanCurve(cpuPreset, _gameCpuFanCurve, s => s.CpuPreset);
+                var gpuCurve = GetEcFanCurve(gpuPreset, _gameGpuFanCurve, s => s.GpuPreset);
                 var cpuTemps = Uniwill_Control_Utility.Models.EcFanCurve.CpuTemperatures;
                 var gpuTemps = Uniwill_Control_Utility.Models.EcFanCurve.GpuTemperatures;
 
@@ -2575,15 +2571,27 @@ namespace Uniwill_Control_Utility.Views.Pages
             _ => EcFanPresetBalanced
         };
 
-        private static Uniwill_Control_Utility.Models.EcFanCurve GetEcFanPresetCurve(string? name) => name switch
+        // The shown game's own "Custom" curves. Null until it has one: Custom then means the
+        // curve the Fan Control page has selected, which a save copies into the game.
+        private int[]? _gameFanCurve;
+        private int[]? _gameCpuFanCurve;
+        private int[]? _gameGpuFanCurve;
+
+        private static EcFanCurve GetEcFanCurve(string preset, int[]? gameCurve, Func<FanControlSettings, string> pageSelection)
         {
-            EcFanPresetSilent => Uniwill_Control_Utility.Models.EcFanCurve.CreateSilent(),
-            EcFanPresetBalanced => Uniwill_Control_Utility.Models.EcFanCurve.CreateBalanced(),
-            EcFanPresetPerformance => Uniwill_Control_Utility.Models.EcFanCurve.CreatePerformance(),
-            EcFanPresetFullSpeed => Uniwill_Control_Utility.Models.EcFanCurve.CreateFullSpeed(),
-            EcFanPresetOff => Uniwill_Control_Utility.Models.EcFanCurve.CreateOff(),
-            _ => Uniwill_Control_Utility.Models.EcFanCurve.CreateBalanced()
-        };
+            if (preset != EcFanPresetCustom)
+                return EcFanCurve.CreateDefault(preset);
+            if (gameCurve?.Length == EcFanCurve.ZoneCount)
+                return EcFanCurve.FromDuties(preset, gameCurve);
+
+            FanControlSettings page = FanControlSettingsService.Load();
+            return page.CurveOf(pageSelection(page));
+        }
+
+        private int[]? CustomDutiesToSave(ComboBox presetBox, int[]? gameCurve, Func<FanControlSettings, string> pageSelection) =>
+            sdEcFan.Visibility == Visibility.Visible && GetEcFanPresetFromIndex(presetBox.SelectedIndex) == EcFanPresetCustom
+                ? GetEcFanCurve(EcFanPresetCustom, gameCurve, pageSelection).Duties.ToArray()
+                : null;
 
         #endregion
 
@@ -3625,32 +3633,6 @@ namespace Uniwill_Control_Utility.Views.Pages
         #endregion
 
         #region Per-game profile helpers (gaps)
-
-        /// <summary>Gap 1: Restores EC Fan custom duties from per-game profile into FanControlSettings.</summary>
-        private static void ApplyEcFanCustomDuties(string unifiedPreset, int[]? unifiedDuties,
-            string cpuPreset, int[]? cpuDuties,
-            string gpuPreset, int[]? gpuDuties)
-        {
-            try
-            {
-                var settings = FanControlSettingsService.Load();
-
-                if (unifiedPreset == EcFanPresetCustom && unifiedDuties != null)
-                    settings.UnifiedDuties = unifiedDuties.ToArray();
-
-                if (cpuPreset == EcFanPresetCustom && cpuDuties != null)
-                    settings.CpuDuties = cpuDuties.ToArray();
-
-                if (gpuPreset == EcFanPresetCustom && gpuDuties != null)
-                    settings.GpuDuties = gpuDuties.ToArray();
-
-                FanControlSettingsService.Save(settings);
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.LogError(ex, "Failed to apply EC Fan custom duties from preset");
-            }
-        }
 
         /// <summary>Gap 3: Serializes the current Flydigi custom curve points to JSON for per-game save.</summary>
         private string GetBs2ProCurvePointsJson()

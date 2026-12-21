@@ -33,6 +33,25 @@ namespace Uniwill_Control_Utility.Services.Hydro
         public static readonly IReadOnlyList<PumpVoltage> PumpLadder =
             new[] { PumpVoltage.Off, PumpVoltage.V7, PumpVoltage.V8, PumpVoltage.V11 };
 
+        /// <summary>
+        /// The read-only Default curve: a quiet, always-running pump up to 65 °C, then a steep
+        /// fan ramp with full pump voltage from 85 °C. Tuned on a HYDROC-16 G2 with an LCT22002.
+        /// </summary>
+        public static List<HydroCurvePoint> CreateDefault() =>
+            Normalize(new[]
+            {
+                new HydroCurvePoint(30, 20, PumpVoltage.V7),
+                new HydroCurvePoint(65, 20, PumpVoltage.V7),
+                new HydroCurvePoint(70, 42, PumpVoltage.V8),
+                new HydroCurvePoint(75, 73, PumpVoltage.V8),
+                new HydroCurvePoint(80, 81, PumpVoltage.V8),
+                new HydroCurvePoint(85, 90, PumpVoltage.V11),
+                new HydroCurvePoint(90, 91, PumpVoltage.V11),
+            })!;
+
+        public static bool AreEqual(IReadOnlyList<HydroCurvePoint> a, IReadOnlyList<HydroCurvePoint> b) =>
+            a.Select(p => (p.TempC, p.FanPercent, p.GetPump())).SequenceEqual(b.Select(p => (p.TempC, p.FanPercent, p.GetPump())));
+
         public static IEnumerable<int> GridTemperatures()
         {
             for (int t = MinTempC; t <= MaxTempC; t += StepC)
