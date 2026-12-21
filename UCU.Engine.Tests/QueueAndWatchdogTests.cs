@@ -38,7 +38,7 @@ public sealed class QueueAndWatchdogTests
         Task blocker = queue.RunAsync("blocker", () => BlockOn(gate.Task), CancellationToken.None);
 
         // The blocker is picked up (running, not queued); then exactly two calls fit.
-        await Task.Delay(50);
+        await WaitUntilAsync(() => queue.CurrentCall == "blocker");
         Task<int> second = queue.RunAsync("second", () => 1, CancellationToken.None);
         Task<int> third = queue.RunAsync("third", () => 2, CancellationToken.None);
 
@@ -60,11 +60,11 @@ public sealed class QueueAndWatchdogTests
         await using var queue = new SerialExecutor("test", options);
 
         int completed = 0;
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         EngineException ex = await Assert.ThrowsAsync<EngineException>(() => queue.RunAsync("slow", () =>
         {
-            Thread.Sleep(400);
-            Interlocked.Increment(ref completed);
-            return 0;
+            BlockOn(gate.Task);
+            return Interlocked.Increment(ref completed);
         }, CancellationToken.None));
 
         Assert.Equal(EngineErrorCode.Timeout, ex.Code);
@@ -72,8 +72,10 @@ public sealed class QueueAndWatchdogTests
 
         // A timed-out caller does not cancel the hardware write; the queue drains it
         // (order preserved, register not abandoned half-written) and stays usable.
-        await WaitUntilAsync(() => Volatile.Read(ref completed) == 1, TimeSpan.FromSeconds(2));
-        Assert.Equal(7, await queue.RunAsync("next", () => 7, CancellationToken.None));
+        gate.SetResult();
+        await WaitUntilAsync(() => Volatile.Read(ref completed) == 1);
+        _ = queue.RunAsync("next", () => Interlocked.Increment(ref completed), CancellationToken.None);
+        await WaitUntilAsync(() => Volatile.Read(ref completed) == 2);
     }
 
     [Fact]
@@ -90,10 +92,10 @@ public sealed class QueueAndWatchdogTests
             NullLogger<EngineWatchdog>.Instance,
             message => terminated = message);
 
-        Task<bool> work = queue.RunAsync("wedged-io", () => blocked.Wait(TimeSpan.FromSeconds(5)), CancellationToken.None);
+        Task<bool> work = queue.RunAsync("wedged-io", () => blocked.Wait(Patience), CancellationToken.None);
 
         // Park past the threshold, then check: the watchdog must name the domain and call.
-        await Task.Delay(300);
+        await WaitUntilAsync(() => queue.CurrentCallAge > options.StuckCallThreshold);
         watchdog.Check(CancellationToken.None);
 
         Assert.NotNull(terminated);
@@ -143,7 +145,7 @@ public sealed class QueueAndWatchdogTests
 
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Task blocker = queue.RunAsync("blocker", () => BlockOn(gate.Task), CancellationToken.None);
-        await Task.Delay(50);
+        await WaitUntilAsync(() => queue.CurrentCall == "blocker");
         Task<int> queued = queue.RunAsync("queued", () => 1, CancellationToken.None);
 
         await queue.DisposeAsync();
@@ -156,9 +158,12 @@ public sealed class QueueAndWatchdogTests
         Assert.Equal(EngineErrorCode.Busy, ex.Code);
     }
 
-    private static async Task WaitUntilAsync(Func<bool> condition, TimeSpan timeout)
+    /// <summary>Generous: a busy CI machine can take seconds to start a queue worker.</summary>
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
     {
-        var deadline = DateTime.UtcNow + timeout;
+        var deadline = DateTime.UtcNow + Patience;
         while (!condition())
         {
             if (DateTime.UtcNow > deadline)
