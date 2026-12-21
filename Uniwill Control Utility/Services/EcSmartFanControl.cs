@@ -179,12 +179,6 @@ namespace Uniwill_Control_Utility.Services
         /// </summary>
         public event EventHandler<(double? Temp, int? Duty)>? TemperatureUpdated;
 
-        /// <summary>
-        /// Whether any subscriber has registered for TemperatureUpdated.
-        /// Used by callers to avoid duplicate subscriptions on the singleton.
-        /// </summary>
-        public bool HasTemperatureSubscribers => TemperatureUpdated != null;
-
         /* ------------------------------------------------------------------ */
         /*  Constructor                                                        */
         /* ------------------------------------------------------------------ */

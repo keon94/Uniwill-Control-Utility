@@ -575,16 +575,26 @@
                            Grid.Column="1"
                            HorizontalAlignment="Right"
                            VerticalAlignment="Center">
-                    <!-- Enabled while a curve or its temperatures hold an unapplied edit -->
-                    <ui:Button x:Name="btnApplyCurve"
+                    <!-- Enabled while the page shows settings that are not applied -->
+                    <ui:Button x:Name="btnApply"
                            MinWidth="110"
                            Margin="0,0,8,0"
                            Appearance="Primary"
                            IsEnabled="False"
-                           Click="btnApplyCurve_Click">
+                           Click="btnApply_Click">
                         <StackPanel Orientation="Horizontal">
                             <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE73E;" Margin="0,0,12,0" />
                             <TextBlock Text="Apply" />
+                        </StackPanel>
+                    </ui:Button>
+                    <ui:Button x:Name="btnUndo"
+                           MinWidth="110"
+                           Margin="0,0,8,0"
+                           IsEnabled="False"
+                           Click="btnUndo_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE7A7;" Margin="0,0,12,0" />
+                            <TextBlock Text="Undo" />
                         </StackPanel>
                     </ui:Button>
                     <ui:Button x:Name="btnResetFanState"
