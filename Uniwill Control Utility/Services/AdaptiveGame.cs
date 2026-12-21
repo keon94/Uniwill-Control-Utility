@@ -18,12 +18,18 @@ namespace Uniwill_Control_Utility.Services
         /// </summary>
         public static string? Preset { get; private set; }
 
-        /// <summary>Whether the game's own CPU and GPU values are in force over the user's preset.</summary>
-        public static bool TunesCpuGpu { get; private set; }
+        /// <summary>
+        /// The preset the game's own CPU and GPU values are in force over; null without such
+        /// values. The user may meanwhile choose another one for after the game.
+        /// </summary>
+        public static string? TunedPreset { get; private set; }
+
+        /// <summary>Whether the game's own CPU and GPU values are in force.</summary>
+        public static bool TunesCpuGpu => TunedPreset is not null;
 
         /// <summary>
-        /// Whether the game holds the preset's place. Only then do charger changes, the
-        /// Performance button and the power guardian yield to Adaptive Mode.
+        /// Whether the game holds the preset's place. Only then do preset picks, charger changes,
+        /// the Performance button and the power guardian yield to Adaptive Mode.
         /// </summary>
         public static bool ReplacesPreset => Preset is not null || TunesCpuGpu;
 
@@ -53,7 +59,7 @@ namespace Uniwill_Control_Utility.Services
             if (tunes == TunesCpuGpu)
                 return;
 
-            TunesCpuGpu = tunes;
+            TunedPreset = tunes ? Properties.Settings.Default.presetProfile : null;
             Changed?.Invoke(null, EventArgs.Empty);
         }
 

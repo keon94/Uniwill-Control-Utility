@@ -250,14 +250,9 @@ namespace Uniwill_Control_Utility.Services
             {
                 case ShortcutAction.ApplyPreset:
                 {
-                    // UserInterface source: a hotkey press IS the human choosing
-                    // a profile (highest priority, same as the tray menu), so it
-                    // must not be suppressed by the automation rules.
-                    var result = await _arbiter
-                        .RequestAsync(PresetIntentSource.UserInterface, binding.PresetName!)
-                        .ConfigureAwait(false);
-                    if (result.Applied)
-                        showToast(LocalizationService.Format("{0} Applied", binding.PresetName), string.Empty, binding.PresetName);
+                    PresetArbiterResult result = await PresetChoice.RequestAsync(_arbiter, binding.PresetName!).ConfigureAwait(false);
+                    if (PresetChoice.Message(result, binding.PresetName) is { } message)
+                        showToast(message, string.Empty, binding.PresetName);
                     break;
                 }
 

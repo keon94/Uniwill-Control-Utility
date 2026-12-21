@@ -2026,7 +2026,7 @@ namespace Uniwill_Control_Utility.Views.Windows
             }
         }
 
-        /// <summary>A tray pick applies at once, through the arbiter like every other trigger.</summary>
+        /// <summary>A tray pick applies at once, or when the running game ends (<see cref="PresetChoice"/>).</summary>
         private async void TrayPreset_Click(object? sender, RoutedEventArgs e)
         {
             if (_isTrayPresetApplying || sender is not MenuItem { Tag: string key } || PresetProfiles.Resolve(key) is not { } preset)
@@ -2035,27 +2035,18 @@ namespace Uniwill_Control_Utility.Views.Windows
             _isTrayPresetApplying = true;
             try
             {
-                // A tray click is an explicit user intent: the arbiter never suppresses
-                // it; it serializes it (gate) and persists the selection (policy rule).
-                var trayArbiter = App.GetService<PresetArbiter>();
-                bool trayApplied = true;
-                if (trayArbiter is not null)
-                {
-                    trayApplied = (await trayArbiter.RequestAsync(PresetIntentSource.UserInterface, preset.Key)).Applied;
-                }
-                else
-                {
-                    await PresetProfileApplier.ApplyProfileAsync(preset.Key, preset.DisplayName);
-                    Settings.Default.presetProfile = preset.Key;
-                }
+                if (App.GetService<PresetArbiter>() is not { } arbiter)
+                    return;
 
-                if (trayApplied)
+                PresetArbiterResult result = await PresetChoice.RequestAsync(arbiter, preset.Key);
+                if (result.Applied)
                 {
                     Settings.Default.CommandString = PresetProfileApplier.BuildCommandString(preset.Key);
                     Settings.Default.Save();
-
-                    ToastNotification.ShowToastNotification(LocalizationService.Format("{0} Applied", preset.DisplayName), accent: preset.DisplayName);
                 }
+
+                if (PresetChoice.Message(result, preset.DisplayName) is { } message)
+                    ToastNotification.ShowToastNotification(message, accent: preset.DisplayName);
             }
             catch (Exception ex)
             {
@@ -2908,9 +2899,6 @@ namespace Uniwill_Control_Utility.Views.Windows
         private void UpdateTrayAdaptiveOverrideState()
         {
             var deviceApplier = App.GetService<DeviceApplier>();
-
-            // Presets: disable if CPU or GPU tuning override, or a game's own preset, is active
-            miSectionPresets.IsEnabled = !AdaptiveGame.ReplacesPreset;
 
             // Hydro UI: disable if watercooler override is active
             bool wcOverridden = deviceApplier != null && deviceApplier.IsWatercoolerOverridden;

@@ -118,8 +118,8 @@ namespace Uniwill_Control_Utility.Services
                     Log.Information("[Arbiter] Preset intent {Source}:'{Profile}' suppressed — {Reason}",
                         source, profile, decision.Reason);
 
-                    // The charger moved during a game: its preset is the one to come back to.
-                    if (decision.Action == PresetArbiterAction.SuppressAdaptiveRunning && PresetArbiterPolicy.IsAutomaticSource(source))
+                    // Chosen during a game: the preset to come back to when it ends.
+                    if (decision.Action == PresetArbiterAction.SuppressAdaptiveRunning && PresetArbiterPolicy.ShouldPersistSelection(source))
                         PersistSelection(profile);
                     return new PresetArbiterResult(false, decision.Action, decision.Reason);
                 }
@@ -209,5 +209,9 @@ namespace Uniwill_Control_Utility.Services
     public readonly record struct PresetArbiterResult(
         bool Applied,
         PresetArbiterAction Action,
-        string Reason);
+        string Reason)
+    {
+        /// <summary>The preset was saved as the user's own and applies when the running game ends.</summary>
+        public bool WaitsForGame => Action == PresetArbiterAction.SuppressAdaptiveRunning;
+    }
 }

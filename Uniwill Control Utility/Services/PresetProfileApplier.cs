@@ -222,7 +222,7 @@ namespace Uniwill_Control_Utility.Services
         {
             LastAppliedStamp = null;
             return ApplyTuningCoreAsync(half, display, startup: false,
-                half.GpuTunerProfileId ?? GpuTunerProfileOf(Settings.Default.presetProfile), announce: false);
+                half.GpuTunerProfileId ?? GpuTunerProfileOf(PresetProfiles.RunningKey), announce: false);
         }
 
         private static async Task ApplyTuningCoreAsync(CustomPreset preset, string display, bool startup, string? tunerProfileId, bool announce)
