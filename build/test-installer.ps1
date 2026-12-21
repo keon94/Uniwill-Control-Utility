@@ -19,14 +19,14 @@ $command, $arguments = switch ($Kind) {
 # Setup.exe's other half: it has to bring the .NET 10 Desktop Runtime itself.
 $runtimes = "$env:ProgramFiles\dotnet\shared\Microsoft.WindowsDesktop.App"
 if ($Kind -eq 'exe') {
-    # Uninstalled, not deleted: Microsoft's installer skips what Windows Installer still lists.
+    # Uninstalled first, because Microsoft's installer skips what Windows Installer still lists.
     Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*, HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\* |
         Where-Object { $_.PSChildName -like '{*}' -and $_.WindowsInstaller -eq 1 -and $_.DisplayName -like 'Microsoft Windows Desktop Runtime - 10.*(x64)' } |
         ForEach-Object {
             Write-Host "Removing $($_.DisplayName)"
             Start-Process msiexec.exe "/x $($_.PSChildName) /qn /norestart IGNOREDEPENDENCIES=ALL" -Wait
         }
-    if (Test-Path "$runtimes\10.*") { throw 'The runner still has the .NET 10 Desktop Runtime, so this would not test Setup.exe' }
+    Remove-Item "$runtimes\10.*" -Recurse -Force # the runner's loose copies
 }
 
 $process = Start-Process $command -ArgumentList $arguments -PassThru
