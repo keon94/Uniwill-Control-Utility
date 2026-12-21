@@ -10,7 +10,7 @@ namespace UCU.Core.Supervision
     /// </summary>
     public enum PresetIntentSource
     {
-        /// <summary>Presets page / tray menu — a human chose this profile. Highest priority.</summary>
+        /// <summary>Presets page, tray menu or shortcut: a human chose this profile.</summary>
         UserInterface,
         /// <summary>The physical Performance / Q-key button, observed as an EC WMI press echo.</summary>
         HardwarePhysicalButton,
@@ -43,8 +43,7 @@ namespace UCU.Core.Supervision
         /// <summary>Automatic-source intent inside the startup grace window — the OS/EC is still
         /// emitting uncalibrated power-status noise; applying it can stomp the boot restore.</summary>
         SuppressBootGrace,
-        /// <summary>Adaptive Mode owns the machine: automatic edges and the physical button yield
-        /// to it (the rule QKeyButtonService enforced locally before the arbiter centralized it).</summary>
+        /// <summary>A game's settings replace the user's preset: the change waits for the game to end.</summary>
         SuppressAdaptiveRunning,
         /// <summary>The same profile was applied moments ago — the apply is a no-op and a
         /// repeated SMU/EC sequence costs seconds of queued device I/O per repeat.</summary>
@@ -72,18 +71,13 @@ namespace UCU.Core.Supervision
     ///    (the adapter state "changes" as the WMI probe settles), and those uncalibrated
     ///    edges used to race the boot restore. UI, the physical button, boot restore,
     ///    resume and Adaptive are never suppressed by grace.
-    /// 2. Adaptive ownership: while Adaptive Mode runs, the AC/DC edges and the physical
-    ///    button yield to it (UCU's existing local rule — QKeyButtonService ignores
-    ///    presses during Adaptive, HandlePowerModeChange skips preset edges during
-    ///    Adaptive — lifted into the shared policy so no future writer can forget it).
+    /// 2. Adaptive ownership: while a game's settings replace the user's preset, every
+    ///    change of that preset waits. The runtime saves the choice (rule 4), so it is
+    ///    what applies when the game ends.
     /// 3. Duplicate debounce: the same profile within the debounce window applies once.
     /// 4. Persistence: intents that reflect a new user-level selection (UI, button,
     ///    automation) update the persisted selection; restores (boot/resume) and the
     ///    Adaptive engine do not overwrite the user's saved choice.
-    ///
-    /// Priority is expressed by what survives suppression: a user click can never be
-    /// dropped by any rule here, only by serialization (apply order), which is the
-    /// arbiter runtime's job.
     /// </summary>
     public static class PresetArbiterPolicy
     {
@@ -119,12 +113,11 @@ namespace UCU.Core.Supervision
             if (!adaptiveRunning)
                 return false;
 
-            // The edges and the button yield to Adaptive; the user acting through the UI
-            // is the documented way to take control back, so UserInterface passes, and
-            // restores do not fight ownership they do not challenge. The cooler and
-            // GPU-reset re-applies re-apply the saved selection, which is not what
-            // Adaptive is running, so they yield too.
-            return source == PresetIntentSource.AutomationAc
+            // The user's own preset waits for the game to end, whoever asks for it: a pick, the
+            // charger, a rule. The cooler and GPU-reset re-applies are of that preset too.
+            // Restores, and what Adaptive runs for the game, pass.
+            return source == PresetIntentSource.UserInterface
+                || source == PresetIntentSource.AutomationAc
                 || source == PresetIntentSource.AutomationBattery
                 || source == PresetIntentSource.AutomationRule
                 || source == PresetIntentSource.HardwarePhysicalButton

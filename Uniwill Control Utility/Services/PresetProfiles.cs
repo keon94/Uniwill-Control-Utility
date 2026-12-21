@@ -47,8 +47,8 @@ namespace Uniwill_Control_Utility.Services
             Changed?.Invoke(null, EventArgs.Empty);
         }
 
-        /// <summary>The key of the preset the machine runs: a game's while it has one, else the user's own.</summary>
-        public static string RunningKey => AdaptiveGame.Preset ?? Settings.Default.presetProfile;
+        /// <summary>The key of the preset the machine runs: a game's while it has one, else the user's own (the one a game tunes over, while it does).</summary>
+        public static string RunningKey => AdaptiveGame.Preset ?? AdaptiveGame.TunedPreset ?? Settings.Default.presetProfile;
 
         /// <summary>Water while any liquid cooler is attached, Air otherwise.</summary>
         public static CoolingVariant CurrentVariant =>

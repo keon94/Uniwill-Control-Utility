@@ -44,9 +44,6 @@ namespace Uniwill_Control_Utility.Views.Pages
             try { Log.Information("[Presets] {Message}", message); } catch { }
         }
 
-        // Adaptive Mode override snackbar
-        private Wpf.Ui.Controls.Snackbar? _adaptiveSnackbar;
-
         // Voltage control (Curve Optimizer) is AMD-only and gated by the EnableCpuVoltageControl setting.
         // Intel scenarios have no voltage control at all — the undervolt UI and MSR commands are removed.
         private bool CpuVoltageEnabled => Settings.Default.EnableCpuVoltageControl;
@@ -74,7 +71,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 DiagnosticLogger.OnMessage += DiagnosticLogger_OnMessage;
                 GpuTuner.Changed += OnGpuTunerChanged;
                 PresetProfileApplier.Applied += OnPresetApplied;
-            AdaptiveGame.Changed += OnAdaptiveGameChanged;
+                AdaptiveGame.Changed += OnAdaptiveGameChanged;
 
                 // The tuning cards: which ones this machine shows, the GPU power gate, and the
                 // sliders' limits. The status card's rows follow the same platform.
@@ -108,8 +105,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 // (handles settings changes from the Settings page).
                 UpdatePresetModeLabel(Settings.Default.EnablePowerBoostMode);
 
-                // Update overlay based on Adaptive Mode override state
-                UpdateAdaptiveOverlay();
+                RefreshGameNote();
 
                 OpenRequestedTuningSection();
 
@@ -170,66 +166,38 @@ namespace Uniwill_Control_Utility.Views.Pages
         private void Page_Loaded(object sender, RoutedEventArgs e)
         {
             // Read back GPU clock offsets from hardware (Afterburner, NVCP, etc.)
-            // A shown profile keeps its saved offsets unless both are zero.
-            tuningEditor.ReadBackGpuClockOffsets();
+            // A shown profile keeps its saved offsets unless both are zero. Not a game's own:
+            // they are not this preset's to keep.
+            if (!AdaptiveGame.ReplacesPreset)
+                tuningEditor.ReadBackGpuClockOffsets();
 
             updateStatus();
-
-            // Update overlay based on Adaptive Mode override state
-            UpdateAdaptiveOverlay();
-        }
-
-        /// <summary>
-        /// Shows/hides the adaptive override overlay and snackbar on the Presets page.
-        /// Only while a running game's preset or CPU/GPU tuning replaces the user's preset.
-        /// </summary>
-        private void UpdateAdaptiveOverlay()
-        {
-            if (AdaptiveGame.ReplacesPreset)
-            {
-                overlayAdaptiveWarning.Visibility = Visibility.Visible;
-                ShowAdaptiveSnackbar();
-            }
-            else
-            {
-                overlayAdaptiveWarning.Visibility = Visibility.Collapsed;
-                HideAdaptiveSnackbar();
-            }
+            RefreshGameNote();
         }
 
         /// <summary>A game may start or end while this page is open.</summary>
         private void OnAdaptiveGameChanged(object? sender, EventArgs e) =>
             Dispatcher.BeginInvoke(() =>
             {
-                if (AdaptiveGame.ReplacesPreset != (overlayAdaptiveWarning.Visibility == Visibility.Visible))
-                    UpdateAdaptiveOverlay();
+                RefreshGameNote();
+                RefreshPendingActions();
             });
 
-        private void ShowAdaptiveSnackbar()
+        /// <summary>Says what a running game uses in place of the user's preset, and that Apply waits for it.</summary>
+        private void RefreshGameNote()
         {
-            if (_adaptiveSnackbar != null)
-                SnackbarPresenter.HideCurrent();
+            string? note = AdaptiveGame.Current is not { } game || !AdaptiveGame.ReplacesPreset ? null
+                : AdaptiveGame.Preset is { } key
+                    ? LocalizationService.Format("{0} is running for {1}. If you apply another preset, it takes effect when the game closes.", PresetProfileApplier.DisplayName(key), game)
+                    : LocalizationService.Format("{0} uses its own CPU and GPU settings. If you apply a preset, it takes effect when the game closes.", game);
+            if (note == (GameNote.IsOpen ? GameNote.Message : null))
+                return;
 
-            _adaptiveSnackbar = new Wpf.Ui.Controls.Snackbar(SnackbarPresenter)
-            {
-                Title = "Adaptive Mode Override",
-                Content = "Adaptive Mode is currently controlling CPU/GPU tuning. Controls on this page are currently disabled.",
-                Appearance = Wpf.Ui.Controls.ControlAppearance.Info,
-                Icon = new Wpf.Ui.Controls.FontIcon { FontFamily = new System.Windows.Media.FontFamily("Segoe Fluent Icons"), Glyph = "", FontSize = 16, Margin = new System.Windows.Thickness(0, 0, 10, 0) },
-                IsCloseButtonEnabled = false,
-                Timeout = TimeSpan.FromHours(1),
-            };
-
-            if (SnackbarPresenter.IsLoaded)
-                _adaptiveSnackbar.Show(true);
-            else
-                SnackbarPresenter.Loaded += (s, e) => _adaptiveSnackbar?.Show(true);
-        }
-
-        private void HideAdaptiveSnackbar()
-        {
-            SnackbarPresenter.HideCurrent();
-            _adaptiveSnackbar = null;
+            // Closed first: an open InfoBar does not reliably redraw a new message.
+            GameNote.IsOpen = false;
+            GameNote.Message = note ?? string.Empty;
+            if (note is not null)
+                Dispatcher.InvokeAsync(() => GameNote.IsOpen = GameNote.Message.Length > 0, DispatcherPriority.Background);
         }
 
         /// <summary>
@@ -280,13 +248,16 @@ namespace Uniwill_Control_Utility.Views.Pages
         /// <summary>
         /// Undo, Save and Apply are lit only while they have something to do. Undo and Save: the
         /// editor holds edits the profile does not. Apply: the shown preset is not what the last
-        /// apply wrote, or the editor holds edits to the half that applies now.
+        /// apply wrote (or, for one that waits for a game to end, not chosen yet), or the editor
+        /// holds edits to the half that applies now.
         /// </summary>
         private void RefreshPendingActions()
         {
             bool editsApplyNow = _editorDirty && tuningEditor.ShownVariant == PresetProfiles.CurrentVariant;
-            bool notRunning = PresetProfileApplier.StampOf(_selected) != PresetProfileApplier.LastAppliedStamp;
-            btnApply.IsEnabled = !_applying && (editsApplyNow || notRunning);
+            bool toApply = PresetChoice.Waits(_selected.Key)
+                ? _selected.Key != Settings.Default.presetProfile
+                : PresetProfileApplier.StampOf(_selected) != PresetProfileApplier.LastAppliedStamp;
+            btnApply.IsEnabled = !_applying && (editsApplyNow || toApply);
             btnSave.IsEnabled = _editorDirty;
             btnUndo.IsEnabled = _editorDirty;
         }
@@ -691,16 +662,16 @@ namespace Uniwill_Control_Utility.Views.Pages
             RefreshPendingActions();
             try
             {
-                PresetArbiterResult result = await arbiter.RequestAsync(PresetIntentSource.UserInterface, selection.Key).ConfigureAwait(true);
+                PresetArbiterResult result = await PresetChoice.RequestAsync(arbiter, selection.Key).ConfigureAwait(true);
+                if (PresetChoice.Message(result, selection.DisplayName) is { } message)
+                    ToastNotification.ShowToastNotification(message, accent: selection.DisplayName);
+
+                updateStatus();
                 if (!result.Applied)
                 {
                     DebugLog($"Apply: not applied, {result.Reason}");
                     return;
                 }
-
-                ToastNotification.ShowToastNotification(
-                    LocalizationService.Format("{0} Applied", selection.DisplayName), accent: selection.DisplayName);
-                updateStatus();
 
                 // The Extra GPU power unlock is the unlock's own: a preset apply leaves its
                 // target and its rail currents alone. The card is only re-read, so a preset

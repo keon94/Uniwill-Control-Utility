@@ -108,31 +108,20 @@ public sealed class PresetArbiterTests
         Assert.Empty(_applied);
     }
 
-    [Fact]
-    public async Task ChargerChange_WhileAGameReplacesThePreset_IsSavedForWhenItEnds()
+    [Theory]
+    [InlineData(PresetIntentSource.AutomationBattery)]
+    [InlineData(PresetIntentSource.UserInterface)]
+    public async Task AChoice_WhileAGameReplacesThePreset_IsSavedForWhenItEnds(PresetIntentSource source)
     {
         var arbiter = Create();
         Advance(TimeSpan.FromMinutes(3));
         _adaptiveRunning = true;
 
-        var result = await arbiter.RequestAsync(PresetIntentSource.AutomationBattery, "Office");
+        var result = await arbiter.RequestAsync(source, "Office");
 
-        Assert.False(result.Applied);
+        Assert.True(result.WaitsForGame);
         Assert.Empty(_applied);
         Assert.Equal(new[] { "Office" }, _persisted);
-    }
-
-    [Fact]
-    public async Task UserUiClick_WhileAdaptiveRunning_Applies()
-    {
-        // The UI is the user's way of taking control back.
-        var arbiter = Create();
-        Advance(TimeSpan.FromMinutes(3));
-        _adaptiveRunning = true;
-
-        var result = await arbiter.RequestAsync(PresetIntentSource.UserInterface, "Turbo");
-
-        Assert.True(result.Applied);
     }
 
     // ---- debounce + recorded direct applies ----------------------------------

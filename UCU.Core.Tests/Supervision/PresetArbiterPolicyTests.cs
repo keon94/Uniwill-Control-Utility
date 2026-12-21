@@ -89,26 +89,24 @@ public sealed class PresetArbiterPolicyTests
     // ---- Adaptive Mode ownership ------------------------------------------
 
     [Theory]
+    [InlineData(PresetIntentSource.UserInterface)]
     [InlineData(PresetIntentSource.AutomationAc)]
     [InlineData(PresetIntentSource.AutomationBattery)]
     [InlineData(PresetIntentSource.HardwarePhysicalButton)]
     [InlineData(PresetIntentSource.CoolerChanged)]
     [InlineData(PresetIntentSource.GpuDriverReset)]
-    public void AdaptiveRunning_YieldsEdgesAndButtonToIt(PresetIntentSource source)
+    public void AdaptiveRunning_ChangesOfTheUsersPresetWait(PresetIntentSource source)
     {
         Assert.Equal(PresetArbiterAction.SuppressAdaptiveRunning,
             Evaluate(source, "Office", TimeSpan.FromMinutes(5), adaptiveRunning: true).Action);
     }
 
     [Theory]
-    [InlineData(PresetIntentSource.UserInterface)]
     [InlineData(PresetIntentSource.BootRestore)]
     [InlineData(PresetIntentSource.ResumeFromSleep)]
     [InlineData(PresetIntentSource.AdaptiveMode)]
-    public void AdaptiveRunning_UserAndRestoreIntents_StillPass(PresetIntentSource source)
+    public void AdaptiveRunning_RestoresAndItsOwnIntents_StillPass(PresetIntentSource source)
     {
-        // The UI is the documented way to take control back from Adaptive;
-        // restores and Adaptive's own intents do not challenge its ownership.
         Assert.Equal(PresetArbiterAction.Apply,
             Evaluate(source, "Turbo", TimeSpan.FromMinutes(5), adaptiveRunning: true).Action);
     }

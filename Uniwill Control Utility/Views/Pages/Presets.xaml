@@ -57,6 +57,20 @@
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                Text="Select one of the default power presets or create your own one."
                                TextWrapping="Wrap" />
+
+                    <!-- A running game's settings are in the preset's place -->
+                    <ui:InfoBar x:Name="GameNote"
+                                Margin="12,0,16,0"
+                                IsOpen="False"
+                                IsClosable="False"
+                                Severity="Informational">
+                        <ui:InfoBar.Resources>
+                            <Style TargetType="ui:SymbolIcon">
+                                <Setter Property="Margin" Value="4,0,6,0" />
+                                <Setter Property="VerticalAlignment" Value="Center" />
+                            </Style>
+                        </ui:InfoBar.Resources>
+                    </ui:InfoBar>
                 </StackPanel>
 
                 <!-- Row 1: Content cards -->
@@ -635,16 +649,7 @@
             </Grid>
         </ui:Card>
 
-        <!-- Dark overlay for Adaptive Mode override (full-page, covers all rows) -->
-        <Border x:Name="overlayAdaptiveWarning"
-                Grid.Row="0"
-                Grid.RowSpan="2"
-                Panel.ZIndex="10"
-                Visibility="Collapsed"
-                Background="{DynamicResource SmokeFillColorDefaultBrush}"
-                CornerRadius="4,0,0,0"
-                IsHitTestVisible="True"/>
-        <!-- SnackbarPresenter for Adaptive Mode override warning and preset save/clear feedback -->
+        <!-- SnackbarPresenter for preset save/clear feedback -->
         <ui:SnackbarPresenter x:Name="SnackbarPresenter" Grid.Row="0" Grid.RowSpan="2" Panel.ZIndex="11" MaxWidth="1080"
                               HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Margin="0,0,0,0"/>
     </Grid>
