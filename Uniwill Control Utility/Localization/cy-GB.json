@@ -346,6 +346,8 @@
   "Platform Override Active": "Gor-orchymyn platfform yn weithredol",
   "Power / session event": "Digwyddiad pŵer / sesiwn",
   "Power limits": "Terfynau pŵer",
+  "System": "System",
+  "Off runs the system's own limits": "I ffwrdd: mae terfynau'r system ei hun yn rhedeg",
   "Power limits stay capped on battery; a preset changes fan noise and who controls the fans.": "Mae terfynau pŵer yn aros wedi'u capio ar fatri; mae rhagosodiad yn newid sŵn y ffan a phwy sy'n rheoli'r ffanau.",
   "Power state": "Cyflwr pŵer",
   "Preset on battery": "Rhagosodiad ar fatri",

@@ -346,6 +346,8 @@
   "Platform Override Active": "Batal tulis platform aktif",
   "Power / session event": "Peristiwa kuasa / sesi",
   "Power limits": "Had kuasa",
+  "System": "Sistem",
+  "Off runs the system's own limits": "Apabila dimatikan, had sistem sendiri digunakan",
   "Power limits stay capped on battery; a preset changes fan noise and who controls the fans.": "Had kuasa kekal dihadkan pada bateri; pratetap mengubah bunyi kipas dan siapa yang mengawalnya.",
   "Power state": "Status kuasa",
   "Preset on battery": "Pratetap pada bateri",

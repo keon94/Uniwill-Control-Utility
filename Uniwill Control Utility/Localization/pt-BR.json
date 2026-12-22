@@ -346,6 +346,8 @@
   "Platform Override Active": "Substituição de plataforma ativa",
   "Power / session event": "Evento de energia / sessão",
   "Power limits": "Limites de energia",
+  "System": "Sistema",
+  "Off runs the system's own limits": "Desligado: valem os limites do próprio sistema",
   "Power limits stay capped on battery; a preset changes fan noise and who controls the fans.": "Os limites de potência continuam limitados na bateria; um perfil muda o ruído das ventoinhas e quem as controla.",
   "Power state": "Estado de energia",
   "Preset on battery": "Perfil na bateria",

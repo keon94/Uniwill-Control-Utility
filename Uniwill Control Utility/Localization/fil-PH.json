@@ -346,6 +346,8 @@
   "Platform Override Active": "Aktibo ang platform override",
   "Power / session event": "Kaganapan ng kuryente / sesyon",
   "Power limits": "Mga limitasyon ng power",
+  "System": "System",
+  "Off runs the system's own limits": "Kapag naka-off, ang sariling limitasyon ng system ang tumatakbo",
   "Power limits stay capped on battery; a preset changes fan noise and who controls the fans.": "Nananatiling may takda ang power limits kapag naka-baterya; binabago ng preset ang ingay ng fan at kung sino ang kumokontrol sa mga fan.",
   "Power state": "Estado ng kuryente",
   "Preset on battery": "Preset kapag naka-baterya",

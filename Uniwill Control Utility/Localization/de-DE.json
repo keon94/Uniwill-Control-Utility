@@ -346,6 +346,8 @@
   "Platform Override Active": "Plattform-Override aktiv",
   "Power / session event": "Netz-/Sitzungsereignis",
   "Power limits": "Leistungsgrenzen",
+  "System": "System",
+  "Off runs the system's own limits": "Aus: Es gelten die eigenen Grenzen des Systems",
   "Power limits stay capped on battery; a preset changes fan noise and who controls the fans.": "Die Leistungsgrenzen bleiben im Akkubetrieb gedeckelt; ein Profil ändert Lüftergeräusch und wer die Lüfter steuert.",
   "Power state": "Netzstatus",
   "Preset on battery": "Profil im Akkubetrieb",

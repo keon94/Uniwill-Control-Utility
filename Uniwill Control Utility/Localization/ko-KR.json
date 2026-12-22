@@ -346,6 +346,8 @@
   "Platform Override Active": "플랫폼 재정의 활성",
   "Power / session event": "전원/세션 이벤트",
   "Power limits": "전원 제한",
+  "System": "시스템",
+  "Off runs the system's own limits": "끄면 시스템 자체 제한으로 동작합니다",
   "Power limits stay capped on battery; a preset changes fan noise and who controls the fans.": "배터리 사용 시 전력 제한은 유지됩니다. 프리셋은 팬 소음과 팬 제어 주체를 바꿉니다.",
   "Power state": "전원 상태",
   "Preset on battery": "배터리 사용 시 프리셋",

@@ -346,6 +346,8 @@
   "Platform Override Active": "Nadzapis platforme aktivan",
   "Power / session event": "Događaj napajanja / sesije",
   "Power limits": "Ograničenja snage",
+  "System": "Sustav",
+  "Off runs the system's own limits": "Isključeno: vrijede vlastita ograničenja sustava",
   "Power limits stay capped on battery; a preset changes fan noise and who controls the fans.": "Ograničenja snage ostaju ograničena na bateriji; profil mijenja buku ventilatora i tko njima upravlja.",
   "Power state": "Stanje napajanja",
   "Preset on battery": "Profil na bateriji",

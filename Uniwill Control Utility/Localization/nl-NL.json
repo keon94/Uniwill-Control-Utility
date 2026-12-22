@@ -346,6 +346,8 @@
   "Platform Override Active": "Platformoverschrijving actief",
   "Power / session event": "Voedings-/sessiegebeurtenis",
   "Power limits": "Vermogenslimieten",
+  "System": "Systeem",
+  "Off runs the system's own limits": "Uit: de eigen limieten van het systeem gelden",
   "Power limits stay capped on battery; a preset changes fan noise and who controls the fans.": "Vermogenslimieten blijven begrensd op accu; een profiel verandert lawaai van de ventilatoren en wie ze aanstuurt.",
   "Power state": "Voedingsstatus",
   "Preset on battery": "Profiel op accu",

@@ -346,6 +346,8 @@
   "Platform Override Active": "प्लेटफ़ॉर्म ओवरराइड सक्रिय",
   "Power / session event": "पावर / सत्र इवेंट",
   "Power limits": "पावर सीमाएँ",
+  "System": "सिस्टम",
+  "Off runs the system's own limits": "बंद होने पर सिस्टम की अपनी सीमाएँ लागू होती हैं",
   "Power limits stay capped on battery; a preset changes fan noise and who controls the fans.": "बैटरी पर पावर सीमाएँ सीमित रहती हैं; प्रीसेट फ़ैन की आवाज़ और फ़ैन कौन नियंत्रित करता है, यह बदलता है।",
   "Power state": "पावर स्थिति",
   "Preset on battery": "बैटरी पर प्रीसेट",

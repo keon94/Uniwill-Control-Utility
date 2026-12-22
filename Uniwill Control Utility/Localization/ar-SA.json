@@ -346,6 +346,8 @@
   "Platform Override Active": "تجاوز المنصة نشط",
   "Power / session event": "حدث طاقة / جلسة",
   "Power limits": "حدود الطاقة",
+  "System": "النظام",
+  "Off runs the system's own limits": "عند الإيقاف تُستخدم حدود النظام نفسه",
   "Power limits stay capped on battery; a preset changes fan noise and who controls the fans.": "تبقى حدود الطاقة مقيَّدة على البطارية؛ الإعداد يغيّر ضجيج المراوح ومن يتحكم فيها.",
   "Power state": "حالة الطاقة",
   "Preset on battery": "الإعداد المسبق على البطارية",

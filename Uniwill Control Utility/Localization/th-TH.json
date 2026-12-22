@@ -346,6 +346,8 @@
   "Platform Override Active": "การใช้การเขียนทับแพลตฟอร์มทำงานอยู่",
   "Power / session event": "เหตุการณ์พลังงาน / เซสชัน",
   "Power limits": "ขีดจำกัดพลังงาน",
+  "System": "ระบบ",
+  "Off runs the system's own limits": "เมื่อปิด จะใช้ขีดจำกัดของระบบเอง",
   "Power limits stay capped on battery; a preset changes fan noise and who controls the fans.": "ขีดจำกัดพลังงานยังถูกจำกัดเมื่อใช้แบตเตอรี่ พรีเซ็ตเปลี่ยนเสียงพัดลมและผู้ควบคุมพัดลม",
   "Power state": "สถานะพลังงาน",
   "Preset on battery": "พรีเซ็ตเมื่อใช้แบตเตอรี่",
