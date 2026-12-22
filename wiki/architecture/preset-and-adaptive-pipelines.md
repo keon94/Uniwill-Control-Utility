@@ -126,11 +126,11 @@ A profile can also set the keyboard backlight (`PowerProfile.Keyboard`, a `Keybo
 
 ### Air and Water fan profiles
 
-Like a profile's halves, the page holds two fan profiles, **Air** and **Water**. Each is everything on the page: unified or split curves, presets and Custom duties, temperature thresholds and Smart Fan Mode.
+Like a profile's halves, the page holds two fan profiles, **Air** and **Water**. Each is everything on the page: unified or split curves, presets and custom curves, temperature thresholds and Smart Fan Mode.
 
 - **Which applies:** Water while a liquid cooler is attached, Air otherwise (`PresetProfiles.CurrentVariant`). `FanControlSettingsService.Load()` returns that one, so the tray, Adaptive Mode and the startup apply all act on the live profile. A loaded profile remembers its cooling (`FanControlSettings.Cooling`), and `Save` writes it back there.
 - **Switching:** a cooler change re-applies the preset (see [Cooler and GPU-reset re-applies](#cooler-and-gpu-reset-re-applies)), and the profile apply ends with the other fan profile. Under a Default the firmware keeps the fans and nothing changes. The Adaptive override lift also applies the live profile, since the cooler may have changed meanwhile.
-- **Storage:** one file. Air stays at the top level, where builds before the split read it; Water is a `"Water"` object those builds ignore. Until Water is first saved it reads as a copy of Air.
+- **Storage:** one config document, `fan-control`: Air at the top level, Water in a `"Water"` object. Until Water is first saved it reads as a copy of Air. A save goes through `ConfigDocument.Update`, so it rewrites only its own profile.
 - **The page:** its **Air | Water** tabs choose the profile it shows; it opens on the live one. Applying an edit runs it on the live profile and only saves it on the other: nothing reaches the fans or the Smart Fan loop until its cooling is attached. Turbo and Restore act on the fans, so they first switch the page to the live profile.
 - **Editing:** the page edits a draft (`_draft`), a detached copy of the settings in use (`_applied`). Everything on it waits: points, temperatures, profile choice, add, rename, delete, Unified and Smart Fan Mode. **Apply** saves the draft and runs it; **Undo** loads a new one. Both are enabled only while the two differ. The banner and the Smart Fan loop read `_running`, never the draft. Turbo, Reset Fan State and Restore Auto are actions on the fans and act at once. Switching tabs or leaving the page drops the draft, and so does a settings change from elsewhere (a preset, the tray). The Hydro UI page works the same way, through `WaterCoolerSettings.CopyPageSettings` and `TakePageSettings`; only Auto-connect, Standby and Water Fill act at once there.
 
@@ -299,7 +299,7 @@ Which game runs and what it overrides is held in memory only (`AdaptiveGame`, `D
 ## Data migration
 
 
-- Watercooler settings migrate older Smart Pump fields into current Smart Mode fields only when the new values are still defaults.
+
 - Backup import supports current format and a legacy v1 format.
 
 ## Extension guidance

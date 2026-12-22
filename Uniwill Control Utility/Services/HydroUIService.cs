@@ -196,7 +196,6 @@ namespace Uniwill_Control_Utility.Services
                 if (Document.Read() is { } json)
                 {
                     _settings = JsonConvert.DeserializeObject<WaterCoolerSettings>(json) ?? new WaterCoolerSettings();
-                    _settings.MigrateLegacySettings();
                 }
             }
             catch

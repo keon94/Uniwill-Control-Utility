@@ -38,23 +38,6 @@ public sealed class ConfigStoreTests
     }
 
     [Fact]
-    public void TheOldFiles_MoveIn_OnlyWhileTheirDocumentIsAbsent()
-    {
-        string roaming = Directory.CreateTempSubdirectory("ucu-roaming").FullName;
-        string local = Directory.CreateTempSubdirectory("ucu-local").FullName;
-        File.WriteAllText(Path.Combine(roaming, "watercooler_settings.json"), """{ "pumpVoltage": 7 }""");
-        File.WriteAllText(Path.Combine(local, "overlay.json"), """{ "Enabled": true }""");
-        SqliteConfigStore store = NewStore();
-
-        Assert.Equal(2, JsonFileImport.Run(store, roaming, local).Count);
-        File.WriteAllText(Path.Combine(local, "overlay.json"), "{}");
-        Assert.Empty(JsonFileImport.Run(store, roaming, local));
-
-        Assert.Equal("""{ "pumpVoltage": 7 }""", new ConfigDocument(store, "hydro-ui").Read());
-        Assert.Equal("""{ "Enabled": true }""", new ConfigDocument(store, "overlay").Read());
-    }
-
-    [Fact]
     public void TwoHoldersOfTheSettings_SavingDifferentOnes_KeepBoth()
     {
         // Each instance loaded everything; each saves only what it changed.

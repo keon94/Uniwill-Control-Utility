@@ -5,21 +5,22 @@ using Uniwill_Control_Utility.Services;
 namespace Uniwill_Control_Utility.Tests.Services;
 
 /// <summary>
-/// The Fan Control page keeps an Air and a Water fan profile in one file: Air at the top
-/// level, where builds before the split read it, and Water in a "Water" object.
+/// The Fan Control page keeps an Air and a Water fan profile in one document: Air at the
+/// top level and Water in a "Water" object.
 /// </summary>
 public sealed class FanProfileStorageTests
 {
-    private const string LegacyFile = """
-        { "UnifiedMode": true, "UnifiedPreset": "Custom", "UnifiedDuties": [0,25,30,35,42,50,65,94,100,100,100],
+    private const string AirOnly = """
+        { "UnifiedMode": true, "UnifiedPreset": "Custom",
+          "CustomCurves": [ { "Name": "Custom", "Duties": [0,25,30,35,42,50,65,94,100,100,100] } ],
           "EcSmartFanMode": false, "EcSmartFanTempSource": "max" }
         """;
 
     [Fact]
-    public void AFileFromBeforeTheSplit_IsTheAirProfile_AndWaterStartsAsItsCopy()
+    public void UntilWaterIsSaved_ItReadsAsACopyOfAir()
     {
-        FanControlSettings air = FanControlSettingsService.Parse(LegacyFile, CoolingVariant.Air);
-        FanControlSettings water = FanControlSettingsService.Parse(LegacyFile, CoolingVariant.Water);
+        FanControlSettings air = FanControlSettingsService.Parse(AirOnly, CoolingVariant.Air);
+        FanControlSettings water = FanControlSettingsService.Parse(AirOnly, CoolingVariant.Water);
 
         Assert.Equal(CoolingVariant.Air, air.Cooling);
         Assert.Equal(CoolingVariant.Water, water.Cooling);
@@ -27,14 +28,13 @@ public sealed class FanProfileStorageTests
         Assert.Equal(94, air.CurveOf("Custom").Duties[7]);
         Assert.Equal(air.CurveOf("Custom").Duties, water.CurveOf("Custom").Duties);
     }
-
     [Fact]
     public void SavingOneProfile_KeepsTheOther()
     {
-        FanControlSettings water = FanControlSettingsService.Parse(LegacyFile, CoolingVariant.Water);
+        FanControlSettings water = FanControlSettingsService.Parse(AirOnly, CoolingVariant.Water);
         water.UnifiedPreset = "Silent";
         water.EcSmartFanMode = true;
-        string afterWater = FanControlSettingsService.Merge(LegacyFile, water);
+        string afterWater = FanControlSettingsService.Merge(AirOnly, water);
 
         FanControlSettings air = FanControlSettingsService.Parse(afterWater, CoolingVariant.Air);
         Assert.Equal("Custom", air.UnifiedPreset);
@@ -51,30 +51,9 @@ public sealed class FanProfileStorageTests
     }
 
     [Fact]
-    public void TheOldCustomSlots_BecomeNamedCurves_OnceAndForAll()
-    {
-        const string file = """
-            { "UnifiedMode": false, "UnifiedPreset": "Custom", "UnifiedDuties": [0,25,30,35,42,50,65,94,100,100,100],
-              "CpuPreset": "Custom", "CpuDuties": [0,30,30,30,40,50,60,70,80,90,100],
-              "GpuPreset": "Silent", "GpuDuties": [0,25,30,35,42,50,65,94,100,100,100] }
-            """;
-        FanControlSettings air = FanControlSettingsService.Parse(file, CoolingVariant.Air);
-
-        Assert.Equal(new[] { "Custom", "Custom 2" }, air.CustomCurves.Select(c => c.Name));
-        Assert.Equal("Custom", air.UnifiedPreset);
-        Assert.Equal("Custom 2", air.CpuPreset);
-        Assert.Equal("Silent", air.GpuPreset);
-        Assert.Equal(70, air.ActiveCurves().Cpu.Duties[7]);
-
-        string saved = FanControlSettingsService.Merge(file, air);
-        Assert.Null(JObject.Parse(saved)["UnifiedDuties"]);
-        Assert.Equal(2, FanControlSettingsService.Parse(saved, CoolingVariant.Air).CustomCurves.Count);
-    }
-
-    [Fact]
     public void DeletingACurve_ReturnsThePickersThatHadItToBalanced()
     {
-        FanControlSettings air = FanControlSettingsService.Parse(LegacyFile, CoolingVariant.Air);
+        FanControlSettings air = FanControlSettingsService.Parse(AirOnly, CoolingVariant.Air);
         air.CustomCurves.Add(new CustomFanCurve("Night", EcFanCurve.CreateSilent().Duties));
         air.CpuPreset = "Night";
 

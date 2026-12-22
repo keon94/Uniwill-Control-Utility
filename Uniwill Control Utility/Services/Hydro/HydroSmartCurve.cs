@@ -59,33 +59,6 @@ namespace Uniwill_Control_Utility.Services.Hydro
         }
 
         /// <summary>
-        /// Builds a curve from the pre-curve settings (two thresholds with an idle and a boost
-        /// speed): idle at or below <paramref name="lowC"/>, boost at or above
-        /// <paramref name="highC"/>, and an even ramp in between, so the fan and pump step
-        /// through their intermediate values instead of jumping.
-        /// </summary>
-        public static List<HydroCurvePoint> FromThresholds(
-            int lowC, int highC,
-            PumpVoltage idlePump, PumpVoltage boostPump,
-            FanSpeed idleFan, FanSpeed boostFan)
-        {
-            if (lowC > highC)
-                (lowC, highC) = (highC, lowC);
-
-            int idleFanPercent = FanPercentOf(idleFan);
-            int boostFanPercent = FanPercentOf(boostFan);
-
-            return GridTemperatures()
-                .Select(t =>
-                {
-                    double progress = RampProgress(t, lowC, highC);
-                    int fan = (int)Math.Round(Lerp(idleFanPercent, boostFanPercent, progress), MidpointRounding.AwayFromZero);
-                    return new HydroCurvePoint(t, fan, PumpAlongLadder(idlePump, boostPump, progress));
-                })
-                .ToList();
-        }
-
-        /// <summary>
         /// Returns a curve with exactly one point per grid temperature and values in range.
         /// Missing grid points are filled from their neighbours, so a hand-edited or partial
         /// settings file cannot break the control loop. Returns null for an empty curve.
@@ -146,7 +119,6 @@ namespace Uniwill_Control_Utility.Services.Hydro
             return RgbColor.White;
         }
 
-        public static int FanPercentOf(FanSpeed speed) => speed == FanSpeed.Off ? 0 : (int)speed;
 
         private static HydroCoolingTarget TargetOf(HydroCurvePoint stair, double fanPercent) =>
             new(SnapFan(fanPercent), stair.GetPump());
@@ -163,21 +135,6 @@ namespace Uniwill_Control_Utility.Services.Hydro
             for (int i = 0; i < curve.Count && curve[i].TempC <= tempC; i++)
                 index = i;
             return index;
-        }
-
-        private static double RampProgress(int tempC, int lowC, int highC)
-        {
-            if (highC == lowC)
-                return tempC >= highC ? 1 : 0;
-            return Math.Clamp((tempC - lowC) / (double)(highC - lowC), 0, 1);
-        }
-
-        private static PumpVoltage PumpAlongLadder(PumpVoltage from, PumpVoltage to, double progress)
-        {
-            int fromRung = RungOf(from);
-            int toRung = RungOf(to);
-            int rung = (int)Math.Round(Lerp(fromRung, toRung, progress), MidpointRounding.AwayFromZero);
-            return PumpLadder[rung];
         }
 
         /// <summary>The pump's position on <see cref="PumpLadder"/>, weakest first.</summary>

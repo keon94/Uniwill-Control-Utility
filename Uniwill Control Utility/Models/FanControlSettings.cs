@@ -73,33 +73,13 @@ namespace Uniwill_Control_Utility.Models
         /// </summary>
         public string EcSmartFanTempSource { get; set; } = "max";
 
-        /* -- The single "Custom" slot each picker had before CustomCurves: read, never written. -- */
-
-        [JsonProperty("UnifiedDuties", NullValueHandling = NullValueHandling.Ignore)]
-        private int[]? _legacyUnifiedDuties;
-
-        [JsonProperty("CpuDuties", NullValueHandling = NullValueHandling.Ignore)]
-        private int[]? _legacyCpuDuties;
-
-        [JsonProperty("GpuDuties", NullValueHandling = NullValueHandling.Ignore)]
-        private int[]? _legacyGpuDuties;
-
         /// <summary>
-        /// Brings loaded settings into the current shape: thresholds saved at the previous
-        /// default take the current one (see <see cref="EcFanCurve.UpgradeDefaultTemperatures"/>),
-        /// the old Custom slots become named curves, and every picker names a curve that exists.
-        /// Idempotent; it never writes.
+        /// Keeps loaded settings usable: curves without a full set of zones are dropped, and
+        /// every picker names a curve that exists. Idempotent; it never writes.
         /// </summary>
         public void Normalize()
         {
-            CpuTempThresholds = EcFanCurve.UpgradeDefaultTemperatures(CpuTempThresholds);
-            GpuTempThresholds = EcFanCurve.UpgradeDefaultTemperatures(GpuTempThresholds);
-            UnifiedTempThresholds = EcFanCurve.UpgradeDefaultTemperatures(UnifiedTempThresholds);
-
             CustomCurves.RemoveAll(c => c.Duties?.Length != EcFanCurve.ZoneCount);
-            UnifiedPreset = AdoptLegacySlot(UnifiedPreset, ref _legacyUnifiedDuties);
-            CpuPreset = AdoptLegacySlot(CpuPreset, ref _legacyCpuDuties);
-            GpuPreset = AdoptLegacySlot(GpuPreset, ref _legacyGpuDuties);
             DropMissingSelections();
         }
 
@@ -160,24 +140,6 @@ namespace Uniwill_Control_Utility.Models
         }
 
         private CustomFanCurve? FindCustom(string? name) => CustomCurves.Find(c => c.Name == name);
-
-        private string AdoptLegacySlot(string preset, ref int[]? duties)
-        {
-            int[]? slot = duties;
-            duties = null;
-            if (slot?.Length != EcFanCurve.ZoneCount)
-                return preset;
-
-            CustomFanCurve? curve = CustomCurves.Find(c => c.Duties.SequenceEqual(slot));
-            if (curve is null)
-            {
-                string[] taken = CustomCurves.Select(c => c.Name).ToArray();
-                curve = new CustomFanCurve(CurveProfileNames.Unused(CurveProfileNames.Custom, taken), slot);
-                CustomCurves.Add(curve);
-            }
-
-            return preset == CurveProfileNames.Custom ? curve.Name : preset;
-        }
 
         private void DropMissingSelections()
         {

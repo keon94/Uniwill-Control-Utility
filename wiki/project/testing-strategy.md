@@ -72,9 +72,6 @@ The application project remains large; new deterministic logic keeps moving into
 ### Persistence and migration
 
 - Missing, empty, malformed and partially populated JSON.
-- Legacy custom preset to Normal-store migration.
-- Adaptive flat GPU fields to Normal/Boost objects.
-- Watercooler Smart Pump to Smart Mode migration without overwriting user-set new fields.
 - Overlay clamping and non-finite opacity handling.
 - Backup v1/v2 validation, merge rules, rollback and atomic replacement.
 - `.NET settings` export exclusions and type conversion.
