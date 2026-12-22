@@ -1199,5 +1199,7 @@
   "Browse...": "Semak imbas...",
   "Put back {0}": "Kembalikan {0}",
   "Copy from {0}": "Salin daripada {0}",
-  "Per-game cooling curve and RGB for the LCT watercooler": "Lengkung penyejukan dan RGB setiap permainan untuk penyejuk air LCT"
+  "Per-game cooling curve and RGB for the LCT watercooler": "Lengkung penyejukan dan RGB setiap permainan untuk penyejuk air LCT",
+  "The keyboard backlight this preset sets, on Air and Water alike": "Lampu latar papan kekunci yang ditetapkan oleh pratetap ini, sama untuk Udara dan Air",
+  "The front light bar this preset sets, on Air and Water alike": "Bar lampu hadapan yang ditetapkan oleh pratetap ini, sama untuk Udara dan Air"
 }

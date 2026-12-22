@@ -1199,5 +1199,7 @@
   "Browse...": "Gözat...",
   "Put back {0}": "{0} öğesini geri getir",
   "Copy from {0}": "Kopyala: {0}",
-  "Per-game cooling curve and RGB for the LCT watercooler": "LCT su soğutucu için oyun başına soğutma eğrisi ve RGB"
+  "Per-game cooling curve and RGB for the LCT watercooler": "LCT su soğutucu için oyun başına soğutma eğrisi ve RGB",
+  "The keyboard backlight this preset sets, on Air and Water alike": "Bu ön ayarın belirlediği klavye arka ışığı, Hava ve Su için aynı",
+  "The front light bar this preset sets, on Air and Water alike": "Bu ön ayarın belirlediği ön ışık çubuğu, Hava ve Su için aynı"
 }

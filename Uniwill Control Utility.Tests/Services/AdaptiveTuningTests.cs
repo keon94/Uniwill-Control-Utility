@@ -167,6 +167,28 @@ public sealed class AdaptiveTuningTests : IDisposable
     }
 
     [Fact]
+    public void AGamesLighting_IsTheShapeAPresetHolds_StoredInTheSameFields()
+    {
+        var manager = new AdaptivePresetManager(_file);
+        var game = new AdaptivePreset
+        {
+            Keyboard = new KeyboardLighting { EffectMode = "Wave", EffectSpeed = 3, ColorR = 9, BetterRgb = new AdaptiveBetterRgbSettings { Enabled = true, Mode = "Flame" } },
+            LightBar = new LightBarLighting { Power = false, Effect = 4, Speed = 9 },
+        };
+
+        manager.SavePreset("Doom", game);
+        var saved = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(_file))["Doom"]!;
+        Assert.Equal(("Wave", 9, 9), ((string)saved["KbEffectMode"]!, (int)saved["KbColorR"]!, (int)saved["LbSpeed"]!));
+        Assert.Null(saved["Keyboard"]);
+        Assert.Null(saved["LightBar"]);
+
+        AdaptivePreset loaded = new AdaptivePresetManager(_file).GetPreset("Doom")!;
+        Assert.Equal(System.Text.Json.JsonSerializer.Serialize(game.Keyboard), System.Text.Json.JsonSerializer.Serialize(loaded.Keyboard));
+        Assert.Equal(System.Text.Json.JsonSerializer.Serialize(game.LightBar), System.Text.Json.JsonSerializer.Serialize(loaded.LightBar));
+        Assert.True(loaded.Keyboard.DrivesLightBar is false && loaded.Keyboard.BetterRgb.Mode == "Flame");
+    }
+
+    [Fact]
     public void CardsUcuOnceSwitchedOnForEveryGame_LoadAsOff_UnlessTheUserChangedTheGame()
     {
         const string written = """

@@ -111,16 +111,16 @@ The app projects contain about 60,800 C# lines and 14,500 XAML lines; the engine
 
 | File | Approximate lines |
 | --- | ---: |
-| `Views/Pages/Adaptive.xaml.cs` | 4,366 |
-| `Views/Windows/MainWindow.xaml.cs` | 2,909 |
-| `Views/Pages/FlydigiCooler.xaml.cs` | 2,892 |
-| `Views/Pages/Keyboard.xaml.cs` | 2,708 |
-| `Services/FlydigiCoolerHidService.cs` | 2,418 |
-| `Services/HydroUIService.cs` | 2,307 |
-| `UCU.Hardware/Ec/EcEngine.cs` | 2,118 |
-| `Views/Pages/Presets.xaml.cs` | 1,971 |
-| `Views/Pages/FanControl.xaml.cs` | 1,970 |
+| `Views/Windows/MainWindow.xaml.cs` | 2,983 |
+| `Views/Pages/FlydigiCooler.xaml.cs` | 2,897 |
+| `UCU.Hardware/Ec/EcEngine.cs` | 2,890 |
+| `Views/Pages/Keyboard.xaml.cs` | 2,731 |
+| `Services/HydroUIService.cs` | 2,487 |
+| `Services/FlydigiCoolerHidService.cs` | 2,439 |
+| `Views/Pages/Adaptive.xaml.cs` | 1,975 |
 | `Services/KeyboardHidService.cs` | 1,962 |
+| `Views/Pages/Presets.xaml.cs` | 1,488 |
+| `Views/Pages/FanControl.xaml.cs` | 1,397 |
 
 ## Generated and bundled content
 

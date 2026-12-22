@@ -120,6 +120,7 @@ One-click tuning profiles and granular hardware controls for CPU, GPU, and syste
 - **Built-in profiles** — Office, Gaming, and Turbo presets optimized for common use cases, asserted through the EC's own OEM mode engine so their power limits stay in the firmware's factory table
 - **Custom profiles** — Save and load your own tuned configurations
 - **Fan and cooling curves** — A custom profile can name the fan curve and the water cooler's curve it returns to every time it applies, separately for air and water cooling
+- **Keyboard RGB and Light Bar** — A custom profile can also set the keyboard backlight and the light bar each time it applies, each switched on on its own, the same for air and water cooling (the editors are Adaptive Mode's)
 - **Status card** — Shows active values for CPU power limits, TjMax, Curve Optimizer, GPU TGP, and Dynamic Boost
 - **CPU Power Tuning** (AMD) — Sustained Power Limit (SPL), Fast Power Limit (FPL), TjMax, and Curve Optimizer (AMD only)
 - **Intel Tuning** — PL1, PL2 power limits
