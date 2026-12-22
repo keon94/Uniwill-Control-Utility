@@ -43,12 +43,19 @@ namespace Uniwill_Control_Utility.Views.Pages
         }
 
         private void OnPresetProfilesChanged(object? sender, EventArgs e) =>
-            Dispatcher.InvokeAsync(() => FillGamePresets(GamePresetKey));
+            Dispatcher.InvokeAsync(() =>
+            {
+                FillGamePresets(GamePresetKey);
+                ShowBasePresetChange();
+            });
 
         private void cbxGamePreset_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (!_fillingGamePresets)
-                SyncGamePreset();
+            if (_fillingGamePresets)
+                return;
+
+            SyncGamePreset();
+            ShowBasePresetChange();
         }
 
         /// <summary>Runs the base preset while its game does, else the user's own.</summary>
@@ -70,6 +77,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         private void OnPresetApplied(object? sender, EventArgs e) =>
             Dispatcher.InvokeAsync(() =>
             {
+                ShowBasePresetChange();
                 if (!Live)
                     return;
 

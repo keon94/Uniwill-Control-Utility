@@ -148,6 +148,15 @@ namespace Uniwill_Control_Utility.Services
         /// </summary>
         private (byte R, byte G, byte B, int Brightness, int EffectIndex, int Speed, bool Enabled)? _savedLightBarSettings;
 
+        /// <summary>The user's own Flydigi settings, also while a game overrides them.</summary>
+        public Bs2ProSettings UserFlydigiSettings => _savedFlydigiSettings ?? _flydigiService.GetSettings();
+
+        /// <summary>The user's own Hydro UI settings, also while a game overrides them.</summary>
+        public WaterCoolerSettings UserWatercoolerSettings => _savedWatercoolerSettings ?? _hydroUIService.GetSettings();
+
+        /// <summary>The user's own keyboard settings, also while a game overrides them.</summary>
+        public static KeyboardSettings UserKeyboardSettings => KeyboardSettingsService.LoadForOverride() ?? KeyboardSettingsService.Load();
+
         public DeviceApplier(FlydigiCoolerHidService flydigiService, FlydigiCoolerBleService? bs1Service, HydroUIService hydroUIService, IFanCapability? fanCapability = null, IPowerCapability? powerCapability = null)
         {
             _flydigiService = flydigiService;

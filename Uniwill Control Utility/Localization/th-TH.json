@@ -763,6 +763,7 @@
   "OSD Metrics": "ค่าวัด OSD",
   "Overclock": "โอเวอร์คล็อก",
   "Overlay": "โอเวอร์เลย์",
+  "Override": "แทนที่",
   "Overlay behaviour": "พฤติกรรมของโอเวอร์เลย์",
   "Overlay settings error": "เกิดข้อผิดพลาดในการตั้งค่าโอเวอร์เลย์",
   "Pause all outputs while keeping BLE connected.": "หยุดเอาต์พุตทั้งหมดชั่วคราวโดยยังคงเชื่อมต่อ BLE ไว้",

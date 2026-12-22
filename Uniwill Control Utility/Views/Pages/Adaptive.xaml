@@ -184,8 +184,8 @@
                                                      VerticalAlignment="Center"
                                                      Margin="0,0,9,0"
                                                      LabelPosition="Left"
-                                                     OnContent="On"
-                                                     OffContent="Off"
+                                                     OnContent="Override"
+                                                     OffContent="Override"
                                                      Checked="TuningOverride_Toggled"
                                                      Unchecked="TuningOverride_Toggled" />
                                 </Grid>
@@ -216,8 +216,8 @@
                                                      VerticalAlignment="Center"
                                                      Margin="0,0,9,0"
                                                      LabelPosition="Left"
-                                                     OnContent="On"
-                                                     OffContent="Off"
+                                                     OnContent="Override"
+                                                     OffContent="Override"
                                                      Checked="TuningOverride_Toggled"
                                                      Unchecked="TuningOverride_Toggled" />
                                 </Grid>
@@ -257,8 +257,8 @@
                                                      VerticalAlignment="Center"
                                                      Margin="0,0,9,0"
                                                      LabelPosition="Left"
-                                                     OnContent="On"
-                                                     OffContent="Off"
+                                                     OnContent="Override"
+                                                     OffContent="Override"
                                                      Checked="Affinity_Toggled"
                                                      Unchecked="Affinity_Toggled" />
                                 </Grid>
@@ -293,8 +293,8 @@
                                                      VerticalAlignment="Center"
                                                      Margin="0,0,9,0"
                                                      LabelPosition="Left"
-                                                     OnContent="On"
-                                                     OffContent="Off"
+                                                     OnContent="Override"
+                                                     OffContent="Override"
                                                      Checked="TuningOverride_Toggled"
                                                      Unchecked="TuningOverride_Toggled" />
                                 </Grid>
@@ -332,8 +332,8 @@
                                         <ui:ToggleSwitch Name="cbxWcEnabled"
                                                           Margin="0,0,9,0"
                                                           LabelPosition="Left"
-                                                          OnContent="On"
-                                                          OffContent="Off"
+                                                          OnContent="Override"
+                                                          OffContent="Override"
                                                           ToolTip="Enable Hydro UI controls for this game"
                                                           Checked="cbxWcEnabled_Toggled"
                                                           Unchecked="cbxWcEnabled_Toggled" />
@@ -468,8 +468,8 @@
                                         <ui:ToggleSwitch x:Name="cbxEcFanEnabled"
                                  Margin="0,0,9,0"
                                  LabelPosition="Left"
-                                 OnContent="On"
-                                 OffContent="Off"
+                                 OnContent="Override"
+                                 OffContent="Override"
                                  ToolTip="Enable EC fan controls for this game"
                                  Checked="cbxEcFanEnabled_Toggled"
                                  Unchecked="cbxEcFanEnabled_Toggled" />
@@ -518,8 +518,8 @@
                                     <ui:ToggleSwitch x:Name="cbxBs2ProEnabled"
                                                      Margin="0,0,9,0"
                                                      LabelPosition="Left"
-                                                     OnContent="On"
-                                                     OffContent="Off"
+                                                     OnContent="Override"
+                                                     OffContent="Override"
                                                      ToolTip="Enable cooling pad controls for this game"
                                                      Checked="cbxBs2ProEnabled_Toggled"
                                                      Unchecked="cbxBs2ProEnabled_Toggled" />
@@ -527,7 +527,7 @@
                             </Grid>
                         </ui:CardExpander.Header>
 
-                        <StackPanel>
+                        <StackPanel x:Name="spBs2ProControls">
                             <!-- Row: Fan Mode (ComboBox in content, not header) -->
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -862,8 +862,8 @@
                                 <ui:ToggleSwitch Name="cbxKbEnabled" Grid.Column="1" VerticalAlignment="Center"
                                     Margin="0,0,9,0"
                                     LabelPosition="Left"
-                                    OnContent="On"
-                                    OffContent="Off"
+                                    OnContent="Override"
+                                    OffContent="Override"
                                     ToolTip="Enable keyboard RGB controls for this game"
                                     Checked="cbxKbEnabled_Toggled"
                                     Unchecked="cbxKbEnabled_Toggled" />
@@ -901,8 +901,8 @@
                                     <ui:ToggleSwitch x:Name="cbxLbEnabled"
                                                      Margin="0,0,9,0"
                                                      LabelPosition="Left"
-                                                     OnContent="On"
-                                                     OffContent="Off"
+                                                     OnContent="Override"
+                                                     OffContent="Override"
                                                      ToolTip="Enable Light Bar controls for this game"
                                                      Checked="cbxLbEnabled_Toggled"
                                                      Unchecked="cbxLbEnabled_Toggled" />

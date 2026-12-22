@@ -119,6 +119,22 @@ namespace Uniwill_Control_Utility.Services
             return stock;
         }
 
+        /// <summary>
+        /// A copy of what <paramref name="preset"/> runs for a cooling, for showing: a section switched
+        /// off carries the system's own values. A Default gives an unedited half.
+        /// </summary>
+        internal static CustomPreset AsApplied(PresetSelection preset, CoolingVariant cooling)
+        {
+            if (preset.Profile?.For(cooling) is not { } half)
+                return new CustomPreset();
+
+            CustomPreset applied = JsonSerializer.Deserialize<CustomPreset>(JsonSerializer.Serialize(WithStockPower(half, preset.Category)))!;
+            if (!half.CpuFrequencyEnabled)
+                applied.CpuMinFrequencyMhz = applied.CpuMaxFrequencyMhz = 0;
+            applied.CpuPowerEnabled = applied.CpuFrequencyEnabled = true;
+            return applied;
+        }
+
         private const int StockTjMax = 95;
 
         /// <summary>The CPU limits a category's Default runs: the SKU table's, else the fallbacks.</summary>

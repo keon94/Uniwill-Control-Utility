@@ -69,6 +69,18 @@ namespace Uniwill_Control_Utility.Services
             }
         }
 
+        /// <summary>The Light Bar page's own settings.</summary>
+        public static LightBarLighting PageLightBar() => new()
+        {
+            Power = Settings.Default.LightBarEnabled,
+            ColorR = Settings.Default.LightBarR,
+            ColorG = Settings.Default.LightBarG,
+            ColorB = Settings.Default.LightBarB,
+            Brightness = Settings.Default.LightBarBrightness,
+            Effect = Settings.Default.LightBarEffectIndex,
+            Speed = Settings.Default.LightBarSpeed,
+        };
+
         /// <summary>
         /// A preset's light bar: stored as the Light Bar page's settings, so the page shows what
         /// runs, then written on a handle of its own.
