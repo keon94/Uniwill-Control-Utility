@@ -8,7 +8,7 @@ UCU has three related but distinct profile systems:
 | --- | --- | --- | --- |
 | Category defaults | Firmware + `SkuData/skus.json` | Presets page, tray, automation, resume | The firmware's own Office, Gaming and Turbo modes; read-only, shown as "Office (Default)". |
 | Custom profiles | `%LOCALAPPDATA%/UCU/power_profiles.json` | Presets page, tray, automation, resume | Named profiles inside a category, each with an Air and a Water set of CPU/GPU/V-F values. A set can also name a fan curve and, for Water, a cooling curve (see [Preset curves](#preset-curves)). |
-| Adaptive profiles | Application-directory `adaptivePresets.json` | Window events and a 5 s apply timer in the Adaptive page | One of the user's presets, or CPU, GPU, EC fans and Hydro UI of its own; Flydigi, keyboard, light bar. |
+| Adaptive profiles | `%APPDATA%/UCU/adaptivePresets.json` | Window events and a 5 s apply timer in the Adaptive page | One of the user's presets, or CPU, GPU, EC fans and Hydro UI of its own; Flydigi, keyboard, light bar. |
 
 The code also retains legacy `PresetManager` files in the application directory for backup/import compatibility.
 

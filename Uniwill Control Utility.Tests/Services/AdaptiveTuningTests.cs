@@ -64,6 +64,33 @@ public sealed class AdaptiveTuningTests : IDisposable
     }
 
     [Fact]
+    public void TheFileBuildsKeptByTheInstallFolder_MovesOnce_AndAFileAlreadyMovedWins()
+    {
+        string install = Path.Combine(Path.GetTempPath(), $"ucu-install-{Guid.NewGuid():N}", "current");
+        Directory.CreateDirectory(install);
+        string glued = install + "adaptivePresets.json";
+        try
+        {
+            File.WriteAllText(glued, """{ "Doom": { "WcEnabled": true } }""");
+
+            AdaptivePresetManager.MoveLegacyFile(install, _file);
+
+            Assert.False(File.Exists(glued));
+            Assert.True(new AdaptivePresetManager(_file).GetPreset("Doom")!.WcEnabled);
+
+            File.WriteAllText(glued, "{}");
+            AdaptivePresetManager.MoveLegacyFile(install, _file);
+            Assert.True(File.Exists(glued));
+            Assert.NotNull(new AdaptivePresetManager(_file).GetPreset("Doom"));
+        }
+        finally
+        {
+            File.Delete(glued);
+            Directory.Delete(Path.GetDirectoryName(install)!, recursive: true);
+        }
+    }
+
+    [Fact]
     public void UsePreset_IsSavedPerGame_AndOffForAGameSavedWithoutIt()
     {
         File.WriteAllText(_file, """{ "Doom": { "TuningEnabled": true } }""");
