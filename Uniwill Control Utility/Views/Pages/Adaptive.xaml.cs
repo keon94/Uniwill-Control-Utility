@@ -61,9 +61,11 @@ namespace Uniwill_Control_Utility.Views.Pages
             // app's lifetime (see PageService), and it drives the hardware off screen.
             PresetProfiles.Changed += OnPresetProfilesChanged;
             PresetProfileApplier.Applied += OnPresetApplied;
+            PresetCurves.FanCurveRenamed += OnFanCurveRenamed;
             PresetCurves.CoolingCurveRenamed += OnCoolingCurveRenamed;
             _halves = new CoolingHalves(cpuTuningEditor, gpuTuningEditor,
-                new HalfEditor((half, _) => frequencyWindow.Load(half), frequencyWindow.WriteTo));
+                new HalfEditor((half, _) => frequencyWindow.Load(half), frequencyWindow.WriteTo),
+                FanCurveEditor(), CoolingCurveEditor());
             spFrequency.Visibility = frequencyWindow.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
             tbFrequencyHint.Text = frequencyWindow.Hint;
             spAffinity.Visibility = corePicker.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
@@ -314,14 +316,6 @@ namespace Uniwill_Control_Utility.Views.Pages
         private const string RgbModeBreathing = "Breathing";
         private const string RgbModeFlowing = "Flowing";
 
-        // EC Fan preset identifiers
-        private const string EcFanPresetSilent = "Silent";
-        private const string EcFanPresetBalanced = "Balanced";
-        private const string EcFanPresetPerformance = "Performance";
-        private const string EcFanPresetFullSpeed = "Full Speed";
-        private const string EcFanPresetOff = "Off";
-        private const string EcFanPresetCustom = "Custom";
-
         // Flydigi custom curve settings file
         private const string Bs2ProSettingsFile = "bs2pro_settings.json";
 
@@ -534,9 +528,6 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void LoadWatercoolerToUI(AdaptivePreset preset)
         {
-            FillWcCurves(preset.WcCoolingCurve);
-            cbxWcPumpVoltage.SelectedIndex = GetPumpVoltageIndex(preset.WcPumpVoltage);
-            cbxWcFanSpeed.SelectedIndex = GetFanSpeedIndex(preset.WcFanSpeed);
             if (Enum.TryParse<RgbState>(preset.WcRgbMode, true, out var pvLoad))
             {
                 cbxWcRgbMode.SelectedIndex = GetRgbModeIndex(pvLoad);
@@ -582,25 +573,13 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
         }
 
+        /// <summary>The card's switch; its curve is the halves' (<see cref="FanCurveEditor"/>).</summary>
         private void LoadEcFanToUI(AdaptivePreset preset, bool resetTracking = true)
         {
-            if (sdEcFan.Visibility == Visibility.Visible)
-            {
-                // Only restore the enabled toggle from the saved preset on full reloads.
-                // When resetTracking is false (Page_Loaded navigation-back, game detection),
-                // keep the current UI toggle state so unsaved enable/disable changes persist.
-                if (resetTracking)
-                    cbxEcFanEnabled.IsChecked = preset.EcFanEnabled;
-
-                cbxEcFanMode.SelectedIndex = preset.EcFanUnifiedMode ? 0 : 1;
-                cbxEcFanPreset.SelectedIndex = GetEcFanPresetIndex(preset.EcFanPreset);
-                cbxEcFanCpuPreset.SelectedIndex = GetEcFanPresetIndex(preset.EcFanCpuPreset);
-                cbxEcFanGpuPreset.SelectedIndex = GetEcFanPresetIndex(preset.EcFanGpuPreset);
-                _gameFanCurve = preset.EcFanCustomDuties;
-                _gameCpuFanCurve = preset.EcFanCpuCustomDuties;
-                _gameGpuFanCurve = preset.EcFanGpuCustomDuties;
-                UpdateEcFanModeUI();
-            }
+            // Only a full reload restores the switch: back on the page, or the game detected,
+            // an unsaved choice stays.
+            if (sdEcFan.Visibility == Visibility.Visible && resetTracking)
+                cbxEcFanEnabled.IsChecked = preset.EcFanEnabled;
         }
 
         private void LoadKeyboardToUI(AdaptivePreset preset)
@@ -789,16 +768,9 @@ namespace Uniwill_Control_Utility.Views.Pages
             lastBs2ProRgbB = 0;
             lastBs2ProBrightness = 0;
 
-            lastWcPump = PumpVoltage.Off;
-            lastWcFan = FanSpeed.Off;
             lastWcRgbMode = RgbState.Off;
             lastWcRgbColor = RgbColor.Red;
-            _lastWcCurve = WcCurveUnknown;
-
-            lastEcFanUnifiedMode = false;
-            lastEcFanPreset = "";
-            lastEcFanCpuPreset = "";
-            lastEcFanGpuPreset = "";
+            ResetCurveTracking();
 
             lastKbPerKeyMode = false;
             lastKbBrightness = 0;
@@ -889,11 +861,8 @@ namespace Uniwill_Control_Utility.Views.Pages
                     AffinityEnabled = corePicker.IsAvailable && cbxAffinityEnabled.IsChecked == true,
                     AffinityCores = corePicker.IsAvailable ? corePicker.Cores : existing?.AffinityCores,
                     WcEnabled = cbxWcEnabled.IsChecked ?? false,
-                    WcPumpVoltage = GetPumpVoltageFromIndex(cbxWcPumpVoltage.SelectedIndex).ToString(),
-                    WcFanSpeed = GetFanSpeedFromIndex(cbxWcFanSpeed.SelectedIndex).ToString(),
                     WcRgbMode = GetRgbModeFromIndex(cbxWcRgbMode.SelectedIndex).ToString(),
                     WcRgbColor = GetRgbColorFromIndex(cbxWcRgbColor.SelectedIndex).ToString(),
-                    WcCoolingCurve = WcCurve,
                     Bs2ProEnabled = cbxBs2ProEnabled.IsChecked ?? false,
                     Bs2ProFanMode = GetBs2ProFanModeFromIndex(cbxBs2ProFanMode.SelectedIndex),
                     Bs2ProGear = cbxBs2ProGear.SelectedIndex + 1,
@@ -909,14 +878,6 @@ namespace Uniwill_Control_Utility.Views.Pages
                     // Gap 2: Save Flydigi RGB speed per-game
                     Bs2ProRgbSpeed = (byte)sliderBs2ProRgbSpeed.Value,
                     EcFanEnabled = sdEcFan.Visibility == Visibility.Visible && (cbxEcFanEnabled.IsChecked ?? false),
-                    EcFanUnifiedMode = sdEcFan.Visibility == Visibility.Visible && cbxEcFanMode.SelectedIndex == 0,
-                    EcFanPreset = sdEcFan.Visibility == Visibility.Visible ? GetEcFanPresetFromIndex(cbxEcFanPreset.SelectedIndex) : EcFanPresetBalanced,
-                    EcFanCpuPreset = sdEcFan.Visibility == Visibility.Visible ? GetEcFanPresetFromIndex(cbxEcFanCpuPreset.SelectedIndex) : EcFanPresetBalanced,
-                    EcFanGpuPreset = sdEcFan.Visibility == Visibility.Visible ? GetEcFanPresetFromIndex(cbxEcFanGpuPreset.SelectedIndex) : EcFanPresetBalanced,
-                    // Gap 1: Save EC Fan custom curves per-game
-                    EcFanCustomDuties = _gameFanCurve = CustomDutiesToSave(cbxEcFanPreset, _gameFanCurve, s => s.UnifiedPreset),
-                    EcFanCpuCustomDuties = _gameCpuFanCurve = CustomDutiesToSave(cbxEcFanCpuPreset, _gameCpuFanCurve, s => s.CpuPreset),
-                    EcFanGpuCustomDuties = _gameGpuFanCurve = CustomDutiesToSave(cbxEcFanGpuPreset, _gameGpuFanCurve, s => s.GpuPreset),
                     KbEnabled = cbxKbEnabled.IsChecked ?? false,
                     KbPerKeyMode = cbxKbMode.SelectedIndex == 1,
                     KbBrightness = (int)sdKbBrightness.Value,
@@ -963,8 +924,6 @@ namespace Uniwill_Control_Utility.Views.Pages
             new AdaptivePreset
             {
                 WcEnabled = false,
-                WcPumpVoltage = "V7",
-                WcFanSpeed = "Percent50",
                 WcRgbMode = "Static",
                 WcRgbColor = "Red",
                 Bs2ProEnabled = false,
@@ -980,13 +939,6 @@ namespace Uniwill_Control_Utility.Views.Pages
                 Bs2ProRgbSpeed = 5,
                 Bs2ProCurvePointsJson = string.Empty,
                 EcFanEnabled = false,
-                EcFanUnifiedMode = false,
-                EcFanPreset = "Balanced",
-                EcFanCpuPreset = "Balanced",
-                EcFanGpuPreset = "Balanced",
-                EcFanCustomDuties = null,
-                EcFanCpuCustomDuties = null,
-                EcFanGpuCustomDuties = null,
                 isAutoSwitch = true,
 
                 // Light Bar defaults
@@ -1185,9 +1137,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             {
                 _deviceApplier?.EnableWatercoolerOverride();
                 // Reset tracking so the next update() tick force-applies the profile to the device.
-                _lastWcCurve = WcCurveUnknown;
-                lastWcPump = PumpVoltage.Off;
-                lastWcFan = FanSpeed.Off;
+                _lastWcCurve = CurveUnknown;
                 lastWcRgbMode = RgbState.Off;
                 lastWcRgbColor = RgbColor.Red;
             }
@@ -1206,9 +1156,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             {
                 _deviceApplier?.EnableEcFanOverride();
                 // Reset tracking so the next update() tick force-applies
-                lastEcFanPreset = "";
-                lastEcFanCpuPreset = "";
-                lastEcFanGpuPreset = "";
+                _lastFanCurve = CurveUnknown;
             }
             else
             {
@@ -1216,23 +1164,6 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
         }
 
-        private void cbxEcFanMode_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            UpdateEcFanModeUI();
-        }
-
-        private void UpdateEcFanModeUI()
-        {
-            if (cbxEcFanMode == null || spEcFanUnified == null || spEcFanSplit == null)
-                return;
-
-            bool unified = cbxEcFanMode.SelectedIndex == 0;
-            spEcFanUnified.Visibility = unified ? Visibility.Visible : Visibility.Collapsed;
-            spEcFanSplit.Visibility = unified ? Visibility.Collapsed : Visibility.Visible;
-        }
-
-        private PumpVoltage lastWcPump = PumpVoltage.Off;
-        private FanSpeed lastWcFan = FanSpeed.Off;
         private RgbState lastWcRgbMode = RgbState.Off;
         private RgbColor lastWcRgbColor = RgbColor.Red;
         private string lastBs2ProFanModeText = "";
@@ -1244,11 +1175,6 @@ namespace Uniwill_Control_Utility.Views.Pages
         private byte lastBs2ProRgbB = 0;
         private byte lastBs2ProBrightness = 0;
         private string lastBs2ProSpeed = "Medium";
-        // EC Fan diff-tracking
-        private bool lastEcFanUnifiedMode = false;
-        private string lastEcFanPreset = "";
-        private string lastEcFanCpuPreset = "";
-        private string lastEcFanGpuPreset = "";
         // Keyboard RGB diff-tracking
         private bool lastKbPerKeyMode = false;
         private int lastKbBrightness = 0;
@@ -1330,41 +1256,24 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         #region Adaptive update helpers
 
+        /// <summary>Water's cooling curve in Smart Mode, then the game's RGB, each once per change.</summary>
         private async Task ApplyWatercoolerIfNeeded()
         {
-            if (!Settings.Default.EnableHydroUiNavigation || !_hydroConnected || !(cbxWcEnabled.IsChecked ?? false))
+            if (!Settings.Default.EnableHydroUiNavigation || !_hydroConnected || !(cbxWcEnabled.IsChecked ?? false) || _deviceApplier is not { } devices)
                 return;
 
             RunWcCurveIfChanged();
 
-            bool smartModeActive = _hydroUIService?.IsSmartModeActive == true;
-            // Also check if Smart Mode is configured in the service settings.
-            // At startup there is a gap between BLE connection and Smart Mode timer
-            // starting — during that window IsSmartModeActive is false even though
-            // Smart Mode will take over pump/fan control shortly. Checking the
-            // configured flag prevents Adaptive from applying a one-shot preset
-            // pump voltage that Smart Mode would immediately overwrite.
-            bool smartModeConfigured = _hydroUIService?.GetSettings().SmartModeEnabled == true;
-            bool skipPumpFan = smartModeActive || smartModeConfigured;
-            // Also skip RGB when Smart Mode temperature-based RGB is active
-            bool skipRgb = smartModeActive && (_hydroUIService?.GetSettings().SmartModeTemperatureRgb == true);
-
-            // When Smart Mode is active or configured, skip pump voltage and fan speed overrides
-            // — Smart Mode controls them internally. RGB still applies unless temperature-based RGB is active.
-            PumpVoltage? curPump = skipPumpFan ? null : (PumpVoltage?)GetPumpVoltageFromIndex(cbxWcPumpVoltage.SelectedIndex);
-            FanSpeed? curFan = skipPumpFan ? null : GetFanSpeedFromIndex(cbxWcFanSpeed.SelectedIndex);
+            // Smart Mode's temperature colours own the RGB while it runs.
+            bool skipRgb = _hydroUIService?.IsSmartModeActive == true && _hydroUIService.GetSettings().SmartModeTemperatureRgb;
             RgbState curRgbMode = skipRgb ? lastWcRgbMode : GetRgbModeFromIndex(cbxWcRgbMode.SelectedIndex);
             RgbColor curRgbColor = skipRgb ? lastWcRgbColor : GetRgbColorFromIndex(cbxWcRgbColor.SelectedIndex);
+            if (curRgbMode == lastWcRgbMode && curRgbColor == lastWcRgbColor)
+                return;
 
-            if (curPump != lastWcPump || curFan != lastWcFan ||
-                curRgbMode != lastWcRgbMode || curRgbColor != lastWcRgbColor)
-            {
-                await _deviceApplier.ApplyWatercoolerAsync(curPump, curFan, curRgbMode, curRgbColor);
-                lastWcPump = curPump ?? default;
-                lastWcFan = curFan ?? default;
-                lastWcRgbMode = curRgbMode;
-                lastWcRgbColor = curRgbColor;
-            }
+            await devices.ApplyWatercoolerAsync(rgbMode: curRgbMode, rgbColor: curRgbColor);
+            lastWcRgbMode = curRgbMode;
+            lastWcRgbColor = curRgbColor;
         }
 
         private async Task ApplyBs2ProIfNeeded()
@@ -1516,51 +1425,6 @@ namespace Uniwill_Control_Utility.Views.Pages
                 CurveProfileCustom => LoadCustomCurveProfile(flydigiService),
                 _ => FlydigiFanCurveProfile.CreateBalanced()
             };
-        }
-
-        private async Task ApplyEcFanIfNeededAsync()
-        {
-            if (!(cbxEcFanEnabled.IsChecked ?? false) || _deviceApplier == null)
-                return;
-
-            bool unified = cbxEcFanMode.SelectedIndex == 0;
-            string unifiedPreset = GetEcFanPresetFromIndex(cbxEcFanPreset.SelectedIndex);
-            string cpuPreset = GetEcFanPresetFromIndex(cbxEcFanCpuPreset.SelectedIndex);
-            string gpuPreset = GetEcFanPresetFromIndex(cbxEcFanGpuPreset.SelectedIndex);
-
-            bool changed = unified != lastEcFanUnifiedMode ||
-                (unified && unifiedPreset != lastEcFanPreset) ||
-                (!unified && (cpuPreset != lastEcFanCpuPreset || gpuPreset != lastEcFanGpuPreset));
-
-            if (!changed)
-                return;
-
-            if (unified)
-            {
-                var cpuCurve = GetEcFanCurve(unifiedPreset, _gameFanCurve, s => s.UnifiedPreset);
-                var cpuTemps = Uniwill_Control_Utility.Models.EcFanCurve.CpuTemperatures;
-
-                await _deviceApplier.ApplyEcFanFromPresetAsync(true, unifiedPreset,
-                    cpuCurve.Duties.ToArray(), null, null,
-                    cpuTemps, cpuTemps);
-
-                lastEcFanPreset = unifiedPreset;
-            }
-            else
-            {
-                var cpuCurve = GetEcFanCurve(cpuPreset, _gameCpuFanCurve, s => s.CpuPreset);
-                var gpuCurve = GetEcFanCurve(gpuPreset, _gameGpuFanCurve, s => s.GpuPreset);
-                var cpuTemps = Uniwill_Control_Utility.Models.EcFanCurve.CpuTemperatures;
-                var gpuTemps = Uniwill_Control_Utility.Models.EcFanCurve.GpuTemperatures;
-
-                await _deviceApplier.ApplyEcFanFromPresetAsync(false, cpuPreset,
-                    null, cpuCurve.Duties.ToArray(), gpuCurve.Duties.ToArray(),
-                    cpuTemps, gpuTemps);
-
-                lastEcFanCpuPreset = cpuPreset;
-                lastEcFanGpuPreset = gpuPreset;
-            }
-            lastEcFanUnifiedMode = unified;
         }
 
         private void ApplyKeyboardIfNeeded()
@@ -1778,7 +1642,6 @@ namespace Uniwill_Control_Utility.Views.Pages
             bool smartModeActive = _hydroUIService?.IsSmartModeActive == true;
             if (smartModeActive)
             {
-                spWcPumpFan.Visibility = Visibility.Collapsed;
                 spWcSmartModeBadge.Visibility = Visibility.Visible;
                 bool tempRgb = _hydroUIService?.GetSettings().SmartModeTemperatureRgb == true;
                 spWcRgb.Visibility = tempRgb ? Visibility.Collapsed : Visibility.Visible;
@@ -1786,7 +1649,6 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
             else
             {
-                spWcPumpFan.Visibility = Visibility.Visible;
                 spWcSmartModeBadge.Visibility = Visibility.Collapsed;
                 spWcRgb.Visibility = Visibility.Visible;
             }
@@ -1997,81 +1859,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                     spWcSmartModeBadge.Visibility = Visibility.Collapsed;
                     spWcRgb.Visibility = Visibility.Visible;
                 }
-
-                SyncWcRows();
-
-                // Reset pump/fan tracking so the next update() tick picks up the
-                // correct state (null when Smart Mode is active, profile values
-                // when inactive).
-                lastWcPump = PumpVoltage.Off;
-                lastWcFan = FanSpeed.Off;
             });
-        }
-
-        private static PumpVoltage GetPumpVoltageFromIndex(int index)
-        {
-            return (index + 1) switch
-            {
-                1 => PumpVoltage.Off,
-                2 => PumpVoltage.V7,
-                3 => PumpVoltage.V8,
-                _ => PumpVoltage.V11
-            };
-        }
-
-        private static int GetPumpVoltageIndex(string voltageText)
-        {
-            if (Enum.TryParse<PumpVoltage>(voltageText, true, out var voltage))
-                return GetPumpVoltageIndex(voltage);
-            return 0;
-        }
-
-        private static int GetPumpVoltageIndex(PumpVoltage voltage)
-        {
-            return voltage switch
-            {
-                PumpVoltage.Off => 0,
-                PumpVoltage.V7 => 1,
-                PumpVoltage.V8 => 2,
-                PumpVoltage.V11 => 3,
-                _ => 0
-            };
-        }
-
-        private static FanSpeed GetFanSpeedFromIndex(int index)
-        {
-            return (index + 1) switch
-            {
-                1 => FanSpeed.Off,
-                2 => FanSpeed.Percent25,
-                3 => FanSpeed.Percent50,
-                4 => FanSpeed.Percent75,
-                5 => FanSpeed.Percent90,
-                6 => FanSpeed.Percent95,
-                _ => FanSpeed.Percent100
-            };
-        }
-
-        private static int GetFanSpeedIndex(string speedText)
-        {
-            if (Enum.TryParse<FanSpeed>(speedText, true, out var speed))
-                return GetFanSpeedIndex(speed);
-            return 0;
-        }
-
-        private static int GetFanSpeedIndex(FanSpeed speed)
-        {
-            return speed switch
-            {
-                FanSpeed.Off => 0,
-                FanSpeed.Percent25 => 1,
-                FanSpeed.Percent50 => 2,
-                FanSpeed.Percent75 => 3,
-                FanSpeed.Percent90 => 4,
-                FanSpeed.Percent95 => 5,
-                FanSpeed.Percent100 => 6,
-                _ => 0
-            };
         }
 
         private static RgbState GetRgbModeFromIndex(int index)
@@ -2449,52 +2237,6 @@ namespace Uniwill_Control_Utility.Views.Pages
             "fast" => 2,
             _ => 1
         };
-
-        #endregion
-
-        #region EC Fan Helpers
-
-        private static int GetEcFanPresetIndex(string? presetName) => presetName switch
-        {
-            EcFanPresetSilent => 0,
-            EcFanPresetPerformance => 2,
-            EcFanPresetFullSpeed => 3,
-            EcFanPresetOff => 4,
-            EcFanPresetCustom => 5,
-            _ => 1 // Balanced
-        };
-
-        private static string GetEcFanPresetFromIndex(int index) => index switch
-        {
-            0 => EcFanPresetSilent,
-            2 => EcFanPresetPerformance,
-            3 => EcFanPresetFullSpeed,
-            4 => EcFanPresetOff,
-            5 => EcFanPresetCustom,
-            _ => EcFanPresetBalanced
-        };
-
-        // The shown game's own "Custom" curves. Null until it has one: Custom then means the
-        // curve the Fan Control page has selected, which a save copies into the game.
-        private int[]? _gameFanCurve;
-        private int[]? _gameCpuFanCurve;
-        private int[]? _gameGpuFanCurve;
-
-        private static EcFanCurve GetEcFanCurve(string preset, int[]? gameCurve, Func<FanControlSettings, string> pageSelection)
-        {
-            if (preset != EcFanPresetCustom)
-                return EcFanCurve.CreateDefault(preset);
-            if (gameCurve?.Length == EcFanCurve.ZoneCount)
-                return EcFanCurve.FromDuties(preset, gameCurve);
-
-            FanControlSettings page = FanControlSettingsService.Load();
-            return page.CurveOf(pageSelection(page));
-        }
-
-        private int[]? CustomDutiesToSave(ComboBox presetBox, int[]? gameCurve, Func<FanControlSettings, string> pageSelection) =>
-            sdEcFan.Visibility == Visibility.Visible && GetEcFanPresetFromIndex(presetBox.SelectedIndex) == EcFanPresetCustom
-                ? GetEcFanCurve(EcFanPresetCustom, gameCurve, pageSelection).Duties.ToArray()
-                : null;
 
         #endregion
 
@@ -3586,8 +3328,6 @@ namespace Uniwill_Control_Utility.Views.Pages
         {
             _lastTuningKey = null;
             // Reset watercooler last values
-            lastWcPump = PumpVoltage.Off;
-            lastWcFan = FanSpeed.Off;
             lastWcRgbMode = RgbState.Off;
             lastWcRgbColor = RgbColor.Red;
             // Reset BS2 Pro last values
@@ -3618,11 +3358,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             lastLbBrightness = 0;
             lastLbEffect = 0;
             lastLbSpeed = 0;
-            // Reset EC fan last values
-            lastEcFanUnifiedMode = false;
-            lastEcFanPreset = string.Empty;
-            lastEcFanCpuPreset = string.Empty;
-            lastEcFanGpuPreset = string.Empty;
+            ResetCurveTracking();
         }
 
     }

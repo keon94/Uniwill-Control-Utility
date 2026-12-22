@@ -1,0 +1,38 @@
+<UserControl x:Class="Uniwill_Control_Utility.Views.Controls.CurveRow"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:controls="clr-namespace:Uniwill_Control_Utility.Views.Controls">
+
+    <!-- One named curve of the Fan Control or Hydro UI page, and (optionally) a switch to name none -->
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <StackPanel VerticalAlignment="Center">
+            <ui:TextBlock x:Name="tbTitle" FontTypography="Body" />
+            <ui:TextBlock x:Name="tbCaption"
+                          Margin="0,2,0,0"
+                          FontTypography="Caption"
+                          Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                          TextWrapping="Wrap" />
+        </StackPanel>
+        <controls:CurveProfilePicker x:Name="Picker"
+                                     Grid.Column="1"
+                                     Width="200"
+                                     Margin="8,0,12,0"
+                                     VerticalAlignment="Center"
+                                     IsSelectOnly="True"
+                                     ProfileSelected="Picker_Selected" />
+        <ui:ToggleSwitch x:Name="Use"
+                         Grid.Column="2"
+                         VerticalAlignment="Center"
+                         LabelPosition="Left"
+                         OnContent="On"
+                         OffContent="Off"
+                         Checked="Use_Toggled"
+                         Unchecked="Use_Toggled" />
+    </Grid>
+</UserControl>

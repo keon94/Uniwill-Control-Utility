@@ -137,6 +137,35 @@ public sealed class AdaptiveTuningTests : IDisposable
         Assert.Null(saved["CpuMinFrequencyMhz"]);
         Assert.Equal(5450, (int)saved["TuningWater"]!["CpuMinFrequencyMhz"]!);
     }
+
+    [Fact]
+    public void AGamesOwnCurves_GoIntoTheHalves_AsAPresetNamesThem_AndAreNotWrittenBack()
+    {
+        File.WriteAllText(_file, """
+            {
+              "Doom": { "EcFanEnabled": true, "EcFanUnifiedMode": true, "EcFanPreset": "Performance", "WcCoolingCurve": "Night" },
+              "Hades": { "EcFanEnabled": true, "EcFanPreset": "Custom", "EcFanCpuPreset": "Custom", "EcFanCustomDuties": [1,2,3] },
+              "Quake": { "EcFanEnabled": false, "EcFanUnifiedMode": true, "EcFanPreset": "Silent", "TuningAir": { "FanCurveProfile": "Mine" } }
+            }
+            """);
+        var manager = new AdaptivePresetManager(_file);
+
+        AdaptivePreset doom = manager.GetPreset("Doom")!;
+        Assert.Equal(("Performance", "Performance", "Night"), (doom.TuningAir.FanCurveProfile, doom.TuningWater.FanCurveProfile, doom.TuningWater.CoolingCurveProfile));
+        Assert.Null(doom.TuningAir.CoolingCurveProfile);
+
+        // A game's own Custom curve has no name to keep; a card that was off moves nothing.
+        Assert.Null(manager.GetPreset("Hades")!.TuningWater.FanCurveProfile);
+        AdaptivePreset quake = manager.GetPreset("Quake")!;
+        Assert.Equal(("Mine", null), (quake.TuningAir.FanCurveProfile, quake.TuningWater.FanCurveProfile));
+
+        manager.SavePreset("Doom", doom);
+        var saved = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(_file))["Doom"]!;
+        Assert.Null(saved["EcFanPreset"]);
+        Assert.Null(saved["WcCoolingCurve"]);
+        Assert.Equal("Night", (string)saved["TuningWater"]!["CoolingCurveProfile"]!);
+    }
+
     [Fact]
     public void CardsUcuOnceSwitchedOnForEveryGame_LoadAsOff_UnlessTheUserChangedTheGame()
     {
