@@ -8,7 +8,9 @@ namespace Uniwill_Control_Utility.Services
 {
     /// <summary>
     /// Which configured game is running, by Adaptive Mode's rules. A process match wins: the
-    /// first game in list order with a running process. Only when none matches do window
+    /// first game in list order with a running process, unless an entry nested in it (an .exe
+    /// or subfolder inside its folder) matches one of the same processes; the most specific
+    /// entry then wins. Only when none matches do window
     /// titles count, and then the longest matching game name wins. Apps added with Browse
     /// match by their .exe or folder only (<see cref="AdaptiveCustomApps.Matches"/>).
     /// </summary>
@@ -115,8 +117,28 @@ namespace Uniwill_Control_Utility.Services
         }
 
         internal static string? ByProcess(
-            IEnumerable<GameLauncherItem> games, Func<GameLauncherItem, bool> eligible, IReadOnlyList<RunningProcess> processes) =>
-            games.FirstOrDefault(game => processes.Any(process => MatchesProcess(game, process)) && eligible(game))?.gameName;
+            IEnumerable<GameLauncherItem> games, Func<GameLauncherItem, bool> eligible, IReadOnlyList<RunningProcess> processes)
+        {
+            var matches = games
+                .Where(eligible)
+                .Select(game => (Game: game, Processes: processes.Where(process => MatchesProcess(game, process)).ToList()))
+                .Where(match => match.Processes.Count > 0)
+                .ToList();
+            if (matches.Count == 0)
+                return null;
+
+            // Entries sharing a process with the first match are nested in each other (Games\ and
+            // Games\Foo\foo.exe): the most specific takes it. The sort is stable, so ties keep list order.
+            List<RunningProcess> first = matches[0].Processes;
+            return matches
+                .Where(match => match.Processes.Intersect(first).Any())
+                .OrderByDescending(match => Specificity(match.Game))
+                .First().Game.gameName;
+        }
+
+        /// <summary>An exact .exe beats any folder; a deeper folder beats the one holding it.</summary>
+        private static int Specificity(GameLauncherItem game) =>
+            game.appType == AdaptiveCustomApps.AppType ? int.MaxValue : game.path.Length;
 
         internal static string? ByTitle(
             IEnumerable<GameLauncherItem> games, Func<GameLauncherItem, bool> eligible, IReadOnlyList<string> titles) =>

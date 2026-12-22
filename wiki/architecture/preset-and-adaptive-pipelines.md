@@ -210,7 +210,7 @@ Detection runs on window events, not on a timer. `GameWindowWatcher` hooks top-l
 - **Running adapted apps:** the page's top-right list shows the processes of `AdaptiveGame.Current`, whatever its cards do (`AdaptiveGameDetector.ProcessesOf`: the processes that match the game, else those showing a window with its name). It is read again after every detection, when a listed process exits and when the list opens.
 - **A game exiting:** a listed process exiting (`Process.Exited`) runs detection again. A game hides its window before its process ends, and Windows sends no window event when the process does, so window events alone left Adaptive tuning for a game that had closed. A helper process that starts without a window appears at the next of these.
 - **Detection:** a counted event, after 500 ms of quiet, runs `AdaptiveGameDetector.Detect` once, with the same rules as the old 5 s scan:
-  - a process match wins: the first game in list order with a running process;
+  - a process match wins: the first game in list order with a running process, unless an entry nested in it matches one of the same processes (`Games\` and `Games\Foo\foo.exe` both match foo.exe): then the most specific wins, an exact .exe over any folder, a deeper folder over the one holding it;
   - only when no process matched, window titles count, and the longest matching game name wins;
   - games marked "Exclude from switching" are passed over.
 
