@@ -343,7 +343,6 @@ namespace Uniwill_Control_Utility.Services
             {
                 // State flags that should not be restored (they are computed at runtime)
                 "FirstBoot",
-                "SettingsUpgradeRequired",
                 "ShowPrerequisiteDialog",
                 "isTrack"
             };

@@ -21,6 +21,7 @@ CPU/GPU tuning backends that never went through the EC (AMD SMU via PawnIO, Inte
 | `UCU.Core` | net10.0 | Pure domain: EC byte encodings, curve validation, supervision policy. No I/O, no Windows APIs. |
 | `UCU.Contracts` | net10.0 | The wire contract: verb names, request/response envelope, DTOs, frame codec, capability interfaces, source-generated JSON context. |
 | `UCU.Client` | net10.0 | RPC client (`EngineClient`) and the capability-interface proxies the app registers in DI. |
+| `UCU.Storage` | net10.0 | Data access layer: `IConfigStore` and `SqliteConfigStore`, the app's config database (`ucu.db`). |
 | `UCU.Hardware` | net10.0-windows | EC I/O: `EcEngine` (register-level operations) over `IEcTransport` (`\\.\ACPIDriver` IOCTL transport; fakes in tests). Loaded only by the engine. |
 | `UCU.Engine` | net10.0-windows | The service: pipe server, dispatcher, per-domain queues, EC gate, watchdog, app supervisor, SCM installer. |
 

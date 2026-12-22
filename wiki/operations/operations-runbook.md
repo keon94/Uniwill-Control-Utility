@@ -518,7 +518,7 @@ UCU attaches to a link Windows holds on its own (see [Hardware integration](../a
 
 ### Settings revert after restart
 
-Identify the owning store in [Configuration and data](configuration-and-data.md). Check both roaming and local `UCU` directories plus `.NET user.config`. For Adaptive-controlled domains, stop Adaptive Mode first so restored manual state is not immediately overridden.
+Identify the owning store in [Configuration and data](configuration-and-data.md). Check both roaming and local `UCU` directories plus the config database `%APPDATA%\UCU\ucu.db` (table `config`, section `settings` for the app settings). For Adaptive-controlled domains, stop Adaptive Mode first so restored manual state is not immediately overridden.
 
 ### Profile applies only partially
 

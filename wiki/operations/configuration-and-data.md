@@ -7,22 +7,26 @@ UCU persists state in four locations:
 ```mermaid
 flowchart TB
     App[UCU]
-    App --> UserConfig[.NET user.config]
+    App --> Db[%APPDATA%/UCU/ucu.db]
     App --> Roaming[%APPDATA%/UCU]
     App --> Local[%LOCALAPPDATA%/UCU]
     App --> Install[Application directory]
 
-    UserConfig --> Prefs[General preferences and active state]
+    Db --> Prefs[General preferences and active state]
     Roaming --> Devices[Fan, keyboard, Flydigi, Hydro settings]
     Local --> Curves[Custom presets, V-F data, overlay, logs]
     Install --> Legacy[Legacy presets]
 ```
 
-This split reflects incremental development rather than one unified store. Backup/import bridges most locations.
+This split reflects incremental development. The JSON stores are moving into the config database one group at a time; backup/import bridges the rest.
+
+## Config database (`ucu.db`)
+
+`%APPDATA%\UCU\ucu.db` is a SQLite file behind `UCU.Storage.IConfigStore`, the data access layer: business code uses the interface, only `SqliteConfigStore` knows SQLite. It holds one table of (section, key, value), values in each caller's own text form. Every call is one transaction; `Update` takes the write lock before it reads, so a read-modify-write never interleaves with another. WAL journaling lets reads run beside a write. The app opens it through `ConfigDatabase.Store`; the `UCU_CONFIG_DB` environment variable points it at another file (the test project and the page harnesses do, so they never touch the user's settings).
 
 ## .NET user settings
 
-`Properties/Settings.settings` defines user-scoped settings. The runtime file is managed by .NET under the user's local application-data configuration hierarchy, which includes application identity and version.
+`Properties/Settings.settings` defines user-scoped settings. They live in the config database, section `settings`, one row per setting in its usual string form (`StoreSettingsProvider`, the provider `Properties/Settings.cs` names). `Settings.Default.Save()` writes only the settings changed since the last save, so two parts of the app saving different settings never undo each other. A setting with no row has its default.
 
 Major setting groups include:
 
@@ -34,7 +38,7 @@ Major setting groups include:
 - Lighting/battery: light-bar values and battery mode.
 - Feature gates: Flydigi, GPU power boost, GPU clocks, local dimming.
 
-At startup, `Settings.Default.Upgrade()` migrates compatible settings from the previous application version once. Corrupt configuration is deleted and defaults are reloaded when the framework reports a nested `ConfigurationErrorsException`.
+Earlier builds kept these in .NET's per-version `user.config`. While the database holds no settings, startup takes them from the newest version's `user.config` once (`UserConfigImport`); settings no longer declared are dropped. That import goes away once installs have moved.
 
 ## `%APPDATA%/UCU`
 
