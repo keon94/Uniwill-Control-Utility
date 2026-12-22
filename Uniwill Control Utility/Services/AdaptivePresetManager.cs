@@ -34,15 +34,32 @@ namespace Uniwill_Control_Utility.Services
         public bool AffinityEnabled { get; set; }
         public List<int>? AffinityCores { get; set; }
 
-        // HydroUI (Hydro UI) per-game settings
+        // Hydro UI: the Water half's cooling curve (CustomPreset.CoolingCurveProfile) and the
+        // game's own RGB.
         public bool WcEnabled { get; set; } = false;
-        public string WcPumpVoltage { get; set; } = "V7";
-        public string WcFanSpeed { get; set; } = "Percent50";
         public string WcRgbMode { get; set; } = "Static";
         public string WcRgbColor { get; set; } = "Red";
-        // A curve of the Hydro UI page that runs in Smart Mode while the game does; null keeps
-        // the fixed pump and fan speeds above.
+
+        // Fan Control: each half's fan curve (CustomPreset.FanCurveProfile).
+        public bool EcFanEnabled { get; set; } = false;
+
+        // The cards as builds before kept them, the game's own: read into the halves on load
+        // (Normalize), never written. Fixed pump and fan speeds, split CPU and GPU curves and a
+        // game's own Custom fan curve have no named curve to become, and are dropped.
+        public string? WcPumpVoltage { get; set; }
+        public string? WcFanSpeed { get; set; }
         public string? WcCoolingCurve { get; set; }
+        public bool EcFanUnifiedMode { get; set; }
+        public string? EcFanPreset { get; set; }
+        public string? EcFanCpuPreset { get; set; }
+        public string? EcFanGpuPreset { get; set; }
+        public bool ShouldSerializeWcPumpVoltage() => false;
+        public bool ShouldSerializeWcFanSpeed() => false;
+        public bool ShouldSerializeWcCoolingCurve() => false;
+        public bool ShouldSerializeEcFanUnifiedMode() => false;
+        public bool ShouldSerializeEcFanPreset() => false;
+        public bool ShouldSerializeEcFanCpuPreset() => false;
+        public bool ShouldSerializeEcFanGpuPreset() => false;
 
         // BS2 Pro per-game settings
         public bool Bs2ProEnabled { get; set; } = false;
@@ -59,16 +76,6 @@ namespace Uniwill_Control_Utility.Services
         public byte Bs2ProRgbB { get; set; } = 255;
         public byte Bs2ProBrightness { get; set; } = 100;
         public byte Bs2ProRgbSpeed { get; set; } = 5;
-
-        // EC Fan Control per-game settings
-        public bool EcFanEnabled { get; set; } = false;
-        public bool EcFanUnifiedMode { get; set; } = false;
-        public string EcFanPreset { get; set; } = "Balanced";
-        public int[]? EcFanCustomDuties { get; set; }
-        public string EcFanCpuPreset { get; set; } = "Balanced";
-        public int[]? EcFanCpuCustomDuties { get; set; }
-        public string EcFanGpuPreset { get; set; } = "Balanced";
-        public int[]? EcFanGpuCustomDuties { get; set; }
 
         // Keyboard RGB per-game settings
         public bool KbEnabled { get; set; } = false;
@@ -125,6 +132,26 @@ namespace Uniwill_Control_Utility.Services
             TuningEnabled = false;
             if (IsOldStartingPoint)
                 WcEnabled = Bs2ProEnabled = EcFanEnabled = false;
+            MoveCurvesIntoHalves();
+        }
+
+        /// <summary>
+        /// The fan and cooling curves are the halves' own, as a preset's. Builds before kept the
+        /// game's: its stock fan curve (the unified one, else the CPU fan's) goes into both halves
+        /// if the card was on, and its cooling curve into Water. A half that names one keeps it.
+        /// </summary>
+        private void MoveCurvesIntoHalves()
+        {
+            string? fanCurve = EcFanUnifiedMode ? EcFanPreset : EcFanCpuPreset;
+            if (EcFanEnabled && Models.EcFanCurve.IsDefault(fanCurve))
+            {
+                TuningAir.FanCurveProfile ??= fanCurve;
+                TuningWater.FanCurveProfile ??= fanCurve;
+            }
+
+            TuningWater.CoolingCurveProfile ??= WcCoolingCurve;
+            (WcPumpVoltage, WcFanSpeed, WcCoolingCurve) = (null, null, null);
+            (EcFanUnifiedMode, EcFanPreset, EcFanCpuPreset, EcFanGpuPreset) = (false, null, null, null);
         }
 
         /// <summary>

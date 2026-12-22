@@ -19,68 +19,18 @@
             </StackPanel>
         </ui:CardExpander.Header>
         <StackPanel>
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel VerticalAlignment="Center">
-                    <ui:TextBlock FontTypography="Body" Text="Fan Curve" />
-                    <ui:TextBlock Margin="0,2,0,0"
-                                  FontTypography="Caption"
-                                  Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                  Text="Runs on both the CPU and GPU fan"
-                                  TextWrapping="Wrap" />
-                </StackPanel>
-                <controls:CurveProfilePicker x:Name="FanCurve"
-                                             Grid.Column="1"
-                                             Width="200"
-                                             Margin="8,0,12,0"
-                                             VerticalAlignment="Center"
-                                             IsSelectOnly="True"
-                                             ProfileSelected="Curve_Selected" />
-                <ui:ToggleSwitch x:Name="UseFanCurve"
-                                 Grid.Column="2"
-                                 VerticalAlignment="Center"
-                                 LabelPosition="Left"
-                                 OnContent="On"
-                                 OffContent="Off"
-                                 Checked="UseFanCurve_Toggled"
-                                 Unchecked="UseFanCurve_Toggled" />
-            </Grid>
+            <controls:CurveRow x:Name="FanCurve"
+                               Kind="Fan"
+                               Title="Fan Curve"
+                               Caption="Runs on both the CPU and GPU fan"
+                               Edited="Row_Edited" />
             <StackPanel x:Name="CoolingRow">
                 <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel VerticalAlignment="Center">
-                        <ui:TextBlock FontTypography="Body" Text="Cooling Curve" />
-                        <ui:TextBlock Margin="0,2,0,0"
-                                      FontTypography="Caption"
-                                      Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                      Text="Runs on the water cooler's pump and fan, and turns Smart Mode on"
-                                      TextWrapping="Wrap" />
-                    </StackPanel>
-                    <controls:CurveProfilePicker x:Name="CoolingCurve"
-                                                 Grid.Column="1"
-                                                 Width="200"
-                                                 Margin="8,0,12,0"
-                                                 VerticalAlignment="Center"
-                                                 IsSelectOnly="True"
-                                                 ProfileSelected="Curve_Selected" />
-                    <ui:ToggleSwitch x:Name="UseCoolingCurve"
-                                     Grid.Column="2"
-                                     VerticalAlignment="Center"
-                                     LabelPosition="Left"
-                                     OnContent="On"
-                                     OffContent="Off"
-                                     Checked="UseCoolingCurve_Toggled"
-                                     Unchecked="UseCoolingCurve_Toggled" />
-                </Grid>
+                <controls:CurveRow x:Name="CoolingCurve"
+                                   Kind="Cooling"
+                                   Title="Cooling Curve"
+                                   Caption="Runs on the water cooler's pump and fan, and turns Smart Mode on"
+                                   Edited="Row_Edited" />
             </StackPanel>
         </StackPanel>
     </ui:CardExpander>

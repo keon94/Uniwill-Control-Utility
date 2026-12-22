@@ -146,13 +146,13 @@ Intelligent, game-aware performance optimization that automatically adjusts sett
 
 - Per-game profile support — each game gets its own tuned configuration
 - **Your list of games** — Add any game or app, and remove the ones you don't want Adaptive to handle; removed games can be put back
-- **Use Preset** — A base preset per game ("Current preset" switches nothing; your own returns when the game ends), with an Air | Water set like a preset's (and Copy from the other), a CPU card (power, frequency window and the cores the game runs on), a GPU card, Hydro UI (fixed speeds or one of your cooling curves) and Fan Control as overrides on top, each switched on its own
+- **Use Preset** — A base preset per game ("Current preset" switches nothing; your own returns when the game ends), with an Air | Water set like a preset's (and Copy from the other), a CPU card (power, frequency window and the cores the game runs on), a GPU card, Fan Control and Hydro UI (one of your fan and cooling curves per half) as overrides on top, each switched on its own
 - **CPU controls** — Power limits (SPL/FPL), TjMax, Curve Optimizer (AMD), PL1/PL2 (Intel)
 - **GPU controls** — TGP, Dynamic Boost, V-F Curve Editor, Core/Memory Clock Offsets
-- **Fan Control** — Custom EC fan curves per game
+- **Fan Control** — One of your Fan Control curves per game, Air and Water each their own
 - **Flydigi cooler** — Custom fan curves and RGB speed per game
 - **Keyboard RGB** — Per-game lighting profiles with auto-detection of running games: firmware Effects, Per-Key RGB, or the BetterRGB streamer (effect, colors, FPS and software brightness per game; the Adaptive page mirrors the Keyboard page's full per-effect control set — direction buttons, speed/smoothness sliders, random/reverse toggles, style/layout buttons — all saved per profile)
-- **Hydro UI** - per-game configuration of the liquid cooler RGB and fan/pump speed
+- **Hydro UI** - per-game cooling curve (in Smart Mode) and RGB for the liquid cooler
 - **Light Bar** - per-game customization of the light bar
 - **Only while a game runs** — Detected when its window opens, whichever page is open; otherwise your own preset and automations apply
 - **Running adapted apps** — The list at the top right shows the processes of the game being tuned for, as "foo.exe (1234)", kept current as they start and exit

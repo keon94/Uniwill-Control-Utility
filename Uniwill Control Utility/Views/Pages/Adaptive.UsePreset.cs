@@ -76,12 +76,9 @@ namespace Uniwill_Control_Utility.Views.Pages
 
                 _lastTuningKey = null;
                 _tuningApplied = default;
-                lastWcPump = PumpVoltage.Off;
-                lastWcFan = FanSpeed.Off;
                 lastWcRgbMode = RgbState.Off;
                 lastWcRgbColor = RgbColor.Red;
-                _lastWcCurve = WcCurveUnknown;
-                lastEcFanPreset = lastEcFanCpuPreset = lastEcFanGpuPreset = "";
+                ResetCurveTracking();
 
                 // A CCD choice in the preset has just reached every process, the game's too.
                 _affinityGiven.Clear();
