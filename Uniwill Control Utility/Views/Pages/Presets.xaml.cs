@@ -456,14 +456,15 @@ namespace Uniwill_Control_Utility.Views.Pages
         private void btnAirVariant_Click(object sender, RoutedEventArgs e) => ShowVariant(CoolingVariant.Air);
         private void btnWaterVariant_Click(object sender, RoutedEventArgs e) => ShowVariant(CoolingVariant.Water);
 
-        private void cbProfile_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private void profilePicker_ProfileSelected(object? sender, string name)
         {
-            if (_fillingPicker || cbProfile.SelectedItem is not ComboBoxItem { Tag: string key } || key == _selected.Key)
-                return;
-
-            if (PresetProfiles.Resolve(key) is { } selection)
+            if (Named(name) is { } selection && selection.Key != _selected.Key)
                 ShowPreset(selection);
         }
+
+        /// <summary>The shown category's preset of this name; the Default by its stored name.</summary>
+        private PresetSelection? Named(string name) =>
+            PresetProfiles.Catalog.In(_selected.Category).FirstOrDefault(p => (p.Profile?.Name ?? PowerProfile.DefaultName) == name);
 
         /// <summary>
         /// Shows a preset's values without applying or persisting it: what runs, and what
@@ -509,44 +510,23 @@ namespace Uniwill_Control_Utility.Views.Pages
             btnAirVariant.Style = tuningEditor.ShownVariant == CoolingVariant.Air ? active : normal;
             btnWaterVariant.Style = tuningEditor.ShownVariant == CoolingVariant.Water ? active : normal;
 
-            FillProfilePicker();
+            ShowProfiles();
 
             Visibility editable = IsEditingProfile ? Visibility.Visible : Visibility.Collapsed;
             customScroll.Visibility = editable;
+            variantTabs.Visibility = editable;
+            tbVariantNote.Visibility = editable;
             btnSave.Visibility = editable;
             btnUndo.Visibility = editable;
-            btnDeleteProfile.IsEnabled = IsEditingProfile;
-            tbProfileName.Text = _selected.Profile?.Name ?? string.Empty;
             RefreshPendingActions();
         }
 
-        // Set while the picker is refilled, so the refill is not taken for a choice.
-        private bool _fillingPicker;
-
         /// <summary>Lists the shown category's presets, Default first, and selects the shown one.</summary>
-        private void FillProfilePicker()
-        {
-            _fillingPicker = true;
-            try
-            {
-                cbProfile.Items.Clear();
-                foreach (PresetSelection preset in PresetProfiles.Catalog.In(_selected.Category))
-                {
-                    var item = new ComboBoxItem
-                    {
-                        Content = preset.Profile?.Name ?? LocalizationService.Get(PowerProfile.DefaultName),
-                        Tag = preset.Key
-                    };
-                    cbProfile.Items.Add(item);
-                    if (preset.Key == _selected.Key)
-                        cbProfile.SelectedItem = item;
-                }
-            }
-            finally
-            {
-                _fillingPicker = false;
-            }
-        }
+        private void ShowProfiles() =>
+            profilePicker.Show(
+                new[] { PowerProfile.DefaultName },
+                PresetProfiles.Catalog.In(_selected.Category).Select(p => p.Profile?.Name).OfType<string>(),
+                _selected.Profile?.Name ?? PowerProfile.DefaultName);
 
         private void updateStatus()
         {
@@ -733,7 +713,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         /// Adds a profile to the shown category as a copy of what is shown: a profile's two
         /// halves, or a Default's values in both, so tuning starts from where it stands.
         /// </summary>
-        private void btnNewProfile_Click(object sender, RoutedEventArgs e)
+        private void profilePicker_ProfileAdded(object? sender, string name)
         {
             SaveEditedProfile();
 
@@ -741,24 +721,30 @@ namespace Uniwill_Control_Utility.Views.Pages
             var profile = new PowerProfile
             {
                 Category = _selected.Category,
-                Name = UnusedProfileName(_selected.Category),
+                Name = name,
                 Air = air,
                 Water = water,
             };
 
             PresetProfiles.Save(PresetProfiles.Catalog.Profiles.Append(profile).ToList());
             ShowPreset(new PresetSelection(profile.Category, profile));
-            tbProfileName.Focus();
-            tbProfileName.SelectAll();
         }
 
-        private void btnDeleteProfile_Click(object sender, RoutedEventArgs e)
+        /// <summary>The picker has checked the name is free in the category, Default included.</summary>
+        private void profilePicker_ProfileRenamed(object? sender, CurveProfileRename rename)
         {
-            if (_selected.Profile is not { } profile)
+            if (Named(rename.From)?.Profile is not { } profile)
                 return;
 
-            string question = LocalizationService.Format("Delete {0}?", _selected.DisplayName);
-            if (System.Windows.MessageBox.Show(question, LocalizationService.Get("Delete"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            profile.Name = rename.To;
+            PresetProfiles.Save(PresetProfiles.Catalog.Profiles);
+            ShowProfiles();
+        }
+
+        /// <summary>The picker has asked to confirm.</summary>
+        private void profilePicker_ProfileDeleted(object? sender, string name)
+        {
+            if (Named(name)?.Profile is not { } profile)
                 return;
 
             PresetProfiles.Save(PresetProfiles.Catalog.Profiles.Where(p => p != profile).ToList());
@@ -771,54 +757,10 @@ namespace Uniwill_Control_Utility.Views.Pages
                 Settings.Default.Save();
             }
 
-            ShowPreset(new PresetSelection(profile.Category, null));
-        }
-
-        private void tbProfileName_LostFocus(object sender, RoutedEventArgs e) => RenameShownProfile();
-
-        private void tbProfileName_KeyDown(object sender, KeyEventArgs e)
-        {
-            if (e.Key == Key.Enter)
-                RenameShownProfile();
-        }
-
-        /// <summary>
-        /// Takes the name field as the shown profile's name. A blank name, or one its
-        /// category already uses (Default included), is refused and the old name shown.
-        /// </summary>
-        private void RenameShownProfile()
-        {
-            if (_selected.Profile is not { } profile)
-                return;
-
-            string name = tbProfileName.Text.Trim();
-            if (name == profile.Name)
-                return;
-
-            if (name.Length == 0 || IsProfileNameTaken(profile.Category, name, except: profile))
-            {
-                tbProfileName.Text = profile.Name;
-                return;
-            }
-
-            profile.Name = name;
-            PresetProfiles.Save(PresetProfiles.Catalog.Profiles);
-            FillProfilePicker();
-        }
-
-        private static bool IsProfileNameTaken(PresetCategory category, string name, PowerProfile? except = null) =>
-            PresetProfiles.Catalog.In(category)
-                .Where(p => p.Profile is null || p.Profile != except)
-                .Any(p => string.Equals(p.Profile?.Name ?? PowerProfile.DefaultName, name, StringComparison.OrdinalIgnoreCase));
-
-        /// <summary>"Profile 1", "Profile 2", ...: the first one the category does not use.</summary>
-        private static string UnusedProfileName(PresetCategory category)
-        {
-            string stem = LocalizationService.Get("Profile");
-            int n = 1;
-            while (IsProfileNameTaken(category, $"{stem} {n}"))
-                n++;
-            return $"{stem} {n}";
+            if (profile == _selected.Profile)
+                ShowPreset(new PresetSelection(profile.Category, null));
+            else
+                ShowProfiles();
         }
 
         #endregion

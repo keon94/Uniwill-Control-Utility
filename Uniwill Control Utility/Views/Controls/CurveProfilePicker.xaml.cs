@@ -32,6 +32,9 @@ namespace Uniwill_Control_Utility.Views.Controls
             set => Actions.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
         }
 
+        /// <summary>A new profile's suggested name: this, or "this 2", "this 3", ... Localized.</summary>
+        public string NewNameStem { get; set; } = CurveProfileNames.Custom;
+
         /// <summary>The selected profile's name; null while the box is empty.</summary>
         public string? Selected => (Profiles.SelectedItem as Entry)?.Name;
 
@@ -124,7 +127,7 @@ namespace Uniwill_Control_Utility.Views.Controls
         private void AskName(Entry? renaming)
         {
             _renaming = renaming;
-            NameBox.Text = renaming?.Name ?? CurveProfileNames.Unused(LocalizationService.Get(CurveProfileNames.Custom), TakenNames());
+            NameBox.Text = renaming?.Name ?? CurveProfileNames.Unused(LocalizationService.Get(NewNameStem), TakenNames());
             CheckName();
 
             // Queued: the entry menu that may have asked for this must close first.
