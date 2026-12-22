@@ -82,7 +82,7 @@ public sealed class PowerSourceRaceTests
         string core = Section(applier, "private static async Task ApplyTuningCoreAsync", "/// <summary>");
 
         Assert.Contains("PlanFor(preset)", core, StringComparison.Ordinal);
-        Assert.Contains("BuildTuningCommand(preset, startup, plan)", core, StringComparison.Ordinal);
+        Assert.Contains("BuildTuningCommand(preset, startup, plan, parts)", core, StringComparison.Ordinal);
         Assert.Contains("ApplyEcCpuLimitsAsync(plan)", core, StringComparison.Ordinal);
 
         // The EC write re-reads the line and resets the curve before a clamp the CO was not written for.

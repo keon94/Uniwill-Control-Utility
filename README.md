@@ -146,7 +146,7 @@ Intelligent, game-aware performance optimization that automatically adjusts sett
 
 - Per-game profile support — each game gets its own tuned configuration
 - **Your list of games** — Add any game or app, and remove the ones you don't want Adaptive to handle; removed games can be put back
-- **Use Preset** — A base preset per game ("Current preset" switches nothing; your own returns when the game ends), with CPU/GPU tuning, a CPU frequency window, CPU affinity (the cores the game runs on), Hydro UI (fixed speeds or one of your cooling curves) and Fan Control as overrides on top, each switched on its own
+- **Use Preset** — A base preset per game ("Current preset" switches nothing; your own returns when the game ends), with a CPU card (power, frequency window and the cores the game runs on), a GPU card, Hydro UI (fixed speeds or one of your cooling curves) and Fan Control as overrides on top, each switched on its own
 - **CPU controls** — Power limits (SPL/FPL), TjMax, Curve Optimizer (AMD), PL1/PL2 (Intel)
 - **GPU controls** — TGP, Dynamic Boost, V-F Curve Editor, Core/Memory Clock Offsets
 - **Fan Control** — Custom EC fan curves per game

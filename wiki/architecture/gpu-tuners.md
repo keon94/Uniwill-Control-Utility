@@ -38,7 +38,7 @@ While `GpuTuner.External` is set:
 - The firmware mode a category selects still sets the EC's own GPU table.
 - The thermal failsafe's emergency GPU power reset talks to the EC directly and is not gated: it is a safety path.
 
-Adaptive Mode follows the same switch. A game's CPU/GPU card is the Presets editor, so while tuning is External each of its Air and Water halves picks a tool profile (`CustomPreset.GpuTunerProfileId`).
+Adaptive Mode follows the same switch. A game's GPU card is the Presets editor's GPU part, so while tuning is External each of its Air and Water halves picks a tool profile (`CustomPreset.GpuTunerProfileId`).
 - A half that names no profile keeps the running preset's own profile for that cooling (`PresetProfileApplier.GpuTunerProfileOf`).
 - The half for `PresetProfiles.CurrentVariant` is handed to the tool only when it changed, so a cooler switch mid-game changes the profile too.
 - Lifting the game's tuning applies the running preset again, and with it the preset's own profile (`DeviceApplier.DisableCpuGpuOverrideAsync`).

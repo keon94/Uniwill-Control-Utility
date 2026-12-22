@@ -47,7 +47,8 @@ namespace Uniwill_Control_Utility.Services
 
         private static void MigrateGame(JObject preset)
         {
-            preset["TuningEnabled"] = preset.Value<bool?>("CpuEnabled") == true || preset.Value<bool?>("GpuEnabled") == true;
+            preset["CpuTuningEnabled"] = preset.Value<bool?>("CpuEnabled") == true;
+            preset["GpuTuningEnabled"] = preset.Value<bool?>("GpuEnabled") == true;
             preset["TuningAir"] = HalfFrom(preset, preset["GpuTunerAirProfileId"]);
             preset["TuningWater"] = HalfFrom(preset, preset["GpuTunerWaterProfileId"]);
 

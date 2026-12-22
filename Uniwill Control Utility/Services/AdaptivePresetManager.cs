@@ -86,9 +86,15 @@ namespace Uniwill_Control_Utility.Services
 
         // CPU and GPU per-game tuning: an extension of the running preset, one half per
         // cooling mode, edited with the Presets page's editor. While the game runs, the half
-        // for the cooling now replaces the preset's CPU and GPU values; the preset's firmware
-        // mode and fans stay. A half never edited (no changes) leaves the preset's values.
-        public bool TuningEnabled { get; set; } = false;
+        // for the cooling now replaces the preset's CPU values, its GPU values, or both, each
+        // with its own switch; the preset's firmware mode and fans stay. A part never edited
+        // (no changes) leaves the preset's values.
+        public bool CpuTuningEnabled { get; set; }
+        public bool GpuTuningEnabled { get; set; }
+
+        // One switch for both, before the CPU and GPU cards: read, moved to the two, never written.
+        public bool TuningEnabled { get; set; }
+        public bool ShouldSerializeTuningEnabled() => false;
 
         [JsonConverter(typeof(CustomPresetJsonConverter))]
         public Models.CustomPreset TuningAir { get; set; } = new();
@@ -108,6 +114,9 @@ namespace Uniwill_Control_Utility.Services
             TuningWater.Normalize();
             if (!PresetEnabled)
                 PresetKey = null;
+            if (TuningEnabled)
+                CpuTuningEnabled = GpuTuningEnabled = true;
+            TuningEnabled = false;
             MoveWindowOutOfTuning();
             if (IsOldStartingPoint)
                 WcEnabled = Bs2ProEnabled = EcFanEnabled = false;
@@ -127,7 +136,7 @@ namespace Uniwill_Control_Utility.Services
             if (!FrequencyEnabled && CpuMinFrequencyMhz == 0 && CpuMaxFrequencyMhz == 0)
             {
                 (CpuMinFrequencyMhz, CpuMaxFrequencyMhz) = (withWindow.CpuMinFrequencyMhz, withWindow.CpuMaxFrequencyMhz);
-                FrequencyEnabled = TuningEnabled;
+                FrequencyEnabled = CpuTuningEnabled;
             }
 
             foreach (Models.CustomPreset half in new[] { TuningAir, TuningWater })
@@ -143,7 +152,7 @@ namespace Uniwill_Control_Utility.Services
         /// </summary>
         private bool IsOldStartingPoint =>
             WcEnabled && Bs2ProEnabled && EcFanEnabled
-            && !PresetEnabled && !KbEnabled && !TuningEnabled && !LbEnabled
+            && !PresetEnabled && !KbEnabled && !CpuTuningEnabled && !GpuTuningEnabled && !LbEnabled
             && WcPumpVoltage == "V7" && WcFanSpeed == "Percent50" && WcRgbMode == "Static" && WcRgbColor == "Red"
             && Bs2ProFanMode == "Off" && !EcFanUnifiedMode && EcFanCpuPreset == "Balanced" && EcFanGpuPreset == "Balanced";
 
