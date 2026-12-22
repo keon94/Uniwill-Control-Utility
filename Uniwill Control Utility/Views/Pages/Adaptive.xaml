@@ -98,23 +98,8 @@
                         <StackPanel x:Name="mainCon" Grid.Row="1" Margin="12,16,16,18">
 
 
-                    <!-- Use Preset: the base preset this game runs, and the overrides on top of it -->
-                    <ui:CardExpander x:Name="sdGamePreset"
-                                     IsExpanded="True"
-                                     Margin="0,0,0,8">
-                        <ui:CardExpander.Icon>
-                            <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE945;" FontSize="20" Margin="6,0,6,0" />
-                        </ui:CardExpander.Icon>
-                        <ui:CardExpander.Header>
-                            <StackPanel>
-                                <ui:TextBlock FontTypography="Body" Text="Use Preset" />
-                                <ui:TextBlock Margin="0,2,0,0"
-                                               FontTypography="Caption"
-                                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                               Text="The preset this game runs, and what it changes over it. Each override has its own switch."
-                                               TextWrapping="Wrap" />
-                            </StackPanel>
-                        </ui:CardExpander.Header>
+                    <!-- The base preset this game runs, and the cooling half the cards below show -->
+                    <ui:Card Margin="0,0,0,8">
                         <StackPanel>
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -158,6 +143,9 @@
                                                              ShownChanged="coolingTabs_ShownChanged"
                                                              CopyRequested="coolingTabs_CopyRequested" />
                             </Grid>
+                        </StackPanel>
+                    </ui:Card>
+
                         <!-- CPU: this game's power, frequency window and cores over the base preset,
                              each switched on its own -->
                         <ui:CardExpander x:Name="sdCpu"
@@ -497,9 +485,6 @@
                                                    Edited="curveRow_Edited" />
                             </StackPanel>
                         </ui:CardExpander>
-
-                        </StackPanel>
-                    </ui:CardExpander>
 
                     <!-- Flydigi Cooler - only visible on supported hardware -->
                     <ui:CardExpander x:Name="sdBs2Pro"

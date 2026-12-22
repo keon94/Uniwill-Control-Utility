@@ -8,10 +8,9 @@ using Uniwill_Control_Utility.Services;
 namespace Uniwill_Control_Utility.Views.Pages
 {
     /// <summary>
-    /// "Use Preset": the base preset a game runs, and the overrides it carries over it. The
-    /// base preset "Current preset" switches nothing; another one runs in place of the user's own while
-    /// the game does. CPU/GPU tuning, the CPU frequency window, Hydro UI and Fan Control each go
-    /// on top of whichever preset runs, switched on one by one.
+    /// The base preset a game runs: "Current preset" switches nothing; another one runs in place
+    /// of the user's own while the game does. CPU/GPU tuning, the CPU frequency window, Hydro UI
+    /// and Fan Control each go on top of whichever preset runs, switched on one by one.
     /// </summary>
     public partial class Adaptive
     {

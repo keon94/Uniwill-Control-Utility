@@ -169,7 +169,7 @@ The Presets page's Apply, the tray and the startup restore all route through the
 
 Adaptive Mode associates discovered games/applications with `AdaptivePreset` records. A profile can independently enable or disable each domain:
 
-- One of the user's presets ([Use Preset](#use-preset)), in place of the CPU/GPU, EC fan and Hydro UI domains.
+- One of the user's presets ([Base preset](#base-preset)), in place of the CPU/GPU, EC fan and Hydro UI domains.
 - CPU and GPU tuning (below).
 - EC fan curves (fan-domain verbs).
 - Flydigi fan and RGB behavior.
@@ -177,20 +177,20 @@ Adaptive Mode associates discovered games/applications with `AdaptivePreset` rec
 - Keyboard global/per-key lighting (HID session) and EC effects.
 - Light-bar state (keyboard-domain verbs).
 
-### Use Preset
+### Base preset
 
-The first card holds what a game changes: its **Base Preset**, and the overrides that go on top of whichever preset runs. `AdaptivePreset.PresetKey` holds the base preset; null is Current.
+The page opens on the game's **Base Preset** and the **Air | Water** tabs, then one card per override that goes on top of whichever preset runs. `AdaptivePreset.PresetKey` holds the base preset; null is Current.
 
 - **Base Preset:** "Current preset" (no key) switches nothing: the user's own keeps running. Any other runs for the game in place of it: its firmware mode, tuning and [curves](#preset-curves).
 - **Overrides, each with its own switch:** the **CPU** card's **Power** (the CPU part of the game's tuning, below), **Frequency** (`AdaptivePreset.FrequencyEnabled`: the frequency part of the game's tuning, below) and **Affinity**, the **GPU** card (the GPU part of the tuning), **Hydro UI** and **Fan Control**. They combine with any base preset; none switches another off.
-- **Affinity** (`AdaptivePreset.AffinityEnabled`, `AffinityThreads`, `Adaptive.Affinity.cs`): the logical processors the game's processes may run on, numbered as Windows numbers them (`CoreAffinityPicker`, over `CpuTopology`): one toggle per thread, a core's two threads side by side, grouped by CCD with a box that picks the whole CCD. A game saved by earlier builds, which picked physical cores (`AffinityCores`), loads as both threads of each (`AdaptivePreset.MoveCoresIntoThreads`). Each read of "Running adapted apps" (window events, a listed process exiting) gives them that mask, so processes the game starts later get it too; a process that stops being the game's, or the override going off, gets back the preset's CCD choice (`CpuAffinityManager.CurrentMask`) or every core. A whole preset apply re-gives it, since a CCD choice reaches every process. The CPU Frequency window still applies to every core: Windows keeps one clock policy for all cores of an efficiency class, and rewrites a core's CPPC request every 1-4 ms (measured on the 9955HX3D), so per-core clocks would mean fighting it. Processes protected by anti-cheat may refuse; that is logged.
+- **Affinity** (`AdaptivePreset.AffinityEnabled`, `AffinityThreads`, `Adaptive.Affinity.cs`): the logical processors the game's processes may run on, numbered as Windows numbers them (`CoreAffinityPicker`, over `CpuTopology`): one toggle per thread, a core's two threads side by side, grouped by CCD with a box that picks the whole CCD. Each read of "Running adapted apps" (window events, a listed process exiting) gives them that mask, so processes the game starts later get it too; a process that stops being the game's, or the override going off, gets back the preset's CCD choice (`CpuAffinityManager.CurrentMask`) or every core. A whole preset apply re-gives it, since a CCD choice reaches every process. The CPU Frequency window still applies to every core: Windows keeps one clock policy for all cores of an efficiency class, and rewrites a core's CPPC request every 1-4 ms (measured on the 9955HX3D), so per-core clocks would mean fighting it. Processes protected by anti-cheat may refuse; that is logged.
 - **Fan Control and Hydro UI** (`Adaptive.Curves.cs`): curves of the game's halves, as a preset names them, under the same Air | Water tabs: each half's fan curve (`CustomPreset.FanCurveProfile`), and Water's cooling curve (`CoolingCurveProfile`), with no switch of their own: a half that names none (or a curve deleted since) shows and runs what the page runs. While the game runs, the card on puts the live half's fan curve on both fans (`DeviceApplier.ApplyEcFanFromPresetAsync`, which the Fan Control page shows), and with the liquid cooler attached runs Water's cooling curve in Smart Mode (`PresetCurves.SelectCoolingCurve`). The Hydro UI card's RGB is the game's own. `DeviceApplier` notes the user's fan profile, Smart Mode and curve when a card takes the device, and puts them back when it gives it back. A curve renamed on its page is renamed in every game.
 - **Saved fan and Hydro cards:** games saved while the cards held their own values (`EcFanPreset`, `WcCoolingCurve` and the rest, never written now) load with their stock fan curve in both halves, if the card was on, and their cooling curve in Water. Fixed pump and fan speeds, split CPU and GPU curves and a game's own Custom curve have no named curve to become, and are dropped.
 - **A whole preset apply** (a base preset switch, a cooler, GPU-reset or charger change) writes the preset's own CPU values, window and curves over them, so the page puts the ones that are on back at its next tick (`Adaptive.OnPresetApplied`, on `PresetProfileApplier.Applied`).
 - **The running preset:** `DeviceApplier.SetGamePresetAsync` sets `AdaptiveGame.Preset`. `PresetProfiles.RunningKey` is that key; else the preset a game's own CPU/GPU values run over (`AdaptiveGame.TunedPreset`); else the user's saved `presetProfile`. Code that asks what the machine runs (fan ownership, resume, the title bar, the tray) reads `RunningKey`. The saved selection is never overwritten.
 - **Applying:** through the arbiter as `AdaptiveMode`. Cooler changes, GPU driver resets and charger changes re-apply the game's preset; without one they yield to Adaptive Mode.
 - **Ending:** game exit or switch off puts back the curves the Fan Control and Hydro UI pages had, then applies the user's preset. App exit puts the curves back too. A curve picked on those pages meanwhile is not kept.
-- **A deleted preset:** the card falls back to "Current preset".
+- **A deleted preset:** the Base Preset falls back to "Current preset".
 
 ### CPU and GPU tuning per game
 
