@@ -346,6 +346,8 @@
   "Platform Override Active": "Перевизначення платформи активне",
   "Power / session event": "Подія живлення / сесії",
   "Power limits": "Ліміти потужності",
+  "System": "Система",
+  "Off runs the system's own limits": "Вимк.: діють власні ліміти системи",
   "Power limits stay capped on battery; a preset changes fan noise and who controls the fans.": "Від батареї межі потужності лишаються обмеженими; профіль змінює шум вентиляторів і те, хто ними керує.",
   "Power state": "Стан живлення",
   "Preset on battery": "Профіль від батареї",

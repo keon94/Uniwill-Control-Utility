@@ -28,6 +28,26 @@
                 </StackPanel>
             </ui:CardExpander.Header>
             <StackPanel>
+                <!-- Power limits switch (the Presets page's): off runs the system's own -->
+                <StackPanel x:Name="panelPowerSwitch" Visibility="Collapsed">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <ui:TextBlock FontTypography="Body" Text="Power limits" />
+                            <ui:TextBlock Margin="0,2,0,0"
+                                           FontTypography="Caption"
+                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                           Text="Off runs the system's own limits"
+                                           TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ui:ToggleSwitch x:Name="togCpuPower" Grid.Column="1" VerticalAlignment="Center" Click="sectionSwitch_Click" />
+                    </Grid>
+                    <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                </StackPanel>
+                <StackPanel x:Name="panelPowerLimits">
                 <!-- Sustained Power Limit (SPL) -->
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -119,12 +139,14 @@
                         <Slider x:Name="sdTjMax" Width="140" Maximum="105" Minimum="70" TickFrequency="5" IsSnapToTickEnabled="True" TickPlacement="Both" VerticalAlignment="Center" TouchDown="SizeSlider_TouchDown" ValueChanged="Slider_ValueChanged" />
                     </StackPanel>
                 </Grid>
+                </StackPanel>
                 <!-- CPU frequency window: collapsed when the CPU's clock range is unknown -->
                 <StackPanel x:Name="panelFrequency">
                     <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" Margin="0,0,12,0">
@@ -136,6 +158,9 @@
                                           TextWrapping="Wrap" />
                         </StackPanel>
                         <controls:CpuFrequencyWindow x:Name="frequencyWindow" Grid.Column="1" Edited="frequencyWindow_Edited" />
+                        <!-- The Presets page's switch: off lifts the floor and the cap -->
+                        <ui:ToggleSwitch x:Name="togCpuFrequency" Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center"
+                                         Visibility="Collapsed" Click="sectionSwitch_Click" />
                     </Grid>
                 </StackPanel>
                 <!-- CO controls container (hidden when EnableCpuVoltageControl is OFF) -->
@@ -161,6 +186,15 @@
                                 VerticalAlignment="Center"
                                 Margin="2,0"
                                 >
+                        <RadioButton x:Name="rbCoSystem"
+                                     GroupName="CoMode"
+                                     Content="System"
+                                     Margin="0,0,8,0"
+                                     HorizontalContentAlignment="Center"
+                                     FontSize="13"
+                                     Click="rbCoMode_Click"
+                                     Width="90"
+                                     MinWidth="20"/>
                         <RadioButton x:Name="rbCoUnified"
                                      GroupName="CoMode"
                                      Content="Unified"
@@ -190,8 +224,8 @@
                                      MinWidth="20"/>
                     </StackPanel>
                 </Grid>
-                <!-- Divider -->
-                <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                <!-- Divider (hidden under System: no offset follows) -->
+                <Border x:Name="dividerCoMode" Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
                 <!-- Unified voltage offset slider -->
                 <Grid x:Name="gridCustomCoUnifiedSlider">
                     <Grid.ColumnDefinitions>

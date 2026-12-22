@@ -271,7 +271,7 @@
                     <StackPanel x:Name="customScroll" Visibility="Collapsed">
 
                         <!-- CPU (AMD or Intel) and NVIDIA GPU tuning: the shown half of the profile -->
-                        <controls:PresetTuningEditor x:Name="tuningEditor" ShowCurves="True"
+                        <controls:PresetTuningEditor x:Name="tuningEditor" ShowCurves="True" ShowSectionSwitches="True"
                                                      Edited="tuningEditor_Edited"
                                                      VfCurveSaved="tuningEditor_VfCurveSaved" />
                         <!-- GPU power ceiling override: a machine-wide driver setting, kept with

@@ -346,6 +346,8 @@
   "Platform Override Active": "平台覆蓋已啟用",
   "Power / session event": "電源/工作階段事件",
   "Power limits": "功耗限制",
+  "System": "系統",
+  "Off runs the system's own limits": "關閉時使用系統本身的限制",
   "Power limits stay capped on battery; a preset changes fan noise and who controls the fans.": "使用電池時功耗上限維持不變；預設改變的是風扇噪音以及由誰控制風扇。",
   "Power state": "電源狀態",
   "Preset on battery": "電池供電時的預設",

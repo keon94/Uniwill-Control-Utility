@@ -346,6 +346,8 @@
   "Platform Override Active": "Platform Override Active",
   "Power / session event": "Power / session event",
   "Power limits": "Power limits",
+  "System": "System",
+  "Off runs the system's own limits": "Off runs the system's own limits",
   "Power limits stay capped on battery; a preset changes fan noise and who controls the fans.": "Power limits stay capped on battery; a preset changes fan noise and who controls the fans.",
   "Power state": "Power state",
   "Preset on battery": "Preset on battery",

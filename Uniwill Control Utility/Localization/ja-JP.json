@@ -346,6 +346,8 @@
   "Platform Override Active": "プラットフォーム上書きが有効",
   "Power / session event": "電源／セッションイベント",
   "Power limits": "電力制限",
+  "System": "システム",
+  "Off runs the system's own limits": "オフにするとシステム既定の制限で動作します",
   "Power limits stay capped on battery; a preset changes fan noise and who controls the fans.": "バッテリー動作では電力上限は制限されたままです。プリセットが変えるのはファンの音とファンの制御主体です。",
   "Power state": "電源状態",
   "Preset on battery": "バッテリー時のプリセット",

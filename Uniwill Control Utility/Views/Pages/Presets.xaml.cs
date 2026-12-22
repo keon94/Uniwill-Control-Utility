@@ -561,7 +561,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             {
                 tbPl1.Text = $"{shown.CpuSustained:F0} W";
                 tbPl2.Text = $"{shown.CpuBoost:F0} W";
-                tbTjMax.Text = $"{shown.CpuTjMax} °C";
+                tbTjMax.Text = shown.CpuPowerFromSystem ? LocalizationService.Get("System") : $"{shown.CpuTjMax} °C";
                 if (CpuVoltageEnabled)
                     tbCoOffset.Text = shown.CoOffset;
                 tbGpuTgp.Text = $"{shown.GpuTgp:F0} W";
@@ -576,6 +576,10 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
 
             ShowEffectiveBatteryLimits(shown);
+
+            // Power limits off: the system's own run, not the numbers kept in the profile.
+            if (shown.CpuPowerFromSystem && Family.TYPE is Family.ProcessorType.Amd_Apu or Family.ProcessorType.Intel)
+                tbPl1.Text = tbPl2.Text = LocalizationService.Get("System");
 
             // The external tuner sets the GPU's power: UCU's TGP and boost numbers would not be what runs.
             if (GpuTuner.IsExternal)

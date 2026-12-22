@@ -117,6 +117,25 @@ namespace Uniwill_Control_Utility.Views.Controls
 
         private TuningParts _parts = TuningParts.All;
 
+        /// <summary>
+        /// Shows the Presets page's switches: the CPU power limits and the frequency window, each
+        /// off for the system's own. Adaptive Mode switches its cards instead, and leaves these on.
+        /// </summary>
+        public bool ShowSectionSwitches
+        {
+            get => _showSectionSwitches;
+            set
+            {
+                _showSectionSwitches = value;
+                Visibility shown = value ? Visibility.Visible : Visibility.Collapsed;
+                panelPowerSwitch.Visibility = shown;
+                togCpuFrequency.Visibility = shown;
+                UpdateSectionSwitches();
+            }
+        }
+
+        private bool _showSectionSwitches;
+
         private bool EditsCpu => _parts.HasFlag(TuningParts.Cpu);
 
         private bool EditsGpu => _parts.HasFlag(TuningParts.Gpu);
@@ -266,7 +285,8 @@ namespace Uniwill_Control_Utility.Views.Controls
             _profileGpuDb,
             _profileGpuDbOffset,
             (VfCurveActive && !_userTouchedCoreSlider) ? "Curve" : $"{sdNvCore.Value:F0}",
-            $"{sdNvMem.Value:F0}");
+            $"{sdNvMem.Value:F0}",
+            CpuPowerFromSystem);
 
         /// <summary>Expands the CPU or GPU card and scrolls it into view, when this machine shows it.</summary>
         public void Reveal(PresetsTuningSection section)
@@ -510,10 +530,17 @@ namespace Uniwill_Control_Utility.Views.Controls
             sdTjMax.Value = tjMax;
             frequencyWindow.Show(0, 0); // a Default lifts the floor and the cap
 
-            // Curve Optimizer
+            // Curve Optimizer: a Default runs the stock curve
             sdCoCcd0.Value = coCcd0;
             sdCoCcd1.Value = coCcd1;
             sdCoUnified.Value = 0;
+            rbCoSystem.IsChecked = true;
+            updateCoVisibility();
+
+            // A Default runs the system's own limits and clocks
+            togCpuPower.IsChecked = false;
+            togCpuFrequency.IsChecked = false;
+            UpdateSectionSwitches();
 
             // GPU
             sdNvPower.Value = gpuTgp;
@@ -539,6 +566,10 @@ namespace Uniwill_Control_Utility.Views.Controls
         /// </summary>
         private void LoadEditor(CustomPreset preset)
         {
+            togCpuPower.IsChecked = preset.CpuPowerEnabled;
+            togCpuFrequency.IsChecked = preset.CpuFrequencyEnabled;
+            UpdateSectionSwitches();
+
             TuningParts edited = preset.ChangedParts;
             if (edited.HasFlag(TuningParts.Frequency))
                 frequencyWindow.Load(preset);
@@ -558,6 +589,7 @@ namespace Uniwill_Control_Utility.Views.Controls
             sdIntelVolt.Value = preset.IntelVolt;
             sdCoCcd0.Value = preset.CpuCoCcd0;
             sdCoCcd1.Value = preset.CpuCoCcd1;
+            rbCoSystem.IsChecked = preset.CpuCoMode == CpuCoMode.System;
             rbCoUnified.IsChecked = preset.CpuCoMode == CpuCoMode.Unified;
             rbCoPerCcd.IsChecked = preset.CpuCoMode == CpuCoMode.PerCcd;
             rbCoPerCore.IsChecked = preset.CpuCoMode == CpuCoMode.PerCore;
@@ -601,7 +633,11 @@ namespace Uniwill_Control_Utility.Views.Controls
             if (EditsCpu)
                 WriteCpuTo(preset);
             if (EditsFrequency && FrequencyShown)
+            {
                 frequencyWindow.WriteTo(preset);
+                // Without the switches (Adaptive Mode) the card's own switch decides: what shows, runs.
+                preset.CpuFrequencyEnabled = !ShowSectionSwitches || togCpuFrequency.IsChecked == true;
+            }
             if (EditsGpu)
                 WriteGpuTo(preset);
 
@@ -611,6 +647,7 @@ namespace Uniwill_Control_Utility.Views.Controls
 
         private void WriteCpuTo(CustomPreset preset)
         {
+            preset.CpuPowerEnabled = !ShowSectionSwitches || togCpuPower.IsChecked == true;
             preset.CpuSustained = sdSustained.Value;
             preset.CpuBoost = sdBoost.Value;
             preset.CpuTjMax = sdTjMax.Value;
@@ -619,11 +656,13 @@ namespace Uniwill_Control_Utility.Views.Controls
             preset.IntelVolt = sdIntelVolt.Value;
             preset.CpuCoCcd0 = sdCoCcd0.Value;
             preset.CpuCoCcd1 = sdCoCcd1.Value;
-            preset.CpuCoMode = rbCoUnified.IsChecked == true
-                ? CpuCoMode.Unified
-                : rbCoPerCore.IsChecked == true
-                    ? CpuCoMode.PerCore
-                    : CpuCoMode.PerCcd;
+            preset.CpuCoMode = rbCoSystem.IsChecked == true
+                ? CpuCoMode.System
+                : rbCoUnified.IsChecked == true
+                    ? CpuCoMode.Unified
+                    : rbCoPerCore.IsChecked == true
+                        ? CpuCoMode.PerCore
+                        : CpuCoMode.PerCcd;
             preset.CpuCoPerCore = (int[])_coPerCore.Clone();
             preset.CpuCoUnifiedValue = sdCoUnified.Value;
         }
@@ -741,12 +780,40 @@ namespace Uniwill_Control_Utility.Views.Controls
 
         #endregion
 
+        #region Section switches
+
+        /// <summary>A switched-off section shows its kept values greyed: the system's own run instead.</summary>
+        private void UpdateSectionSwitches()
+        {
+            Switch(panelPowerLimits, togCpuPower);
+            Switch(frequencyWindow, togCpuFrequency);
+
+            void Switch(UIElement section, System.Windows.Controls.Primitives.ToggleButton on)
+            {
+                section.IsEnabled = !ShowSectionSwitches || on.IsChecked == true;
+                section.Opacity = section.IsEnabled ? 1 : 0.4;
+            }
+        }
+
+        private void sectionSwitch_Click(object sender, RoutedEventArgs e)
+        {
+            UpdateSectionSwitches();
+            RaiseEdited();
+        }
+
+        /// <summary>Whether the shown CPU power limits are the system's own.</summary>
+        private bool CpuPowerFromSystem => ShowSectionSwitches && togCpuPower.IsChecked != true;
+
+        #endregion
+
         #region Curve Optimizer        #region Curve Optimizer
 
         private void rbCoMode_Click(object sender, RoutedEventArgs e)
         {
             // Remembered so a cancelled per-core dialog can put the selection back.
-            if (rbCoUnified.IsChecked == true)
+            if (rbCoSystem.IsChecked == true)
+                _coModeBeforePerCore = CpuCoMode.System;
+            else if (rbCoUnified.IsChecked == true)
                 _coModeBeforePerCore = CpuCoMode.Unified;
             else if (rbCoPerCcd.IsChecked == true)
                 _coModeBeforePerCore = CpuCoMode.PerCcd;
@@ -757,10 +824,12 @@ namespace Uniwill_Control_Utility.Views.Controls
 
         private void updateCoVisibility()
         {
+            bool system = rbCoSystem.IsChecked == true;
             bool unified = rbCoUnified.IsChecked == true;
             bool perCore = rbCoPerCore.IsChecked == true;
-            bool perCcd = !unified && !perCore;
+            bool perCcd = !system && !unified && !perCore;
 
+            dividerCoMode.Visibility = system ? Visibility.Collapsed : Visibility.Visible;
             gridCustomCoUnifiedSlider.Visibility = unified ? Visibility.Visible : Visibility.Collapsed;
             gridCustomCoCcd0.Visibility = perCcd ? Visibility.Visible : Visibility.Collapsed;
             gridCustomCoCcd1.Visibility = perCcd ? Visibility.Visible : Visibility.Collapsed;
@@ -797,6 +866,7 @@ namespace Uniwill_Control_Utility.Views.Controls
             // Cancelled: nothing was tuned, so a mode picked only for the dialog goes back.
             if (_coPerCore.Length == 0)
             {
+                rbCoSystem.IsChecked = _coModeBeforePerCore == CpuCoMode.System;
                 rbCoUnified.IsChecked = _coModeBeforePerCore == CpuCoMode.Unified;
                 rbCoPerCcd.IsChecked = _coModeBeforePerCore == CpuCoMode.PerCcd;
                 updateCoVisibility();
@@ -833,6 +903,9 @@ namespace Uniwill_Control_Utility.Views.Controls
         /// <summary>The offset as the status readout says it: one value, a per-core range, or the CCD pair.</summary>
         private string CoOffsetSummary()
         {
+            if (rbCoSystem.IsChecked == true)
+                return LocalizationService.Get("System");
+
             if (rbCoUnified.IsChecked == true)
                 return $"{(int)sdCoUnified.Value:+0;-0;0}";
 

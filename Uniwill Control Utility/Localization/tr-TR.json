@@ -346,6 +346,8 @@
   "Platform Override Active": "Platform geçersiz kılma etkin",
   "Power / session event": "Güç / oturum etkinliği",
   "Power limits": "Güç sınırları",
+  "System": "Sistem",
+  "Off runs the system's own limits": "Kapalıyken sistemin kendi sınırları geçerlidir",
   "Power limits stay capped on battery; a preset changes fan noise and who controls the fans.": "Pilde güç limitleri sınırlı kalır; profil fan sesini ve fanları kimin kontrol ettiğini değiştirir.",
   "Power state": "Güç durumu",
   "Preset on battery": "Pilde profil",

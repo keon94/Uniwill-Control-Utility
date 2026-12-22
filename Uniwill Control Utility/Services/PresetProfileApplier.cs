@@ -79,7 +79,7 @@ namespace Uniwill_Control_Utility.Services
                 return string.Empty;
 
             if (PresetProfiles.SettingsFor(selection) is { } preset)
-                return BuildTuningCommand(preset, startup);
+                return BuildTuningCommand(WithStockPower(preset, selection.Category), startup);
 
             var parts = new List<string>();
             BuildSkuProfileCommand(selection.Category, parts, SkipsGpuClocks(startup) || GpuTuner.IsExternal);
@@ -101,6 +101,37 @@ namespace Uniwill_Control_Utility.Services
                 skipCpu: !tuning.HasFlag(TuningParts.Cpu), skipFrequency: !tuning.HasFlag(TuningParts.Frequency));
             return string.Join(" ", parts) + " ";
         }
+
+        /// <summary>
+        /// <paramref name="half"/> as it applies: with its power limits off, a copy that carries
+        /// <paramref name="category"/>'s stock limits (the ones its Default writes) in their place.
+        /// </summary>
+        internal static CustomPreset WithStockPower(CustomPreset half, PresetCategory category)
+        {
+            if (half.CpuPowerEnabled)
+                return half;
+
+            CustomPreset stock = JsonSerializer.Deserialize<CustomPreset>(JsonSerializer.Serialize(half))!;
+            (int pl1, int pl2) = StockCpuLimits(category);
+            stock.CpuSustained = stock.IntelPl1 = pl1;
+            stock.CpuBoost = stock.IntelPl2 = pl2;
+            stock.CpuTjMax = StockTjMax;
+            return stock;
+        }
+
+        private const int StockTjMax = 95;
+
+        /// <summary>The CPU limits a category's Default runs: the SKU table's, else the fallbacks.</summary>
+        private static (int Pl1, int Pl2) StockCpuLimits(PresetCategory category) =>
+            SkuResolver.GetProfile(category.ToString().ToLowerInvariant()) is { } sku
+                ? (sku.CpuPl1, sku.CpuPl2)
+                : category switch
+                {
+                    // GPU power is firmware-owned for stock presets, so only the CPU limits are carried.
+                    PresetCategory.Office => (45, 45),
+                    PresetCategory.Gaming => (75, 85),
+                    _ => (135, 135)
+                };
 
         /// <summary>
         /// The power state this apply is written for, read once before anything is written,
@@ -182,7 +213,7 @@ namespace Uniwill_Control_Utility.Services
 
         private static async Task ApplySelectionAsync(PresetSelection selection, string display, bool startup)
         {
-            CustomPreset? preset = PresetProfiles.SettingsFor(selection);
+            CustomPreset? preset = PresetProfiles.SettingsFor(selection) is { } half ? WithStockPower(half, selection.Category) : null;
 
             // 1. The category's firmware mode: all of a Default, the base a profile overrides.
             await ApplyFirmwareModeAsync(selection.Category).ConfigureAwait(false);
@@ -282,8 +313,9 @@ namespace Uniwill_Control_Utility.Services
                     "[Startup] CPU Curve Optimizer skipped by 'Apply CPU Curve Optimizer at startup': per-core and unified CO offsets not applied (power limits, temperatures and fans still applied)");
             }
 
-            // 4. EC CPU power limits (AMD APU only; a Default leaves them to the firmware).
-            if (plan is not null)
+            // 4. EC CPU power limits (AMD APU only). A Default, and a half with its power limits
+            //    off, leave them to the firmware mode.
+            if (plan is not null && preset.CpuPowerEnabled)
                 await ApplyEcCpuLimitsAsync(plan).ConfigureAwait(false);
         }
 
@@ -422,8 +454,8 @@ namespace Uniwill_Control_Utility.Services
             // The window is the Windows power plan's, whatever the processor.
             if (!skipFrequency)
             {
-                parts.Add(CpuFrequencyCap(preset.CpuMaxFrequencyMhz));
-                parts.Add(CpuFrequencyFloor(preset.CpuMinFrequencyMhz));
+                parts.Add(CpuFrequencyCap(preset.CpuFrequencyEnabled ? preset.CpuMaxFrequencyMhz : 0));
+                parts.Add(CpuFrequencyFloor(preset.CpuFrequencyEnabled ? preset.CpuMinFrequencyMhz : 0));
             }
 
             if (skipCpu)
@@ -485,26 +517,7 @@ namespace Uniwill_Control_Utility.Services
 
         private static void BuildSkuProfileCommand(PresetCategory category, List<string> parts, bool skipClocks = false)
         {
-            var skuProfile = SkuResolver.GetProfile(category.ToString().ToLowerInvariant());
-            int cpuPl1, cpuPl2;
-
-            if (skuProfile != null)
-            {
-                cpuPl1 = skuProfile.CpuPl1;
-                cpuPl2 = skuProfile.CpuPl2;
-            }
-            else
-            {
-                // Fallback defaults if SKU not resolved (GPU power is firmware-owned
-                // for stock presets, so only the CPU limits are carried here).
-                (cpuPl1, cpuPl2) = category switch
-                {
-                    PresetCategory.Office => (45, 45),
-                    PresetCategory.Gaming => (75, 85),
-                    _ => (135, 135)
-                };
-            }
-
+            (int cpuPl1, int cpuPl2) = StockCpuLimits(category);
             if (Family.TYPE == Family.ProcessorType.Amd_Apu)
             {
                 int slowLimit = cpuPl1 * 1000;
@@ -512,8 +525,8 @@ namespace Uniwill_Control_Utility.Services
 
                 parts.Add($"--slow-limit={slowLimit}");
                 parts.Add($"--fast-limit={fastLimit}");
-                parts.Add("--tctl-temp=95");
-                parts.Add("--cHTC-temp=95");
+                parts.Add($"--tctl-temp={StockTjMax}");
+                parts.Add($"--cHTC-temp={StockTjMax}");
                 parts.Add(CpuFrequencyCap(0)); // a profile's cap and floor must not outlive it, like its curve
                 parts.Add(CpuFrequencyFloor(0));
 
@@ -596,6 +609,12 @@ namespace Uniwill_Control_Utility.Services
 
             if (skip)
                 return;
+
+            if (preset.CpuCoMode == CpuCoMode.System)
+            {
+                AppendStockCurve(parts, topology);
+                return;
+            }
 
             if (preset.CpuCoMode == CpuCoMode.Unified)
             {

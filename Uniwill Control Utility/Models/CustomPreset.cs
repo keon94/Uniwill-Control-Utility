@@ -15,13 +15,15 @@ namespace Uniwill_Control_Utility.Models
     /// <summary>
     /// How the CPU's Curve Optimizer offsets are addressed. Unified writes one value for the
     /// whole package; PerCcd writes one per CCD; PerCore writes one per physical core.
-    /// Per-core is the only mode that needs a topology to know how many cores exist.
+    /// Per-core is the only mode that needs a topology to know how many cores exist. System
+    /// sets no offset: every core runs the stock curve, as under a Default.
     /// </summary>
     public enum CpuCoMode
     {
         Unified,
         PerCcd,
-        PerCore
+        PerCore,
+        System
     }
 
     /// <summary>
@@ -38,6 +40,16 @@ namespace Uniwill_Control_Utility.Models
 
         /// <summary> CPU TjMax in degrees Celsius </summary>
         public double CpuTjMax { get; set; } = 95;
+
+        /// <summary>
+        /// Whether this half sets the CPU power and thermal limits above. Off, the profile runs its
+        /// category's stock limits and leaves the EC limits to the firmware mode, as its Default does;
+        /// the values above are kept for when it is on again.
+        /// </summary>
+        public bool CpuPowerEnabled { get; set; } = true;
+
+        /// <summary>Whether this half sets the frequency window below. Off lifts the floor and the cap.</summary>
+        public bool CpuFrequencyEnabled { get; set; } = true;
 
         /// <summary>
         /// Highest CPU clock in MHz while this half applies, through the Windows power plan's
@@ -190,12 +202,13 @@ namespace Uniwill_Control_Utility.Models
             (HasCpuChanges ? TuningParts.Cpu : TuningParts.None) | (HasGpuChanges ? TuningParts.Gpu : TuningParts.None) |
             (HasFrequencyChanges ? TuningParts.Frequency : TuningParts.None);
 
-        private bool HasCpuChanges => Differs(CpuSustained, 75) || Differs(CpuBoost, 85) || Differs(CpuTjMax, 95) ||
+        private bool HasCpuChanges => !CpuPowerEnabled || CpuCoMode == CpuCoMode.System ||
+            Differs(CpuSustained, 75) || Differs(CpuBoost, 85) || Differs(CpuTjMax, 95) ||
             Differs(CpuCoCcd0, 0) || Differs(CpuCoCcd1, 0) ||
             (CpuCoPerCore is not null && CpuCoPerCore.Any(value => value != 0)) ||
             Differs(IntelPl1, 45) || Differs(IntelPl2, 60) || Differs(IntelVolt, 0);
 
-        private bool HasFrequencyChanges => CpuMaxFrequencyMhz != 0 || CpuMinFrequencyMhz != 0;
+        private bool HasFrequencyChanges => !CpuFrequencyEnabled || CpuMaxFrequencyMhz != 0 || CpuMinFrequencyMhz != 0;
 
         private bool HasGpuChanges => Differs(GpuTgp, 150) || GpuDynamicBoost || Differs(GpuDbOffset, 0) ||
             Differs(GpuCoreOffset, 0) || Differs(GpuMemOffset, 0) ||
