@@ -21,14 +21,20 @@ public sealed class CpuTopologyTests
     }
 
     [Fact]
-    public void PickedCores_BecomeTheMaskOfBothTheirThreads()
+    public void PickedThreads_BecomeTheMask_AndOldCorePicksBothTheirThreads()
     {
         var cores = SmtCores(8).Concat(SmtCores(8, firstCore: 8)).ToList();
         CpuTopology topology = CpuTopologyReader.Build(cores, new List<(ulong, long)> { (0x0000_FFFFUL, 96 * Mb), (0xFFFF_0000UL, 32 * Mb) });
 
-        Assert.Equal(0b1100UL, topology.MaskOf(new[] { 1, 99 }));
+        Assert.Equal(0b1010UL, topology.MaskOf(new[] { 1, 3, 99 }));
         Assert.Equal(0xFFFF_FFFFUL, topology.AllMask);
-        Assert.Equal("0-2, 9", topology.Describe(topology.MaskOf(new[] { 0, 1, 2, 9 })));
+        Assert.Equal("0-2, 9", CpuTopology.Describe(topology.MaskOf(new[] { 0, 1, 2, 9 })));
+        Assert.Equal(new[] { 2, 3, 18, 19 }, topology.ThreadsOf(new[] { 1, 9, 99 }));
+
+        var game = new AdaptivePreset { AffinityEnabled = true, AffinityCores = new() { 1, 9 } };
+        game.MoveCoresIntoThreads(topology);
+        Assert.Equal(new[] { 2, 3, 18, 19 }, game.AffinityThreads);
+        Assert.Null(game.AffinityCores);
     }
 
     [Fact]

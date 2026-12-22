@@ -12,7 +12,7 @@ using AdaptedProcess = Uniwill_Control_Utility.Services.AdaptiveGameDetector.Ada
 namespace Uniwill_Control_Utility.Views.Pages
 {
     /// <summary>
-    /// The CPU Affinity override: the cores the running game's processes may use. It reaches
+    /// The CPU Affinity override: the logical processors the running game's processes may use. It reaches
     /// every process in "Running adapted apps" each time that list is read (a game window
     /// opening or closing, a listed process exiting), so a process the game starts later gets
     /// it too. A process that stops being the game's, or the override going off, gets the
@@ -31,11 +31,11 @@ namespace Uniwill_Control_Utility.Views.Pages
             if (AdaptiveGame.Current is not { } game || !corePicker.IsAvailable)
                 return null;
 
-            List<int>? cores = Live
-                ? (cbxAffinityEnabled.IsChecked == true ? corePicker.Cores : null)
-                : adaptivePresetManager.GetPreset(game) is { AffinityEnabled: true } saved ? saved.AffinityCores : null;
+            List<int>? threads = Live
+                ? (cbxAffinityEnabled.IsChecked == true ? corePicker.Threads : null)
+                : adaptivePresetManager.GetPreset(game) is { AffinityEnabled: true } saved ? saved.AffinityThreads : null;
 
-            return cores is null ? null : Topology.MaskOf(cores) is var mask && mask != 0 ? mask : null;
+            return threads is null ? null : Topology.MaskOf(threads) is var mask && mask != 0 ? mask : null;
         }
 
         /// <summary>Gives the listed processes the game's cores, and the ones it gave before back their own.</summary>
@@ -58,7 +58,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 if (SetAffinity(process.Id, cores))
                 {
                     _affinityGiven[process.Id] = cores;
-                    DiagnosticLogger.LogInfo($"[Adaptive] CPU affinity: {process} on cores {Topology.Describe(cores)}");
+                    DiagnosticLogger.LogInfo($"[Adaptive] CPU affinity: {process} on logical processors {CpuTopology.Describe(cores)}");
                 }
             }
         }

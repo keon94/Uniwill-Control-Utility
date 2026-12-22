@@ -27,10 +27,14 @@ namespace Uniwill_Control_Utility.Services
         public int CpuMaxFrequencyMhz { get; set; }
         public bool ShouldSerializeCpuMinFrequencyMhz() => false;
         public bool ShouldSerializeCpuMaxFrequencyMhz() => false;
-        // The cores the game's processes may run on (CpuCore.Index); the frequency window still
-        // applies to every core.
+        // The logical processors the game's processes may run on, as Windows numbers them; the
+        // frequency window still applies to every core.
         public bool AffinityEnabled { get; set; }
+        public List<int>? AffinityThreads { get; set; }
+        // The physical cores (CpuCore.Index) builds before saved: read into AffinityThreads on
+        // load (Normalize), never written.
         public List<int>? AffinityCores { get; set; }
+        public bool ShouldSerializeAffinityCores() => false;
 
         // Hydro UI: the Water half's cooling curve (CustomPreset.CoolingCurveProfile) and the
         // game's own RGB.
@@ -158,6 +162,15 @@ namespace Uniwill_Control_Utility.Services
             if (IsOldStartingPoint)
                 WcEnabled = Bs2ProEnabled = EcFanEnabled = false;
             MoveCurvesIntoHalves();
+            MoveCoresIntoThreads(MachineTopology.Current);
+        }
+
+        /// <summary>A pick of physical cores from builds before becomes their logical processors.</summary>
+        internal void MoveCoresIntoThreads(CpuTopology topology)
+        {
+            if (AffinityCores is { Count: > 0 } cores && AffinityThreads is null && topology.ThreadsOf(cores) is { Count: > 0 } threads)
+                AffinityThreads = threads;
+            AffinityCores = null;
         }
 
         /// <summary>
