@@ -50,7 +50,7 @@ namespace Uniwill_Control_Utility.Services
             }
 
             // --- Adaptive presets ---
-            var adaptivePresets = await ReadPresetObjectAsync(AdaptivePresetManager.DefaultFilePath);
+            var adaptivePresets = GamesAsJson();
 
             // --- BS2 Pro settings in preset directory (Adaptive per-game profiles) ---
             var bs2proPresets = await ReadFileAsJTokenAsync(Path.Combine(presetDirectory, "bs2pro_settings.json"));
@@ -59,7 +59,7 @@ namespace Uniwill_Control_Utility.Services
             var customPresetStore = await ReadFileAsJTokenAsync(Models.CustomPresetStore.FilePath);
 
             // --- Power profiles (LocalAppData) ---
-            var powerProfiles = await ReadFileAsJTokenAsync(Models.PowerProfileStore.FilePath);
+            var powerProfiles = JToken.Parse(System.Text.Json.JsonSerializer.Serialize(Models.PowerProfileStore.Load()));
 
             // --- VfCurvePresetStore (5 slots, LocalAppData) ---
             var vfCurvePresets = await ReadFileAsJTokenAsync(Models.VfCurvePresetStore.FilePath);
@@ -176,10 +176,7 @@ namespace Uniwill_Control_Utility.Services
 
             // --- Adaptive presets ---
             ValidatePresets(adaptivePresets);
-            var adaptivePath = AdaptivePresetManager.DefaultFilePath;
-            var mergedAdaptive = await ReadPresetObjectAsync(adaptivePath);
-            MergePresets(mergedAdaptive, adaptivePresets);
-            preparedPresetFiles[adaptivePath] = mergedAdaptive;
+            var importedGames = GamesFrom(adaptivePresets);
 
             // --- BS2 Pro presets in preset directory ---
             if (backup["bs2proPresets"] is JToken bs2proPresetsToken && bs2proPresetsToken.Type != JTokenType.Null)
@@ -197,12 +194,9 @@ namespace Uniwill_Control_Utility.Services
 
             // --- Power profiles (LocalAppData); a backup older than them has none, and the
             // profiles then stay as they are ---
-            bool importsProfiles = backup["powerProfiles"] is JToken ppToken && ppToken.Type != JTokenType.Null;
-            if (importsProfiles)
-            {
-                preparedLocalAppDataFiles[Models.PowerProfileStore.FilePath] =
-                    backup["powerProfiles"]!.ToString(Formatting.Indented);
-            }
+            List<Models.PowerProfile>? importedProfiles = backup["powerProfiles"] is JToken ppToken && ppToken.Type != JTokenType.Null
+                ? System.Text.Json.JsonSerializer.Deserialize<List<Models.PowerProfile>>(ppToken.ToString(Formatting.None)) ?? throw new InvalidDataException()
+                : null;
 
             // --- VfCurvePresetStore (LocalAppData) ---
             var vfpToken = backup["vfCurvePresets"];
@@ -282,12 +276,40 @@ namespace Uniwill_Control_Utility.Services
 
             // Write LocalAppData files
             await WriteTextFilesAsync(preparedLocalAppDataFiles);
-            if (importsProfiles)
+
+            AdaptivePresetManager.Default.SavePresets(importedGames);
+            if (importedProfiles is not null)
             {
-                PresetProfiles.Reload();
+                PresetProfiles.Save(importedProfiles);
             }
 
             return new PresetBackupResult(customCount, adaptivePresets.Count, vfCurveCount, settingsCount);
+        }
+
+        /// <summary>The games' Adaptive settings as the backup holds them: an object by game name.</summary>
+        private static JObject GamesAsJson()
+        {
+            var games = new JObject();
+            AdaptivePresetManager manager = AdaptivePresetManager.Default;
+            foreach (string name in manager.GetPresetNames())
+            {
+                if (manager.GetPreset(name) is { } preset)
+                    games[name] = JObject.Parse(AdaptivePresetManager.Serialize(preset));
+            }
+            return games;
+        }
+
+        /// <summary>A backup's games, read as the store reads them.</summary>
+        private static Dictionary<string, AdaptivePreset> GamesFrom(JObject games)
+        {
+            var read = new Dictionary<string, AdaptivePreset>();
+            foreach (JProperty game in games.Properties())
+            {
+                AdaptivePreset preset = game.Value.ToObject<AdaptivePreset>() ?? throw new InvalidDataException();
+                preset.Normalize();
+                read[game.Name] = preset;
+            }
+            return read;
         }
 
         #region Legacy v1 import
@@ -319,12 +341,10 @@ namespace Uniwill_Control_Utility.Services
             }
 
             ValidatePresets(adaptivePresets);
-            var adaptivePath = AdaptivePresetManager.DefaultFilePath;
-            var mergedAdaptive = await ReadPresetObjectAsync(adaptivePath);
-            MergePresets(mergedAdaptive, adaptivePresets);
-            preparedFiles[adaptivePath] = mergedAdaptive;
+            var importedGames = GamesFrom(adaptivePresets);
 
             await WritePresetFilesAsync(preparedFiles);
+            AdaptivePresetManager.Default.SavePresets(importedGames);
             return new PresetBackupResult(customCount, adaptivePresets.Count, 0, 0);
         }
 

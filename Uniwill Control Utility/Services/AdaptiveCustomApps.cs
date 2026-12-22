@@ -27,8 +27,7 @@ namespace Uniwill_Control_Utility.Services
 
         private static readonly object Gate = new();
 
-        private static string FilePath => System.IO.Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "UCU", "adaptive_custom_apps.json");
+        public const string Section = "adaptive-custom-apps";
 
         /// <summary>Every added app, as library items.</summary>
         public static IReadOnlyList<GameLauncherItem> All()
@@ -74,8 +73,7 @@ namespace Uniwill_Control_Utility.Services
 
                 string? description = isFolder ? null : DescriptionOf(fullPath);
                 var entry = new Entry(NameFor(fullPath, description, takenNames), fullPath, isFolder);
-                entries.Add(entry);
-                Write(entries);
+                ConfigDatabase.Store.Write(Section, new Dictionary<string, string?> { [entry.Name] = JsonSerializer.Serialize(entry) });
                 DiagnosticLogger.LogInfo($"[Adaptive] added '{entry.Name}' ({fullPath})");
                 return ToItem(entry);
             }
@@ -85,9 +83,10 @@ namespace Uniwill_Control_Utility.Services
         {
             lock (Gate)
             {
-                List<Entry> entries = Read();
-                if (entries.RemoveAll(e => string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase)) > 0)
-                    Write(entries);
+                Dictionary<string, string?> gone = Read()
+                    .Where(e => string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase))
+                    .ToDictionary(e => e.Name, _ => (string?)null);
+                ConfigDatabase.Store.Write(Section, gone);
             }
         }
 
@@ -153,23 +152,19 @@ namespace Uniwill_Control_Utility.Services
 
         private static List<Entry> Read()
         {
-            try
+            var entries = new List<Entry>();
+            foreach ((string name, string json) in ConfigDatabase.Store.Read(Section))
             {
-                return File.Exists(FilePath)
-                    ? JsonSerializer.Deserialize<List<Entry>>(File.ReadAllText(FilePath)) ?? new List<Entry>()
-                    : new List<Entry>();
+                try
+                {
+                    if (JsonSerializer.Deserialize<Entry>(json) is { } entry)
+                        entries.Add(entry);
+                }
+                catch (JsonException ex)
+                {
+                    DiagnosticLogger.LogWarning($"[Adaptive] added app '{name}' is unreadable: {ex.Message}");
+                }
             }
-            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
-            {
-                DiagnosticLogger.LogWarning($"[Adaptive] added apps could not be read: {ex.Message}");
-                return new List<Entry>();
-            }
-        }
-
-        private static void Write(List<Entry> entries)
-        {
-            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(entries, new JsonSerializerOptions { WriteIndented = true }));
-        }
-    }
+            return entries;
+        }    }
 }

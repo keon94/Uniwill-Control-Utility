@@ -1,111 +1,55 @@
-using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
+using UCU.Storage;
 using Uniwill_Control_Utility.Services;
 
 namespace Uniwill_Control_Utility.Models
 {
     /// <summary>
-    /// Persists the custom power profiles to <c>%LOCALAPPDATA%\UCU\power_profiles.json</c>.
-    /// The first load on a machine without that file builds it from the old Custom slots
-    /// (see <see cref="LegacyCustomPresetMigration"/>); the old files are left untouched,
-    /// so an older build still finds its presets.
+    /// The custom power profiles in the config store, section <see cref="Section"/>: one row
+    /// per profile, keyed by its id, holding its place in the list and the profile.
     /// </summary>
     public static class PowerProfileStore
     {
-        private const string FileName = "power_profiles.json";
+        public const string Section = "power-profiles";
 
-        private static readonly JsonSerializerOptions SerializeOptions = new() { WriteIndented = true };
+        private sealed record Row(int Order, PowerProfile Profile);
 
-        public static string FilePath =>
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UCU", FileName);
+        public static List<PowerProfile> Load() => Load(ConfigDatabase.Store);
 
-        public static List<PowerProfile> Load() =>
-            LoadFrom(FilePath, () => LegacyCustomPresetMigration.FromSlots(
-                CustomPresetStore.Load(PresetMode.Normal), CustomPresetStore.Load(PresetMode.Boost)));
+        public static void Save(IEnumerable<PowerProfile> profiles) => Save(ConfigDatabase.Store, profiles);
 
-        public static void Save(IEnumerable<PowerProfile> profiles) => SaveTo(FilePath, profiles);
-
-        /// <summary>
-        /// Reads the profiles in <paramref name="path"/>. A missing file is built by
-        /// <paramref name="migrate"/> and written once; a corrupt one loads as empty and is
-        /// left on disk for inspection.
-        /// </summary>
-        internal static List<PowerProfile> LoadFrom(string path, Func<List<PowerProfile>> migrate)
+        /// <summary>The profiles in their saved order. A row that no longer reads is skipped and logged.</summary>
+        internal static List<PowerProfile> Load(IConfigStore store)
         {
-            if (!File.Exists(path))
+            var rows = new List<Row>();
+            foreach ((string id, string json) in store.Read(Section))
             {
-                var migrated = migrate();
-                SaveTo(path, migrated);
-                return migrated;
-            }
-
-            try
-            {
-                var profiles = JsonSerializer.Deserialize<List<PowerProfile>>(File.ReadAllText(path)) ?? new();
-                foreach (var profile in profiles)
+                try
                 {
-                    profile.Air.Normalize();
-                    profile.Water.Normalize();
+                    if (JsonSerializer.Deserialize<Row>(json) is { Profile: not null } row)
+                        rows.Add(row);
                 }
-                return profiles;
-            }
-            catch (JsonException ex)
-            {
-                Serilog.Log.Warning(ex, "[Presets] {Path} is unreadable; starting with no custom profiles", path);
-                return new();
-            }
-        }
-
-        internal static void SaveTo(string path, IEnumerable<PowerProfile> profiles)
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            AtomicJsonFile.Write(path, JsonSerializer.Serialize(profiles.ToList(), SerializeOptions));
-        }
-    }
-
-    /// <summary>Turns the old five-slot Custom pools into Gaming profiles.</summary>
-    public static class LegacyCustomPresetMigration
-    {
-        public const PresetCategory TargetCategory = PresetCategory.Gaming;
-
-        /// <summary>
-        /// One profile per saved slot (an untouched slot is skipped), with both cooling
-        /// variants set to the slot's values. Slots holding identical settings become one
-        /// profile that answers to all their old keys.
-        /// </summary>
-        public static List<PowerProfile> FromSlots(CustomPreset[] normal, CustomPreset[] boost)
-        {
-            var profiles = new List<PowerProfile>();
-            var bySettings = new Dictionary<string, PowerProfile>();
-
-            foreach (var (preset, slot, mode) in SavedSlots(normal, PresetMode.Normal).Concat(SavedSlots(boost, PresetMode.Boost)))
-            {
-                string settings = JsonSerializer.Serialize(preset);
-                string legacyKey = PresetProfileApplier.CustomProfileKey(slot, mode);
-
-                if (!bySettings.TryGetValue(settings, out var profile))
+                catch (JsonException ex)
                 {
-                    profile = new PowerProfile
-                    {
-                        Category = TargetCategory,
-                        Name = mode == PresetMode.Boost ? $"Custom {slot + 1} Boost" : $"Custom {slot + 1}",
-                        Air = JsonSerializer.Deserialize<CustomPreset>(settings)!,
-                        Water = JsonSerializer.Deserialize<CustomPreset>(settings)!,
-                    };
-                    bySettings.Add(settings, profile);
-                    profiles.Add(profile);
+                    Serilog.Log.Warning(ex, "[Presets] profile {Id} is unreadable; skipped", id);
                 }
-
-                profile.LegacyKeys.Add(legacyKey);
             }
 
+            List<PowerProfile> profiles = rows.OrderBy(row => row.Order).Select(row => row.Profile).ToList();
+            foreach (PowerProfile profile in profiles)
+            {
+                profile.Air.Normalize();
+                profile.Water.Normalize();
+            }
             return profiles;
         }
 
-        private static IEnumerable<(CustomPreset Preset, int Slot, PresetMode Mode)> SavedSlots(CustomPreset[] slots, PresetMode mode) =>
-            slots.Select((preset, slot) => (preset, slot, mode)).Where(s => s.preset.HasChanges);
+        /// <summary>Stores exactly these profiles, in this order, in one transaction.</summary>
+        internal static void Save(IConfigStore store, IEnumerable<PowerProfile> profiles) =>
+            store.Replace(Section, profiles
+                .Select((profile, order) => (profile.Id.ToString("D"), JsonSerializer.Serialize(new Row(order, profile))))
+                .ToDictionary(row => row.Item1, row => row.Item2));
     }
 }

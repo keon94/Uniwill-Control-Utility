@@ -359,276 +359,49 @@ namespace Uniwill_Control_Utility.Services
 
     }
 
+    /// <summary>
+    /// The games' Adaptive settings in the config store, section <see cref="Section"/>: one row
+    /// per game, keyed by its name. Every read comes from the store, so each caller gets its own
+    /// copy and sees every save; saving or deleting a game writes only that game's row.
+    /// </summary>
     public class AdaptivePresetManager
     {
-        private const string FileName = "adaptivePresets.json";
+        public const string Section = "adaptive-games";
 
-        /// <summary>
-        /// Where the games' settings live: in %APPDATA%\UCU with Adaptive Mode's other files,
-        /// outside the install folder an update replaces.
-        /// </summary>
-        public static string DefaultFilePath { get; } = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "UCU", FileName);
+        private readonly UCU.Storage.IConfigStore _store;
 
-        private static int _legacyLooked;
+        public static AdaptivePresetManager Default { get; } = new(ConfigDatabase.Store);
 
-        private readonly string _filePath;
-        private Dictionary<string, AdaptivePreset> _presets;
+        public AdaptivePresetManager(UCU.Storage.IConfigStore store) => _store = store;
 
-        /// <summary>
-        /// The games' settings at <see cref="DefaultFilePath"/>, moved there from the install
-        /// folder (<paramref name="installPath"/>) the first time.
-        /// </summary>
-        public static AdaptivePresetManager OpenDefault(string? installPath)
+        public IEnumerable<string> GetPresetNames() => _store.Read(Section).Keys;
+
+        public AdaptivePreset? GetPreset(string presetName) =>
+            _store.Read(Section).TryGetValue(presetName, out string? json) ? Deserialize(presetName, json) : null;
+
+        public void SavePreset(string name, AdaptivePreset preset) => SavePresets(new Dictionary<string, AdaptivePreset> { [name] = preset });
+
+        /// <summary>Saves several games in one transaction (a backup restore).</summary>
+        public void SavePresets(IReadOnlyDictionary<string, AdaptivePreset> presets) =>
+            _store.Write(Section, presets.ToDictionary(game => game.Key, game => (string?)Serialize(game.Value)));
+
+        public void DeletePreset(string name) => _store.Write(Section, new Dictionary<string, string?> { [name] = null });
+
+        /// <summary>A stored game; null, logged, when its row no longer reads.</summary>
+        private static AdaptivePreset? Deserialize(string name, string json)
         {
-            if (System.Threading.Interlocked.Exchange(ref _legacyLooked, 1) == 0)
-                MoveLegacyFile(installPath, DefaultFilePath);
-            return new AdaptivePresetManager(File.Exists(DefaultFilePath) ? DefaultFilePath : LegacyFile(installPath) ?? DefaultFilePath);
-        }
-
-        /// <summary>
-        /// Builds before kept the file by the install path, which has no trailing separator: the
-        /// name glued on ("...\currentadaptivePresets.json"), or inside it. The first found moves
-        /// to <paramref name="target"/> unless a file is there already. A source that cannot be
-        /// removed stays behind; with the target in place it is never read again.
-        /// </summary>
-        internal static void MoveLegacyFile(string? installPath, string target)
-        {
-            if (File.Exists(target) || LegacyFile(installPath) is not { } legacy)
-                return;
-
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                File.Copy(legacy, target);
-                Scripts.Misc.DiagnosticLogger.LogInfo($"[Adaptive] games' settings moved from {legacy} to {target}");
+                AdaptivePreset? preset = JsonConvert.DeserializeObject<AdaptivePreset>(json);
+                preset?.Normalize();
+                return preset;
             }
-            catch (Exception ex)
+            catch (JsonException ex)
             {
-                Scripts.Misc.DiagnosticLogger.LogError(ex, $"[Adaptive] moving the games' settings from {legacy} failed; reading them there");
-                return;
-            }
-
-            try
-            {
-                File.Delete(legacy);
-            }
-            catch (Exception ex)
-            {
-                Scripts.Misc.DiagnosticLogger.LogWarning($"[Adaptive] the old games' settings file {legacy} stays: {ex.Message}");
+                Scripts.Misc.DiagnosticLogger.LogError(ex, $"[Adaptive] game '{name}' is unreadable; skipped");
+                return null;
             }
         }
-
-        private static string? LegacyFile(string? installPath) =>
-            string.IsNullOrEmpty(installPath)
-                ? null
-                : new[] { installPath + FileName, Path.Combine(installPath, FileName) }.FirstOrDefault(File.Exists);
-
-        public AdaptivePresetManager(string filePath)
-        {
-            _filePath = filePath;
-            _presets = new Dictionary<string, AdaptivePreset>();
-            LoadPresets();
-        }
-
-        public IEnumerable<string> GetPresetNames()
-        {
-            return _presets.Keys;
-        }
-
-        public AdaptivePreset? GetPreset(string presetName)
-        {
-            return _presets.TryGetValue(presetName, out var preset) ? preset : null;
-        }
-
-        public void SavePreset(string name, AdaptivePreset preset)
-        {
-            _presets[name] = preset;
-            SavePresets();
-        }
-
-        public void DeletePreset(string name)
-        {
-            _presets.Remove(name);
-            SavePresets();
-        }
-
-        private void LoadPresets()
-        {
-            if (File.Exists(_filePath))
-            {
-                try
-                {
-                    string json = File.ReadAllText(_filePath, Encoding.UTF8);
-                    string migrated = AdaptiveTuningMigration.Migrate(
-                        MigrateBetterRgbFieldsToJson(MigrateGpuFieldsToJson(json)));
-                    _presets = JsonConvert.DeserializeObject<Dictionary<string, AdaptivePreset>>(migrated)
-                        ?? new Dictionary<string, AdaptivePreset>();
-
-                    // Shape the tuning halves in memory only (bool -> mode, offsets clamped
-                    // to -50..0); a read never rewrites the file for that.
-                    foreach (AdaptivePreset preset in _presets.Values)
-                        preset.Normalize();
-
-                    // If migration rewrites happened, persist the new format back to disk
-                    if (migrated != json)
-                        SavePresets();
-                }
-                catch (Exception ex)
-                {
-                    // A truncated file used to throw out of the field initializer and
-                    // permanently brick the Adaptive page. Keep the bad file for support.
-                    try { File.Move(_filePath, _filePath + ".bak", overwrite: true); } catch { }
-                    _presets = new Dictionary<string, AdaptivePreset>();
-                    Scripts.Misc.DiagnosticLogger.LogError(ex, "adaptive presets unreadable; starting empty (bad file kept as .bak)");
-                }
-            }
-            else
-            {
-                _presets = new Dictionary<string, AdaptivePreset>();
-            }
-        }
-
-        /// <summary>
-        /// Migrates old flat BetterRGB fields (KbBetterRgbEnabled, ...) to the nested
-        /// KbBetterRgb object in the raw JSON before deserialization.
-        /// </summary>
-        private static string MigrateBetterRgbFieldsToJson(string json)
-        {
-            // Quick check: if the JSON already has the nested object, it's already migrated
-            if (json.Contains("\"KbBetterRgb\":"))
-                return json;
-
-            // Check if there are any old-format BetterRGB fields to migrate
-            if (!json.Contains("\"KbBetterRgbEnabled\""))
-                return json;
-
-            var tokens = JsonConvert.DeserializeObject<Newtonsoft.Json.Linq.JObject>(json);
-            if (tokens == null)
-                return json;
-
-            bool changed = false;
-
-            foreach (var property in tokens.Properties())
-            {
-                var preset = property.Value as Newtonsoft.Json.Linq.JObject;
-                if (preset == null)
-                    continue;
-
-                if (preset["KbBetterRgbEnabled"] == null)
-                    continue;
-
-                // Carry the flat fields over; per-effect params start at defaults
-                var br = new Newtonsoft.Json.Linq.JObject
-                {
-                    ["Enabled"] = preset["KbBetterRgbEnabled"],
-                    ["Mode"] = preset["KbBetterRgbMode"] ?? "Breathing",
-                    ["Fps"] = preset["KbBetterRgbFps"] ?? 30,
-                    ["BrightnessPercent"] = preset["KbBetterRgbBrightness"] ?? 100,
-                    ["BreathColor"] = preset["KbBetterRgbColor"] ?? "#FFFFFF",
-                    ["ReactiveColor"] = preset["KbBetterRgbColor"] ?? "#FFFFFF",
-                    ["RippleColor"] = preset["KbBetterRgbColor"] ?? "#FFFFFF",
-                    ["RainColors"] = preset["KbBetterRgbMultiColors"] ?? "",
-                    ["MatrixColors"] = preset["KbBetterRgbMultiColors"] ?? "",
-                    ["StaticZoneColors"] = preset["KbBetterRgbMultiColors"] ?? "",
-                    ["QuicksandColors"] = preset["KbBetterRgbMultiColors"] ?? "",
-                    ["CurrentColors"] = preset["KbBetterRgbMultiColors"] ?? ""
-                };
-
-                preset.Remove("KbBetterRgbEnabled");
-                preset.Remove("KbBetterRgbMode");
-                preset.Remove("KbBetterRgbFps");
-                preset.Remove("KbBetterRgbBrightness");
-                preset.Remove("KbBetterRgbColor");
-                preset.Remove("KbBetterRgbMultiColors");
-
-                preset["KbBetterRgb"] = br;
-                changed = true;
-            }
-
-            if (!changed)
-                return json;
-
-            return JsonConvert.SerializeObject(tokens, Newtonsoft.Json.Formatting.Indented);
-        }
-
-        /// <summary>
-        /// Migrates old flat GPU fields (GpuTgp, GpuDynamicBoost, etc.) to the new
-        /// mode-aware GpuNormal/GpuBoost structure in the raw JSON before deserialization.
-        /// </summary>
-        private static string MigrateGpuFieldsToJson(string json)
-        {
-            // Quick check: if the JSON already has GpuNormal, it's already migrated
-            if (json.Contains("\"GpuNormal\""))
-                return json;
-
-            // Check if there are any old-format GPU fields to migrate
-            if (!json.Contains("\"GpuTgp\""))
-                return json;
-
-            var tokens = JsonConvert.DeserializeObject<Newtonsoft.Json.Linq.JObject>(json);
-            if (tokens == null)
-                return json;
-
-            bool changed = false;
-
-            foreach (var property in tokens.Properties())
-            {
-                var preset = property.Value as Newtonsoft.Json.Linq.JObject;
-                if (preset == null)
-                    continue;
-
-                var gpuTgp = preset["GpuTgp"];
-                if (gpuTgp == null)
-                    continue;
-
-                // Build GpuNormal from old flat fields - migrate VfCurveName to empty VfCurveOffsets dict
-                var gpuNormal = new Newtonsoft.Json.Linq.JObject
-                {
-                    ["Tgp"] = preset["GpuTgp"] ?? new Newtonsoft.Json.Linq.JValue(150),
-                    ["DynamicBoost"] = preset["GpuDynamicBoost"] ?? false,
-                    ["DbOffset"] = preset["GpuDbOffset"] ?? 5,
-                    ["CoreClock"] = preset["GpuCoreClock"] ?? 0,
-                    ["MemClock"] = preset["GpuMemClock"] ?? 0,
-                    ["VfCurveOffsets"] = new Newtonsoft.Json.Linq.JObject()
-                };
-
-                // GpuBoost starts with defaults (Tgp=200, no DB)
-                var gpuBoost = new Newtonsoft.Json.Linq.JObject
-                {
-                    ["Tgp"] = new Newtonsoft.Json.Linq.JValue(200),
-                    ["DynamicBoost"] = false,
-                    ["DbOffset"] = new Newtonsoft.Json.Linq.JValue(0),
-                    ["CoreClock"] = new Newtonsoft.Json.Linq.JValue(0),
-                    ["MemClock"] = new Newtonsoft.Json.Linq.JValue(0),
-                    ["VfCurveOffsets"] = new Newtonsoft.Json.Linq.JObject()
-                };
-
-                // Remove old flat fields
-                preset.Remove("GpuTgp");
-                preset.Remove("GpuDynamicBoost");
-                preset.Remove("GpuDbOffset");
-                preset.Remove("GpuCoreClock");
-                preset.Remove("GpuMemClock");
-                preset.Remove("GpuVfCurveName");
-
-                // Add new mode-aware fields
-                preset["GpuNormal"] = gpuNormal;
-                preset["GpuBoost"] = gpuBoost;
-                changed = true;
-            }
-
-            if (!changed)
-                return json;
-
-            return JsonConvert.SerializeObject(tokens, Newtonsoft.Json.Formatting.Indented);
-        }
-
-
-        private void SavePresets()
-        {
-            string json = JsonConvert.SerializeObject(_presets, Newtonsoft.Json.Formatting.Indented);
-            AtomicJsonFile.Write(_filePath, json);
-        }
+        internal static string Serialize(AdaptivePreset preset) => JsonConvert.SerializeObject(preset);
     }
 }

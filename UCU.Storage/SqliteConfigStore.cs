@@ -58,6 +58,17 @@ public sealed class SqliteConfigStore : IConfigStore
         transaction.Commit();
     }
 
+    public void Replace(string section, IReadOnlyDictionary<string, string> values)
+    {
+        using SqliteConnection connection = Open();
+        using SqliteTransaction transaction = connection.BeginTransaction();
+        using (SqliteCommand clear = Command(connection, transaction, "DELETE FROM config WHERE section = $section", ("$section", section)))
+            clear.ExecuteNonQuery();
+        foreach ((string key, string value) in values)
+            Put(connection, transaction, section, key, value);
+        transaction.Commit();
+    }
+
     public string? Update(string section, string key, Func<string?, string?> change)
     {
         using SqliteConnection connection = Open();
