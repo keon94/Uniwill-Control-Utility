@@ -137,69 +137,72 @@
                                           DisplayMemberPath="DisplayName"
                                           SelectionChanged="cbxGamePreset_SelectionChanged" />
                             </Grid>
-                        <!-- CPU/GPU: this game's tuning over the running preset, one half per
-                             cooling mode, in the Presets page's editor -->
-                        <ui:CardExpander x:Name="sdTuning"
-                                        IsEnabled="True"
-                                        IsExpanded="False"
-                                        Margin="0,8,0,0">
+                        <!-- CPU: this game's power, frequency window and cores over the base preset,
+                             each switched on its own -->
+                        <ui:CardExpander x:Name="sdCpu"
+                                         IsExpanded="False"
+                                         Margin="0,8,0,0">
                             <ui:CardExpander.Icon>
                                 <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE950;" FontSize="20" Margin="6,0,6,0" />
                             </ui:CardExpander.Icon>
                             <ui:CardExpander.Header>
+                                <StackPanel>
+                                    <ui:TextBlock FontTypography="Body" Text="CPU" />
+                                    <ui:TextBlock Margin="0,2,0,0"
+                                                   FontTypography="Caption"
+                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                   Text="This game's CPU power, frequency and cores, over the base preset"
+                                                   TextWrapping="Wrap" />
+                                </StackPanel>
+                            </ui:CardExpander.Header>
+                            <StackPanel>
+                                <!-- Power: the CPU part of the game's halves -->
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <ui:TextBlock FontTypography="Body" Text="CPU/GPU" />
-                                        <ui:TextBlock Margin="0,2,0,0"
-                                                       FontTypography="Caption"
-                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                       Text="This game's CPU and GPU tuning for air and water cooling, over the running preset"
-                                                       TextWrapping="Wrap" />
+                                        <ui:TextBlock FontTypography="Body" Text="Power" />
+                                        <ui:TextBlock  Margin="0,2,0,0"
+                                                      FontTypography="Caption"
+                                                      Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                      Text="This game's power and temperature limits and Curve Optimizer, for air and water cooling"
+                                                      TextWrapping="Wrap" />
                                     </StackPanel>
-                                    <ui:ToggleSwitch x:Name="cbxTuningEnabled"
+                                    <ui:ToggleSwitch x:Name="cbxCpuPowerEnabled"
                                                      Grid.Column="1"
                                                      VerticalAlignment="Center"
                                                      Margin="0,0,9,0"
                                                      LabelPosition="Left"
                                                      OnContent="On"
                                                      OffContent="Off"
-                                                     ToolTip="Tune the CPU and GPU for this game"
-                                                     Checked="CpuOverride_Toggled"
-                                                     Unchecked="CpuOverride_Toggled" />
+                                                     Checked="TuningOverride_Toggled"
+                                                     Unchecked="TuningOverride_Toggled" />
                                 </Grid>
-                            </ui:CardExpander.Header>
-                            <controls:PresetTuningEditor x:Name="tuningEditor"
-                                                         ShowFrequency="False"
-                                                         ShowVariantTabs="True"
-                                                         Edited="tuningEditor_Edited"
-                                                         VfCurveSaved="tuningEditor_Edited" />
-                        </ui:CardExpander>
-
-                        <!-- CPU Frequency: this game's frequency window over the base preset;
-                             collapsed when the CPU's clocks are unknown -->
-                        <ui:CardExpander x:Name="sdFrequency"
-                                         IsExpanded="False"
-                                         Margin="0,8,0,0">
-                            <ui:CardExpander.Icon>
-                                <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xEC4A;" FontSize="20" Margin="6,0,6,0" />
-                            </ui:CardExpander.Icon>
-                            <ui:CardExpander.Header>
+                                <controls:PresetTuningEditor x:Name="cpuTuningEditor"
+                                                             Parts="Cpu"
+                                                             ShowFrequency="False"
+                                                             ShowVariantTabs="True"
+                                                             Margin="0,8,0,0"
+                                                             Edited="tuningEditor_Edited"
+                                                             VfCurveSaved="tuningEditor_Edited" />
+                                <!-- Frequency: collapsed when the CPU's clocks are unknown -->
+                                <StackPanel x:Name="spFrequency">
+                                <Border Height="1" Margin="-58,12,-46,12"
+                                        Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <ui:TextBlock FontTypography="Body" Text="CPU Frequency" />
-                                        <ui:TextBlock Margin="0,2,0,0"
-                                                       FontTypography="Caption"
-                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                       Text="This game's lowest and highest CPU clock, over the base preset"
-                                                       TextWrapping="Wrap" />
+                                        <ui:TextBlock FontTypography="Body" Text="Frequency" />
+                                        <ui:TextBlock  Margin="0,2,0,0"
+                                                      FontTypography="Caption"
+                                                      Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                      Text="This game's lowest and highest CPU clock, over the base preset"
+                                                      TextWrapping="Wrap" />
                                     </StackPanel>
                                     <ui:ToggleSwitch x:Name="cbxFrequencyEnabled"
                                                      Grid.Column="1"
@@ -208,44 +211,39 @@
                                                      LabelPosition="Left"
                                                      OnContent="On"
                                                      OffContent="Off"
-                                                     Checked="CpuOverride_Toggled"
-                                                     Unchecked="CpuOverride_Toggled" />
+                                                     Checked="TuningOverride_Toggled"
+                                                     Unchecked="TuningOverride_Toggled" />
                                 </Grid>
-                            </ui:CardExpander.Header>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <ui:TextBlock x:Name="tbFrequencyHint"
-                                              Margin="0,0,12,0"
-                                              VerticalAlignment="Center"
-                                              FontTypography="Caption"
-                                              Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                              TextWrapping="Wrap" />
-                                <controls:CpuFrequencyWindow x:Name="frequencyWindow" Grid.Column="1" />
-                            </Grid>
-                        </ui:CardExpander>
-                        <!-- CPU Affinity: the cores this game's processes may run on -->
-                        <ui:CardExpander x:Name="sdAffinity"
-                                         IsExpanded="False"
-                                         Margin="0,8,0,0">
-                            <ui:CardExpander.Icon>
-                                <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE950;" FontSize="20" Margin="6,0,6,0" />
-                            </ui:CardExpander.Icon>
-                            <ui:CardExpander.Header>
+                                    <Grid Margin="0,8,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <ui:TextBlock x:Name="tbFrequencyHint"
+                                                      Margin="0,0,12,0"
+                                                      VerticalAlignment="Center"
+                                                      FontTypography="Caption"
+                                                      Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                      TextWrapping="Wrap" />
+                                        <controls:CpuFrequencyWindow x:Name="frequencyWindow" Grid.Column="1" />
+                                    </Grid>
+                                </StackPanel>
+                                <!-- Affinity: the cores this game's processes may run on -->
+                                <StackPanel x:Name="spAffinity">
+                                <Border Height="1" Margin="-58,12,-46,12"
+                                        Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <ui:TextBlock FontTypography="Body" Text="CPU Affinity" />
-                                        <ui:TextBlock Margin="0,2,0,0"
-                                                       FontTypography="Caption"
-                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                       Text="The cores this game's processes may run on. CPU Frequency still applies to every core."
-                                                       TextWrapping="Wrap" />
+                                        <ui:TextBlock FontTypography="Body" Text="Affinity" />
+                                        <ui:TextBlock  Margin="0,2,0,0"
+                                                      FontTypography="Caption"
+                                                      Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                      Text="The cores this game's processes may run on. CPU Frequency still applies to every core."
+                                                      TextWrapping="Wrap" />
                                     </StackPanel>
                                     <ui:ToggleSwitch x:Name="cbxAffinityEnabled"
                                                      Grid.Column="1"
@@ -257,8 +255,49 @@
                                                      Checked="Affinity_Toggled"
                                                      Unchecked="Affinity_Toggled" />
                                 </Grid>
+                                    <controls:CoreAffinityPicker x:Name="corePicker" Margin="0,8,0,0" Edited="Affinity_Changed" />
+                                </StackPanel>
+                            </StackPanel>
+                        </ui:CardExpander>
+
+                        <!-- GPU: the GPU part of the game's halves; collapsed without an NVIDIA GPU -->
+                        <ui:CardExpander x:Name="sdGpu"
+                                         IsExpanded="False"
+                                         Margin="0,8,0,0">
+                            <ui:CardExpander.Icon>
+                                <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xF211;" FontSize="20" Margin="6,0,6,0" />
+                            </ui:CardExpander.Icon>
+                            <ui:CardExpander.Header>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <ui:TextBlock FontTypography="Body" Text="GPU" />
+                                        <ui:TextBlock  Margin="0,2,0,0"
+                                                      FontTypography="Caption"
+                                                      Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                      Text="This game's GPU power and clocks for air and water cooling, over the base preset"
+                                                      TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <ui:ToggleSwitch x:Name="cbxGpuTuningEnabled"
+                                                     Grid.Column="1"
+                                                     VerticalAlignment="Center"
+                                                     Margin="0,0,9,0"
+                                                     LabelPosition="Left"
+                                                     OnContent="On"
+                                                     OffContent="Off"
+                                                     Checked="TuningOverride_Toggled"
+                                                     Unchecked="TuningOverride_Toggled" />
+                                </Grid>
                             </ui:CardExpander.Header>
-                            <controls:CoreAffinityPicker x:Name="corePicker" Edited="Affinity_Changed" />
+                            <controls:PresetTuningEditor x:Name="gpuTuningEditor"
+                                                         Parts="Gpu"
+                                                         ShowFrequency="False"
+                                                         ShowVariantTabs="True"
+                                                         Edited="tuningEditor_Edited"
+                                                         VfCurveSaved="tuningEditor_Edited" />
                         </ui:CardExpander>
                         <!-- Hydro UI - only visible on supported hardware -->
                         <ui:CardExpander Name="sdHydroUI"

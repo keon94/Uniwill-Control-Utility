@@ -62,9 +62,9 @@ namespace Uniwill_Control_Utility.Views.Pages
             PresetProfiles.Changed += OnPresetProfilesChanged;
             PresetProfileApplier.Applied += OnPresetApplied;
             PresetCurves.CoolingCurveRenamed += OnCoolingCurveRenamed;
-            sdFrequency.Visibility = frequencyWindow.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
+            spFrequency.Visibility = frequencyWindow.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
             tbFrequencyHint.Text = frequencyWindow.Hint;
-            sdAffinity.Visibility = corePicker.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
+            spAffinity.Visibility = corePicker.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
 
             nudPolling.Value = 5;
 
@@ -459,10 +459,10 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             // Last: ending the base preset or the CPU overrides applies the user's preset again.
             bool ownPreset = AdaptiveGame.Preset is not null && !(Live && GamePresetKey is not null);
-            bool ownTuning = AdaptiveGame.TunesCpuGpu && !On(cbxTuningEnabled) && !On(cbxFrequencyEnabled);
+            bool ownTuning = AdaptiveGame.TunesCpuGpu && !On(cbxCpuPowerEnabled) && !On(cbxGpuTuningEnabled) && !On(cbxFrequencyEnabled);
             if (ownTuning)
             {
-                _halfApplied = false;
+                _tuningApplied = default;
                 AdaptiveGame.SetTunesCpuGpu(false);
             }
 
@@ -721,7 +721,9 @@ namespace Uniwill_Control_Utility.Views.Pages
             _tuningAir = CopyOf(preset.TuningAir);
             _tuningWater = CopyOf(preset.TuningWater);
             PresetCategory running = PresetProfiles.Resolve(Settings.Default.presetProfile)?.Category ?? PresetCategory.Gaming;
-            tuningEditor.Load(_tuningAir, _tuningWater, PresetProfiles.CurrentVariant, running);
+            // Two editors over the same halves: each writes only its part.
+            cpuTuningEditor.Load(_tuningAir, _tuningWater, PresetProfiles.CurrentVariant, running);
+            gpuTuningEditor.Load(_tuningAir, _tuningWater, PresetProfiles.CurrentVariant, running);
             frequencyWindow.Show(preset.CpuMinFrequencyMhz, preset.CpuMaxFrequencyMhz, preset.CpuKeepCoresAwake);
             corePicker.Show(preset.AffinityCores);
         }
@@ -757,8 +759,10 @@ namespace Uniwill_Control_Utility.Views.Pages
                 cbxWcEnabled.IsChecked = preset.WcEnabled;
             if (cbxKbEnabled.IsChecked != preset.KbEnabled)
                 cbxKbEnabled.IsChecked = preset.KbEnabled;
-            if (cbxTuningEnabled.IsChecked != preset.TuningEnabled)
-                cbxTuningEnabled.IsChecked = preset.TuningEnabled;
+            if (cbxCpuPowerEnabled.IsChecked != preset.CpuTuningEnabled)
+                cbxCpuPowerEnabled.IsChecked = preset.CpuTuningEnabled;
+            if (cbxGpuTuningEnabled.IsChecked != preset.GpuTuningEnabled)
+                cbxGpuTuningEnabled.IsChecked = preset.GpuTuningEnabled;
             if (cbxFrequencyEnabled.IsChecked != preset.FrequencyEnabled)
                 cbxFrequencyEnabled.IsChecked = preset.FrequencyEnabled;
             if (cbxAffinityEnabled.IsChecked != preset.AffinityEnabled)
@@ -926,7 +930,8 @@ namespace Uniwill_Control_Utility.Views.Pages
                     // BetterRGB streamer override (keyboard mode index 2)
                     KbBetterRgb = BuildBetterRgbSettingsFromUi(),
                     isAutoSwitch = !(cbExcludeFromSwitching.IsChecked ?? false),
-                    TuningEnabled = cbxTuningEnabled.IsChecked ?? false,
+                    CpuTuningEnabled = cbxCpuPowerEnabled.IsChecked ?? false,
+                    GpuTuningEnabled = cbxGpuTuningEnabled.IsChecked ?? false,
                     // Light Bar
                     LbEnabled = sdLightBar.Visibility == Visibility.Visible && (cbxLbEnabled.IsChecked ?? false),
                     LbPower = AdpTsLightBarPower.IsChecked == true,
@@ -938,7 +943,8 @@ namespace Uniwill_Control_Utility.Views.Pages
                     LbSpeed = (int)AdpLbSpeedSlider.Value
                 };
 
-                (preset.TuningAir, preset.TuningWater) = tuningEditor.Read();
+                cpuTuningEditor.WriteShownHalf();
+            (preset.TuningAir, preset.TuningWater) = gpuTuningEditor.Read();
 
                 adaptivePresetManager.SavePreset(presetName, preset);
             }
@@ -1276,8 +1282,9 @@ namespace Uniwill_Control_Utility.Views.Pages
         private Models.CustomPreset _tuningWater = new();
         private string? _lastTuningKey;
 
-        // Whether the game's tuning half is in force, so ending it applies the preset again.
-        private bool _halfApplied;
+        // What of the game's tuning is in force: its half's parts, and its frequency window
+        // on its own. Ending any of it applies the preset again, and what stays on goes back over it.
+        private (Models.TuningParts Parts, bool Window) _tuningApplied;
         // Light Bar diff-tracking
         private bool lastLbPower = false;
         private byte lastLbColorR = 0;
@@ -1657,49 +1664,52 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         /// <summary>
         /// Applies the shown game's tuning half for the cooling now over the running preset,
-        /// only on a change: an edit, a cooler switch, the GPU tuner switching. A half never
-        /// edited leaves the preset's own values, and puts them back if a game's half was in
-        /// force.
+        /// only on a change: an edit, a switch, a cooler switch, the GPU tuner switching. Its CPU
+        /// part and its GPU part each run while their switch is on and the part was edited; the
+        /// frequency window rides the CPU part, or runs alone. Something that stops running
+        /// applies the preset again first; what is still on follows (<see cref="OnPresetApplied"/>).
         /// </summary>
         private async Task ApplyTuningIfNeededAsync()
         {
-            bool tune = cbxTuningEnabled.IsChecked == true;
+            bool cpu = cbxCpuPowerEnabled.IsChecked == true;
+            bool gpu = cbxGpuTuningEnabled.IsChecked == true;
             bool window = FrequencyOverrideOn;
-            if (!tune && !window)
+            if (!cpu && !gpu && !window)
                 return; // the switches gave back what they turned off
 
             Models.CoolingVariant variant = PresetProfiles.CurrentVariant;
             Models.CustomPreset half = variant == Models.CoolingVariant.Water ? _tuningWater : _tuningAir;
-            bool tunes = tune && half.HasTuningChanges;
-            string key = $"{variant}|{GpuTuner.IsExternal}|{(tunes ? System.Text.Json.JsonSerializer.Serialize(half) : "")}" +
+            Models.TuningParts wanted = (cpu ? Models.TuningParts.Cpu : 0) | (gpu ? Models.TuningParts.Gpu : 0);
+            Models.TuningParts parts = wanted & half.ChangedParts;
+            bool windowAlone = window && !parts.HasFlag(Models.TuningParts.Cpu);
+            string key = $"{variant}|{GpuTuner.IsExternal}|{parts}|{(parts != 0 ? System.Text.Json.JsonSerializer.Serialize(half) : "")}" +
                 $"|{(window ? $"{frequencyWindow.Floor}-{frequencyWindow.Cap}-{frequencyWindow.KeepAwake}" : "")}";
             if (key == _lastTuningKey)
                 return;
 
             _lastTuningKey = key;
-            if (tunes)
+            bool stopped = (_tuningApplied.Parts & ~parts) != 0 || (_tuningApplied.Window && !window && !parts.HasFlag(Models.TuningParts.Cpu));
+            if (stopped)
             {
-                AdaptiveGame.SetTunesCpuGpu(true);
-                await PresetProfileApplier.ApplyTuningAsync(WithWindow(half, variant, window), $"Adaptive Mode ({AdaptiveGame.Current})").ConfigureAwait(true);
-                _halfApplied = true;
+                _tuningApplied = default;
+                if (_deviceApplier is not null)
+                    await _deviceApplier.DisableCpuGpuOverrideAsync().ConfigureAwait(true);
                 return;
             }
 
-            // The game's half no longer runs: the preset's own values come back first.
-            if (_halfApplied || (!window && AdaptiveGame.TunesCpuGpu))
+            if (parts == 0 && !window)
             {
-                _halfApplied = false;
-                if (!window)
-                    AdaptiveGame.SetTunesCpuGpu(false);
-                if (_deviceApplier is not null)
-                    await _deviceApplier.DisableCpuGpuOverrideAsync().ConfigureAwait(true);
+                if (AdaptiveGame.TunesCpuGpu)
+                    AdaptiveGame.SetTunesCpuGpu(false); // nothing of the game's runs
+                return;
             }
 
-            if (window)
-            {
-                AdaptiveGame.SetTunesCpuGpu(true);
+            AdaptiveGame.SetTunesCpuGpu(true);
+            if (parts != 0)
+                await PresetProfileApplier.ApplyTuningAsync(WithWindow(half, variant, window), $"Adaptive Mode ({AdaptiveGame.Current})", parts).ConfigureAwait(true);
+            if (windowAlone)
                 await PresetProfileApplier.ApplyFrequencyWindowAsync(frequencyWindow.Floor, frequencyWindow.Cap, frequencyWindow.KeepAwake).ConfigureAwait(true);
-            }
+            _tuningApplied = (parts, windowAlone);
         }
 
         private bool FrequencyOverrideOn => cbxFrequencyEnabled.IsChecked == true && frequencyWindow.IsAvailable;
@@ -1808,8 +1818,8 @@ namespace Uniwill_Control_Utility.Views.Pages
                 spWcRgb.Visibility = Visibility.Visible;
             }
 
-            // The CPU/GPU editor's cards, gates and slider limits follow Settings and the cooler.
-            _ = tuningEditor.RefreshAsync();
+            // The CPU and GPU editors' cards, gates and slider limits follow Settings and the cooler.
+            _ = RefreshTuningEditorsAsync();
 
             // Re-apply feature visibility gates so cards hide when Settings toggle is OFF
             ApplyFeatureVisibilityGates();
@@ -3337,25 +3347,33 @@ namespace Uniwill_Control_Utility.Views.Pages
         }
 
         /// <summary>
-        /// The CPU/GPU and CPU Frequency switches. The next tick applies what is on; with both
-        /// off, the running preset is applied again, whole.
+        /// The CPU Power, Frequency and GPU switches. The next tick applies what is on; with
+        /// all off, the running preset is applied again, whole.
         /// </summary>
-        private void CpuOverride_Toggled(object sender, RoutedEventArgs e)
+        private void TuningOverride_Toggled(object sender, RoutedEventArgs e)
         {
             if (!Live)
                 return;
 
             _lastTuningKey = null;
-            if (cbxTuningEnabled.IsChecked != true && cbxFrequencyEnabled.IsChecked != true && AdaptiveGame.TunesCpuGpu)
+            bool anyOn = cbxCpuPowerEnabled.IsChecked == true || cbxGpuTuningEnabled.IsChecked == true || cbxFrequencyEnabled.IsChecked == true;
+            if (!anyOn && AdaptiveGame.TunesCpuGpu)
             {
-                _halfApplied = false;
+                _tuningApplied = default;
                 AdaptiveGame.SetTunesCpuGpu(false);
                 _ = _deviceApplier?.DisableCpuGpuOverrideAsync();
             }
         }
 
         /// <summary>An edit reaches the shown half at once, so the next tick applies it.</summary>
-        private void tuningEditor_Edited(object? sender, EventArgs e) => tuningEditor.WriteShownHalf();
+        private void tuningEditor_Edited(object? sender, EventArgs e) => ((PresetTuningEditor)sender!).WriteShownHalf();
+
+        /// <summary>Both editors look at the machine; the GPU card shows only with an NVIDIA GPU.</summary>
+        private async Task RefreshTuningEditorsAsync()
+        {
+            await Task.WhenAll(cpuTuningEditor.RefreshAsync(), gpuTuningEditor.RefreshAsync()).ConfigureAwait(true);
+            sdGpu.Visibility = gpuTuningEditor.HasNvidia ? Visibility.Visible : Visibility.Collapsed;
+        }
 
         private void cbxLbEnabled_Toggled(object sender, RoutedEventArgs e)
         {

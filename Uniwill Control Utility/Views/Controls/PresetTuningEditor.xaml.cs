@@ -109,8 +109,40 @@ namespace Uniwill_Control_Utility.Views.Controls
             set => cardCurves.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        /// <summary>
+        /// The parts this editor shows and writes: Adaptive Mode has a CPU card and a GPU card,
+        /// each with an editor of its own over the same halves. The Presets page edits all.
+        /// </summary>
+        public TuningParts Parts
+        {
+            get => _parts;
+            set
+            {
+                _parts = value;
+                ApplyPartsVisibility(hasNvidia: HasNvidia);
+            }
+        }
+
+        private TuningParts _parts = TuningParts.All;
+
+        private bool EditsCpu => _parts.HasFlag(TuningParts.Cpu);
+
+        private bool EditsGpu => _parts.HasFlag(TuningParts.Gpu);
+
+        /// <summary>The CPU card for this processor and the NVIDIA card, as far as the parts show them.</summary>
+        private void ApplyPartsVisibility(bool hasNvidia)
+        {
+            bool intel = Family.TYPE == Family.ProcessorType.Intel;
+            sdCpuPower.Visibility = EditsCpu && !intel ? Visibility.Visible : Visibility.Collapsed;
+            sdIntelTuning.Visibility = EditsCpu && intel ? Visibility.Visible : Visibility.Collapsed;
+            sdNvidia.Visibility = EditsGpu && hasNvidia ? Visibility.Visible : Visibility.Collapsed;
+            _hasNvidia = hasNvidia;
+        }
+
+        private bool _hasNvidia = true;
+
         /// <summary>Whether the NVIDIA card is shown: assumed until <see cref="RefreshAsync"/> looked.</summary>
-        public bool HasNvidia => sdNvidia.Visibility == Visibility.Visible;
+        public bool HasNvidia => _hasNvidia;
 
         /// <summary>The TGP slider's value in watts, as it stands.</summary>
         public double GpuTgp => sdNvPower.Value;
@@ -551,6 +583,17 @@ namespace Uniwill_Control_Utility.Views.Controls
         /// </summary>
         private void WriteEditorTo(CustomPreset preset)
         {
+            if (EditsCpu)
+                WriteCpuTo(preset);
+            if (EditsGpu)
+                WriteGpuTo(preset);
+
+            if (ShowCurves)
+                cardCurves.WriteTo(preset);
+        }
+
+        private void WriteCpuTo(CustomPreset preset)
+        {
             preset.CpuSustained = sdSustained.Value;
             preset.CpuBoost = sdBoost.Value;
             preset.CpuTjMax = sdTjMax.Value;
@@ -564,11 +607,6 @@ namespace Uniwill_Control_Utility.Views.Controls
             preset.IntelPl1 = sdIntelPl1.Value;
             preset.IntelPl2 = sdIntelPl2.Value;
             preset.IntelVolt = sdIntelVolt.Value;
-            preset.GpuTgp = sdNvPower.Value;
-            preset.GpuDynamicBoost = togDynamicBoost.IsChecked == true;
-            preset.GpuDbOffset = sdNvDbOffset.Value;
-            preset.GpuCoreOffset = sdNvCore.Value;
-            preset.GpuMemOffset = sdNvMem.Value;
             preset.CpuCoCcd0 = sdCoCcd0.Value;
             preset.CpuCoCcd1 = sdCoCcd1.Value;
             preset.CpuCoUnified = rbCoUnified.IsChecked == true;
@@ -580,6 +618,15 @@ namespace Uniwill_Control_Utility.Views.Controls
                     : CpuCoMode.PerCcd;
             preset.CpuCoPerCore = (int[])_coPerCore.Clone();
             preset.CpuCoUnifiedValue = sdCoUnified.Value;
+        }
+
+        private void WriteGpuTo(CustomPreset preset)
+        {
+            preset.GpuTgp = sdNvPower.Value;
+            preset.GpuDynamicBoost = togDynamicBoost.IsChecked == true;
+            preset.GpuDbOffset = sdNvDbOffset.Value;
+            preset.GpuCoreOffset = sdNvCore.Value;
+            preset.GpuMemOffset = sdNvMem.Value;
 
             if (_userTouchedCoreSlider)
                 preset.VfCurveOffsets = new Dictionary<int, int>();
@@ -587,9 +634,6 @@ namespace Uniwill_Control_Utility.Views.Controls
             // The picker is only shown, and so only meaningful, while tuning is External.
             if (GpuTuner.IsExternal)
                 preset.GpuTunerProfileId = SelectedGpuTunerProfileId();
-
-            if (ShowCurves)
-                cardCurves.WriteTo(preset);
         }
 
         /// <summary>The summary reports what was written: take the sliders' values.</summary>
@@ -815,24 +859,13 @@ namespace Uniwill_Control_Utility.Views.Controls
 
         private async Task applyPlatformVisibilityAsync()
         {
-            // Hide AMD-specific controls on Intel
-            if (Family.TYPE == Family.ProcessorType.Intel)
-            {
-                sdCpuPower.Visibility = Visibility.Collapsed;
-            }
-            // Hide Intel-specific controls on AMD
-            else
-            {
-                sdIntelTuning.Visibility = Visibility.Collapsed;
-            }
-
             // Voltage control is AMD-only (Curve Optimizer): hide the CO slider controls when
             // EnableCpuVoltageControl is OFF. Intel has no voltage control at all.
             bool voltageEnabled = CpuVoltageEnabled && Family.TYPE != Family.ProcessorType.Intel;
             coControlsPanel.Visibility = voltageEnabled ? Visibility.Visible : Visibility.Collapsed;
 
             bool hasNvidia = await DetectNvidiaAsync().ConfigureAwait(true);
-            sdNvidia.Visibility = hasNvidia ? Visibility.Visible : Visibility.Collapsed;
+            ApplyPartsVisibility(hasNvidia);
 
             // The card is only as live as the EC's own power table: the cTGP offset is
             // measured from the board base TGP it publishes.

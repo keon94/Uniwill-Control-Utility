@@ -75,7 +75,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                     return;
 
                 _lastTuningKey = null;
-                _halfApplied = false;
+                _tuningApplied = default;
                 lastWcPump = PumpVoltage.Off;
                 lastWcFan = FanSpeed.Off;
                 lastWcRgbMode = RgbState.Off;

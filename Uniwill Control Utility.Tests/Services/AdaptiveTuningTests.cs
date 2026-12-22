@@ -6,7 +6,7 @@ using Uniwill_Control_Utility.Services;
 namespace Uniwill_Control_Utility.Tests.Services;
 
 /// <summary>
-/// A game's CPU/GPU tuning is two Presets-style halves. Games saved with the Adaptive
+/// A game's CPU and GPU tuning is two Presets-style halves, each part switched on its own. Games saved with the Adaptive
 /// page's own CPU and GPU fields move over on load, and the halves survive a save.
 /// </summary>
 public sealed class AdaptiveTuningTests : IDisposable
@@ -34,7 +34,7 @@ public sealed class AdaptiveTuningTests : IDisposable
 
         AdaptivePreset game = new AdaptivePresetManager(_file).GetPreset("Doom")!;
 
-        Assert.True(game.TuningEnabled);
+        Assert.Equal((true, false), (game.CpuTuningEnabled, game.GpuTuningEnabled));
         foreach (CustomPreset half in new[] { game.TuningAir, game.TuningWater })
         {
             Assert.Equal(90, half.CpuSustained);
@@ -48,6 +48,19 @@ public sealed class AdaptiveTuningTests : IDisposable
         Assert.Null(game.TuningAir.GpuTunerProfileId);
         Assert.Equal("oc-water", game.TuningWater.GpuTunerProfileId);
         Assert.DoesNotContain("\"CpuEnabled\"", File.ReadAllText(_file), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AGameSavedWithOneCpuGpuSwitch_LoadsWithBothParts_AndTheOldSwitchIsNotWrittenBack()
+    {
+        File.WriteAllText(_file, """{ "Doom": { "TuningEnabled": true } }""");
+        var manager = new AdaptivePresetManager(_file);
+
+        AdaptivePreset game = manager.GetPreset("Doom")!;
+        Assert.Equal((true, true), (game.CpuTuningEnabled, game.GpuTuningEnabled));
+
+        manager.SavePreset("Doom", game);
+        Assert.DoesNotContain("\"TuningEnabled\"", File.ReadAllText(_file), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -101,7 +114,7 @@ public sealed class AdaptiveTuningTests : IDisposable
         var manager = new AdaptivePresetManager(_file);
         manager.SavePreset("Hades", new AdaptivePreset
         {
-            TuningEnabled = true,
+            CpuTuningEnabled = true,
             TuningAir = new CustomPreset { CpuSustained = 65, CpuCoMode = CpuCoMode.PerCore, CpuCoPerCore = new[] { -10, -15 } },
             TuningWater = new CustomPreset { GpuTgp = 175, GpuTunerProfileId = "max" },
         });

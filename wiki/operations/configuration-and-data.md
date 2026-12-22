@@ -121,7 +121,7 @@ Import validates the top-level shape, accepts legacy version `1`, prepares data 
 | .NET settings | Framework `Upgrade()` once per application version. |
 | Custom presets | Legacy single file becomes Normal-mode file if Normal is absent. |
 | Adaptive GPU | Flat GPU fields become `GpuNormal` and `GpuBoost`; old V-F name is not converted into offsets. |
-| Adaptive CPU/GPU | The CPU fields and `GpuNormal` move into both tuning halves (`TuningAir`, `TuningWater`), each half keeping its own external tuner profile; the switch is on if CPU or GPU was. A game that tuned only the CPU now also applies its stored GPU values. |
+| Adaptive CPU/GPU | The CPU fields and `GpuNormal` move into both tuning halves (`TuningAir`, `TuningWater`), each half keeping its own external tuner profile; the CPU and GPU switches keep their values. Games saved later with one CPU/GPU switch (`TuningEnabled`) load with both on. |
 | Watercooler | Legacy Smart Pump fields migrate only when current Smart Mode fields remain defaults. A curve from before the named profiles becomes the profile "Custom", unless it equals Default. |
 | Fan Control | The single Custom slot (`UnifiedDuties`, `CpuDuties`, `GpuDuties`) becomes the named curves "Custom", "Custom 2", ... on load; the old keys go with the next save. |
 | Watercooler curve | A file without `smartModeCurve` gets one built from the low/high thresholds and idle/boost speeds (an even ramp through the intermediate fan/pump values), and `smartModeHysteresis` resets to 5 °C because the stored value was never applied before. The threshold fields stay in the file so older builds still read it. |
