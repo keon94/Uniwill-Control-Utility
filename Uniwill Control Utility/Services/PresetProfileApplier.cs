@@ -429,7 +429,7 @@ namespace Uniwill_Control_Utility.Services
             if (!skipFrequency)
             {
                 parts.Add(CpuFrequencyCap(preset.CpuMaxFrequencyMhz));
-                parts.Add(CpuFrequencyFloor(preset.CpuMinFrequencyMhz, preset.CpuKeepCoresAwake));
+                parts.Add(CpuFrequencyFloor(preset.CpuMinFrequencyMhz));
             }
 
             if (skipCpu)
@@ -485,9 +485,9 @@ namespace Uniwill_Control_Utility.Services
         private static string CpuFrequencyCap(int megahertz) =>
             $"--{Scripts.RyzenAdj_To_UCU.CpuFrequencyCapCommand}={Math.Max(0, megahertz)}";
 
-        /// <summary>The CPU frequency floor command; 0 lifts the floor, and asleep puts the idle states back.</summary>
-        private static string CpuFrequencyFloor(int megahertz, bool keepAwake) =>
-            $"--{Scripts.RyzenAdj_To_UCU.CpuFrequencyFloorCommand}={Math.Max(0, megahertz)},{(keepAwake ? 1 : 0)}";
+        /// <summary>The CPU frequency floor command; 0 lifts the floor.</summary>
+        private static string CpuFrequencyFloor(int megahertz) =>
+            $"--{Scripts.RyzenAdj_To_UCU.CpuFrequencyFloorCommand}={Math.Max(0, megahertz)}";
 
         private static void BuildSkuProfileCommand(PresetCategory category, List<string> parts, bool skipClocks = false)
         {
@@ -521,7 +521,7 @@ namespace Uniwill_Control_Utility.Services
                 parts.Add("--tctl-temp=95");
                 parts.Add("--cHTC-temp=95");
                 parts.Add(CpuFrequencyCap(0)); // a profile's cap and floor must not outlive it, like its curve
-                parts.Add(CpuFrequencyFloor(0, keepAwake: false));
+                parts.Add(CpuFrequencyFloor(0));
 
                 AppendStockCurve(parts, CpuTopologyReader.Read());
             }

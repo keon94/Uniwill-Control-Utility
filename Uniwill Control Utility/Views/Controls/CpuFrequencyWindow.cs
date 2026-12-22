@@ -8,17 +8,14 @@ namespace Uniwill_Control_Utility.Views.Controls;
 
 /// <summary>
 /// The CPU frequency window: a <see cref="RangeSlider"/> from the CPU's lowest holdable clock to
-/// its boost clock with the window in MHz beside it, and a "Keep cores awake" switch under them.
-/// Windows holds no floor above the base clock, so the low thumb stops there, unless the cores
-/// are kept awake (no idle states), which lets it go all the way up. Bottom is no floor, top no
-/// cap. Collapsed when the CPU's clocks are unknown. Used by the Presets editor and Adaptive Mode.
+/// its boost clock with the window in MHz beside it. Windows holds no floor above the base clock,
+/// so the low thumb stops there. Bottom is no floor, top no cap. Collapsed when the CPU's clocks
+/// are unknown. Used by the Presets editor and Adaptive Mode.
 /// </summary>
 public sealed class CpuFrequencyWindow : StackPanel
 {
     private readonly RangeSlider _slider = new() { Width = 220, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _label = new() { Width = 120, VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
-    private readonly Wpf.Ui.Controls.ToggleSwitch _awake = new() { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
-    private readonly double _baseStop;
     private int _quiet;
 
     public CpuFrequencyWindow()
@@ -29,7 +26,6 @@ public sealed class CpuFrequencyWindow : StackPanel
         row.Children.Add(_label);
         row.Children.Add(_slider);
         Children.Add(row);
-        Children.Add(_awake);
 
         if (CpuFrequencyRange.Current is not { } range)
         {
@@ -38,8 +34,7 @@ public sealed class CpuFrequencyWindow : StackPanel
         }
 
         BaseMhz = range.BaseMhz;
-        _baseStop = Math.Floor(range.BaseMhz / 100.0) * 100;
-        _slider.Configure(Math.Ceiling(range.MinMhz / 100.0) * 100, range.MaxMhz, _baseStop, 100);
+        _slider.Configure(Math.Ceiling(range.MinMhz / 100.0) * 100, range.MaxMhz, Math.Floor(range.BaseMhz / 100.0) * 100, 100);
         _slider.SetValues(_slider.Minimum, _slider.Maximum);
         _slider.ValueChanged += (_, _) =>
         {
@@ -47,15 +42,10 @@ public sealed class CpuFrequencyWindow : StackPanel
             RaiseEdited();
         };
 
-        _awake.Content = LocalizationService.Get("Keep cores awake");
-        _awake.ToolTip = LocalizationService.Get(
-            "Turns off CPU idle states. Every core stays awake, and a lowest clock above the base clock holds the cores near the highest clock the window and power limits allow. Costs power and heat, even at idle.");
-        _awake.Checked += (_, _) => OnAwakeChanged();
-        _awake.Unchecked += (_, _) => OnAwakeChanged();
         ShowLabel();
     }
 
-    /// <summary>Raised when the user moves a thumb or flips the switch (not when code shows a window).</summary>
+    /// <summary>Raised when the user moves a thumb (not when code shows a window).</summary>
     public event EventHandler? Edited;
 
     /// <summary>Whether the CPU's clocks are known, so the window can be set.</summary>
@@ -70,28 +60,25 @@ public sealed class CpuFrequencyWindow : StackPanel
     /// <summary>The cap in MHz; 0 at the top of the track, which is no cap.</summary>
     public int Cap => _slider.Upper >= _slider.Maximum ? 0 : (int)_slider.Upper;
 
-    /// <summary>Whether CPU idle states are off, so the floor may pass the base clock.</summary>
-    public bool KeepAwake => _awake.IsChecked == true;
 
     /// <summary>The caption for the row that holds this control.</summary>
     public string Hint => LocalizationService.Format(
-        "Lowest and highest CPU clock, set in the Windows power plan. Windows holds no lowest clock above the {0} MHz base clock unless the cores are kept awake.",
+        "Lowest and highest CPU clock, set in the Windows power plan. Windows holds no lowest clock above the {0} MHz base clock.",
         BaseMhz.ToString("N0"));
 
-    /// <summary>Shows a window without raising <see cref="Edited"/>; 0 is none at that end.</summary>
-    public void Show(int floor, int cap, bool keepAwake)
+    /// <summary>
+    /// Shows a window without raising <see cref="Edited"/>; 0 is none at that end. A floor above
+    /// the base clock, which builds with idle states off could keep, shows at the base clock.
+    /// </summary>
+    public void Show(int floor, int cap)
     {
         _quiet++;
-        try
-        {
-            _awake.IsChecked = keepAwake;
-            _slider.SetValues(floor > 0 ? floor : _slider.Minimum, cap > 0 ? cap : _slider.Maximum);
-        }
+        try { _slider.SetValues(floor > 0 ? floor : _slider.Minimum, cap > 0 ? cap : _slider.Maximum); }
         finally { _quiet--; }
     }
 
     /// <summary>Shows a cooling half's window.</summary>
-    public void Load(CustomPreset half) => Show(half.CpuMinFrequencyMhz, half.CpuMaxFrequencyMhz, half.CpuKeepCoresAwake);
+    public void Load(CustomPreset half) => Show(half.CpuMinFrequencyMhz, half.CpuMaxFrequencyMhz);
 
     /// <summary>Writes the window into a half. Unknown clocks, no slider: the half keeps what it has.</summary>
     public void WriteTo(CustomPreset half)
@@ -101,17 +88,6 @@ public sealed class CpuFrequencyWindow : StackPanel
 
         half.CpuMinFrequencyMhz = Floor;
         half.CpuMaxFrequencyMhz = Cap;
-        half.CpuKeepCoresAwake = KeepAwake;
-    }
-
-    /// <summary>Awake, the low thumb may go to the top; asleep, back to the base clock (a floor above it comes down).</summary>
-    private void OnAwakeChanged()
-    {
-        _quiet++;
-        try { _slider.Configure(_slider.Minimum, _slider.Maximum, KeepAwake ? _slider.Maximum : _baseStop, 100); }
-        finally { _quiet--; }
-        ShowLabel();
-        RaiseEdited();
     }
 
     private void RaiseEdited()

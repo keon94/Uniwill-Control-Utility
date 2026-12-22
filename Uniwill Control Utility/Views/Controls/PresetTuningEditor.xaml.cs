@@ -508,7 +508,7 @@ namespace Uniwill_Control_Utility.Views.Controls
             sdSustained.Value = sustained;
             sdBoost.Value = boost;
             sdTjMax.Value = tjMax;
-            frequencyWindow.Show(0, 0, keepAwake: false); // a Default lifts the floor and the cap
+            frequencyWindow.Show(0, 0); // a Default lifts the floor and the cap
 
             // Curve Optimizer
             sdCoCcd0.Value = coCcd0;
