@@ -43,6 +43,7 @@ public sealed class EcTelemetryServiceTests
     [Fact]
     public async Task Read_ReportsUnavailableOnceTheLastSampleIsOlderThanTheStaleBudget()
     {
+        var clock = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
         int calls = 0;
         using var service = new EcTelemetryService(
             fanDutyCapture: () =>
@@ -56,13 +57,14 @@ public sealed class EcTelemetryServiceTests
                 return Task.FromException<EcFanDutySnapshot>(new InvalidOperationException("EC gone"));
             },
             mainFanRpmCapture: () => Task.FromResult(3000),
-            maxAge: TimeSpan.FromMilliseconds(20));
+            maxAge: TimeSpan.FromSeconds(1),
+            timeProvider: clock);
 
         EcFanDutySnapshot fresh = await WaitForSnapshotAsync(service);
         Assert.Equal(50, fresh.CpuFanPercent);
 
-        // The gate is 5 x maxAge (100 ms); past it the last sample must not be served.
-        await Task.Delay(250);
+        // The gate is 5 x maxAge; past it the last sample must not be served.
+        clock.Advance(TimeSpan.FromSeconds(6));
 
         Assert.Equal(EcFanDutySnapshot.Empty, service.ReadFanDuty());
     }

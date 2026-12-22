@@ -36,33 +36,23 @@ public sealed class EngineServiceGateTests
         // the probe decides: a live probe means the verb lands; a dead one means
         // the service is down or still inside its ~20 s EC activation handshake,
         // and allowing the connect costs 5 s per verb on the callers that run many.
+        var clock = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
         var up = new EngineServiceGate(new EngineAvailability(
             () => EngineServiceState.AccessDenied,
-            async () =>
-            {
-                await Task.Delay(10);
-                return true;
-            }));
+            () => Task.FromResult(true),
+            time: clock));
         var down = new EngineServiceGate(new EngineAvailability(
             () => EngineServiceState.AccessDenied,
-            () => Task.FromResult(false)));
+            () => Task.FromResult(false),
+            time: clock));
 
-        Assert.True(WaitForProbe(() => up.IsServiceAvailable(), TimeSpan.FromSeconds(2)));
+        // The first reads start the probe loops; nothing has answered yet.
+        Assert.False(up.IsServiceAvailable());
         Assert.False(down.IsServiceAvailable());
-        Assert.False(WaitForProbe(() => down.IsServiceAvailable(), TimeSpan.FromMilliseconds(500)));
-    }
 
-    private static bool WaitForProbe(Func<bool> condition, TimeSpan timeout)
-    {
-        DateTime deadline = DateTime.UtcNow + timeout;
-        while (DateTime.UtcNow < deadline)
-        {
-            if (condition())
-                return true;
-            Thread.Sleep(25);
-        }
-
-        return condition();
+        clock.Advance(TimeSpan.Zero);
+        Assert.True(up.IsServiceAvailable());
+        Assert.False(down.IsServiceAvailable());
     }
 
     [Fact]

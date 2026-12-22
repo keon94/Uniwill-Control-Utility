@@ -16,7 +16,7 @@ public sealed class StaleWhileRevalidateCacheTests
 
         using var cache = new StaleWhileRevalidateCache<int>(
             initialValue: 7,
-            maxAge: TimeSpan.FromSeconds(1),
+            maxAge: TimeSpan.FromMinutes(1),
             refresh: async cancellationToken =>
             {
                 Interlocked.Increment(ref refreshCount);
@@ -71,7 +71,7 @@ public sealed class StaleWhileRevalidateCacheTests
 
         using var cache = new StaleWhileRevalidateCache<int>(
             initialValue: 11,
-            maxAge: TimeSpan.FromSeconds(1),
+            maxAge: TimeSpan.FromMinutes(1),
             refresh: _ =>
             {
                 int attempt = Interlocked.Increment(ref refreshCount);

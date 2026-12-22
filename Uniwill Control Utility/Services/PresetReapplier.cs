@@ -43,8 +43,8 @@ namespace Uniwill_Control_Utility.Services
         private readonly Func<PresetIntentSource, Task> _reapply;
         private readonly Func<CoolingVariant?> _lastAppliedVariant;
         private readonly TimeSpan _coolerSettle;
-        private readonly Timer _coolerSettled;
-        private readonly Timer _gpuSettled;
+        private readonly ITimer _coolerSettled;
+        private readonly ITimer _gpuSettled;
         private EventLogWatcher? _gpuResets;
 
         public PresetReapplier(IEnumerable<ILiquidCooler> coolers, PresetArbiter arbiter)
@@ -53,19 +53,23 @@ namespace Uniwill_Control_Utility.Services
         {
         }
 
-        /// <summary>Test seam: the re-apply action, the last applied half and the settle time.</summary>
+        /// <summary>Test seam: the re-apply action, the last applied half, the settle time and the clock.</summary>
         internal PresetReapplier(
             IEnumerable<ILiquidCooler> coolers,
             Func<PresetIntentSource, Task> reapply,
             Func<CoolingVariant?> lastAppliedVariant,
-            TimeSpan coolerSettle)
+            TimeSpan coolerSettle,
+            TimeProvider? time = null)
         {
             _coolers = coolers.ToList();
             _reapply = reapply;
             _lastAppliedVariant = lastAppliedVariant;
             _coolerSettle = coolerSettle;
-            _coolerSettled = new Timer(_ => _ = OnCoolerSettledAsync());
-            _gpuSettled = new Timer(_ => _ = RunAsync(PresetIntentSource.GpuDriverReset));
+            time ??= TimeProvider.System;
+            _coolerSettled = time.CreateTimer(_ => _ = OnCoolerSettledAsync(),
+                null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            _gpuSettled = time.CreateTimer(_ => _ = RunAsync(PresetIntentSource.GpuDriverReset),
+                null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         }
 
         public Task StartAsync(CancellationToken cancellationToken)

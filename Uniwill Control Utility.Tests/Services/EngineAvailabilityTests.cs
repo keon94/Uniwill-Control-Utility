@@ -13,6 +13,9 @@ namespace Uniwill_Control_Utility.Tests.Services;
 /// </summary>
 public sealed class EngineAvailabilityTests
 {
+    /// <summary>The probe loop runs on this clock, so it ticks only when a test advances it.</summary>
+    private readonly ManualTimeProvider _clock = new(DateTimeOffset.UnixEpoch);
+
     [Fact]
     public void ScmAccessDenied_IsNotTreatedAsMissing()
     {
@@ -118,13 +121,13 @@ public sealed class EngineAvailabilityTests
         // liveness truth for exactly this state.
         var availability = new EngineAvailability(
             () => EngineServiceState.AccessDenied,
-            async () =>
-            {
-                await Task.Delay(10);
-                return true;
-            });
+            () => Task.FromResult(true),
+            time: _clock);
 
-        Assert.True(WaitFor(() => availability.IsRunning, TimeSpan.FromSeconds(2)));
+        Assert.False(availability.IsRunning); // the read that starts the probe loop
+        _clock.Advance(TimeSpan.Zero);        // its immediate first tick
+
+        Assert.True(availability.IsRunning);
     }
 
     [Fact]
@@ -132,10 +135,12 @@ public sealed class EngineAvailabilityTests
     {
         var availability = new EngineAvailability(
             () => EngineServiceState.AccessDenied,
-            () => Task.FromResult(false));
+            () => Task.FromResult(false),
+            time: _clock);
 
         Assert.False(availability.IsRunning);
-        Assert.False(WaitFor(() => availability.IsRunning, TimeSpan.FromMilliseconds(500)));
+        _clock.Advance(EngineAvailability.ProbeInterval);
+        Assert.False(availability.IsRunning);
     }
 
     [Fact]
@@ -148,14 +153,19 @@ public sealed class EngineAvailabilityTests
         // not make the app believe the service runs).
         var running = new EngineAvailability(
             () => EngineServiceState.Running,
-            () => Task.FromResult(false));
+            () => Task.FromResult(false),
+            time: _clock);
         Assert.True(running.IsRunning);
 
         var stopped = new EngineAvailability(
             () => EngineServiceState.Stopped,
-            () => Task.FromResult(true));
+            () => Task.FromResult(true),
+            time: _clock);
         Assert.False(stopped.IsRunning);
-        Assert.False(WaitFor(() => stopped.IsRunning, TimeSpan.FromMilliseconds(500)));
+
+        _clock.Advance(EngineAvailability.ProbeInterval);
+        Assert.True(running.IsRunning);
+        Assert.False(stopped.IsRunning);
     }
 
     [Fact]
@@ -166,18 +176,18 @@ public sealed class EngineAvailabilityTests
         // is, and the deferred apply is a once-only consume.
         var availability = new EngineAvailability(
             () => EngineServiceState.AccessDenied,
-            async () =>
-            {
-                await Task.Delay(10);
-                return true;
-            });
+            () => Task.FromResult(true),
+            time: _clock);
 
         int started = 0;
         availability.Started += () => started++;
 
-        Assert.True(WaitFor(() => availability.IsRunning, TimeSpan.FromSeconds(2)));
+        Assert.False(availability.IsRunning);
+        _clock.Advance(TimeSpan.Zero);
+        Assert.True(availability.IsRunning);
         Assert.Equal(1, started);
-        Thread.Sleep(300);
+
+        _clock.Advance(EngineAvailability.ProbeInterval); // still alive: no second transition
         Assert.Equal(1, started);
     }
 
@@ -191,34 +201,20 @@ public sealed class EngineAvailabilityTests
         int probes = 0;
         var availability = new EngineAvailability(
             () => EngineServiceState.AccessDenied,
-            async () =>
+            () =>
             {
-                Interlocked.Increment(ref probes);
-                await Task.Delay(1);
-                return true;
+                probes++;
+                return Task.FromResult(true);
             },
-            ttl: TimeSpan.Zero);
+            ttl: TimeSpan.Zero,
+            time: _clock);
 
         for (int i = 0; i < 20; i++)
             _ = availability.IsRunning;
 
-        // The immediate first tick of ONE timer lands in this window; twenty
-        // orphaned timers would land twenty.
-        Thread.Sleep(300);
-        Assert.InRange(probes, 1, 3);
-    }
-
-    private static bool WaitFor(Func<bool> condition, TimeSpan timeout)
-    {
-        DateTime deadline = DateTime.UtcNow + timeout;
-        while (DateTime.UtcNow < deadline)
-        {
-            if (condition())
-                return true;
-            Thread.Sleep(25);
-        }
-
-        return condition();
+        // The immediate first tick of ONE timer; twenty orphaned timers would land twenty.
+        _clock.Advance(TimeSpan.Zero);
+        Assert.Equal(1, probes);
     }
 
     [Fact]

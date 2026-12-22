@@ -62,9 +62,10 @@ public sealed class EcFanCurveEditorAlignmentTests
             var floored = new EcFanCurve { Name = "Floor test" };
             floored.Duties.Clear();
             floored.Duties.AddRange([0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 70]);
+            // SetCurve clears the line and redraws it at Background priority. Draining only
+            // to Render passed as long as the slider kept keyboard focus, which redraws at once.
             editor.SetCurve(floored);
-            editor.UpdateLayout();
-            editor.Dispatcher.Invoke(() => { }, DispatcherPriority.Render);
+            editor.Dispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
 
             EcFanCurve reloaded = editor.GetCurve();
             Assert.Equal(11, reloaded.Duties.Count);
