@@ -56,7 +56,7 @@ The application project remains large; new deterministic logic keeps moving into
 ### Takeover, shortcuts and diagnostics
 
 - OEM takeover eligibility gate: catalog name/keyword, existing path, signature, publisher allowlist, UCU-root self-guard, package/system identity exemptions; restore planner (kills drop, dedup newest, service starts last); state decider; journal text round-trip with the `|running` flag.
-- Shortcut chord grammar, `shortcuts.json` sanitiser (invalid chord, duplicate first-wins, missing payload, cap) and corrupt-file quarantine.
+- Shortcut chord grammar, shortcut sanitiser (invalid chord, duplicate first-wins, missing payload, cap) and setting aside unreadable bindings.
 - Diagnostics report composition (sections, `unknown` fallbacks, attachment listing) plus a real zip round-trip against fake capabilities.
 
 ### Profiles and SKU resolution

@@ -37,18 +37,13 @@ public sealed class WatcherHubServiceTests
 
     private sealed class TempStore : IDisposable
     {
-        public WatcherStore Store { get; } = new(System.IO.Path.Combine(
-            System.IO.Path.GetTempPath(), "ucu-watcher-tests",
-            Guid.NewGuid().ToString("N"), "watchers.json"));
+        public TempStore() => Store = new WatcherStore(Document);
 
-        public void Dispose()
-        {
-            foreach (string file in new[] { Store.FilePath, Store.FilePath + ".bak", Store.FilePath + ".tmp" })
-            {
-                try { if (System.IO.File.Exists(file)) System.IO.File.Delete(file); }
-                catch { /* temp litter */ }
-            }
-        }
+        public ConfigDocument Document { get; } = ConfigStoreTests.NewDocument("watchers");
+
+        public WatcherStore Store { get; }
+
+        public void Dispose() { }
     }
 
     private WatcherHubService Hub(WatcherStore store, IFpsMonitoringService? fps = null) => new(
@@ -403,7 +398,7 @@ public sealed class WatcherHubServiceTests
 
         tmp.Store.Save(rules);
 
-        var reloaded = new WatcherStore(tmp.Store.FilePath);
+        var reloaded = new WatcherStore(tmp.Document);
         reloaded.Load();
 
         // Field-wise fingerprints, not record Equals: deserialization
@@ -423,58 +418,39 @@ public sealed class WatcherHubServiceTests
         r.NotifyTitle, r.NotifyMessage);
 
     [Fact]
-    public void Store_CorruptFile_MovesToBak_StartsEmpty()
+    public void Store_Unreadable_IsSetAside_StartsEmpty()
     {
-        string path = System.IO.Path.Combine(
-            System.IO.Path.GetTempPath(), "ucu-watcher-tests", Guid.NewGuid().ToString("N"), "watchers.json");
-        System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
-        System.IO.File.WriteAllText(path, "{ this is not watchers.json");
+        var store = new UCU.Storage.SqliteConfigStore(System.IO.Path.Combine(
+            System.IO.Path.GetTempPath(), "ucu-tests", $"{Guid.NewGuid():N}.db"));
+        var document = new ConfigDocument(store, "watchers");
+        document.Write("{ this is not a rule list");
 
-        try
-        {
-            var store = new WatcherStore(path);
-            store.Load();
+        var watchers = new WatcherStore(document);
+        watchers.Load();
 
-            Assert.Empty(store.Rules);
-            Assert.True(System.IO.File.Exists(path + ".bak"));        // user data preserved
-            Assert.False(System.IO.File.Exists(path));                // the hub starts clean
-        }
-        finally
-        {
-            System.IO.File.Delete(path + ".bak");
-        }
+        Assert.Empty(watchers.Rules);
+        Assert.Null(document.Read());                                                          // the hub starts clean
+        Assert.NotNull(new ConfigDocument(store, "watchers.unreadable").Read());               // user data preserved
     }
 
     [Fact]
     public void Store_Load_DropsRulesThatFailValidation()
     {
-        string path = System.IO.Path.Combine(
-            System.IO.Path.GetTempPath(), "ucu-watcher-tests", Guid.NewGuid().ToString("N"), "watchers.json");
-        System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
-
+        using var tmp = new TempStore();
         var good = GpuAbove(85);
 
         // Hand-append a shapeless rule (Save would refuse to write it): the
-        // load path is the last line of defense for hand-edited files.
-        var store0 = new WatcherStore(path);
-        store0.Save(new[] { good });
-        string json = System.IO.File.ReadAllText(path).TrimEnd(']');
+        // load path is the last line of defense for hand-edited rules.
+        tmp.Store.Save(new[] { good });
+        string json = tmp.Document.Read()!.TrimEnd(']');
         json += ",{\"name\":\"no gates\",\"kind\":\"telemetry\",\"action\":\"notify\",\"notifyMessage\":\"m\"}]";
-        System.IO.File.WriteAllText(path, json);
+        tmp.Document.Write(json);
 
-        try
-        {
-            var store = new WatcherStore(path);
-            store.Load();
+        var store = new WatcherStore(tmp.Document);
+        store.Load();
 
-            Assert.Equal(new[] { Fingerprint(good) }, store.Rules.Select(Fingerprint));
-        }
-        finally
-        {
-            System.IO.File.Delete(path);
-        }
+        Assert.Equal(new[] { Fingerprint(good) }, store.Rules.Select(Fingerprint));
     }
-
     [Fact]
     public void Store_Save_ClampsCooldown_RejectsInvalidRules_AndCapsTheCount()
     {

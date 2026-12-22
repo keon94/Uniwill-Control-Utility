@@ -25,7 +25,7 @@ This verdict is narrower than “the application does not work.” The code cont
 | Change rate | 196 commits in 2026-09; several startup/resume/device fixes in the last days | The code is under rapid stabilization, not a frozen release baseline. |
 | Maintainability | 36 files over 500 lines; 18 over 1,000; large code-behind and service classes | Review and regression scope is concentrated. |
 | Error observability | Serilog file/console logging, engine `[Oem]` pause/resume action lines, and a one-click diagnostics bundle (report + logs + both journals) | Core observability exists; some hardware fallbacks still log only at debug level. |
-| Data evolution | Multiple explicit migrations, versioned backup format, and the newer stores (`shortcuts.json`, both takeover journals, imported ICC profiles) each with their own sanitise/quarantine rule | Compatibility work exists; stores remain fragmented. |
+| Data evolution | Multiple explicit migrations, versioned backup format, and the newer stores (the shortcut map, both takeover journals, imported ICC profiles) each with their own sanitise/quarantine rule | Compatibility work exists; stores remain fragmented. |
 | Localization data | 26 shipped catalogues + 21 todo queue files, 1,105 keys each, parse-verified with System.Text.Json on every sync; the earlier `zh-CN` orphan-key defect is fixed | Catalogue loading is consistent across cultures. |
 
 ## Implemented capability versus verified capability

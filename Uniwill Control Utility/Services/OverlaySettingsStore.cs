@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Text.Json;
 using Uniwill_Control_Utility.Models;
 
@@ -8,19 +7,10 @@ namespace Uniwill_Control_Utility.Services
     public sealed class OverlaySettingsStore
     {
         private readonly object _sync = new();
-        private readonly string _settingsPath;
-        private static readonly JsonSerializerOptions _jsonOptions = new() { WriteIndented = true };
+        private readonly ConfigDocument _document = ConfigDocument.Named("overlay");
         private OverlayOptions _current;
 
-        public OverlaySettingsStore()
-        {
-            string directory = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "UCU");
-            Directory.CreateDirectory(directory);
-            _settingsPath = Path.Combine(directory, "overlay.json");
-            _current = Load();
-        }
+        public OverlaySettingsStore() => _current = Load();
 
         public OverlayOptions Current
         {
@@ -40,9 +30,7 @@ namespace Uniwill_Control_Utility.Services
 
             lock (_sync)
             {
-                string temporaryPath = _settingsPath + ".tmp";
-                File.WriteAllText(temporaryPath, JsonSerializer.Serialize(validated, _jsonOptions));
-                File.Move(temporaryPath, _settingsPath, true);
+                _document.Write(JsonSerializer.Serialize(validated));
                 _current = validated;
             }
         }
@@ -51,16 +39,12 @@ namespace Uniwill_Control_Utility.Services
         {
             try
             {
-                if (File.Exists(_settingsPath))
-                {
-                    var loaded = JsonSerializer.Deserialize<OverlayOptions>(File.ReadAllText(_settingsPath));
-                    if (loaded is not null)
-                        return loaded;
-                }
+                if (_document.Read() is { } json && JsonSerializer.Deserialize<OverlayOptions>(json) is { } loaded)
+                    return loaded;
             }
             catch
             {
-                // Corrupted or unreadable settings file — fall back to defaults.
+                // Unreadable settings: fall back to the defaults.
             }
 
             return new OverlayOptions();

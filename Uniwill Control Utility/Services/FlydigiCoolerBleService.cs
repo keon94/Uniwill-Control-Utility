@@ -53,7 +53,7 @@ namespace Uniwill_Control_Utility.Services
         // Named constants for repeated magic strings and numeric literals
         private const string LogPrefix = "[BS1]";
         private const string DefaultDeviceName = "Flydigi BS1";
-        private const string SettingsFileName = "bs1_settings.json";
+        private static readonly ConfigDocument Document = ConfigDocument.Named("flydigi-bs1");
         private const int ConnectRetryDelayMs = 1000;
         private const string ModeRealtime = "Realtime";
         private const string ModeGear = "Gear";
@@ -141,9 +141,6 @@ namespace Uniwill_Control_Utility.Services
         /*  Constructor / Settings                                             */
         /* ------------------------------------------------------------------ */
 
-        private static readonly string settingsFolder = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "UCU");
-
         public FlydigiCoolerBleService()
         {
             LoadSettings();
@@ -203,17 +200,15 @@ namespace Uniwill_Control_Utility.Services
         {
             try
             {
-                var filePath = Path.Combine(settingsFolder, SettingsFileName);
-                if (File.Exists(filePath))
+                if (Document.Read() is { } json)
                 {
-                    var json = File.ReadAllText(filePath);
                     _settings = JsonConvert.DeserializeObject<Bs1Settings>(json) ?? new Bs1Settings();
                     Log($"{LogPrefix} Settings loaded: FanMode={_settings.FanMode}, Profile={_settings.SelectedCurveProfile}");
                 }
             }
             catch
             {
-                // Non-critical: settings file may be corrupted or unreadable; reset to defaults
+                // Non-critical: unreadable settings; reset to defaults
                 _settings = new Bs1Settings();
             }
         }
@@ -222,10 +217,7 @@ namespace Uniwill_Control_Utility.Services
         {
             try
             {
-                Directory.CreateDirectory(settingsFolder);
-                var filePath = Path.Combine(settingsFolder, SettingsFileName);
-                var json = JsonConvert.SerializeObject(_settings, Newtonsoft.Json.Formatting.Indented);
-                AtomicJsonFile.Write(filePath, json);
+                Document.Write(JsonConvert.SerializeObject(_settings));
                 SettingsChanged?.Invoke(this, EventArgs.Empty);
                 Log($"{LogPrefix} Settings saved: FanMode={_settings.FanMode}, Profile={_settings.SelectedCurveProfile}");
             }

@@ -101,7 +101,7 @@ The curves live on the Fan Control page; a profile can only name one of them. Th
 | Active preset | Fan owner | Writer |
 | --- | --- | --- |
 | A category's Default | firmware per-mode table | `ApplyOemStockMode`, nobody else |
-| Any profile | the Fan Control page's fan profile for the cooling attached now (`fancontrol_settings.json`) | `ApplyEcSettingsOnStart` at startup, and `PresetProfileApplier.ApplyFanPageSettingsAsync` at the end of every profile apply (the firmware mode switch hands the fans to the category's table, so the page's curve is written back). A fan profile with Smart Fan Mode on starts its control loop there instead; one with it off stops a loop left running. |
+| Any profile | the Fan Control page's fan profile for the cooling attached now (config document `fan-control`) | `ApplyEcSettingsOnStart` at startup, and `PresetProfileApplier.ApplyFanPageSettingsAsync` at the end of every profile apply (the firmware mode switch hands the fans to the category's table, so the page's curve is written back). A fan profile with Smart Fan Mode on starts its control loop there instead; one with it off stops a loop left running. |
 
 ### Preset curves
 
@@ -277,7 +277,7 @@ Manual pages subscribe to these events so their controls reflect the active prof
 
 ### Persistence across restart
 
-Which game runs and what it overrides is held in memory only (`AdaptiveGame`, `DeviceApplier.Is…Overridden`); a restart detects the game again. Keyboard override state has a separate `keyboard_saved_settings.json` backup so the pre-override state survives process restart: `RestoreAfterOverride` puts it back at startup. Other domain state is held by service settings and in-memory snapshots; maintainers should validate restart behavior when changing override ownership.
+Which game runs and what it overrides is held in memory only (`AdaptiveGame`, `DeviceApplier.Is…Overridden`); a restart detects the game again. Keyboard override state has a separate `keyboard-before-game` config document so the pre-override state survives process restart: `RestoreAfterOverride` puts it back at startup. Other domain state is held by service settings and in-memory snapshots; maintainers should validate restart behavior when changing override ownership.
 
 ## AC/DC and resume interaction
 

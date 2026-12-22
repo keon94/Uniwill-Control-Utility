@@ -91,7 +91,7 @@ Per-operation admin flows (dGPU PnP hotswap, webcam PnP) elevate through `Script
 
 ## Hydro UI / LCT BLE (app-side)
 
-`HydroUIService` uses the Nordic UART GATT service: scanning, connection, pump/fan/RGB commands, smart-mode scheduling, standby/resume, reconnection. Settings: `%APPDATA%/UCU/watercooler_settings.json`.
+`HydroUIService` uses the Nordic UART GATT service: scanning, connection, pump/fan/RGB commands, smart-mode scheduling, standby/resume, reconnection. Settings: the config document `hydro-ui` in `ucu.db`.
 
 **How UCU gets the cooler link back.** A connected BLE peripheral stops advertising, so waiting for advertisements alone misses a cooler whose link Windows already holds. Three paths, all event-driven:
 

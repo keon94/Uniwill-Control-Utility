@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using Uniwill_Control_Utility.Services;
 
 namespace Uniwill_Control_Utility.Models
 {
@@ -29,24 +30,11 @@ namespace Uniwill_Control_Utility.Models
     }
 
     /// <summary>
-    /// Persists 5 V-F curve preset slots to a JSON file in the user's AppData folder.
+    /// Keeps the 5 V-F curve preset slots in the config document "vf-presets".
     /// </summary>
     public static class VfCurvePresetStore
     {
-        private static readonly JsonSerializerOptions _jsonOptions = new() { WriteIndented = true };
-        private static string? _filePath;
-
-        public static string FilePath
-        {
-            get
-            {
-                if (_filePath != null) return _filePath;
-                var appData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UCU");
-                Directory.CreateDirectory(appData);
-                _filePath = Path.Combine(appData, "vf_presets.json");
-                return _filePath;
-            }
-        }
+        public static readonly ConfigDocument Document = ConfigDocument.Named("vf-presets");
 
         public static VfCurvePreset[] Load()
         {
@@ -54,12 +42,11 @@ namespace Uniwill_Control_Utility.Models
                 .Select(_ => new VfCurvePreset())
                 .ToArray();
 
-            if (!File.Exists(FilePath))
+            if (Document.Read() is not { } json)
                 return presets;
 
             try
             {
-                var json = File.ReadAllText(FilePath);
                 var loaded = JsonSerializer.Deserialize<List<VfCurvePreset>>(json);
                 if (loaded != null)
                 {
@@ -71,7 +58,7 @@ namespace Uniwill_Control_Utility.Models
             }
             catch
             {
-                // Corrupt file — return empty presets
+                // Unreadable: empty presets
             }
 
             return presets;
@@ -81,8 +68,7 @@ namespace Uniwill_Control_Utility.Models
         {
             try
             {
-                var json = JsonSerializer.Serialize(presets.ToList(), _jsonOptions);
-                File.WriteAllText(FilePath, json);
+                Document.Write(JsonSerializer.Serialize(presets.ToList()));
             }
             catch
             {

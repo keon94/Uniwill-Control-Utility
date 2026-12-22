@@ -10,6 +10,9 @@ public sealed class ConfigStoreTests
     private static SqliteConfigStore NewStore() =>
         new(Path.Combine(Path.GetTempPath(), "ucu-tests", $"{Guid.NewGuid():N}.db"));
 
+    /// <summary>A document in a throwaway store of its own.</summary>
+    internal static ConfigDocument NewDocument(string name) => new(NewStore(), name);
+
     [Fact]
     public void Writes_LandPerKey_AndNullRemoves()
     {
@@ -32,6 +35,23 @@ public sealed class ConfigStoreTests
         })));
 
         Assert.Equal("200", store.Read("s")["n"]);
+    }
+
+    [Fact]
+    public void TheOldFiles_MoveIn_OnlyWhileTheirDocumentIsAbsent()
+    {
+        string roaming = Directory.CreateTempSubdirectory("ucu-roaming").FullName;
+        string local = Directory.CreateTempSubdirectory("ucu-local").FullName;
+        File.WriteAllText(Path.Combine(roaming, "watercooler_settings.json"), """{ "pumpVoltage": 7 }""");
+        File.WriteAllText(Path.Combine(local, "overlay.json"), """{ "Enabled": true }""");
+        SqliteConfigStore store = NewStore();
+
+        Assert.Equal(2, JsonFileImport.Run(store, roaming, local).Count);
+        File.WriteAllText(Path.Combine(local, "overlay.json"), "{}");
+        Assert.Empty(JsonFileImport.Run(store, roaming, local));
+
+        Assert.Equal("""{ "pumpVoltage": 7 }""", new ConfigDocument(store, "hydro-ui").Read());
+        Assert.Equal("""{ "Enabled": true }""", new ConfigDocument(store, "overlay").Read());
     }
 
     [Fact]

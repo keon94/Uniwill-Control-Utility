@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using Uniwill_Control_Utility.Services;
 
@@ -8,9 +7,9 @@ namespace Uniwill_Control_Utility.Tests.Services;
 
 /// <summary>
 /// The shortcut map (U-204): the chord grammar shared with the overlay
-/// toggles, the shortcuts.json sanitise gate (a hand-edited file must never
-/// fire a bad action or crash the hook), and the store's corrupt-file
-/// quarantine. The hook dispatch itself is field-proven by the existing
+/// toggles, the shortcuts' sanitise gate (a hand-edited map must never
+/// fire a bad action or crash the hook), and the store setting aside
+/// unreadable bindings. The hook dispatch itself is field-proven by the existing
 /// overlay hotkeys; what is pinned here is everything that decides WHICH
 /// action a press can reach.
 /// </summary>
@@ -80,38 +79,23 @@ public sealed class ShortcutTests
     }
 
     [Fact]
-    public void Store_RoundTrips_AndQuarantinesACorruptFile()
+    public void Store_RoundTrips_AndSetsAsideUnreadableBindings()
     {
-        string path = Path.Combine(Path.GetTempPath(), "ucu-shortcuts-" + Guid.NewGuid().ToString("N") + ".json");
-        try
+        ConfigDocument document = ConfigStoreTests.NewDocument("shortcuts");
+        var binding = new ShortcutBinding
         {
-            var store = new ShortcutStore(path);
-            var binding = new ShortcutBinding
-            {
-                Chord = "Ctrl+Shift+F5",
-                Action = ShortcutAction.ApplyPreset,
-                PresetName = "Gaming",
-            };
+            Chord = "Ctrl+Shift+F5",
+            Action = ShortcutAction.ApplyPreset,
+            PresetName = "Gaming",
+        };
 
-            store.Save(new[] { binding });
-            List<ShortcutBinding> loaded = new ShortcutStore(path).Load();
+        new ShortcutStore(document).Save(new[] { binding });
+        ShortcutBinding only = Assert.Single(new ShortcutStore(document).Load());
+        Assert.Equal(binding, only);
 
-            ShortcutBinding only = Assert.Single(loaded);
-            Assert.Equal(binding, only);
-
-            // Corrupt content: the file is moved aside, the hub starts empty.
-            File.WriteAllText(path, "{ not json");
-            Assert.Empty(new ShortcutStore(path).Load());
-            Assert.True(File.Exists(path + ".bak"));
-        }
-        finally
-        {
-            if (File.Exists(path))
-                File.Delete(path);
-            if (File.Exists(path + ".bak"))
-                File.Delete(path + ".bak");
-            if (File.Exists(path + ".tmp"))
-                File.Delete(path + ".tmp");
-        }
+        // Unreadable content: set aside, the hook starts with none.
+        document.Write("{ not json");
+        Assert.Empty(new ShortcutStore(document).Load());
+        Assert.Null(document.Read());
     }
 }

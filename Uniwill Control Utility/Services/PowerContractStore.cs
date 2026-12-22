@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Text.Json;
 using Serilog;
 using UCU.Core.Supervision;
@@ -19,36 +18,32 @@ namespace Uniwill_Control_Utility.Services
     /// factory table, and "heal" must never restore custom bytes over a
     /// preset that chose not to own them.
     ///
-    /// Persisted to %LOCALAPPDATA%\UCU\power_contract.json (the CustomPreset
-    /// store's directory) so a restart keeps the intent: the guardian's
-    /// contract is what the LAST apply established, not what this process
-    /// performed. Corrupt file = no contract, never a guess.
+    /// Stored as the config document "power-contract" so a restart keeps the
+    /// intent: the guardian's contract is what the LAST apply established, not
+    /// what this process performed. Unreadable = no contract, never a guess.
     /// </summary>
     internal static class PowerContractStore
     {
         private static readonly object _lock = new();
-        private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true };
+        private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
         private static PowerContract _current = PowerContract.Empty;
-        private static string? _filePathOverride;
+        private static ConfigDocument? _documentOverride;
 
-        /// <summary>Default: %LOCALAPPDATA%\UCU\power_contract.json; tests
-        /// point it at a temp file.</summary>
-        public static string FilePath => _filePathOverride ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UCU", "power_contract.json");
+        private static ConfigDocument Document => _documentOverride ?? ConfigDocument.Named("power-contract");
 
         public static PowerContract Current
         {
             get { lock (_lock) return _current; }
         }
 
-        /// <summary>Startup load: the file's contract, or empty when absent
-        /// or corrupt. Called from App before the guardian starts.</summary>
+        /// <summary>Startup load: the stored contract, or empty when absent
+        /// or unreadable. Called from App before the guardian starts.</summary>
         public static void Load()
         {
             lock (_lock)
             {
-                _current = ReadFile() ?? PowerContract.Empty;
+                _current = ReadStored() ?? PowerContract.Empty;
             }
 
             Log.Information("[PowerGuardian] contract loaded: gpu={Gpu} (ctgp={Ctgp}, db={Db}) cpu={Cpu} (pl1={Pl1}, pl2={Pl2})",
@@ -88,49 +83,45 @@ namespace Uniwill_Control_Utility.Services
                 _current = next;
             }
 
-            WriteFile(next);
+            WriteStored(next);
         }
 
-        private static PowerContract? ReadFile()
+        private static PowerContract? ReadStored()
         {
             try
             {
-                if (!File.Exists(FilePath))
-                    return null;
-
-                return JsonSerializer.Deserialize<PowerContract>(File.ReadAllText(FilePath), Json);
+                return Document.Read() is { } json ? JsonSerializer.Deserialize<PowerContract>(json, Json) : null;
             }
             catch (Exception ex)
             {
                 // "No contract" is the safe reading; a half-parsed contract
                 // would heal toward bytes that were never applied.
-                Log.Information("[PowerGuardian] contract file unreadable ({Message}) - starting with no contract", ex.Message);
+                Log.Information("[PowerGuardian] stored contract unreadable ({Message}) - starting with no contract", ex.Message);
                 return null;
             }
         }
 
-        private static void WriteFile(PowerContract contract)
+        private static void WriteStored(PowerContract contract)
         {
             try
             {
-                string path = FilePath;
-                AtomicJsonFile.Write(path, JsonSerializer.Serialize(contract, Json));
+                Document.Write(JsonSerializer.Serialize(contract, Json));
             }
             catch (Exception ex)
             {
                 // Persistence is best-effort: the in-memory contract governs
-                // this session's healing even when the disk write fails.
+                // this session's healing even when the write fails.
                 Log.Information("[PowerGuardian] contract persist failed ({Message})", ex.Message);
             }
         }
 
-        /// <summary>Test seam: point the store at a temp file (null restores
-        /// the production path).</summary>
-        internal static void OverrideFilePathForTests(string? path)
+        /// <summary>Test seam: point the store at another document (null
+        /// restores the app's own).</summary>
+        internal static void OverrideDocumentForTests(ConfigDocument? document)
         {
             lock (_lock)
             {
-                _filePathOverride = path;
+                _documentOverride = document;
                 _current = PowerContract.Empty;
             }
         }

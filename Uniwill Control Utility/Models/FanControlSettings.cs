@@ -8,7 +8,7 @@ namespace Uniwill_Control_Utility.Models
 {
     /// <summary>
     /// One cooling's Fan Control page settings (its fan profile). The page keeps an Air and
-    /// a Water profile in %APPDATA%\UCU\fancontrol_settings.json; see
+    /// a Water profile in the fan-control config document; see
     /// <see cref="Services.FanControlSettingsService"/>.
     /// </summary>
     public class FanControlSettings

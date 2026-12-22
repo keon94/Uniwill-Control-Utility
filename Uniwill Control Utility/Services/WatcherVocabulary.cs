@@ -11,7 +11,7 @@ namespace Uniwill_Control_Utility.Services
     /// summaries from the same names, so a rule always displays identically
     /// in the card and in the editor. Every string is composed through
     /// LocalizationService.Get at call time; the persisted rule carries only
-    /// enums, so culture never leaks into watchers.json.
+    /// enums, so culture never leaks into the stored rules.
     /// </summary>
     internal static class WatcherVocabulary
     {

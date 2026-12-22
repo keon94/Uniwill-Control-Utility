@@ -187,25 +187,21 @@ namespace Uniwill_Control_Utility.Services
 
         #region Settings Persistence
 
-        private static readonly string SettingsFolder = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "UCU");
+        private static readonly ConfigDocument Document = ConfigDocument.Named("hydro-ui");
 
         private void LoadSettings()
         {
             try
             {
-                var filePath = Path.Combine(SettingsFolder, "watercooler_settings.json");
-
-                if (File.Exists(filePath))
+                if (Document.Read() is { } json)
                 {
-                    var json = File.ReadAllText(filePath);
                     _settings = JsonConvert.DeserializeObject<WaterCoolerSettings>(json) ?? new WaterCoolerSettings();
                     _settings.MigrateLegacySettings();
                 }
             }
             catch
             {
-                // Corrupted or unreadable settings file — reset to defaults
+                // Unreadable settings: start from the defaults
                 _settings = new WaterCoolerSettings();
             }
 
@@ -216,16 +212,12 @@ namespace Uniwill_Control_Utility.Services
         {
             try
             {
-                Directory.CreateDirectory(SettingsFolder);
-                var filePath = Path.Combine(SettingsFolder, "watercooler_settings.json");
-
-                var json = JsonConvert.SerializeObject(_settings, Newtonsoft.Json.Formatting.Indented);
-                AtomicJsonFile.Write(filePath, json);
+                Document.Write(JsonConvert.SerializeObject(_settings));
                 SettingsChanged?.Invoke(this, EventArgs.Empty);
             }
             catch
             {
-                // Non-critical: failed to persist settings file
+                // Non-critical: the settings stay in memory
             }
         }
 
