@@ -64,6 +64,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             PresetCurves.CoolingCurveRenamed += OnCoolingCurveRenamed;
             sdFrequency.Visibility = frequencyWindow.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
             tbFrequencyHint.Text = frequencyWindow.Hint;
+            sdAffinity.Visibility = corePicker.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
 
             nudPolling.Value = 5;
 
@@ -722,6 +723,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             PresetCategory running = PresetProfiles.Resolve(Settings.Default.presetProfile)?.Category ?? PresetCategory.Gaming;
             tuningEditor.Load(_tuningAir, _tuningWater, PresetProfiles.CurrentVariant, running);
             frequencyWindow.Show(preset.CpuMinFrequencyMhz, preset.CpuMaxFrequencyMhz, preset.CpuKeepCoresAwake);
+            corePicker.Show(preset.AffinityCores);
         }
 
         private static Models.CustomPreset CopyOf(Models.CustomPreset half) =>
@@ -759,6 +761,8 @@ namespace Uniwill_Control_Utility.Views.Pages
                 cbxTuningEnabled.IsChecked = preset.TuningEnabled;
             if (cbxFrequencyEnabled.IsChecked != preset.FrequencyEnabled)
                 cbxFrequencyEnabled.IsChecked = preset.FrequencyEnabled;
+            if (cbxAffinityEnabled.IsChecked != preset.AffinityEnabled)
+                cbxAffinityEnabled.IsChecked = preset.AffinityEnabled;
             if (cbxLbEnabled.IsChecked != preset.LbEnabled)
                 cbxLbEnabled.IsChecked = preset.LbEnabled;
         }
@@ -875,6 +879,8 @@ namespace Uniwill_Control_Utility.Views.Pages
                     CpuMinFrequencyMhz = frequencyWindow.IsAvailable ? frequencyWindow.Floor : existing?.CpuMinFrequencyMhz ?? 0,
                     CpuMaxFrequencyMhz = frequencyWindow.IsAvailable ? frequencyWindow.Cap : existing?.CpuMaxFrequencyMhz ?? 0,
                     CpuKeepCoresAwake = frequencyWindow.IsAvailable ? frequencyWindow.KeepAwake : existing?.CpuKeepCoresAwake ?? false,
+                    AffinityEnabled = corePicker.IsAvailable && cbxAffinityEnabled.IsChecked == true,
+                    AffinityCores = corePicker.IsAvailable ? corePicker.Cores : existing?.AffinityCores,
                     WcEnabled = cbxWcEnabled.IsChecked ?? false,
                     WcPumpVoltage = GetPumpVoltageFromIndex(cbxWcPumpVoltage.SelectedIndex).ToString(),
                     WcFanSpeed = GetFanSpeedFromIndex(cbxWcFanSpeed.SelectedIndex).ToString(),

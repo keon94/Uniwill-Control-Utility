@@ -21,6 +21,17 @@ public sealed class CpuTopologyTests
     }
 
     [Fact]
+    public void PickedCores_BecomeTheMaskOfBothTheirThreads()
+    {
+        var cores = SmtCores(8).Concat(SmtCores(8, firstCore: 8)).ToList();
+        CpuTopology topology = CpuTopologyReader.Build(cores, new List<(ulong, long)> { (0x0000_FFFFUL, 96 * Mb), (0xFFFF_0000UL, 32 * Mb) });
+
+        Assert.Equal(0b1100UL, topology.MaskOf(new[] { 1, 99 }));
+        Assert.Equal(0xFFFF_FFFFUL, topology.AllMask);
+        Assert.Equal("0-2, 9", topology.Describe(topology.MaskOf(new[] { 0, 1, 2, 9 })));
+    }
+
+    [Fact]
     public void TwoCcdsWithAnX3dDie_AreSplitOnTheL3Boundary()
     {
         var cores = SmtCores(8).Concat(SmtCores(8, firstCore: 8)).ToList();

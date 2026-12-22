@@ -82,6 +82,10 @@ namespace Uniwill_Control_Utility.Views.Pages
                 lastWcRgbColor = RgbColor.Red;
                 _lastWcCurve = WcCurveUnknown;
                 lastEcFanPreset = lastEcFanCpuPreset = lastEcFanGpuPreset = "";
+
+                // A CCD choice in the preset has just reached every process, the game's too.
+                _affinityGiven.Clear();
+                _ = RefreshRunningAppsAsync();
             });
     }
 }
