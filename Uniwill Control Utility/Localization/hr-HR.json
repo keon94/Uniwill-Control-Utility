@@ -1197,6 +1197,7 @@
   "Browse...": "Pregledaj...",
   "Put back {0}": "Vrati {0}",
   "Copy from {0}": "Kopiraj iz: {0}",
+  "Copy from": "Kopiraj iz",
   "Per-game cooling curve and RGB for the LCT watercooler": "Krivulja hlađenja i RGB po igri za LCT vodeno hlađenje",
   "The keyboard backlight this preset sets, on Air and Water alike": "Pozadinsko osvjetljenje tipkovnice koje postavlja ova postavka, isto za Zrak i Vodu",
   "The front light bar this preset sets, on Air and Water alike": "Prednja LED traka koju postavlja ova postavka, ista za Zrak i Vodu"

@@ -77,6 +77,20 @@
                        MinWidth="90"
                        Click="Default_Click" />
 
+            <!-- Another profile half's per-core map, as an edit: Save keeps it, Cancel drops it -->
+            <StackPanel x:Name="CopyPanel"
+                        Grid.Column="1"
+                        Orientation="Horizontal"
+                        Margin="16,0,16,0"
+                        VerticalAlignment="Center"
+                        Visibility="Collapsed">
+                <ui:TextBlock Text="Copy from" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <ComboBox x:Name="CopySource"
+                          MinWidth="220"
+                          DisplayMemberPath="Name"
+                          SelectionChanged="CopySource_SelectionChanged" />
+            </StackPanel>
+
             <ui:Button x:Name="CancelButton"
                        Grid.Column="2"
                        Content="Cancel"

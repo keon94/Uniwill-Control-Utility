@@ -17,6 +17,8 @@ namespace Uniwill_Control_Utility.Views.Windows
     /// The window owns nothing the caller does not store - it returns the map and the
     /// caller decides when to write it. Show it with <see cref="Window.ShowDialog"/>;
     /// <see cref="Result"/> stays null when the user cancels or closes the window.
+    /// "Copy from" fills the boxes from another profile half's map, the caller's
+    /// <see cref="PerCoreSource"/> list; it is an edit like typing, so Cancel drops it.
     /// </summary>
     public partial class PerCoreCurveOptimizerWindow : Wpf.Ui.Controls.FluentWindow
     {
@@ -34,10 +36,16 @@ namespace Uniwill_Control_Utility.Views.Windows
 
         private readonly int _coreCount;
 
+        /// <summary>A per-core map the user can copy in: one offset per topology core, and whose it is.</summary>
+        public sealed record PerCoreSource(string Name, IReadOnlyList<int> Map);
+
         /// <summary>One offset per topology core, or null when the user cancelled.</summary>
         public IReadOnlyList<int>? Result { get; private set; }
 
-        public PerCoreCurveOptimizerWindow(CpuTopology topology, IReadOnlyList<int>? currentValues)
+        public PerCoreCurveOptimizerWindow(
+            CpuTopology topology,
+            IReadOnlyList<int>? currentValues,
+            IReadOnlyList<PerCoreSource>? sources = null)
         {
             ArgumentNullException.ThrowIfNull(topology);
 
@@ -45,6 +53,12 @@ namespace Uniwill_Control_Utility.Views.Windows
 
             _coreCount = topology.CoreCount;
             BuildGroups(topology, currentValues);
+            if (sources is { Count: > 0 })
+            {
+                CopySource.ItemsSource = sources;
+                CopyPanel.Visibility = Visibility.Visible;
+            }
+
             SortRowsInTabOrder();
             Validate();
 
@@ -373,6 +387,17 @@ namespace Uniwill_Control_Utility.Views.Windows
 
             foreach ((NumberBox box, _, _) in _rows)
                 Seat(box, 0);
+
+            Validate();
+        }
+
+        private void CopySource_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (CopySource.SelectedItem is not PerCoreSource source)
+                return;
+
+            foreach ((NumberBox box, int coreIndex, _) in _rows)
+                Seat(box, coreIndex < source.Map.Count ? source.Map[coreIndex] : 0);
 
             Validate();
         }

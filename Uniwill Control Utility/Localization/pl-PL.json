@@ -1197,6 +1197,7 @@
   "Browse...": "Przeglądaj...",
   "Put back {0}": "Przywróć {0}",
   "Copy from {0}": "Kopiuj z: {0}",
+  "Copy from": "Kopiuj z",
   "Per-game cooling curve and RGB for the LCT watercooler": "Krzywa chłodzenia i RGB dla każdej gry dla chłodzenia wodnego LCT",
   "The keyboard backlight this preset sets, on Air and Water alike": "Podświetlenie klawiatury ustawiane przez ten profil, takie samo dla Powietrza i Wody",
   "The front light bar this preset sets, on Air and Water alike": "Przedni pasek świetlny ustawiany przez ten profil, taki sam dla Powietrza i Wody"

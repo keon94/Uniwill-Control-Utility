@@ -1197,6 +1197,7 @@
   "Browse...": "Pori...",
   "Put back {0}": "Rhoi {0} yn ôl",
   "Copy from {0}": "Copïo o {0}",
+  "Copy from": "Copïo o",
   "Per-game cooling curve and RGB for the LCT watercooler": "Cromlin oeri a RGB fesul gêm ar gyfer oerydd dŵr LCT",
   "The keyboard backlight this preset sets, on Air and Water alike": "Golau cefn y bysellfwrdd y mae'r rhagosodiad hwn yn ei osod, yr un fath ar Aer a Dŵr",
   "The front light bar this preset sets, on Air and Water alike": "Y bar golau blaen y mae'r rhagosodiad hwn yn ei osod, yr un fath ar Aer a Dŵr"
