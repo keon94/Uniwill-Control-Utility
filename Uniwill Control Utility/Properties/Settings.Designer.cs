@@ -572,29 +572,6 @@ namespace Uniwill_Control_Utility.Properties {
         
         
 
-        [global::System.Configuration.UserScopedSettingAttribute()]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("0")]
-        public int customPresetSlot {
-            get {
-                return ((int)(this["customPresetSlot"]));
-            }
-            set {
-                this["customPresetSlot"] = value;
-            }
-        }
-
-        [global::System.Configuration.UserScopedSettingAttribute()]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("0")]
-        public int customPresetSlotBoost {
-            get {
-                return ((int)(this["customPresetSlotBoost"]));
-            }
-            set {
-                this["customPresetSlotBoost"] = value;
-            }
-        }
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]

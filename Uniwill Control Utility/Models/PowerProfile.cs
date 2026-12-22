@@ -49,11 +49,6 @@ namespace Uniwill_Control_Utility.Models
 
         /// <summary>The light bar this profile sets on either cooling; null leaves it alone.</summary>
         public LightBarLighting? LightBar { get; set; }
-        /// <summary>
-        /// The pre-category preset keys this profile replaced ("Custom 2", "Custom 2 (Boost)"),
-        /// so automations, shortcuts and settings that still name them keep resolving.
-        /// </summary>
-        public List<string> LegacyKeys { get; set; } = new();
 
         [JsonIgnore]
         public string Key => PowerProfileKey.ForProfile(Id);

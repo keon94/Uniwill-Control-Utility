@@ -32,8 +32,6 @@ This split reflects incremental development. The JSON stores are moving into the
 | `adaptive-removed-games` | `AdaptiveRemovedGames` | One per discovered game the user removed from Adaptive Mode (the name; no value). |
 | `power-profiles` | `PowerProfileStore` | One per custom power profile, keyed by its id: its place in the list and the profile (category, name, `Air` and `Water` settings, each may name a fan curve in `FanCurveProfile`, `Water` also a pump curve in `CoolingCurveProfile`; the keyboard and light bar it sets, null when none). A save replaces the section in one transaction. The read-only Default profiles are not stored. |
 
-On startup `JsonFileImport` moves the files earlier builds kept (`adaptivePresets.json`, `adaptive_custom_apps.json`, `adaptive_removed_games.json` in `%APPDATA%\UCU`, `power_profiles.json` in `%LOCALAPPDATA%\UCU`) into their sections, once, while a section is still empty, and logs what it moved. The files stay where they are.
-
 ## .NET user settings
 
 `Properties/Settings.settings` defines user-scoped settings. They live in the config database, section `settings`, one row per setting in its usual string form (`StoreSettingsProvider`, the provider `Properties/Settings.cs` names). `Settings.Default.Save()` writes only the settings changed since the last save, so two parts of the app saving different settings never undo each other. A setting with no row has its default.
@@ -66,8 +64,7 @@ Most of these stores return defaults when files are absent or unreadable. Writes
 
 | File | Owner | Content |
 | --- | --- | --- |
-| `custom_presets_normal.json` | `CustomPresetStore` | Five custom Normal-mode CPU/GPU profile slots (pre-category; only backups still carry them). |
-| `custom_presets_boost.json` | `CustomPresetStore` | Five custom Boost-mode CPU/GPU profile slots (pre-category; only backups still carry them). || `vf_presets.json` | `VfCurvePresetStore` | V-F curve preset slots. |
+| `vf_presets.json` | `VfCurvePresetStore` | V-F curve preset slots. |
 | `vf_stock.json` | `VfStockCurveStore` | Captured stock V-F points. |
 | `overlay.json` | `OverlaySettingsStore` | Overlay visibility, metrics, refresh, scale, opacity, placement and hotkeys. |
 | `shortcuts.json` | `ShortcutStore` | User shortcut map (U-204): chord -> vetted action. The record is the file; the store sanitises on load (unparseable chord, duplicate chord first-wins, missing payload, 32-row cap) and quarantines a corrupt file to `.bak`. |
@@ -75,7 +72,6 @@ Most of these stores return defaults when files are absent or unreadable. Writes
 | `icc/` | `Scripts/Misc/Display` | Imported ICC profiles (U-205), validated before they land here and offered next to Windows' own set. Per-user because the spool folder needs administrator rights. |
 | `logs/ucu_log<yyyyMMdd>.txt` | `App` (Serilog file sink) | Structured diagnostic log; daily rolling, 8 MiB per file. Written per user because a per-machine install cannot write its own directory; an unwritable folder degrades logging to the console rather than failing startup. The **Logs** page (footer, below Settings) shows the same entries live: `Services/LogStream` is a third Serilog sink that keeps this session's last 5,000 entries in memory and pushes new ones to the page. The page has search and Ctrl+C copy, and it never reads the file. |
 
-`CustomPresetStore.MigrateLegacyFile` copies the earlier `custom_presets.json` representation into the Normal-mode store when needed.
 
 
 ## `%ProgramData%/UCU` (engine service)
@@ -111,7 +107,6 @@ Adaptive presets used to resolve through `Settings.Default.Path` too; they live 
 - Legacy processor preset files.
 - Adaptive profiles, read from and restored into the config database.
 - Flydigi preset data.
-- Normal/Boost custom preset stores (the slots the power profiles migrated from).
 - Power profiles; a backup made before them restores none, and the stored profiles stay. Restoring replaces the stored profiles with the backup's; Adaptive games in the backup overwrite the stored game of the same name.
 - V-F presets and stock curve.
 - Overlay, fan, keyboard, Flydigi, and watercooler settings.
@@ -126,9 +121,7 @@ Import validates the top-level shape, accepts legacy version `1`, prepares data 
 | Migration | Rule |
 | --- | --- |
 | .NET settings | Framework `Upgrade()` once per application version. |
-| Custom presets | Legacy single file becomes Normal-mode file if Normal is absent. |
-| Adaptive GPU | Flat GPU fields become `GpuNormal` and `GpuBoost`; old V-F name is not converted into offsets. |
-| Adaptive CPU/GPU | The CPU fields and `GpuNormal` move into both tuning halves (`TuningAir`, `TuningWater`), each half keeping its own external tuner profile; the CPU and GPU switches keep their values. Games saved later with one CPU/GPU switch (`TuningEnabled`) load with both on. |
+
 | Watercooler | Legacy Smart Pump fields migrate only when current Smart Mode fields remain defaults. A curve from before the named profiles becomes the profile "Custom", unless it equals Default. |
 | Fan Control | The single Custom slot (`UnifiedDuties`, `CpuDuties`, `GpuDuties`) becomes the named curves "Custom", "Custom 2", ... on load; the old keys go with the next save. |
 | Watercooler curve | A file without `smartModeCurve` gets one built from the low/high thresholds and idle/boost speeds (an even ramp through the intermediate fan/pump values), and `smartModeHysteresis` resets to 5 °C because the stored value was never applied before. The threshold fields stay in the file so older builds still read it. |

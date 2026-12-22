@@ -619,8 +619,6 @@ namespace Uniwill_Control_Utility.Views.Controls
             preset.IntelVolt = sdIntelVolt.Value;
             preset.CpuCoCcd0 = sdCoCcd0.Value;
             preset.CpuCoCcd1 = sdCoCcd1.Value;
-            preset.CpuCoUnified = rbCoUnified.IsChecked == true;
-            // The mode is the authority; the bool above is the legacy mirror older builds read.
             preset.CpuCoMode = rbCoUnified.IsChecked == true
                 ? CpuCoMode.Unified
                 : rbCoPerCore.IsChecked == true

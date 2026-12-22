@@ -31,10 +31,6 @@ public sealed class CpuTopologyTests
         Assert.Equal("0-2, 9", CpuTopology.Describe(topology.MaskOf(new[] { 0, 1, 2, 9 })));
         Assert.Equal(new[] { 2, 3, 18, 19 }, topology.ThreadsOf(new[] { 1, 9, 99 }));
 
-        var game = new AdaptivePreset { AffinityEnabled = true, AffinityCores = new() { 1, 9 } };
-        game.MoveCoresIntoThreads(topology);
-        Assert.Equal(new[] { 2, 3, 18, 19 }, game.AffinityThreads);
-        Assert.Null(game.AffinityCores);
     }
 
     [Fact]

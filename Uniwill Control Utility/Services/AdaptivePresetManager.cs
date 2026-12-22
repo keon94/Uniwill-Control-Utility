@@ -15,26 +15,14 @@ namespace Uniwill_Control_Utility.Services
         // "Use Preset": the base preset (its stored key) that runs for this game in place of the
         // user's own; null is "Current", which switches nothing. The overrides (CPU/GPU tuning,
         // the frequency window, Hydro UI, EC fans) go on top of whichever preset runs.
-        // PresetEnabled says a base preset is set, as older versions read it.
-        public bool PresetEnabled { get; set; } = false;
         public string? PresetKey { get; set; }
 
         // The CPU frequency window over the base preset: the halves' window, as a preset's.
         public bool FrequencyEnabled { get; set; } = false;
-        // The window as builds before kept it, the game's own (MHz, 0 = none at that end):
-        // read into both halves on load (Normalize), never written.
-        public int CpuMinFrequencyMhz { get; set; }
-        public int CpuMaxFrequencyMhz { get; set; }
-        public bool ShouldSerializeCpuMinFrequencyMhz() => false;
-        public bool ShouldSerializeCpuMaxFrequencyMhz() => false;
         // The logical processors the game's processes may run on, as Windows numbers them; the
         // frequency window still applies to every core.
         public bool AffinityEnabled { get; set; }
         public List<int>? AffinityThreads { get; set; }
-        // The physical cores (CpuCore.Index) builds before saved: read into AffinityThreads on
-        // load (Normalize), never written.
-        public List<int>? AffinityCores { get; set; }
-        public bool ShouldSerializeAffinityCores() => false;
 
         // Hydro UI: the Water half's cooling curve (CustomPreset.CoolingCurveProfile) and the
         // game's own RGB.
@@ -44,24 +32,6 @@ namespace Uniwill_Control_Utility.Services
 
         // Fan Control: each half's fan curve (CustomPreset.FanCurveProfile).
         public bool EcFanEnabled { get; set; } = false;
-
-        // The cards as builds before kept them, the game's own: read into the halves on load
-        // (Normalize), never written. Fixed pump and fan speeds, split CPU and GPU curves and a
-        // game's own Custom fan curve have no named curve to become, and are dropped.
-        public string? WcPumpVoltage { get; set; }
-        public string? WcFanSpeed { get; set; }
-        public string? WcCoolingCurve { get; set; }
-        public bool EcFanUnifiedMode { get; set; }
-        public string? EcFanPreset { get; set; }
-        public string? EcFanCpuPreset { get; set; }
-        public string? EcFanGpuPreset { get; set; }
-        public bool ShouldSerializeWcPumpVoltage() => false;
-        public bool ShouldSerializeWcFanSpeed() => false;
-        public bool ShouldSerializeWcCoolingCurve() => false;
-        public bool ShouldSerializeEcFanUnifiedMode() => false;
-        public bool ShouldSerializeEcFanPreset() => false;
-        public bool ShouldSerializeEcFanCpuPreset() => false;
-        public bool ShouldSerializeEcFanGpuPreset() => false;
 
         // BS2 Pro per-game settings
         public bool Bs2ProEnabled { get; set; } = false;
@@ -133,9 +103,6 @@ namespace Uniwill_Control_Utility.Services
         public bool CpuTuningEnabled { get; set; }
         public bool GpuTuningEnabled { get; set; }
 
-        // One switch for both, before the CPU and GPU cards: read, moved to the two, never written.
-        public bool TuningEnabled { get; set; }
-        public bool ShouldSerializeTuningEnabled() => false;
 
         [JsonConverter(typeof(CustomPresetJsonConverter))]
         public Models.CustomPreset TuningAir { get; set; } = new();
@@ -146,82 +113,14 @@ namespace Uniwill_Control_Utility.Services
         public Models.CustomPreset TuningFor(Models.CoolingVariant variant) =>
             variant == Models.CoolingVariant.Water ? TuningWater : TuningAir;
 
-        /// <summary>Shapes the halves' legacy fields on load (see <see cref="Models.CustomPreset.Normalize"/>).</summary>
+        /// <summary>Gives a stored game both halves and clamps their values (see <see cref="Models.CustomPreset.Normalize"/>).</summary>
         public void Normalize()
         {
             TuningAir ??= new Models.CustomPreset();
             TuningWater ??= new Models.CustomPreset();
             TuningAir.Normalize();
             TuningWater.Normalize();
-            if (!PresetEnabled)
-                PresetKey = null;
-            if (TuningEnabled)
-                CpuTuningEnabled = GpuTuningEnabled = true;
-            MoveWindowIntoHalves();
-            TuningEnabled = false;
-            if (IsOldStartingPoint)
-                WcEnabled = Bs2ProEnabled = EcFanEnabled = false;
-            MoveCurvesIntoHalves();
-            MoveCoresIntoThreads(MachineTopology.Current);
         }
-
-        /// <summary>A pick of physical cores from builds before becomes their logical processors.</summary>
-        internal void MoveCoresIntoThreads(CpuTopology topology)
-        {
-            if (AffinityCores is { Count: > 0 } cores && AffinityThreads is null && topology.ThreadsOf(cores) is { Count: > 0 } threads)
-                AffinityThreads = threads;
-            AffinityCores = null;
-        }
-
-        /// <summary>
-        /// The fan and cooling curves are the halves' own, as a preset's. Builds before kept the
-        /// game's: its stock fan curve (the unified one, else the CPU fan's) goes into both halves
-        /// if the card was on, and its cooling curve into Water. A half that names one keeps it.
-        /// </summary>
-        private void MoveCurvesIntoHalves()
-        {
-            string? fanCurve = EcFanUnifiedMode ? EcFanPreset : EcFanCpuPreset;
-            if (EcFanEnabled && Models.EcFanCurve.IsDefault(fanCurve))
-            {
-                TuningAir.FanCurveProfile ??= fanCurve;
-                TuningWater.FanCurveProfile ??= fanCurve;
-            }
-
-            TuningWater.CoolingCurveProfile ??= WcCoolingCurve;
-            (WcPumpVoltage, WcFanSpeed, WcCoolingCurve) = (null, null, null);
-            (EcFanUnifiedMode, EcFanPreset, EcFanCpuPreset, EcFanGpuPreset) = (false, null, null, null);
-        }
-
-        /// <summary>
-        /// The frequency window is the halves' own, as a preset's. Builds before kept it as the
-        /// game's: that goes into both halves. Builds before those kept it in the halves already,
-        /// switched with the one tuning switch: that turns the Frequency switch on.
-        /// </summary>
-        private void MoveWindowIntoHalves()
-        {
-            Models.CustomPreset[] halves = { TuningAir, TuningWater };
-            if (CpuMinFrequencyMhz != 0 || CpuMaxFrequencyMhz != 0)
-            {
-                foreach (Models.CustomPreset half in halves)
-                    (half.CpuMinFrequencyMhz, half.CpuMaxFrequencyMhz) = (CpuMinFrequencyMhz, CpuMaxFrequencyMhz);
-                (CpuMinFrequencyMhz, CpuMaxFrequencyMhz) = (0, 0);
-            }
-            else if (TuningEnabled && halves.Any(h => h.ChangedParts.HasFlag(Models.TuningParts.Frequency)))
-            {
-                FrequencyEnabled = true;
-            }
-        }
-
-        /// <summary>
-        /// What UCU used to write for every game it found: three cards on that nobody switched
-        /// on. Harmless while Adaptive Mode had to be started; now it would take over the coolers.
-        /// </summary>
-        private bool IsOldStartingPoint =>
-            WcEnabled && Bs2ProEnabled && EcFanEnabled
-            && !PresetEnabled && !KbEnabled && !CpuTuningEnabled && !GpuTuningEnabled && !LbEnabled
-            && WcPumpVoltage == "V7" && WcFanSpeed == "Percent50" && WcRgbMode == "Static" && WcRgbColor == "Red"
-            && Bs2ProFanMode == "Off" && !EcFanUnifiedMode && EcFanCpuPreset == "Balanced" && EcFanGpuPreset == "Balanced";
-
         // Light Bar per-game settings
         public bool LbEnabled { get; set; } = false;
         public bool LbPower { get; set; } = true;

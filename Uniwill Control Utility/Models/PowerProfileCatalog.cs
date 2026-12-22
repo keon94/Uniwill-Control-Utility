@@ -33,9 +33,8 @@ namespace Uniwill_Control_Utility.Models
         public IEnumerable<PresetSelection> All() => Enum.GetValues<PresetCategory>().SelectMany(In);
 
         /// <summary>
-        /// Resolves a stored key: a category name (its Default), "profile:&lt;id&gt;", or a
-        /// pre-category Custom key that a migrated profile still answers to. Null when the
-        /// key names nothing that exists, e.g. a deleted profile.
+        /// Resolves a stored key: a category name (its Default) or "profile:&lt;id&gt;". Null
+        /// when the key names nothing that exists, e.g. a deleted profile.
         /// </summary>
         public PresetSelection? Resolve(string? key)
         {
@@ -44,7 +43,7 @@ namespace Uniwill_Control_Utility.Models
 
             PowerProfile? profile = PowerProfileKey.TryParseProfile(key, out var id)
                 ? _profiles.FirstOrDefault(p => p.Id == id)
-                : _profiles.FirstOrDefault(p => p.LegacyKeys.Contains(key ?? "", StringComparer.OrdinalIgnoreCase));
+                : null;
 
             return profile is null ? null : new PresetSelection(profile.Category, profile);
         }

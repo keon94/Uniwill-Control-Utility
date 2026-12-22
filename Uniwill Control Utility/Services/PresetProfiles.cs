@@ -54,18 +54,11 @@ namespace Uniwill_Control_Utility.Services
         public static CoolingVariant CurrentVariant =>
             Cooling.LiquidCoolers.VariantFor(App.GetService<IEnumerable<Cooling.ILiquidCooler>>() ?? Array.Empty<Cooling.ILiquidCooler>());
 
-        /// <summary>
-        /// Resolves a stored key. The bare "Custom" of older builds means the Custom slot
-        /// that was active in the pool Power boost mode selected.
-        /// </summary>
-        public static PresetSelection? Resolve(string? key) =>
-            Catalog.Resolve(string.Equals(key, "Custom", StringComparison.OrdinalIgnoreCase) ? LegacyActiveSlotKey() : key);
+        /// <summary>Resolves a stored key.</summary>
+        public static PresetSelection? Resolve(string? key) => Catalog.Resolve(key);
 
         /// <summary>The settings a key applies now: null for a Default (the firmware's own table).</summary>
         public static CustomPreset? SettingsFor(PresetSelection selection) => selection.Profile?.For(CurrentVariant);
 
-        private static string LegacyActiveSlotKey() => Settings.Default.EnablePowerBoostMode
-            ? PresetProfileApplier.CustomProfileKey(Settings.Default.customPresetSlotBoost, PresetMode.Boost)
-            : PresetProfileApplier.CustomProfileKey(Settings.Default.customPresetSlot, PresetMode.Normal);
     }
 }

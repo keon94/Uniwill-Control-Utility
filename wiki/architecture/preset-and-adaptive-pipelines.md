@@ -179,7 +179,7 @@ Adaptive Mode associates discovered games/applications with `AdaptivePreset` rec
 
 ### Use Preset
 
-The first card holds what a game changes: its **Base Preset**, and the overrides that go on top of whichever preset runs. `AdaptivePreset.PresetKey` holds the base preset (`PresetEnabled` says one is set, as older versions read it).
+The first card holds what a game changes: its **Base Preset**, and the overrides that go on top of whichever preset runs. `AdaptivePreset.PresetKey` holds the base preset; null is Current.
 
 - **Base Preset:** "Current preset" (no key) switches nothing: the user's own keeps running. Any other runs for the game in place of it: its firmware mode, tuning and [curves](#preset-curves).
 - **Overrides, each with its own switch:** the **CPU** card's **Power** (the CPU part of the game's tuning, below), **Frequency** (`AdaptivePreset.FrequencyEnabled`: the frequency part of the game's tuning, below) and **Affinity**, the **GPU** card (the GPU part of the tuning), **Hydro UI** and **Fan Control**. They combine with any base preset; none switches another off.
@@ -298,8 +298,7 @@ Which game runs and what it overrides is held in memory only (`AdaptiveGame`, `D
 
 ## Data migration
 
-- Legacy `custom_presets.json` migrates into the Normal-mode custom preset file.
-- Adaptive GPU settings migrate from flat `Gpu*` fields into `GpuNormal` and `GpuBoost` objects, and then, with the CPU fields, into the two tuning halves (`AdaptiveTuningMigration`).
+
 - Watercooler settings migrate older Smart Pump fields into current Smart Mode fields only when the new values are still defaults.
 - Backup import supports current format and a legacy v1 format.
 
