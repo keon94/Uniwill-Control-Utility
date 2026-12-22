@@ -24,7 +24,7 @@ namespace Uniwill_Control_Utility.Views.Controls
     /// <see cref="WriteShownHalf"/> and <see cref="Read"/>. Without halves
     /// (<see cref="ShowDefaults"/>) the cards hold a category's Default values, read-only.
     /// </summary>
-    public partial class PresetTuningEditor : UserControl
+    public partial class PresetTuningEditor : UserControl, ICoolingHalfEditor
     {
         // The halves being edited (null while a Default is shown), which one the controls show,
         // and the category whose Default values a never-saved half starts from.
@@ -90,16 +90,6 @@ namespace Uniwill_Control_Utility.Views.Controls
         public CoolingVariant ShownVariant => _shown;
 
         /// <summary>
-        /// Shows the editor's own Air | Water tabs. The Presets page keeps its tabs in its
-        /// selector card and leaves this off.
-        /// </summary>
-        public bool ShowVariantTabs
-        {
-            get => cardVariantTabs.Visibility == Visibility.Visible;
-            set => cardVariantTabs.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
-        }
-
-        /// <summary>
         /// Shows the half's fan and cooling curves. Adaptive Mode leaves this off: a game has
         /// its own Fan Control and Hydro UI cards.
         /// </summary>
@@ -110,8 +100,9 @@ namespace Uniwill_Control_Utility.Views.Controls
         }
 
         /// <summary>
-        /// The parts this editor shows and writes: Adaptive Mode has a CPU card and a GPU card,
-        /// each with an editor of its own over the same halves. The Presets page edits all.
+        /// The parts this editor shows and writes: Adaptive Mode has a card per part, each with
+        /// an editor of its own over the same halves (<see cref="CoolingHalves"/>). The Presets
+        /// page edits all.
         /// </summary>
         public TuningParts Parts
         {
@@ -120,6 +111,7 @@ namespace Uniwill_Control_Utility.Views.Controls
             {
                 _parts = value;
                 ApplyPartsVisibility(hasNvidia: HasNvidia);
+                ConfigureFrequency();
             }
         }
 
@@ -128,6 +120,8 @@ namespace Uniwill_Control_Utility.Views.Controls
         private bool EditsCpu => _parts.HasFlag(TuningParts.Cpu);
 
         private bool EditsGpu => _parts.HasFlag(TuningParts.Gpu);
+
+        private bool EditsFrequency => _parts.HasFlag(TuningParts.Frequency);
 
         /// <summary>The CPU card for this processor and the NVIDIA card, as far as the parts show them.</summary>
         private void ApplyPartsVisibility(bool hasNvidia)
@@ -189,6 +183,28 @@ namespace Uniwill_Control_Utility.Views.Controls
             WriteShownHalf();
             _shown = variant;
             LoadShownValues();
+        }
+
+        /// <summary>
+        /// Shows another half's values on the controls as the user's edit: Edited is raised, and
+        /// the shown half takes them when it is written.
+        /// </summary>
+        public void ShowAsEdit(CustomPreset values)
+        {
+            Quietly(() =>
+            {
+                showDefaultValues(_defaultsCategory);
+                LoadEditor(values);
+                ShowTunerProfile(values.GpuTunerProfileId);
+                if (ShowCurves)
+                    cardCurves.Load(values, _shown);
+                updateAllLabels();
+                clampSlidersToLimits();
+            });
+            // The V-F curve is edited in its own window, straight into the half.
+            if (EditsGpu && ShownHalf is { } half)
+                half.VfCurveOffsets = new Dictionary<int, int>(values.VfCurveOffsets);
+            RaiseEdited();
         }
 
         /// <summary>
@@ -364,7 +380,6 @@ namespace Uniwill_Control_Utility.Views.Controls
         /// </summary>
         private void LoadShownValues()
         {
-            RefreshVariantTabs();
             Quietly(() =>
             {
                 // The slider limits follow the shown cooling (ShowsWaterCooling), so they come first.
@@ -384,17 +399,6 @@ namespace Uniwill_Control_Utility.Views.Controls
                 clampSlidersToLimits();
             });
         }
-
-        private void RefreshVariantTabs()
-        {
-            Style? normal = FindResource("ProfileButtonStyle") as Style;
-            Style? active = FindResource("ProfileButtonActiveStyle") as Style;
-            btnAirTab.Style = _shown == CoolingVariant.Air ? active : normal;
-            btnWaterTab.Style = _shown == CoolingVariant.Water ? active : normal;
-        }
-
-        private void btnAirTab_Click(object sender, RoutedEventArgs e) => ShowVariant(CoolingVariant.Air);
-        private void btnWaterTab_Click(object sender, RoutedEventArgs e) => ShowVariant(CoolingVariant.Water);
 
         /// <summary>
         /// Shows a category's Default values: the SKU table's numbers for the shown cooling
@@ -530,27 +534,28 @@ namespace Uniwill_Control_Utility.Views.Controls
         }
 
         /// <summary>
-        /// Puts <paramref name="preset"/> on the controls and the summary. A half that was never
-        /// saved keeps the category's Default values already shown.
+        /// Puts <paramref name="preset"/> on the controls and the summary, part by part. A part
+        /// never edited keeps the category's Default values already shown.
         /// </summary>
         private void LoadEditor(CustomPreset preset)
         {
-            if (!preset.HasChanges)
-                return;
+            TuningParts edited = preset.ChangedParts;
+            if (edited.HasFlag(TuningParts.Frequency))
+                frequencyWindow.Load(preset);
+            if (edited.HasFlag(TuningParts.Cpu))
+                LoadCpu(preset);
+            if (edited.HasFlag(TuningParts.Gpu))
+                LoadGpu(preset);
+        }
 
+        private void LoadCpu(CustomPreset preset)
+        {
             sdSustained.Value = preset.CpuSustained;
             sdBoost.Value = preset.CpuBoost;
             sdTjMax.Value = preset.CpuTjMax;
-            frequencyWindow.Show(preset.CpuMinFrequencyMhz, preset.CpuMaxFrequencyMhz, preset.CpuKeepCoresAwake);
             sdIntelPl1.Value = preset.IntelPl1;
             sdIntelPl2.Value = preset.IntelPl2;
             sdIntelVolt.Value = preset.IntelVolt;
-            sdNvPower.Value = preset.GpuTgp;
-            togDynamicBoost.IsChecked = preset.GpuDynamicBoost;
-            sdNvDbOffset.Value = preset.GpuDbOffset;
-            spNvDbOffset.Visibility = preset.GpuDynamicBoost ? Visibility.Visible : Visibility.Collapsed;
-            sdNvCore.Value = preset.GpuCoreOffset;
-            sdNvMem.Value = preset.GpuMemOffset;
             sdCoCcd0.Value = preset.CpuCoCcd0;
             sdCoCcd1.Value = preset.CpuCoCcd1;
             rbCoUnified.IsChecked = preset.CpuCoMode == CpuCoMode.Unified;
@@ -569,6 +574,16 @@ namespace Uniwill_Control_Utility.Views.Controls
             _profileCoCcd1 = (int)preset.CpuCoCcd1;
             _profileIntelPl1 = preset.IntelPl1;
             _profileIntelPl2 = preset.IntelPl2;
+        }
+
+        private void LoadGpu(CustomPreset preset)
+        {
+            sdNvPower.Value = preset.GpuTgp;
+            togDynamicBoost.IsChecked = preset.GpuDynamicBoost;
+            sdNvDbOffset.Value = preset.GpuDbOffset;
+            spNvDbOffset.Visibility = preset.GpuDynamicBoost ? Visibility.Visible : Visibility.Collapsed;
+            sdNvCore.Value = preset.GpuCoreOffset;
+            sdNvMem.Value = preset.GpuMemOffset;
             _profileGpuTgp = preset.GpuTgp;
             _profileGpuDb = preset.GpuDynamicBoost;
             _profileGpuDbOffset = preset.GpuDbOffset;
@@ -585,6 +600,8 @@ namespace Uniwill_Control_Utility.Views.Controls
         {
             if (EditsCpu)
                 WriteCpuTo(preset);
+            if (EditsFrequency && FrequencyShown)
+                frequencyWindow.WriteTo(preset);
             if (EditsGpu)
                 WriteGpuTo(preset);
 
@@ -597,13 +614,6 @@ namespace Uniwill_Control_Utility.Views.Controls
             preset.CpuSustained = sdSustained.Value;
             preset.CpuBoost = sdBoost.Value;
             preset.CpuTjMax = sdTjMax.Value;
-            // Unknown range, no slider: the half keeps what it has.
-            if (FrequencyShown)
-            {
-                preset.CpuMinFrequencyMhz = frequencyWindow.Floor;
-                preset.CpuMaxFrequencyMhz = frequencyWindow.Cap;
-                preset.CpuKeepCoresAwake = frequencyWindow.KeepAwake;
-            }
             preset.IntelPl1 = sdIntelPl1.Value;
             preset.IntelPl2 = sdIntelPl2.Value;
             preset.IntelVolt = sdIntelVolt.Value;
@@ -720,25 +730,10 @@ namespace Uniwill_Control_Utility.Views.Controls
 
         #region Frequency window
 
-        /// <summary>
-        /// Whether the CPU frequency window shows (default on). Adaptive Mode turns it off: there
-        /// the window is an override of its own, and the halves keep the values they have.
-        /// </summary>
-        public bool ShowFrequency
-        {
-            get => _showFrequency;
-            set
-            {
-                _showFrequency = value;
-                ConfigureFrequency();
-            }
-        }
-
-        private bool _showFrequency = true;
-
+        /// <summary>The window shows with its part, while the CPU's clocks are known.</summary>
         private void ConfigureFrequency()
         {
-            panelFrequency.Visibility = _showFrequency && frequencyWindow.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
+            panelFrequency.Visibility = EditsFrequency && frequencyWindow.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
             tbFrequencyHint.Text = frequencyWindow.Hint;
         }
 

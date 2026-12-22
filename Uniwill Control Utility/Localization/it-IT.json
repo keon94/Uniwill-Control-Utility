@@ -1211,5 +1211,6 @@
   "Use Preset": "Usa preset",
   "Rename": "Rinomina",
   "Browse...": "Sfoglia...",
-  "Put back {0}": "Ripristina {0}"
+  "Put back {0}": "Ripristina {0}",
+  "Copy from {0}": "Copia da {0}"
 }

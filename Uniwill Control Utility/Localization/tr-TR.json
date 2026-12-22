@@ -1211,5 +1211,6 @@
   "Use Preset": "Ön Ayar Kullan",
   "Rename": "Yeniden adlandır",
   "Browse...": "Gözat...",
-  "Put back {0}": "{0} öğesini geri getir"
+  "Put back {0}": "{0} öğesini geri getir",
+  "Copy from {0}": "Kopyala: {0}"
 }

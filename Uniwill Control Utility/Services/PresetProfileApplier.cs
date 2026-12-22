@@ -104,7 +104,7 @@ namespace Uniwill_Control_Utility.Services
             BuildCustomCommandFromPreset(parts, preset,
                 skipGpuPower: !tuning.HasFlag(TuningParts.Gpu) || external || (vfCurveActive && !skipClocks),
                 skipClocks: skipClocks, skipCo: SkipsCurveOptimizer(startup), plan: plan,
-                skipCpu: !tuning.HasFlag(TuningParts.Cpu));
+                skipCpu: !tuning.HasFlag(TuningParts.Cpu), skipFrequency: !tuning.HasFlag(TuningParts.Frequency));
             return string.Join(" ", parts) + " ";
         }
 
@@ -419,8 +419,15 @@ namespace Uniwill_Control_Utility.Services
         /// Builds RyzenAdj command parts from a CustomPreset object.
         /// </summary>
         private static void BuildCustomCommandFromPreset(List<string> parts, CustomPreset preset, bool skipGpuPower, bool skipClocks = false, bool skipCo = false, PresetPowerPlan? plan = null,
-            bool skipCpu = false)
+            bool skipCpu = false, bool skipFrequency = false)
         {
+            // The window is the Windows power plan's, whatever the processor.
+            if (!skipFrequency)
+            {
+                parts.Add(CpuFrequencyCap(preset.CpuMaxFrequencyMhz));
+                parts.Add(CpuFrequencyFloor(preset.CpuMinFrequencyMhz, preset.CpuKeepCoresAwake));
+            }
+
             if (skipCpu)
             {
                 // The CPU part stays the running preset's.
@@ -437,8 +444,6 @@ namespace Uniwill_Control_Utility.Services
                 parts.Add($"--fast-limit={fastLimit}");
                 parts.Add($"--tctl-temp={tjMax}");
                 parts.Add($"--cHTC-temp={tjMax}");
-                parts.Add(CpuFrequencyCap(preset.CpuMaxFrequencyMhz));
-                parts.Add(CpuFrequencyFloor(preset.CpuMinFrequencyMhz, preset.CpuKeepCoresAwake));
 
                 int curveAt = parts.Count;
                 if (plan is { UsesStockCurve: true })
@@ -471,13 +476,6 @@ namespace Uniwill_Control_Utility.Services
                     : $"--NVIDIA-Clocks=0-{core}-{mem}-{totalWatts}-{dbOffset}");
             }
         }
-
-        /// <summary>
-        /// Sets the CPU frequency window alone, over whatever preset runs (0 = none at that
-        /// end): Adaptive Mode's frequency override. A preset apply sets its own again.
-        /// </summary>
-        public static Task ApplyFrequencyWindowAsync(int floor, int cap, bool keepAwake) =>
-            RyzenAdj_To_UCU.TranslateAsync($"{CpuFrequencyFloor(floor, keepAwake)} {CpuFrequencyCap(cap)} ");
 
         /// <summary>The CPU frequency cap command; 0 lifts the cap.</summary>
         private static string CpuFrequencyCap(int megahertz) =>

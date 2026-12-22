@@ -62,6 +62,8 @@ namespace Uniwill_Control_Utility.Views.Pages
             PresetProfiles.Changed += OnPresetProfilesChanged;
             PresetProfileApplier.Applied += OnPresetApplied;
             PresetCurves.CoolingCurveRenamed += OnCoolingCurveRenamed;
+            _halves = new CoolingHalves(cpuTuningEditor, gpuTuningEditor,
+                new HalfEditor((half, _) => frequencyWindow.Load(half), frequencyWindow.WriteTo));
             spFrequency.Visibility = frequencyWindow.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
             tbFrequencyHint.Text = frequencyWindow.Hint;
             spAffinity.Visibility = corePicker.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
@@ -711,21 +713,26 @@ namespace Uniwill_Control_Utility.Views.Pages
 
 
         /// <summary>
-        /// Shows the game's tuning halves in the editor, the half for the cooling now first.
-        /// The editor edits copies in place; Save stores them. A half never edited shows the
-        /// running preset's category Defaults.
+        /// Shows the game's Air and Water halves in its cards, the half for the cooling now first.
+        /// The cards edit copies in place, each its own part; Save stores them. A part never
+        /// edited shows the running preset's category Defaults.
         /// </summary>
         private void LoadTuningToUI(AdaptivePreset preset)
         {
-            _tuningAir = CopyOf(preset.TuningAir);
-            _tuningWater = CopyOf(preset.TuningWater);
             PresetCategory running = PresetProfiles.Resolve(Settings.Default.presetProfile)?.Category ?? PresetCategory.Gaming;
-            // Two editors over the same halves: each writes only its part.
-            cpuTuningEditor.Load(_tuningAir, _tuningWater, PresetProfiles.CurrentVariant, running);
-            gpuTuningEditor.Load(_tuningAir, _tuningWater, PresetProfiles.CurrentVariant, running);
-            frequencyWindow.Show(preset.CpuMinFrequencyMhz, preset.CpuMaxFrequencyMhz, preset.CpuKeepCoresAwake);
+            _halves.Load(CopyOf(preset.TuningAir), CopyOf(preset.TuningWater), PresetProfiles.CurrentVariant, running);
+            coolingTabs.Shown = _halves.Shown;
             corePicker.Show(preset.AffinityCores);
         }
+
+        /// <summary>Every card writes its edits into the half left, then shows the other.</summary>
+        private void coolingTabs_ShownChanged(object? sender, Models.CoolingVariant variant) => _halves.Show(variant);
+
+        /// <summary>The other half's values in every card, written at once like any edit here.</summary>
+        private void coolingTabs_CopyRequested(object? sender, Models.CoolingVariant from) => _halves.CopyFrom(from);
+
+        /// <summary>An edit reaches the shown half at once, so the next tick applies it.</summary>
+        private void frequencyWindow_Edited(object? sender, EventArgs e) => frequencyWindow.WriteTo(_halves.For(_halves.Shown));
 
         private static Models.CustomPreset CopyOf(Models.CustomPreset half) =>
             System.Text.Json.JsonSerializer.Deserialize<Models.CustomPreset>(System.Text.Json.JsonSerializer.Serialize(half))!;
@@ -879,9 +886,6 @@ namespace Uniwill_Control_Utility.Views.Pages
                     PresetEnabled = GamePresetKey is not null,
                     PresetKey = GamePresetKey,
                     FrequencyEnabled = cbxFrequencyEnabled.IsChecked ?? false,
-                    CpuMinFrequencyMhz = frequencyWindow.IsAvailable ? frequencyWindow.Floor : existing?.CpuMinFrequencyMhz ?? 0,
-                    CpuMaxFrequencyMhz = frequencyWindow.IsAvailable ? frequencyWindow.Cap : existing?.CpuMaxFrequencyMhz ?? 0,
-                    CpuKeepCoresAwake = frequencyWindow.IsAvailable ? frequencyWindow.KeepAwake : existing?.CpuKeepCoresAwake ?? false,
                     AffinityEnabled = corePicker.IsAvailable && cbxAffinityEnabled.IsChecked == true,
                     AffinityCores = corePicker.IsAvailable ? corePicker.Cores : existing?.AffinityCores,
                     WcEnabled = cbxWcEnabled.IsChecked ?? false,
@@ -942,8 +946,8 @@ namespace Uniwill_Control_Utility.Views.Pages
                     LbSpeed = (int)AdpLbSpeedSlider.Value
                 };
 
-                cpuTuningEditor.WriteShownHalf();
-            (preset.TuningAir, preset.TuningWater) = gpuTuningEditor.Read();
+                _halves.WriteShown();
+                (preset.TuningAir, preset.TuningWater) = (CopyOf(_halves.Air), CopyOf(_halves.Water));
 
                 adaptivePresetManager.SavePreset(presetName, preset);
             }
@@ -1277,13 +1281,13 @@ namespace Uniwill_Control_Utility.Views.Pages
         };
         // CPU/GPU tuning: the halves the editor edits for the shown game (copies of the saved
         // ones until Save), and what the tick last applied ("" for the running preset's own values).
-        private Models.CustomPreset _tuningAir = new();
-        private Models.CustomPreset _tuningWater = new();
+        // The shown game's Air and Water halves, and the cards over them.
+        private CoolingHalves _halves = new();
         private string? _lastTuningKey;
 
         // What of the game's tuning is in force: its half's parts, and its frequency window
         // on its own. Ending any of it applies the preset again, and what stays on goes back over it.
-        private (Models.TuningParts Parts, bool Window) _tuningApplied;
+        private Models.TuningParts _tuningApplied;
         // Light Bar diff-tracking
         private bool lastLbPower = false;
         private byte lastLbColorR = 0;
@@ -1662,41 +1666,38 @@ namespace Uniwill_Control_Utility.Views.Pages
         }
 
         /// <summary>
-        /// Applies the shown game's tuning half for the cooling now over the running preset,
-        /// only on a change: an edit, a switch, a cooler switch, the GPU tuner switching. Its CPU
-        /// part and its GPU part each run while their switch is on and the part was edited; the
-        /// frequency window rides the CPU part, or runs alone. Something that stops running
-        /// applies the preset again first; what is still on follows (<see cref="OnPresetApplied"/>).
+        /// Applies the shown game's half for the cooling now over the running preset, only on a
+        /// change: an edit, a switch, a cooler switch, the GPU tuner switching. Its CPU part and
+        /// its GPU part each run while their switch is on and the part was edited; its frequency
+        /// window runs while its switch is on. Something that stops running applies the preset
+        /// again first; what is still on follows (<see cref="OnPresetApplied"/>).
         /// </summary>
         private async Task ApplyTuningIfNeededAsync()
         {
-            bool cpu = cbxCpuPowerEnabled.IsChecked == true;
-            bool gpu = cbxGpuTuningEnabled.IsChecked == true;
-            bool window = FrequencyOverrideOn;
-            if (!cpu && !gpu && !window)
+            Models.TuningParts wanted = (cbxCpuPowerEnabled.IsChecked == true ? Models.TuningParts.Cpu : 0)
+                | (cbxGpuTuningEnabled.IsChecked == true ? Models.TuningParts.Gpu : 0);
+            bool frequency = FrequencyOverrideOn;
+            if (wanted == 0 && !frequency)
                 return; // the switches gave back what they turned off
 
             Models.CoolingVariant variant = PresetProfiles.CurrentVariant;
-            Models.CustomPreset half = variant == Models.CoolingVariant.Water ? _tuningWater : _tuningAir;
-            Models.TuningParts wanted = (cpu ? Models.TuningParts.Cpu : 0) | (gpu ? Models.TuningParts.Gpu : 0);
-            Models.TuningParts parts = wanted & half.ChangedParts;
-            bool windowAlone = window && !parts.HasFlag(Models.TuningParts.Cpu);
-            string key = $"{variant}|{GpuTuner.IsExternal}|{parts}|{(parts != 0 ? System.Text.Json.JsonSerializer.Serialize(half) : "")}" +
-                $"|{(window ? $"{frequencyWindow.Floor}-{frequencyWindow.Cap}-{frequencyWindow.KeepAwake}" : "")}";
+            Models.CustomPreset half = _halves.For(variant);
+            // A window never moved is still the game's: no floor, no cap.
+            Models.TuningParts parts = (wanted & half.ChangedParts) | (frequency ? Models.TuningParts.Frequency : 0);
+            string key = $"{variant}|{GpuTuner.IsExternal}|{parts}|{(parts != 0 ? System.Text.Json.JsonSerializer.Serialize(half) : "")}";
             if (key == _lastTuningKey)
                 return;
 
             _lastTuningKey = key;
-            bool stopped = (_tuningApplied.Parts & ~parts) != 0 || (_tuningApplied.Window && !window && !parts.HasFlag(Models.TuningParts.Cpu));
-            if (stopped)
+            if ((_tuningApplied & ~parts) != 0)
             {
-                _tuningApplied = default;
+                _tuningApplied = 0;
                 if (_deviceApplier is not null)
                     await _deviceApplier.DisableCpuGpuOverrideAsync().ConfigureAwait(true);
                 return;
             }
 
-            if (parts == 0 && !window)
+            if (parts == 0)
             {
                 if (AdaptiveGame.TunesCpuGpu)
                     AdaptiveGame.SetTunesCpuGpu(false); // nothing of the game's runs
@@ -1704,38 +1705,11 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
 
             AdaptiveGame.SetTunesCpuGpu(true);
-            if (parts != 0)
-                await PresetProfileApplier.ApplyTuningAsync(WithWindow(half, variant, window), $"Adaptive Mode ({AdaptiveGame.Current})", parts).ConfigureAwait(true);
-            if (windowAlone)
-                await PresetProfileApplier.ApplyFrequencyWindowAsync(frequencyWindow.Floor, frequencyWindow.Cap, frequencyWindow.KeepAwake).ConfigureAwait(true);
-            _tuningApplied = (parts, windowAlone);
+            await PresetProfileApplier.ApplyTuningAsync(half, $"Adaptive Mode ({AdaptiveGame.Current})", parts).ConfigureAwait(true);
+            _tuningApplied = parts;
         }
 
         private bool FrequencyOverrideOn => cbxFrequencyEnabled.IsChecked == true && frequencyWindow.IsAvailable;
-
-        /// <summary>
-        /// The half as it applies: its tuning with the game's frequency window when that
-        /// override is on, else the running preset's own, so the tuning leaves it be.
-        /// </summary>
-        private Models.CustomPreset WithWindow(Models.CustomPreset half, Models.CoolingVariant variant, bool window)
-        {
-            Models.CustomPreset run = CopyOf(half);
-            if (window)
-            {
-                (run.CpuMinFrequencyMhz, run.CpuMaxFrequencyMhz, run.CpuKeepCoresAwake) = (frequencyWindow.Floor, frequencyWindow.Cap, frequencyWindow.KeepAwake);
-            }
-            else if (PresetProfiles.Resolve(PresetProfiles.RunningKey)?.Profile is { } preset)
-            {
-                Models.CustomPreset own = variant == Models.CoolingVariant.Water ? preset.Water : preset.Air;
-                (run.CpuMinFrequencyMhz, run.CpuMaxFrequencyMhz, run.CpuKeepCoresAwake) = (own.CpuMinFrequencyMhz, own.CpuMaxFrequencyMhz, own.CpuKeepCoresAwake);
-            }
-            else
-            {
-                (run.CpuMinFrequencyMhz, run.CpuMaxFrequencyMhz, run.CpuKeepCoresAwake) = (0, 0, false); // a Default has none
-            }
-
-            return run;
-        }
 
         private void ApplyLightBarIfNeeded()
         {

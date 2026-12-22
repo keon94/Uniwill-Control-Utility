@@ -1211,5 +1211,6 @@
   "Use Preset": "使用预设",
   "Rename": "重命名",
   "Browse...": "浏览...",
-  "Put back {0}": "恢复 {0}"
+  "Put back {0}": "恢复 {0}",
+  "Copy from {0}": "从{0}复制"
 }

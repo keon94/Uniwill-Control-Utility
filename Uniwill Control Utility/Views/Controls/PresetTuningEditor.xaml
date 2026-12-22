@@ -8,29 +8,8 @@
              mc:Ignorable="d"
              d:DesignWidth="900">
 
-    <!-- A preset's CPU and GPU tuning cards, one cooling half at a time. The Presets page keeps
-         its Air | Water tabs in its own selector card; a host without one turns these on. -->
+    <!-- A preset's CPU and GPU tuning cards, one cooling half at a time; the host has the Air | Water tabs. -->
     <StackPanel>
-        <ui:Card x:Name="cardVariantTabs"
-                 Margin="0,0,0,8"
-                 Padding="12,8"
-                 Visibility="Collapsed">
-            <UniformGrid Columns="2" Rows="1">
-                <Button x:Name="btnAirTab" Style="{StaticResource ProfileButtonStyle}" Click="btnAirTab_Click">
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE9CA;" FontSize="18" Margin="0,0,8,0" />
-                        <TextBlock VerticalAlignment="Center" Text="Air" />
-                    </StackPanel>
-                </Button>
-                <Button x:Name="btnWaterTab" Style="{StaticResource ProfileButtonStyle}" Click="btnWaterTab_Click">
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xEB42;" FontSize="18" Margin="0,0,8,0" />
-                        <TextBlock VerticalAlignment="Center" Text="Water" />
-                    </StackPanel>
-                </Button>
-            </UniformGrid>
-        </ui:Card>
-
         <!-- CPU Power Tuning (SMU) -->
         <ui:CardExpander x:Name="sdCpuPower"
                         Margin="0,0,0,8"

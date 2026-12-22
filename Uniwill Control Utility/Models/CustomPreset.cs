@@ -230,13 +230,15 @@ namespace Uniwill_Control_Utility.Models
         /// <summary>The parts with a control off its default.</summary>
         [System.Text.Json.Serialization.JsonIgnore]
         public TuningParts ChangedParts =>
-            (HasCpuChanges ? TuningParts.Cpu : TuningParts.None) | (HasGpuChanges ? TuningParts.Gpu : TuningParts.None);
+            (HasCpuChanges ? TuningParts.Cpu : TuningParts.None) | (HasGpuChanges ? TuningParts.Gpu : TuningParts.None) |
+            (HasFrequencyChanges ? TuningParts.Frequency : TuningParts.None);
 
         private bool HasCpuChanges => Differs(CpuSustained, 75) || Differs(CpuBoost, 85) || Differs(CpuTjMax, 95) ||
-            CpuMaxFrequencyMhz != 0 || CpuMinFrequencyMhz != 0 || CpuKeepCoresAwake ||
             Differs(CpuCoCcd0, 0) || Differs(CpuCoCcd1, 0) ||
             (CpuCoPerCore is not null && CpuCoPerCore.Any(value => value != 0)) ||
             Differs(IntelPl1, 45) || Differs(IntelPl2, 60) || Differs(IntelVolt, 0);
+
+        private bool HasFrequencyChanges => CpuMaxFrequencyMhz != 0 || CpuMinFrequencyMhz != 0 || CpuKeepCoresAwake;
 
         private bool HasGpuChanges => Differs(GpuTgp, 150) || GpuDynamicBoost || Differs(GpuDbOffset, 0) ||
             Differs(GpuCoreOffset, 0) || Differs(GpuMemOffset, 0) ||

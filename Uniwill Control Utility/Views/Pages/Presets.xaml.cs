@@ -60,8 +60,12 @@ namespace Uniwill_Control_Utility.Views.Pages
             // Lets a preset applied by the physical button drive this page's selection state.
             qKeyButton?.RegisterPresetsPage(this);
             InitializeComponent();
+            _halves = new CoolingHalves(tuningEditor);
             _ = Tablet.TabletDevices;
         }
+
+        // The shown profile's Air and Water halves under the editor (none for a Default).
+        private readonly CoolingHalves _halves;
 
         public async Task OnNavigatedToAsync()
         {
@@ -453,8 +457,10 @@ namespace Uniwill_Control_Utility.Views.Pages
         private void btnGaming_Click(object sender, RoutedEventArgs e) => ShowPreset(new PresetSelection(PresetCategory.Gaming, null));
         private void btnTurbo_Click(object sender, RoutedEventArgs e) => ShowPreset(new PresetSelection(PresetCategory.Turbo, null));
 
-        private void btnAirVariant_Click(object sender, RoutedEventArgs e) => ShowVariant(CoolingVariant.Air);
-        private void btnWaterVariant_Click(object sender, RoutedEventArgs e) => ShowVariant(CoolingVariant.Water);
+        private void variantTabs_ShownChanged(object? sender, CoolingVariant variant) => ShowVariant(variant);
+
+        /// <summary>The other half's values become an unsaved edit: Save keeps them, Undo drops them.</summary>
+        private void variantTabs_CopyRequested(object? sender, CoolingVariant from) => _halves.CopyFrom(from);
 
         private void profilePicker_ProfileSelected(object? sender, string name)
         {
@@ -476,7 +482,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             SaveEditedProfile();
             _selected = selection;
             if (selection.Profile is { } profile)
-                tuningEditor.Load(profile.Air, profile.Water, PresetProfiles.CurrentVariant, selection.Category);
+                _halves.Load(profile.Air, profile.Water, PresetProfiles.CurrentVariant, selection.Category);
             else
                 tuningEditor.ShowDefaults(selection.Category);
 
@@ -491,7 +497,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 return;
 
             SaveEditedProfile();
-            tuningEditor.ShowVariant(variant);
+            _halves.Show(variant);
             RefreshPresetChrome();
             updateStatus();
         }
@@ -507,8 +513,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             btnOffice.Style = _selected.Category == PresetCategory.Office ? active : normal;
             btnGaming.Style = _selected.Category == PresetCategory.Gaming ? active : normal;
             btnTurbo.Style = _selected.Category == PresetCategory.Turbo ? active : normal;
-            btnAirVariant.Style = tuningEditor.ShownVariant == CoolingVariant.Air ? active : normal;
-            btnWaterVariant.Style = tuningEditor.ShownVariant == CoolingVariant.Water ? active : normal;
+            variantTabs.Shown = tuningEditor.ShownVariant;
 
             ShowProfiles();
 
@@ -695,7 +700,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             if (_selected.Profile is not { } profile)
                 return;
 
-            tuningEditor.Load(profile.Air, profile.Water, tuningEditor.ShownVariant, profile.Category);
+            _halves.Load(profile.Air, profile.Water, tuningEditor.ShownVariant, profile.Category);
             _editorDirty = false;
             updateStatus();
             RefreshPendingActions();
