@@ -33,8 +33,8 @@ namespace Uniwill_Control_Utility.Scripts
         internal const string CpuFrequencyCapCommand = "cpu-freq-max";
 
         /// <summary>
-        /// --cpu-freq-min=MHz[,1] holds the CPU at or above a clock through the power plan; 0 lifts
-        /// it. ",1" keeps the cores awake (no idle states), which lets the floor pass the base clock.
+        /// --cpu-freq-min=MHz holds the CPU at or above a clock, up to the base clock, through the
+        /// power plan; 0 lifts it. Anything after a comma (",1", idle states off, in older builds) is ignored.
         /// </summary>
         internal const string CpuFrequencyFloorCommand = "cpu-freq-min";
 
@@ -142,10 +142,8 @@ namespace Uniwill_Control_Utility.Scripts
                             }
                             else if (ryzenAdjCommandString == CpuFrequencyFloorCommand)
                             {
-                                string[] floor = ryzenAdjCommandValueString.Split(',');
                                 WindowsProcessorPower.ApplyMinFrequency(
-                                    Convert.ToInt32(floor[0], CultureInfo.InvariantCulture),
-                                    keepAwake: floor.Length > 1 && floor[1] == "1");
+                                    Convert.ToInt32(ryzenAdjCommandValueString.Split(',')[0], CultureInfo.InvariantCulture));
                             }
                             else if (ryzenAdjCommandString.Contains("Refresh-Rate"))
                             {

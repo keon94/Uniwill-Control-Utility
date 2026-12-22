@@ -96,14 +96,14 @@ namespace Uniwill_Control_Utility.Scripts
         /// <summary>
         /// Holds the CPU at or above <paramref name="megahertz"/> through the active plan's Minimum
         /// processor state, on AC and battery alike; 0 puts back Windows' Balanced default. The
-        /// state is a share of the base clock, so with idle states on a floor stops there.
-        /// <paramref name="keepAwake"/> turns the plan's idle states off (Processor idle disable).
-        /// A floor above the base clock then holds: every core stays awake at the highest request
-        /// (Minimum state 100 %, Energy performance preference 0), measured on a 9955HX3D at
-        /// 4.9-5.4 GHz idle. The plan's own preference comes back with the next floor at or under
-        /// the base clock (<see cref="PlanPreference"/>).
+        /// state is a share of the base clock, so a floor stops there: 100 % holds the base clock
+        /// while idle states and boost still run. Idle states stay on: turning them off (Processor
+        /// idle disable) let a floor pass the base clock, but cost a 9955HX3D a fifth of its
+        /// single-thread score (sleeping cores give the busy one its boost, and an idle SMT sibling
+        /// that spins takes half its core). Windows also rewrites each core's own CPPC minimum
+        /// every few milliseconds, so no per-core floor holds either.
         /// </summary>
-        public static void ApplyMinFrequency(int megahertz, bool keepAwake)
+        public static void ApplyMinFrequency(int megahertz)
         {
             if (megahertz < 0)
                 return;
@@ -114,44 +114,27 @@ namespace Uniwill_Control_Utility.Scripts
             }
 
             int percent = range.MinimumStatePercent(megahertz);
-            bool highest = keepAwake && megahertz > range.BaseMhz;
             lock (Sync)
             {
                 ApplySetting("PROCTHROTTLEMIN", percent, 0, 100);
-                ApplySetting("IDLEDISABLE", keepAwake ? 1 : 0, 0, 1);
-                if (highest)
-                    PlanPreference.Raise();
-                else
-                    PlanPreference.Restore();
+                ApplySetting("IDLEDISABLE", 0, 0, 1); // builds before could leave them off
+                PlanPreference.Restore();
                 RunPowerCfg("/setactive", "SCHEME_CURRENT");
             }
 
             DiagnosticLogger.LogInfo(megahertz == 0
-                ? $"[WinPower] CPU frequency floor lifted (minimum state {percent} %{(keepAwake ? ", cores kept awake" : "")})"
-                : $"[WinPower] CPU frequency floor {megahertz} MHz (minimum state {percent} % of {range.BaseMhz} MHz{(keepAwake ? ", cores kept awake" : "")}{(highest ? ", highest request" : "")})");
+                ? $"[WinPower] CPU frequency floor lifted (minimum state {percent} %)"
+                : $"[WinPower] CPU frequency floor {Math.Min(megahertz, range.BaseMhz)} MHz (minimum state {percent} % of {range.BaseMhz} MHz)");
         }
 
         /// <summary>
-        /// The plan's Energy performance preference, which UCU sets to 0 only while a floor above the
-        /// base clock holds. The plan's own values wait in a file until then, so they come back
-        /// after a restart too.
+        /// The plan's Energy performance preference, which builds with idle states off set to 0
+        /// while their floor held, keeping the plan's own values in a file: they go back here.
         /// </summary>
         private static class PlanPreference
         {
             private static string SavedFile => System.IO.Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UCU", "plan_preference.txt");
-
-            public static void Raise()
-            {
-                if (!System.IO.File.Exists(SavedFile) && ReadAcDc("PERFEPP") is { } own)
-                {
-                    System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(SavedFile)!);
-                    System.IO.File.WriteAllText(SavedFile, $"{own.Ac},{own.Dc}");
-                }
-
-                RunPowerCfg("/setacvalueindex", "SCHEME_CURRENT", "SUB_PROCESSOR", "PERFEPP", "0");
-                RunPowerCfg("/setdcvalueindex", "SCHEME_CURRENT", "SUB_PROCESSOR", "PERFEPP", "0");
-            }
 
             public static void Restore()
             {
@@ -160,7 +143,7 @@ namespace Uniwill_Control_Utility.Scripts
                     if (!System.IO.File.Exists(SavedFile))
                         return;
 
-                    string[] own = System.IO.File.ReadAllText(SavedFile).Split( );
+                    string[] own = System.IO.File.ReadAllText(SavedFile).Split(',');
                     if (own.Length == 2 && int.TryParse(own[0], out int ac) && int.TryParse(own[1], out int dc))
                     {
                         RunPowerCfg("/setacvalueindex", "SCHEME_CURRENT", "SUB_PROCESSOR", "PERFEPP", ac.ToString());
@@ -174,43 +157,6 @@ namespace Uniwill_Control_Utility.Scripts
                     DiagnosticLogger.LogWarning($"[WinPower] the plan's performance preference could not be put back: {ex.Message}");
                 }
             }
-        }
-
-        /// <summary>A setting's AC and DC values in the active plan, or null when powercfg does not answer.</summary>
-        private static (int Ac, int Dc)? ReadAcDc(string alias)
-        {
-            try
-            {
-                var startInfo = new ProcessStartInfo("powercfg.exe") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
-                foreach (string argument in new[] { "/qh", "SCHEME_CURRENT", "SUB_PROCESSOR", alias })
-                    startInfo.ArgumentList.Add(argument);
-
-                using var process = Process.Start(startInfo);
-                if (process is null)
-                    return null;
-
-                string output = process.StandardOutput.ReadToEnd();
-                process.WaitForExit(5000);
-                return CurrentAcDc(output);
-            }
-            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
-            {
-                DiagnosticLogger.LogWarning($"[WinPower] powercfg /qh {alias} failed: {ex.Message}");
-                return null;
-            }
-        }
-
-        /// <summary>
-        /// The current AC and DC values from <c>powercfg /qh</c> output: its last two hex numbers.
-        /// The labels around them are in the system's language, so they are not read.
-        /// </summary>
-        internal static (int Ac, int Dc)? CurrentAcDc(string output)
-        {
-            var values = System.Text.RegularExpressions.Regex.Matches(output, @"0x([0-9a-fA-F]+)");
-            if (values.Count < 2)
-                return null;
-
-            return (Convert.ToInt32(values[^2].Groups[1].Value, 16), Convert.ToInt32(values[^1].Groups[1].Value, 16));
         }
 
         private static void ApplyAmdPowerSlider(int value)

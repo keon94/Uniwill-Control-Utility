@@ -53,15 +53,9 @@ namespace Uniwill_Control_Utility.Models
         /// <summary>
         /// Lowest CPU clock in MHz while this half applies, through the Windows power plan's
         /// Minimum processor state on AC and battery; 0 is no floor. Windows holds no floor
-        /// above the base clock.
+        /// above the base clock, so one above it applies as the base clock.
         /// </summary>
         public int CpuMinFrequencyMhz { get; set; } = 0;
-
-        /// <summary>
-        /// Whether the plan's CPU idle states are off while this half applies, which lets
-        /// <see cref="CpuMinFrequencyMhz"/> pass the base clock. Costs power and heat at idle.
-        /// </summary>
-        public bool CpuKeepCoresAwake { get; set; }
 
         /// <summary> CPU Curve Optimizer offset for CCD0 (signed, -50 to 0) </summary>
         public double CpuCoCcd0 { get; set; } = 0;
@@ -238,7 +232,7 @@ namespace Uniwill_Control_Utility.Models
             (CpuCoPerCore is not null && CpuCoPerCore.Any(value => value != 0)) ||
             Differs(IntelPl1, 45) || Differs(IntelPl2, 60) || Differs(IntelVolt, 0);
 
-        private bool HasFrequencyChanges => CpuMaxFrequencyMhz != 0 || CpuMinFrequencyMhz != 0 || CpuKeepCoresAwake;
+        private bool HasFrequencyChanges => CpuMaxFrequencyMhz != 0 || CpuMinFrequencyMhz != 0;
 
         private bool HasGpuChanges => Differs(GpuTgp, 150) || GpuDynamicBoost || Differs(GpuDbOffset, 0) ||
             Differs(GpuCoreOffset, 0) || Differs(GpuMemOffset, 0) ||

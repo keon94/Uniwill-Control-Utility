@@ -25,10 +25,8 @@ namespace Uniwill_Control_Utility.Services
         // read into both halves on load (Normalize), never written.
         public int CpuMinFrequencyMhz { get; set; }
         public int CpuMaxFrequencyMhz { get; set; }
-        public bool CpuKeepCoresAwake { get; set; }
         public bool ShouldSerializeCpuMinFrequencyMhz() => false;
         public bool ShouldSerializeCpuMaxFrequencyMhz() => false;
-        public bool ShouldSerializeCpuKeepCoresAwake() => false;
         // The cores the game's processes may run on (CpuCore.Index); the frequency window still
         // applies to every core.
         public bool AffinityEnabled { get; set; }
@@ -189,11 +187,11 @@ namespace Uniwill_Control_Utility.Services
         private void MoveWindowIntoHalves()
         {
             Models.CustomPreset[] halves = { TuningAir, TuningWater };
-            if (CpuMinFrequencyMhz != 0 || CpuMaxFrequencyMhz != 0 || CpuKeepCoresAwake)
+            if (CpuMinFrequencyMhz != 0 || CpuMaxFrequencyMhz != 0)
             {
                 foreach (Models.CustomPreset half in halves)
-                    (half.CpuMinFrequencyMhz, half.CpuMaxFrequencyMhz, half.CpuKeepCoresAwake) = (CpuMinFrequencyMhz, CpuMaxFrequencyMhz, CpuKeepCoresAwake);
-                (CpuMinFrequencyMhz, CpuMaxFrequencyMhz, CpuKeepCoresAwake) = (0, 0, false);
+                    (half.CpuMinFrequencyMhz, half.CpuMaxFrequencyMhz) = (CpuMinFrequencyMhz, CpuMaxFrequencyMhz);
+                (CpuMinFrequencyMhz, CpuMaxFrequencyMhz) = (0, 0);
             }
             else if (TuningEnabled && halves.Any(h => h.ChangedParts.HasFlag(Models.TuningParts.Frequency)))
             {

@@ -128,7 +128,7 @@ public sealed class AdaptiveTuningTests : IDisposable
 
         foreach (CustomPreset half in new[] { game.TuningAir, game.TuningWater })
         {
-            Assert.Equal((5450, 0, true), (half.CpuMinFrequencyMhz, half.CpuMaxFrequencyMhz, half.CpuKeepCoresAwake));
+            Assert.Equal((5450, 0), (half.CpuMinFrequencyMhz, half.CpuMaxFrequencyMhz));
             Assert.Equal(TuningParts.Frequency, half.ChangedParts);
         }
 
