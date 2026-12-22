@@ -9,19 +9,20 @@ using Uniwill_Control_Utility.Services;
 namespace Uniwill_Control_Utility.Views.Controls
 {
     /// <summary>
-    /// Picks cores: one toggle per physical core (both of its threads), grouped by CCD, each
-    /// CCD with a box that picks all of it. At least one core stays picked.
+    /// Picks logical processors: one toggle per thread, numbered as Windows numbers them, a
+    /// core's threads side by side, grouped by CCD, each CCD with a box that picks all of it.
+    /// At least one thread stays picked.
     /// </summary>
     public sealed class CoreAffinityPicker : StackPanel
     {
         /// <summary>The CPU's layout, read once.</summary>
-        public static CpuTopology Topology { get; } = CpuTopologyReader.Read();
+        public static CpuTopology Topology => MachineTopology.Current;
 
-        private readonly List<ToggleButton> _cores = new();
-        private readonly List<(CheckBox All, ToggleButton[] Cores)> _ccds = new();
+        private readonly List<ToggleButton> _threads = new();
+        private readonly List<(CheckBox All, ToggleButton[] Threads)> _ccds = new();
         private bool _showing;
 
-        /// <summary>Raised when the user changes the picked cores.</summary>
+        /// <summary>Raised when the user changes the picked threads.</summary>
         public event EventHandler? Edited;
 
         public CoreAffinityPicker()
@@ -30,22 +31,22 @@ namespace Uniwill_Control_Utility.Views.Controls
                 Children.Add(CcdRow(ccd));
         }
 
-        /// <summary>Whether Windows reported more than one core to pick from.</summary>
-        public bool IsAvailable => _cores.Count > 1;
+        /// <summary>Whether Windows reported more than one logical processor to pick from.</summary>
+        public bool IsAvailable => _threads.Count > 1;
 
-        /// <summary>The picked cores' indexes.</summary>
-        public List<int> Cores => _cores.Where(t => t.IsChecked == true).Select(t => (int)t.Tag).ToList();
+        /// <summary>The picked logical processors.</summary>
+        public List<int> Threads => _threads.Where(t => t.IsChecked == true).Select(t => (int)t.Tag).ToList();
 
-        /// <summary>Shows a saved pick; none (or none still present) picks every core.</summary>
-        public void Show(IEnumerable<int>? cores)
+        /// <summary>Shows a saved pick; none (or none still present) picks every thread.</summary>
+        public void Show(IEnumerable<int>? threads)
         {
-            var picked = cores?.ToHashSet() ?? new HashSet<int>();
-            if (!_cores.Any(t => picked.Contains((int)t.Tag)))
-                picked = _cores.Select(t => (int)t.Tag).ToHashSet();
+            var picked = threads?.ToHashSet() ?? new HashSet<int>();
+            if (!_threads.Any(t => picked.Contains((int)t.Tag)))
+                picked = _threads.Select(t => (int)t.Tag).ToHashSet();
 
             _showing = true;
-            foreach (ToggleButton core in _cores)
-                core.IsChecked = picked.Contains((int)core.Tag);
+            foreach (ToggleButton thread in _threads)
+                thread.IsChecked = picked.Contains((int)thread.Tag);
             SyncCcdBoxes();
             _showing = false;
         }
@@ -61,11 +62,20 @@ namespace Uniwill_Control_Utility.Views.Controls
             };
 
             var row = new WrapPanel();
-            ToggleButton[] toggles = ccd.Cores.Select(core => CoreToggle(core.Index)).ToArray();
-            foreach (ToggleButton toggle in toggles)
-                row.Children.Add(toggle);
-            _cores.AddRange(toggles);
-            _ccds.Add((all, toggles));
+            var toggles = new List<ToggleButton>();
+            foreach (CpuCore core in ccd.Cores)
+            {
+                var pair = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 8, 4) };
+                foreach (int lp in core.LogicalProcessors)
+                {
+                    ToggleButton toggle = ThreadToggle(lp, core.Index);
+                    pair.Children.Add(toggle);
+                    toggles.Add(toggle);
+                }
+                row.Children.Add(pair);
+            }
+            _threads.AddRange(toggles);
+            _ccds.Add((all, toggles.ToArray()));
 
             all.Click += (_, _) => SetCcd(toggles, all.IsChecked == true);
 
@@ -75,20 +85,21 @@ namespace Uniwill_Control_Utility.Views.Controls
             return panel;
         }
 
-        private ToggleButton CoreToggle(int index)
+        private ToggleButton ThreadToggle(int logicalProcessor, int core)
         {
             var toggle = new ToggleButton
             {
-                Content = index.ToString(),
-                Tag = index,
+                Content = logicalProcessor.ToString(),
+                Tag = logicalProcessor,
+                ToolTip = LocalizationService.Format("Core {0}", core),
                 MinWidth = 40,
-                Margin = new Thickness(0, 0, 4, 4),
+                Margin = new Thickness(0, 0, 2, 0),
             };
             toggle.Click += (_, _) => Changed(toggle);
             return toggle;
         }
 
-        private void SetCcd(ToggleButton[] toggles, bool on)
+        private void SetCcd(List<ToggleButton> toggles, bool on)
         {
             foreach (ToggleButton toggle in toggles)
                 toggle.IsChecked = on;
@@ -101,7 +112,7 @@ namespace Uniwill_Control_Utility.Views.Controls
                 return;
 
             // An empty pick would leave the game nowhere to run: keep the one just switched off.
-            if (_cores.All(t => t.IsChecked != true))
+            if (_threads.All(t => t.IsChecked != true))
                 last.IsChecked = true;
 
             SyncCcdBoxes();
@@ -110,8 +121,8 @@ namespace Uniwill_Control_Utility.Views.Controls
 
         private void SyncCcdBoxes()
         {
-            foreach ((CheckBox all, ToggleButton[] cores) in _ccds)
-                all.IsChecked = cores.All(t => t.IsChecked == true);
+            foreach ((CheckBox all, ToggleButton[] threads) in _ccds)
+                all.IsChecked = threads.All(t => t.IsChecked == true);
         }
     }
 }

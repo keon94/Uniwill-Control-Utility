@@ -594,7 +594,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             PresetCategory running = PresetProfiles.Resolve(Settings.Default.presetProfile)?.Category ?? PresetCategory.Gaming;
             _halves.Load(CopyOf(preset.TuningAir), CopyOf(preset.TuningWater), PresetProfiles.CurrentVariant, running);
             coolingTabs.Shown = _halves.Shown;
-            corePicker.Show(preset.AffinityCores);
+            corePicker.Show(preset.AffinityThreads);
         }
 
         /// <summary>Every card writes its edits into the half left, then shows the other.</summary>
@@ -717,7 +717,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                     PresetKey = GamePresetKey,
                     FrequencyEnabled = cbxFrequencyEnabled.IsChecked ?? false,
                     AffinityEnabled = corePicker.IsAvailable && cbxAffinityEnabled.IsChecked == true,
-                    AffinityCores = corePicker.IsAvailable ? corePicker.Cores : existing?.AffinityCores,
+                    AffinityThreads = corePicker.IsAvailable ? corePicker.Threads : existing?.AffinityThreads,
                     WcEnabled = cbxWcEnabled.IsChecked ?? false,
                     WcRgbMode = GetRgbModeFromIndex(cbxWcRgbMode.SelectedIndex).ToString(),
                     WcRgbColor = GetRgbColorFromIndex(cbxWcRgbColor.SelectedIndex).ToString(),

@@ -49,34 +49,50 @@ namespace Uniwill_Control_Utility.Services
 
         public IEnumerable<CpuCore> Cores => Ccds.SelectMany(ccd => ccd.Cores);
 
-        /// <summary>The logical processors of the given cores, as an affinity mask; unknown indexes are left out.</summary>
-        public ulong MaskOf(IEnumerable<int> cores)
+        /// <summary>Every logical processor, CCD by CCD and core by core.</summary>
+        public IEnumerable<int> Threads => Cores.SelectMany(core => core.LogicalProcessors);
+
+        /// <summary>The logical processors of the given physical cores; unknown indexes are left out.</summary>
+        public List<int> ThreadsOf(IEnumerable<int> cores)
         {
             var wanted = cores.ToHashSet();
-            return Cores.Where(core => wanted.Contains(core.Index))
-                .SelectMany(core => core.LogicalProcessors)
-                .Where(lp => lp < 64)
-                .Aggregate(0UL, (mask, lp) => mask | (1UL << lp));
+            return Cores.Where(core => wanted.Contains(core.Index)).SelectMany(core => core.LogicalProcessors).ToList();
         }
 
-        /// <summary>Every core's logical processors.</summary>
-        public ulong AllMask => MaskOf(Cores.Select(core => core.Index));
+        /// <summary>The given logical processors that exist, as an affinity mask (processor group 0).</summary>
+        public ulong MaskOf(IEnumerable<int> threads)
+        {
+            var present = Threads.ToHashSet();
+            return threads.Where(lp => lp < 64 && present.Contains(lp)).Aggregate(0UL, (mask, lp) => mask | (1UL << lp));
+        }
 
-        /// <summary>"0-7, 12": the cores a mask holds, for the log.</summary>
-        public string Describe(ulong mask)
+        /// <summary>Every logical processor.</summary>
+        public ulong AllMask => MaskOf(Threads);
+
+        /// <summary>"0-7, 12": the logical processors a mask holds, for the log.</summary>
+        public static string Describe(ulong mask)
         {
             var runs = new List<(int First, int Last)>();
-            foreach (int core in Cores.Where(c => c.LogicalProcessors.Any(lp => lp < 64 && (mask & (1UL << lp)) != 0)).Select(c => c.Index))
+            for (int lp = 0; lp < 64; lp++)
             {
-                if (runs.Count > 0 && runs[^1].Last == core - 1)
-                    runs[^1] = (runs[^1].First, core);
+                if ((mask & (1UL << lp)) == 0)
+                    continue;
+                if (runs.Count > 0 && runs[^1].Last == lp - 1)
+                    runs[^1] = (runs[^1].First, lp);
                 else
-                    runs.Add((core, core));
+                    runs.Add((lp, lp));
             }
             return string.Join(", ", runs.Select(r => r.First == r.Last ? $"{r.First}" : $"{r.First}-{r.Last}"));
         }
     }
 
+    /// <summary>This machine's layout, read once.</summary>
+    public static class MachineTopology
+    {
+        private static readonly Lazy<CpuTopology> Read = new(CpuTopologyReader.Read);
+
+        public static CpuTopology Current => Read.Value;
+    }
     /// <summary>
     /// Reads the CCD/core layout. <see cref="Build"/> is the testable half: it turns
     /// processor/cache masks into the layout, and every topology case (2x8, 2x6, 1x8, one
