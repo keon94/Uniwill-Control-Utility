@@ -326,7 +326,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         // RyzenAdj curve optimizer 20-bit bias base
     
-        private AdaptivePresetManager adaptivePresetManager = AdaptivePresetManager.OpenDefault(Settings.Default.Path);
+        private readonly AdaptivePresetManager adaptivePresetManager = AdaptivePresetManager.Default;
         private DeviceApplier? _deviceApplier;
         private FlydigiSmartControl? _bs2ProSmartControl;
         private FlydigiTemperatureProvider? _bs2ProTempProvider;
@@ -667,7 +667,6 @@ namespace Uniwill_Control_Utility.Views.Pages
         {
             try
             {
-                adaptivePresetManager = AdaptivePresetManager.OpenDefault(Settings.Default.Path);
                 AdaptivePreset preset = adaptivePresetManager.GetPreset(presetName) ?? NewGamePreset();
 
                 cbExcludeFromSwitching.IsChecked = !preset.isAutoSwitch;
@@ -1316,7 +1315,6 @@ namespace Uniwill_Control_Utility.Views.Pages
             {
                 Dispatcher.InvokeAsync(() =>
                 {
-                    adaptivePresetManager = AdaptivePresetManager.OpenDefault(Settings.Default.Path);
                     // Don't reset tracking on navigation — just load the preset UI values
                     loadPreset(presetName, resetTracking: false);
                 }, DispatcherPriority.Render);

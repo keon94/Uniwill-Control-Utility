@@ -13,6 +13,9 @@ public interface IConfigStore
     /// <summary>Writes the given keys of a section in one transaction; a null value removes its key.</summary>
     void Write(string section, IReadOnlyDictionary<string, string?> values);
 
+    /// <summary>Makes a section hold exactly the given values, in one transaction.</summary>
+    void Replace(string section, IReadOnlyDictionary<string, string> values);
+
     /// <summary>
     /// Reads one key, lets <paramref name="change"/> compute its new value from the current
     /// one (null when absent) and writes it, with no other write in between. A null result

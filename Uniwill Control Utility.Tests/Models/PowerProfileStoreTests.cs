@@ -1,68 +1,51 @@
+using UCU.Storage;
 using Uniwill_Control_Utility.Models;
+using Uniwill_Control_Utility.Services;
 
 namespace Uniwill_Control_Utility.Tests.Models;
 
 public sealed class PowerProfileStoreTests
 {
-    private static CustomPreset[] Slots(params CustomPreset?[] saved) =>
-        Enumerable.Range(0, CustomPreset.MaxSlots)
-            .Select(i => i < saved.Length && saved[i] is { } preset ? preset : new CustomPreset())
-            .ToArray();
-
-    private static CustomPreset Tuned(double sustained) => new() { CpuSustained = sustained, GpuCoreOffset = 275 };
+    private static SqliteConfigStore NewStore() =>
+        new(Path.Combine(Path.GetTempPath(), "ucu-tests", $"{Guid.NewGuid():N}.db"));
 
     [Fact]
-    public void Migration_MakesOneGamingProfilePerSavedSlot_WithBothVariantsSet()
+    public void Profiles_KeepTheirOrder_AndASaveDropsTheOnesLeftOut()
     {
-        var profiles = LegacyCustomPresetMigration.FromSlots(Slots(Tuned(145)), Slots(null, Tuned(125)));
+        SqliteConfigStore store = NewStore();
+        var max = new PowerProfile { Category = PresetCategory.Turbo, Name = "Max", Air = { CpuSustained = 145 } };
+        var quiet = new PowerProfile { Category = PresetCategory.Office, Name = "Quiet" };
+        var gone = new PowerProfile { Category = PresetCategory.Gaming, Name = "Gone" };
 
-        Assert.Equal(new[] { "Custom 1", "Custom 2 Boost" }, profiles.Select(p => p.Name));
-        Assert.All(profiles, p => Assert.Equal(PresetCategory.Gaming, p.Category));
-        Assert.Equal(145, profiles[0].Water.CpuSustained);
-        Assert.NotSame(profiles[0].Air, profiles[0].Water);
-        Assert.Equal(new[] { "Custom 2 (Boost)" }, profiles[1].LegacyKeys);
+        PowerProfileStore.Save(store, new[] { quiet, gone, max });
+        PowerProfileStore.Save(store, new[] { quiet, max });
+
+        List<PowerProfile> read = PowerProfileStore.Load(store);
+        Assert.Equal(new[] { "Quiet", "Max" }, read.Select(p => p.Name));
+        Assert.Equal((max.Id, 145.0), (read[1].Id, read[1].Air.CpuSustained));
+        Assert.Contains("\"Category\":\"Turbo\"", store.Read(PowerProfileStore.Section)[max.Id.ToString("D")]);
     }
 
     [Fact]
-    public void Migration_MergesSlotsWithIdenticalSettings()
+    public void TheOldFiles_MoveIn_OnlyWhileTheirSectionIsEmpty()
     {
-        var profiles = LegacyCustomPresetMigration.FromSlots(Slots(), Slots(Tuned(125), Tuned(125), Tuned(125)));
+        string roaming = Directory.CreateTempSubdirectory("ucu-roaming").FullName;
+        string local = Directory.CreateTempSubdirectory("ucu-local").FullName;
+        File.WriteAllText(Path.Combine(roaming, "adaptivePresets.json"), """{ "Doom": { "TuningEnabled": true } }""");
+        File.WriteAllText(Path.Combine(roaming, "adaptive_removed_games.json"), """["Quake", "QUAKE"]""");
+        File.WriteAllText(Path.Combine(roaming, "adaptive_custom_apps.json"), """[{ "Name": "Bench", "Path": "C:\\Bench\\bench.exe", "IsFolder": false }]""");
+        File.WriteAllText(Path.Combine(local, "power_profiles.json"), System.Text.Json.JsonSerializer.Serialize(new[] { new PowerProfile { Name = "Max" } }));
+        SqliteConfigStore store = NewStore();
 
-        var profile = Assert.Single(profiles);
-        Assert.Equal(new[] { "Custom 1 (Boost)", "Custom 2 (Boost)", "Custom 3 (Boost)" }, profile.LegacyKeys);
+        Assert.Equal(4, JsonFileImport.Run(store, roaming, local).Count);
+        File.WriteAllText(Path.Combine(roaming, "adaptivePresets.json"), """{ "Hades": {} }""");
+        Assert.Empty(JsonFileImport.Run(store, roaming, local));
+
+        Assert.True(new AdaptivePresetManager(store).GetPreset("Doom")!.GpuTuningEnabled);
+        Assert.Equal("Max", PowerProfileStore.Load(store).Single().Name);
+        Assert.Single(store.Read(AdaptiveRemovedGames.Section));
+        Assert.Contains("bench.exe", store.Read(AdaptiveCustomApps.Section)["Bench"]);
     }
-
-    [Fact]
-    public void LoadFrom_MigratesOnceThenReadsTheFile()
-    {
-        string path = Path.Combine(Directory.CreateTempSubdirectory("ucu-profiles").FullName, "power_profiles.json");
-        int migrations = 0;
-        List<PowerProfile> Migrate()
-        {
-            migrations++;
-            return LegacyCustomPresetMigration.FromSlots(Slots(Tuned(145)), Slots());
-        }
-
-        var first = PowerProfileStore.LoadFrom(path, Migrate);
-        var second = PowerProfileStore.LoadFrom(path, Migrate);
-
-        Assert.Equal(1, migrations);
-        Assert.Equal(first.Single().Id, second.Single().Id);
-        Assert.Equal(145, second.Single().Air.CpuSustained);
-    }
-
-    [Fact]
-    public void TheFile_NamesTheCategory_AndStillReadsTheNumberAnEarlierBuildWrote()
-    {
-        string path = Path.Combine(Directory.CreateTempSubdirectory("ucu-profiles").FullName, "power_profiles.json");
-        PowerProfileStore.SaveTo(path, new[] { new PowerProfile { Category = PresetCategory.Turbo, Name = "Max" } });
-        Assert.Contains("\"Category\": \"Turbo\"", File.ReadAllText(path));
-
-        File.WriteAllText(path, File.ReadAllText(path).Replace("\"Turbo\"", "2"));
-
-        Assert.Equal(PresetCategory.Turbo, PowerProfileStore.LoadFrom(path, () => new()).Single().Category);
-    }
-
     [Theory]
     [InlineData("Gaming", true)]
     [InlineData("turbo", true)]

@@ -7,8 +7,8 @@ UCU has three related but distinct profile systems:
 | System | Storage | Trigger | Scope |
 | --- | --- | --- | --- |
 | Category defaults | Firmware + `SkuData/skus.json` | Presets page, tray, automation, resume | The firmware's own Office, Gaming and Turbo modes; read-only, shown as "Office (Default)". |
-| Custom profiles | `%LOCALAPPDATA%/UCU/power_profiles.json` | Presets page, tray, automation, resume | Named profiles inside a category, each with an Air and a Water set of CPU/GPU/V-F values. A set can also name a fan curve and, for Water, a cooling curve (see [Preset curves](#preset-curves)). |
-| Adaptive profiles | `%APPDATA%/UCU/adaptivePresets.json` | Window events and a 5 s apply timer in the Adaptive page | One of the user's presets, or CPU, GPU, EC fans and Hydro UI of its own; Flydigi, keyboard, light bar. |
+| Custom profiles | `ucu.db`, section `power-profiles` | Presets page, tray, automation, resume | Named profiles inside a category, each with an Air and a Water set of CPU/GPU/V-F values. A set can also name a fan curve and, for Water, a cooling curve (see [Preset curves](#preset-curves)). |
+| Adaptive profiles | `ucu.db`, section `adaptive-games` | Window events and a 5 s apply timer in the Adaptive page | One of the user's presets, or CPU, GPU, EC fans and Hydro UI of its own; Flydigi, keyboard, light bar. |
 
 The code also retains legacy `PresetManager` files in the application directory for backup/import compatibility.
 
@@ -208,11 +208,11 @@ A game's tuning is an extension of the running preset. It holds two halves, Air 
 
 The picker lists what the launcher scan finds (`Game_Manager.syncGame_Library`: Steam, Epic Games, Battle.net, GOG Galaxy, the Microsoft Store and a few emulators), plus the apps added with **Browse**.
 
-- The one **Add** button adds either: pick an `.exe`, or open a folder and choose Open to add the folder (`AdaptiveCustomApps.Picked` reads the dialog's answer; the file name it returns there is a placeholder). Both are stored by `AdaptiveCustomApps` in `%APPDATA%\UCU\adaptive_custom_apps.json`. An `.exe` is named by the file's description, else its file name; a folder by its name. Either starts with the same preset a discovered game gets.
+- The one **Add** button adds either: pick an `.exe`, or open a folder and choose Open to add the folder (`AdaptiveCustomApps.Picked` reads the dialog's answer; the file name it returns there is a placeholder). Both are stored by `AdaptiveCustomApps` in the config database, section `adaptive-custom-apps`. An `.exe` is named by the file's description, else its file name; a folder by its name. Either starts with the same preset a discovered game gets.
 - An added app is merged into every scan (`Game_Manager.WithCustomApps`) and wins over a scanned game of the same name, because presets are keyed by name.
 - Detection matches an added `.exe` by its full path, and an added folder by any process whose `.exe` sits in it or a subfolder. Paths are read with `QueryFullProcessImageName` (`ProcessImage`), which also works for most elevated processes. When Windows hides a path, an `.exe` falls back to its file name and a folder does not match. Added apps are never matched by a window title.
 - Discovered games keep the looser match: an install-folder or executable-name match, then a window-title fallback.
-- The remove button takes the shown game or app off the list, and Adaptive Mode stops detecting it (`Game_Manager.RemoveFromAdaptive`). An added app is deleted. A discovered game would come back with the next scan, so `AdaptiveRemovedGames` keeps its name in `%APPDATA%\UCU\adaptive_removed_games.json`, and the page and detection read `Game_Manager.AdaptiveGames`, which leaves it out. The FPS overlay reads the whole library, so it still knows the game.
+- The remove button takes the shown game or app off the list, and Adaptive Mode stops detecting it (`Game_Manager.RemoveFromAdaptive`). An added app is deleted. A discovered game would come back with the next scan, so `AdaptiveRemovedGames` keeps its name in the config database, section `adaptive-removed-games`, and the page and detection read `Game_Manager.AdaptiveGames`, which leaves it out. The FPS overlay reads the whole library, so it still knows the game.
 - While a removed game is installed, **Add** opens a menu: Browse, or put one of them back. The preset of anything removed stays, so its settings return with it.
 
 ### Detecting the running game

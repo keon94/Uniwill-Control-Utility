@@ -225,6 +225,7 @@ namespace Uniwill_Control_Utility
 
                 Environment.CurrentDirectory = AppDomain.CurrentDomain.BaseDirectory;
 
+                _configImportLog = JsonFileImport.Run(ConfigDatabase.Store);
                 LocalizationService.Initialize(Settings.Default.Language);
 
                 // Apply the correct WPFUI theme before showing the startup progress window
@@ -284,6 +285,8 @@ namespace Uniwill_Control_Utility
                 Log.Logger = loggerConfiguration.CreateLogger();
 
                 Log.Information("Logger initialized");
+                foreach (string line in _configImportLog)
+                    Log.Information("{ConfigImport}", line);
 
 
                 // Mixed-install guard. Installing the MSI while the app is running
@@ -919,6 +922,9 @@ namespace Uniwill_Control_Utility
                 // Fall back to the default theme from App.xaml (Dark)
             }
         }
+
+        // Filled before the logger exists; logged once it does.
+        private static List<string> _configImportLog = new();
 
         private static async Task ReportStartupProgressAsync(
             StartupProgressWindow startupWindow,
