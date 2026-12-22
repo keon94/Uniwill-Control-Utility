@@ -849,7 +849,7 @@ namespace Uniwill_Control_Utility.Views.Controls
             if (topology.CoreCount == 0)
                 return;
 
-            var dialog = new Views.Windows.PerCoreCurveOptimizerWindow(topology, CurrentCoMap())
+            var dialog = new Views.Windows.PerCoreCurveOptimizerWindow(topology, CurrentCoMap(), PerCoreSources(topology))
             {
                 Owner = Application.Current.MainWindow
             };
@@ -872,6 +872,20 @@ namespace Uniwill_Control_Utility.Views.Controls
                 updateCoVisibility();
             }
         }
+
+        /// <summary>
+        /// The saved profile halves set to Per-Core, as the per-core window's "Copy from" list
+        /// ("Turbo (Efficient), Water"). The half being edited is left out: its map is the one shown.
+        /// </summary>
+        private IReadOnlyList<Views.Windows.PerCoreCurveOptimizerWindow.PerCoreSource> PerCoreSources(CpuTopology topology) =>
+            PresetProfiles.Catalog.Profiles
+                .SelectMany(profile => new[] { CoolingVariant.Air, CoolingVariant.Water }
+                    .Select(variant => (Profile: profile, Variant: variant, Half: profile.For(variant))))
+                .Where(x => x.Half.CpuCoMode == CpuCoMode.PerCore && !ReferenceEquals(x.Half, ShownHalf))
+                .Select(x => new Views.Windows.PerCoreCurveOptimizerWindow.PerCoreSource(
+                    $"{PowerProfile.DisplayName(x.Profile.Category, x.Profile.Name)}, {LocalizationService.Get(x.Variant.ToString())}",
+                    x.Half.BuildPerCoreMap(topology)))
+                .ToList();
 
         /// <summary>
         /// The per-core map as the user sees it: stored cores win, the rest fall back to
