@@ -1199,5 +1199,7 @@
   "Browse...": "Mag-browse...",
   "Put back {0}": "Ibalik ang {0}",
   "Copy from {0}": "Kopyahin mula sa {0}",
-  "Per-game cooling curve and RGB for the LCT watercooler": "Cooling curve at RGB bawat laro para sa LCT watercooler"
+  "Per-game cooling curve and RGB for the LCT watercooler": "Cooling curve at RGB bawat laro para sa LCT watercooler",
+  "The keyboard backlight this preset sets, on Air and Water alike": "Ang backlight ng keyboard na itinatakda ng preset na ito, pareho sa Hangin at Tubig",
+  "The front light bar this preset sets, on Air and Water alike": "Ang front light bar na itinatakda ng preset na ito, pareho sa Hangin at Tubig"
 }

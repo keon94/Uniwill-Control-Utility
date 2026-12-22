@@ -1199,5 +1199,7 @@
   "Browse...": "Procurar...",
   "Put back {0}": "Restaurar {0}",
   "Copy from {0}": "Copiar de {0}",
-  "Per-game cooling curve and RGB for the LCT watercooler": "Curva de resfriamento e RGB por jogo para o water cooler LCT"
+  "Per-game cooling curve and RGB for the LCT watercooler": "Curva de resfriamento e RGB por jogo para o water cooler LCT",
+  "The keyboard backlight this preset sets, on Air and Water alike": "A luz de fundo do teclado definida por esta predefinição, igual em Ar e Água",
+  "The front light bar this preset sets, on Air and Water alike": "A barra de luz frontal definida por esta predefinição, igual em Ar e Água"
 }

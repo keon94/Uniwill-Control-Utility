@@ -888,6 +888,21 @@ namespace Uniwill_Control_Utility.Services
             }
         }
 
+        /// <summary>
+        /// The keyboard backlight and light bar a preset sets, on each apply, so an edit on their
+        /// pages runs until the next one. A game's card holding a device keeps it; a keyboard that
+        /// streams to the light bar keeps the light bar too.
+        /// </summary>
+        public void ApplyPresetLighting(PowerProfile profile)
+        {
+            if (profile.Keyboard is { } keyboard && !IsKeyboardOverridden)
+                LightingApplier.ApplyKeyboard(this, keyboard);
+
+            if (profile.LightBar is { } lightBar && !IsLightBarOverridden
+                && profile.Keyboard?.DrivesLightBar != true && Properties.Settings.Default.EnableLightBarNavigation)
+                LightingApplier.ApplyLightBar(lightBar);
+        }
+
         /// <summary>Counts the colors in a "#RRGGBB,#RRGGBB,..." CSV (min 1).</summary>
         private static int CountColors(string csv) =>
             string.IsNullOrEmpty(csv) ? 1 : csv.Split(',').Length;

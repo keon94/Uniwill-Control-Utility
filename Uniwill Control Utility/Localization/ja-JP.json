@@ -1199,5 +1199,7 @@
   "Browse...": "参照...",
   "Put back {0}": "{0} を元に戻す",
   "Copy from {0}": "{0} からコピー",
-  "Per-game cooling curve and RGB for the LCT watercooler": "LCT 水冷クーラーのゲームごとの冷却カーブと RGB"
+  "Per-game cooling curve and RGB for the LCT watercooler": "LCT 水冷クーラーのゲームごとの冷却カーブと RGB",
+  "The keyboard backlight this preset sets, on Air and Water alike": "このプリセットが設定するキーボードのバックライト（空冷・水冷共通）",
+  "The front light bar this preset sets, on Air and Water alike": "このプリセットが設定する前面のライトバー（空冷・水冷共通）"
 }

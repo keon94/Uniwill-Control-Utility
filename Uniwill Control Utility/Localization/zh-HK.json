@@ -1199,5 +1199,7 @@
   "Browse...": "瀏覽...",
   "Put back {0}": "還原 {0}",
   "Copy from {0}": "從{0}複製",
-  "Per-game cooling curve and RGB for the LCT watercooler": "LCT 水冷散熱器的每遊戲冷卻曲線及 RGB"
+  "Per-game cooling curve and RGB for the LCT watercooler": "LCT 水冷散熱器的每遊戲冷卻曲線及 RGB",
+  "The keyboard backlight this preset sets, on Air and Water alike": "此預設設定的鍵盤背光，風冷與水冷相同",
+  "The front light bar this preset sets, on Air and Water alike": "此預設設定的前燈條，風冷與水冷相同"
 }

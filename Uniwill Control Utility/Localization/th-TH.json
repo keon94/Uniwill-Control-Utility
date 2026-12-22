@@ -1199,5 +1199,7 @@
   "Browse...": "เรียกดู...",
   "Put back {0}": "นำ {0} กลับมา",
   "Copy from {0}": "คัดลอกจาก {0}",
-  "Per-game cooling curve and RGB for the LCT watercooler": "เส้นโค้งการระบายความร้อนและ RGB ต่อเกมสำหรับชุดระบายความร้อนด้วยน้ำ LCT"
+  "Per-game cooling curve and RGB for the LCT watercooler": "เส้นโค้งการระบายความร้อนและ RGB ต่อเกมสำหรับชุดระบายความร้อนด้วยน้ำ LCT",
+  "The keyboard backlight this preset sets, on Air and Water alike": "ไฟพื้นหลังคีย์บอร์ดที่พรีเซ็ตนี้ตั้งค่า เหมือนกันทั้งลมและน้ำ",
+  "The front light bar this preset sets, on Air and Water alike": "แถบไฟด้านหน้าที่พรีเซ็ตนี้ตั้งค่า เหมือนกันทั้งลมและน้ำ"
 }

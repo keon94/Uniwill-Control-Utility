@@ -1199,5 +1199,7 @@
   "Browse...": "Обзор...",
   "Put back {0}": "Вернуть {0}",
   "Copy from {0}": "Копировать из: {0}",
-  "Per-game cooling curve and RGB for the LCT watercooler": "Кривая охлаждения и RGB для каждой игры для водяного охлаждения LCT"
+  "Per-game cooling curve and RGB for the LCT watercooler": "Кривая охлаждения и RGB для каждой игры для водяного охлаждения LCT",
+  "The keyboard backlight this preset sets, on Air and Water alike": "Подсветка клавиатуры, которую задаёт этот пресет, одинаковая для Воздуха и Воды",
+  "The front light bar this preset sets, on Air and Water alike": "Передняя световая полоса, которую задаёт этот пресет, одинаковая для Воздуха и Воды"
 }

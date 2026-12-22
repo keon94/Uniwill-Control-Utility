@@ -143,19 +143,20 @@ namespace Uniwill_Control_Utility.Services
 
         /// <summary>
         /// What applying <paramref name="selection"/> would write now: its key, the cooling half
-        /// that applies, and that half's values. Equal stamps write the same settings, so a
-        /// preset whose stamp is <see cref="LastAppliedStamp"/> has nothing left to apply.
+        /// that applies, and that half's values and the profile's lighting. Equal stamps write the same
+        /// settings, so a preset whose stamp is <see cref="LastAppliedStamp"/> has nothing left to apply.
         /// </summary>
         public static string StampOf(PresetSelection selection)
         {
             string values = PresetProfiles.SettingsFor(selection) is { } half ? JsonSerializer.Serialize(half) : "default";
-            return $"{selection.Key}|{PresetProfiles.CurrentVariant}|{values}";
+            string lighting = selection.Profile is { } p ? $"{JsonSerializer.Serialize(p.Keyboard)}|{JsonSerializer.Serialize(p.LightBar)}" : "";
+            return $"{selection.Key}|{PresetProfiles.CurrentVariant}|{values}|{lighting}";
         }
 
         /// <summary>
         /// Fully applies a preset: the category's firmware mode, then (for a profile) the
         /// RyzenAdj commands, V-F curve or external GPU tuner profile, EC CPU power limits (AMD APU) and fans of the
-        /// current cooling half. Every preset apply ends here: the Presets page, the tray,
+        /// current cooling half, then the profile's keyboard and light bar if it sets them. Every preset apply ends here: the Presets page, the tray,
         /// the Performance button, automations and the startup restore, via the arbiter.
         /// </summary>
         public static async Task ApplyProfileAsync(string profileName, string? displayName, bool startup = false)
@@ -208,6 +209,9 @@ namespace Uniwill_Control_Utility.Services
             PresetCurves.Select(preset);
             await ApplyFanPageSettingsAsync().ConfigureAwait(false);
 
+            // 6. The keyboard backlight and light bar the profile sets, the same on both halves.
+            if (selection.Profile is { } profile)
+                App.GetService<DeviceApplier>()?.ApplyPresetLighting(profile);
             // The Extra GPU power unlock is not part of a preset: its target and its rail
             // currents are its own, written by Unlock and the quick-apply buttons. A preset
             // apply leaves both alone, so the preset's TGP and the unlock's target may differ

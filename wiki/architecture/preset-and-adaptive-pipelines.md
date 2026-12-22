@@ -55,6 +55,7 @@ flowchart TD
     VF -->|No| ECPL
     ECPL --> Curves[Select the curves the set names]
     Curves --> Fans[The Fan Control page's curve]
+    Fans --> Lighting[The profile's keyboard and light bar, if it sets them]
 ```
 
 ### SKU resolution
@@ -113,6 +114,15 @@ Each half of a profile can name a fan curve (`CustomPreset.FanCurveProfile`) and
 - **Deleted curves:** a name that no longer exists is ignored and logged, and the card shows its switch off.
 - **Adaptive Mode:** a game's own Fan Control or Hydro UI settings win while they run. When the game's fan settings are lifted, the running preset's curves are selected again.
 - **Defaults:** they are read-only and leave the fans to the firmware, so they name no curves.
+
+### Preset lighting
+
+A profile can also set the keyboard backlight (`PowerProfile.Keyboard`, a `KeyboardLighting`) and the light bar (`PowerProfile.LightBar`, a `LightBarLighting`), each in a card with its own switch; off stores null and leaves the device to its page. Unlike the curves they are one per profile, not per half: Air and Water show the same values, and Copy from leaves them alone. The cards are `KeyboardLightingEditor` and `LightBarEditor`, the editors Adaptive Mode's Keyboard RGB and Light Bar cards use too. Save and Undo cover them with the rest of the profile, and a lighting edit lights Apply whichever half is shown (`StampOf` includes the lighting).
+
+- **Applying:** the last step of every profile apply (`DeviceApplier.ApplyPresetLighting`). The keyboard is written as the Keyboard page's settings (`ApplyKeyboardFromPreset`, or `ApplyBetterRgbFromPreset` for the streamer); the light bar as the Light Bar page's settings, then on a handle of its own. So, like a curve, a change made on those pages runs until the next apply.
+- **Adaptive Mode:** a game's Keyboard RGB or Light Bar card that holds its device keeps it; the preset's value is not written meanwhile. When the game ends the device is given back and the user's preset applies again.
+- **Light bar sync:** a keyboard streaming to the light bar (BetterRGB with light bar sync) owns the strip, so the preset's light bar is skipped and its card is disabled.
+- **Hardware:** the Light Bar card shows only where the machine has one (`LightingApplier.HasLightBarAsync`) and Settings shows its page; a hidden card keeps what the profile saved.
 
 ### Air and Water fan profiles
 
@@ -184,7 +194,7 @@ The first card holds what a game changes: its **Base Preset**, and the overrides
 
 ### CPU and GPU tuning per game
 
-A game's tuning is an extension of the running preset. It holds two halves, Air and Water (`AdaptivePreset.TuningAir` / `TuningWater`, each a `CustomPreset`), as a preset's: one set of **Air | Water** tabs (`CoolingVariantTabs`) under the base preset, with **Copy from**, shows the same half in every card. **Power** and the **GPU** card each hold a `PresetTuningEditor` showing and writing only its part (`PresetTuningEditor.Parts`): the CPU's power and thermal limits and Curve Optimizer, or the GPU's power, clocks, V-F curve and tuner profile. **Frequency** holds the window (`CpuFrequencyWindow`, the half's `CpuMinFrequencyMhz`, `CpuMaxFrequencyMhz`, `CpuKeepCoresAwake`). `CoolingHalves` keeps the part editors (`ICoolingHalfEditor`) on one half, and the Presets page's editor too; Copy from writes the other half's values at once here, as every edit here is. **Affinity** is the game's, not a half's.
+A game's tuning is an extension of the running preset. It holds two halves, Air and Water (`AdaptivePreset.TuningAir` / `TuningWater`, each a `CustomPreset`), as a preset's: one set of **Air | Water** tabs (`CoolingVariantTabs`) under the base preset, with **Copy from**, shows the same half in every card. **Power** and the **GPU** card each hold a `PresetTuningEditor` showing and writing only its part (`PresetTuningEditor.Parts`): the CPU's power and thermal limits and Curve Optimizer, or the GPU's power, clocks, V-F curve and tuner profile. **Frequency** holds the window (`CpuFrequencyWindow`, the half's `CpuMinFrequencyMhz`, `CpuMaxFrequencyMhz`, `CpuKeepCoresAwake`). `CoolingHalves` keeps the part editors (`ICoolingHalfEditor`) on one half, and the Presets page's editor too; Copy from writes the other half's values at once here, as every edit here is. **Affinity** is the game's, not a half's, and so are **Keyboard RGB** and **Light Bar**: the same editors as a preset's lighting cards (`KeyboardLightingEditor`, `LightBarEditor`), stored in the game's `Kb*` and `Lb*` fields (`AdaptivePreset.Keyboard` and `.LightBar` map them, unchanged on disk). The tick writes them when their values change.
 
 - **What applies:** while the game runs, the parts switched on (`CpuTuningEnabled`, `GpuTuningEnabled`, `FrequencyEnabled`) of the half for the cooling now (`PresetProfiles.CurrentVariant`) are applied through `PresetProfileApplier.ApplyTuningAsync(half, display, parts)`: the profile pipeline's CPU step (limits, Curve Optimizer, EC CPU limits), its GPU step (power and clocks or the V-F curve), the frequency window (`TuningParts.Frequency`), or any of them. A part not written keeps the running preset's values; so do the running preset's firmware mode (Office, Gaming or Turbo) and its fans.
 - **Games saved with one CPU/GPU switch** load with both parts on; the oldest saves (own CPU and GPU fields) keep their two switches.

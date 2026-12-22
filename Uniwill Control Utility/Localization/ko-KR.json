@@ -1199,5 +1199,7 @@
   "Browse...": "찾아보기...",
   "Put back {0}": "{0} 다시 추가",
   "Copy from {0}": "{0}에서 복사",
-  "Per-game cooling curve and RGB for the LCT watercooler": "LCT 수랭 쿨러의 게임별 냉각 곡선 및 RGB"
+  "Per-game cooling curve and RGB for the LCT watercooler": "LCT 수랭 쿨러의 게임별 냉각 곡선 및 RGB",
+  "The keyboard backlight this preset sets, on Air and Water alike": "이 프리셋이 설정하는 키보드 백라이트(공랭과 수랭 공통)",
+  "The front light bar this preset sets, on Air and Water alike": "이 프리셋이 설정하는 전면 라이트 바(공랭과 수랭 공통)"
 }

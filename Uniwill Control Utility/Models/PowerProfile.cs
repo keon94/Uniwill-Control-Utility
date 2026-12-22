@@ -44,6 +44,11 @@ namespace Uniwill_Control_Utility.Models
 
         public CustomPreset Water { get; set; } = new();
 
+        /// <summary>The keyboard backlight this profile sets on either cooling; null leaves it alone.</summary>
+        public KeyboardLighting? Keyboard { get; set; }
+
+        /// <summary>The light bar this profile sets on either cooling; null leaves it alone.</summary>
+        public LightBarLighting? LightBar { get; set; }
         /// <summary>
         /// The pre-category preset keys this profile replaced ("Custom 2", "Custom 2 (Boost)"),
         /// so automations, shortcuts and settings that still name them keep resolving.

@@ -76,6 +76,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 GpuTuner.Changed += OnGpuTunerChanged;
                 PresetProfileApplier.Applied += OnPresetApplied;
                 AdaptiveGame.Changed += OnAdaptiveGameChanged;
+                _ = ShowLightBarCardAsync();
 
                 // The tuning cards: which ones this machine shows, the GPU power gate, and the
                 // sliders' limits. The status card's rows follow the same platform.
@@ -253,11 +254,11 @@ namespace Uniwill_Control_Utility.Views.Pages
         /// Undo, Save and Apply are lit only while they have something to do. Undo and Save: the
         /// editor holds edits the profile does not. Apply: the shown preset is not what the last
         /// apply wrote (or, for one that waits for a game to end, not chosen yet), or the editor
-        /// holds edits to the half that applies now.
+        /// holds edits to the half that applies now or to the lighting.
         /// </summary>
         private void RefreshPendingActions()
         {
-            bool editsApplyNow = _editorDirty && tuningEditor.ShownVariant == PresetProfiles.CurrentVariant;
+            bool editsApplyNow = (_editorDirty && tuningEditor.ShownVariant == PresetProfiles.CurrentVariant) || _lightingDirty;
             bool toApply = PresetChoice.Waits(_selected.Key)
                 ? _selected.Key != Settings.Default.presetProfile
                 : PresetProfileApplier.StampOf(_selected) != PresetProfileApplier.LastAppliedStamp;
@@ -482,7 +483,10 @@ namespace Uniwill_Control_Utility.Views.Pages
             SaveEditedProfile();
             _selected = selection;
             if (selection.Profile is { } profile)
+            {
                 _halves.Load(profile.Air, profile.Water, PresetProfiles.CurrentVariant, selection.Category);
+                ShowLighting(profile);
+            }
             else
                 tuningEditor.ShowDefaults(selection.Category);
 
@@ -684,11 +688,13 @@ namespace Uniwill_Control_Utility.Views.Pages
             if (_selected.Profile is { } profile && PresetProfiles.Catalog.Profiles.Contains(profile))
             {
                 tuningEditor.WriteShownHalf();
+                WriteLighting(profile);
                 PresetProfiles.Save(PresetProfiles.Catalog.Profiles);
                 DebugLog($"Saved {_selected.DisplayName}, {tuningEditor.ShownVariant}");
             }
 
             _editorDirty = false;
+            _lightingDirty = false;
         }
 
         /// <summary>
@@ -701,6 +707,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 return;
 
             _halves.Load(profile.Air, profile.Water, tuningEditor.ShownVariant, profile.Category);
+            ShowLighting(profile);
             _editorDirty = false;
             updateStatus();
             RefreshPendingActions();
@@ -729,6 +736,8 @@ namespace Uniwill_Control_Utility.Views.Pages
                 Name = name,
                 Air = air,
                 Water = water,
+                Keyboard = CopyOf(_selected.Profile?.Keyboard),
+                LightBar = CopyOf(_selected.Profile?.LightBar),
             };
 
             PresetProfiles.Save(PresetProfiles.Catalog.Profiles.Append(profile).ToList());

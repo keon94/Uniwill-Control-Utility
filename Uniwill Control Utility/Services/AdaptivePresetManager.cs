@@ -96,6 +96,33 @@ namespace Uniwill_Control_Utility.Services
         // BetterRGB card (nested so the preset carries every per-effect parameter)
         public AdaptiveBetterRgbSettings KbBetterRgb { get; set; } = new();
 
+        /// <summary>The keyboard fields above as one value, the shape a preset holds; not stored.</summary>
+        [JsonIgnore]
+        public Models.KeyboardLighting Keyboard
+        {
+            get => new()
+            {
+                PerKeyMode = KbPerKeyMode,
+                Brightness = KbBrightness,
+                EffectMode = KbEffectMode,
+                EffectSpeed = KbEffectSpeed,
+                Direction = KbDirection,
+                ColorR = KbColorR,
+                ColorG = KbColorG,
+                ColorB = KbColorB,
+                MultiColors = KbMultiColors,
+                PerKeyColors = KbPerKeyColors,
+                BetterRgb = KbBetterRgb ?? new(),
+            };
+            set
+            {
+                (KbPerKeyMode, KbBrightness, KbEffectMode, KbEffectSpeed, KbDirection) =
+                    (value.PerKeyMode, value.Brightness, value.EffectMode, value.EffectSpeed, value.Direction);
+                (KbColorR, KbColorG, KbColorB) = (value.ColorR, value.ColorG, value.ColorB);
+                (KbMultiColors, KbPerKeyColors, KbBetterRgb) = (value.MultiColors, value.PerKeyColors, value.BetterRgb);
+            }
+        }
+
         // CPU and GPU per-game tuning: an extension of the running preset, one half per
         // cooling mode, edited with the Presets page's editor. While the game runs, the half
         // for the cooling now replaces the preset's CPU values, its GPU values, or both, each
@@ -194,6 +221,26 @@ namespace Uniwill_Control_Utility.Services
         public int LbEffect { get; set; } = 0;          // 0=Static, 1=Breathing, 2=Wave, 3=Loading, 4=Marquee, 5=Meteor
         public int LbSpeed { get; set; } = 5;           // 0-11
 
+        /// <summary>The light bar fields above as one value, the shape a preset holds; not stored.</summary>
+        [JsonIgnore]
+        public Models.LightBarLighting LightBar
+        {
+            get => new()
+            {
+                Power = LbPower,
+                ColorR = LbColorR,
+                ColorG = LbColorG,
+                ColorB = LbColorB,
+                Brightness = LbBrightness,
+                Effect = LbEffect,
+                Speed = LbSpeed,
+            };
+            set
+            {
+                (LbPower, LbColorR, LbColorG, LbColorB) = (value.Power, value.ColorR, value.ColorG, value.ColorB);
+                (LbBrightness, LbEffect, LbSpeed) = (value.Brightness, value.Effect, value.Speed);
+            }
+        }
         [DefaultValue(true)]
         [JsonProperty(DefaultValueHandling = DefaultValueHandling.Populate)]
         public bool isAutoSwitch { get; set; }

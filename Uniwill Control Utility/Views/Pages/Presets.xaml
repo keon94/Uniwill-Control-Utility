@@ -539,10 +539,63 @@
                             </StackPanel>
                         </ui:CardExpander>
 
- 
+
+                        <!-- Keyboard RGB and the light bar: the profile's own while their switch is
+                             on, the same on Air and Water; off leaves them to their pages. -->
+                        <ui:CardExpander x:Name="cardKeyboard" Margin="0,0,0,8" IsExpanded="False">
+                            <ui:CardExpander.Icon>
+                                <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE92E;" FontSize="20" Margin="4,0,6,0" />
+                            </ui:CardExpander.Icon>
+                            <ui:CardExpander.Header>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <ui:TextBlock FontTypography="Body" Text="Keyboard RGB" />
+                                        <ui:TextBlock Margin="0,2,0,0"
+                                                       FontTypography="Caption"
+                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                       TextWrapping="Wrap"
+                                                       Text="The keyboard backlight this preset sets, on Air and Water alike" />
+                                    </StackPanel>
+                                    <ui:ToggleSwitch x:Name="tsKeyboard" Grid.Column="1" Margin="0,0,9,0"
+                                                     LabelPosition="Left" OnContent="On" OffContent="Off"
+                                                     Checked="LightingSwitch_Toggled" Unchecked="LightingSwitch_Toggled" />
+                                </Grid>
+                            </ui:CardExpander.Header>
+                            <controls:KeyboardLightingEditor x:Name="keyboardEditor" Edited="lightingEditor_Edited" />
+                        </ui:CardExpander>
+
+                        <ui:CardExpander x:Name="cardLightBar" Margin="0,0,0,8" IsExpanded="False" Visibility="Collapsed">
+                            <ui:CardExpander.Icon>
+                                <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xED39;" FontSize="20" Margin="4,0,6,0" />
+                            </ui:CardExpander.Icon>
+                            <ui:CardExpander.Header>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <ui:TextBlock FontTypography="Body" Text="Light Bar" />
+                                        <ui:TextBlock Margin="0,2,0,0"
+                                                       FontTypography="Caption"
+                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                       TextWrapping="Wrap"
+                                                       Text="The front light bar this preset sets, on Air and Water alike" />
+                                    </StackPanel>
+                                    <ui:ToggleSwitch x:Name="tsLightBar" Grid.Column="1" Margin="0,0,9,0"
+                                                     LabelPosition="Left" OnContent="On" OffContent="Off"
+                                                     Checked="LightingSwitch_Toggled" Unchecked="LightingSwitch_Toggled" />
+                                </Grid>
+                            </ui:CardExpander.Header>
+                            <controls:LightBarEditor x:Name="lightBarEditor" Edited="lightingEditor_Edited" />
+                        </ui:CardExpander>
+
                     </StackPanel>
-                    <!-- end customScroll StackPanel -->
-                </StackPanel>
+                    <!-- end customScroll StackPanel -->                </StackPanel>
                 <!-- end Row 1 content StackPanel -->
             </Grid>
         </ScrollViewer>
