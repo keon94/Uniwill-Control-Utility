@@ -225,7 +225,6 @@ namespace Uniwill_Control_Utility
 
                 Environment.CurrentDirectory = AppDomain.CurrentDomain.BaseDirectory;
 
-                PrepareUserSettings();
                 LocalizationService.Initialize(Settings.Default.Language);
 
                 // Apply the correct WPFUI theme before showing the startup progress window
@@ -286,8 +285,6 @@ namespace Uniwill_Control_Utility
 
                 Log.Information("Logger initialized");
 
-                if (_settingsImportLog is not null)
-                    Log.Information("{SettingsImport}", _settingsImportLog);
 
                 // Mixed-install guard. Installing the MSI while the app is running
                 // leaves the running exe in place (Windows cannot replace a locked
@@ -923,19 +920,6 @@ namespace Uniwill_Control_Utility
             }
         }
 
-        // Filled by PrepareUserSettings, which runs before the logger exists; logged once it does.
-        private static string? _settingsImportLog;
-
-        /// <summary>
-        /// Settings live in the config store (<see cref="StoreSettingsProvider"/>). A store with
-        /// none yet takes them from user.config once; the reload drops anything read before.
-        /// </summary>
-        private static void PrepareUserSettings()
-        {
-            _settingsImportLog = UserConfigImport.Run(
-                ConfigDatabase.Store, Settings.Default.Properties.Cast<SettingsProperty>().Select(property => property.Name));
-            Settings.Default.Reload();
-        }
         private static async Task ReportStartupProgressAsync(
             StartupProgressWindow startupWindow,
             StartupStage stage)

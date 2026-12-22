@@ -4,7 +4,7 @@ using Uniwill_Control_Utility.Services;
 
 namespace Uniwill_Control_Utility.Tests.Services;
 
-/// <summary>The config store, and the app settings and the user.config import kept in it.</summary>
+/// <summary>The config store, and the app settings kept in it.</summary>
 public sealed class ConfigStoreTests
 {
     private static SqliteConfigStore NewStore() =>
@@ -48,31 +48,5 @@ public sealed class ConfigStoreTests
 
         var fresh = new Settings();
         Assert.Equal((startOnBoot, "de-DE"), (fresh.StartOnBoot, fresh.Language));
-    }
-
-    [Fact]
-    public void UserConfigValues_AreReadAsStored()
-    {
-        string file = Path.Combine(Path.GetTempPath(), "ucu-tests", $"{Guid.NewGuid():N}.config");
-        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        File.WriteAllText(file, """
-            <?xml version="1.0" encoding="utf-8"?>
-            <configuration><userSettings><Uniwill_Control_Utility.Properties.Settings>
-              <setting name="StartOnBoot" serializeAs="String"><value>True</value></setting>
-              <setting name="Language" serializeAs="String"><value /></setting>
-            </Uniwill_Control_Utility.Properties.Settings></userSettings></configuration>
-            """);
-
-        Assert.Equal(new Dictionary<string, string> { ["StartOnBoot"] = "True", ["Language"] = "" }, UserConfigImport.Values(file));
-    }
-
-    [Fact]
-    public void Import_LeavesAStoreThatHasSettingsAlone()
-    {
-        SqliteConfigStore store = NewStore();
-        store.Write(StoreSettingsProvider.Section, new Dictionary<string, string?> { ["StartOnBoot"] = "False" });
-
-        Assert.Null(UserConfigImport.Run(store, new[] { "StartOnBoot" }));
-        Assert.Equal("False", store.Read(StoreSettingsProvider.Section)["StartOnBoot"]);
     }
 }
