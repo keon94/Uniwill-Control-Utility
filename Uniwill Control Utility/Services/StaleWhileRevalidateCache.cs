@@ -74,21 +74,16 @@ namespace Uniwill_Control_Utility.Services
             lock (_refreshSync)
             {
                 ThrowIfDisposed();
-                if (_refreshTask is not null)
+                // Join a refresh only while it runs: a finished one says nothing about an
+                // entry that was invalidated since.
+                if (_refreshTask is { IsCompleted: false })
                     return _refreshTask;
 
                 CacheEntry entry = Volatile.Read(ref _entry);
                 if (_timeProvider.GetUtcNow() - entry.RefreshedAt < _maxAge)
                     return Task.CompletedTask;
 
-                Task refreshTask = RunRefreshAsync();
-                _refreshTask = refreshTask;
-                _ = refreshTask.ContinueWith(
-                    completedTask => ClearRefresh(completedTask),
-                    CancellationToken.None,
-                    TaskContinuationOptions.ExecuteSynchronously,
-                    TaskScheduler.Default);
-                return refreshTask;
+                return _refreshTask = RunRefreshAsync();
             }
         }
 
@@ -135,15 +130,6 @@ namespace Uniwill_Control_Utility.Services
             {
                 try { _onRefreshError?.Invoke(ex); }
                 catch { /* A diagnostic callback must not fault the refresh task. */ }
-            }
-        }
-
-        private void ClearRefresh(Task completedTask)
-        {
-            lock (_refreshSync)
-            {
-                if (ReferenceEquals(_refreshTask, completedTask))
-                    _refreshTask = null;
             }
         }
 

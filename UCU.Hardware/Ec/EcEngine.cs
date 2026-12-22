@@ -240,7 +240,7 @@ namespace UCU.Hardware.Ec
         private bool _disposed;
         private bool _turboActive;
         private bool _ecHandshakeDone;
-        private static readonly object _lock = new object();
+        private readonly object _lock = new();
 
         // Saved state for turbo toggle restore
         private byte[] _savedCpuDuty = Array.Empty<byte>();

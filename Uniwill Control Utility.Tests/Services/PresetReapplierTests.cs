@@ -12,11 +12,12 @@ namespace Uniwill_Control_Utility.Tests.Services;
 /// </summary>
 public sealed class PresetReapplierTests
 {
-    private static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(50);
-    private static readonly TimeSpan WellAfterSettle = TimeSpan.FromMilliseconds(400);
+    private static readonly TimeSpan Settle = TimeSpan.FromSeconds(5);
+
+    private readonly ManualTimeProvider _clock = new(DateTimeOffset.UnixEpoch);
 
     [Fact]
-    public async Task AttachingTheCooler_ReappliesOnce_AfterTheLinkSettles()
+    public void AttachingTheCooler_ReappliesOnce_AfterTheLinkSettles()
     {
         var cooler = new FakeCooler();
         var requests = new List<PresetIntentSource>();
@@ -25,13 +26,14 @@ public sealed class PresetReapplierTests
         cooler.Set(true);
         cooler.Set(false);
         cooler.Set(true);
-        await Task.Delay(WellAfterSettle);
+        Assert.Empty(requests); // still settling
+        _clock.Advance(Settle);
 
         Assert.Equal(new[] { PresetIntentSource.CoolerChanged }, requests);
     }
 
     [Fact]
-    public async Task ALinkThatComesBack_ToTheAppliedHalf_ReappliesNothing()
+    public void ALinkThatComesBack_ToTheAppliedHalf_ReappliesNothing()
     {
         var cooler = new FakeCooler { IsAttached = true };
         var requests = new List<PresetIntentSource>();
@@ -39,31 +41,32 @@ public sealed class PresetReapplierTests
 
         cooler.Set(false);
         cooler.Set(true);
-        await Task.Delay(WellAfterSettle);
+        _clock.Advance(Settle);
 
         Assert.Empty(requests);
     }
 
     /// <summary>The cooler connected during startup, before this service listened, after the restore applied Air.</summary>
     [Fact]
-    public async Task ACoolerAttachedBeforeStart_StillReappliesOnce()
+    public void ACoolerAttachedBeforeStart_StillReappliesOnce()
     {
         var cooler = new FakeCooler { IsAttached = true };
         var requests = new List<PresetIntentSource>();
         using var reapplier = Start(cooler, requests, lastApplied: CoolingVariant.Air);
 
-        await Task.Delay(WellAfterSettle);
+        _clock.Advance(Settle);
 
         Assert.Equal(new[] { PresetIntentSource.CoolerChanged }, requests);
     }
 
-    private static PresetReapplier Start(FakeCooler cooler, List<PresetIntentSource> requests, CoolingVariant lastApplied)
+    private PresetReapplier Start(FakeCooler cooler, List<PresetIntentSource> requests, CoolingVariant lastApplied)
     {
         var reapplier = new PresetReapplier(
             new[] { cooler },
-            source => { lock (requests) requests.Add(source); return Task.CompletedTask; },
+            source => { requests.Add(source); return Task.CompletedTask; },
             () => lastApplied,
-            Settle);
+            Settle,
+            _clock);
         reapplier.StartAsync(CancellationToken.None).GetAwaiter().GetResult();
         return reapplier;
     }

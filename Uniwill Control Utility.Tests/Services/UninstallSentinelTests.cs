@@ -1,4 +1,4 @@
-﻿namespace Uniwill_Control_Utility.Tests.Services;
+namespace Uniwill_Control_Utility.Tests.Services;
 
 /// <summary>
 /// The self-heal state machine behind the Control Panel / Settings uninstall
@@ -9,6 +9,9 @@
 /// </summary>
 public sealed class UninstallSentinelTests
 {
+    /// <summary>Only ends a run that would never finish; no test waits this long.</summary>
+    private static readonly TimeSpan HangGuard = TimeSpan.FromSeconds(30);
+
     private static UninstallSentinel Create(
         Func<string[]> enumerate,
         Action onDetected,
@@ -181,8 +184,7 @@ public sealed class UninstallSentinelTests
         present = false;                   // the Control Panel /x completes
         await Task.Delay(60);              // misses bank, evidence parked
         evidence = true;                   // (flip only keeps the probe true)
-        var winner = await Task.WhenAny(run, Task.Delay(2000));
-        Assert.Same(run, winner);
+        await run.WaitAsync(HangGuard); // exits once the verb has fired
         Assert.Equal(1, fired);
     }
 
@@ -234,8 +236,7 @@ public sealed class UninstallSentinelTests
         var run = sentinel2.RunAsync();
         await Task.Delay(60);
         present = false;                      // the Control Panel /x lands
-        var winner = await Task.WhenAny(run, Task.Delay(2000));
-        Assert.Same(run, winner);             // fired
+        await run.WaitAsync(HangGuard); // exits once the verb has fired
         Assert.Equal(1, fired);
         Assert.Equal("{WATCHED-GUID}", asked); // bound to the watched code
     }

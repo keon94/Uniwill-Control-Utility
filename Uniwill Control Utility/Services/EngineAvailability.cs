@@ -61,16 +61,17 @@ namespace Uniwill_Control_Utility.Services
         internal const int ErrorServiceDoesNotExist = 1060;
 
         private static readonly TimeSpan StatusTtl = TimeSpan.FromSeconds(2);
-        private static readonly TimeSpan ProbeInterval = TimeSpan.FromSeconds(5);
+        internal static readonly TimeSpan ProbeInterval = TimeSpan.FromSeconds(5);
 
         private readonly Func<EngineServiceState> _readState;
         private readonly Func<Task<bool>>? _livenessProbe;
         private readonly TimeSpan _ttl;
+        private readonly TimeProvider _time;
         private readonly object _sync = new();
         private EngineServiceState? _cached;
         private EngineServiceState? _lastState;
-        private DateTime _cachedUtc;
-        private System.Threading.Timer? _probeTimer;
+        private DateTimeOffset _cachedUtc;
+        private ITimer? _probeTimer;
         private int _probeAlive;
         private int _probeInFlight;
 
@@ -87,23 +88,25 @@ namespace Uniwill_Control_Utility.Services
         }
 
         /// <summary>
-        /// Composition: the SCM read is a seam, so the caching, the transition event
-        /// and the state mapping are all observable. The liveness probe is the RPC
-        /// ping the app injects: on a machine whose security product guards service
-        /// descriptors (the AU ace cannot be made to stick - field-proven), the SCM
-        /// state is permanently AccessDenied while the engine answers RPC fine; the
-        /// probe is then the only honest liveness, and consumers ask for liveness,
-        /// not for SCM vocabulary.
+        /// Composition: the SCM read and the clock are seams, so the caching, the probe
+        /// schedule, the transition event and the state mapping are all observable. The
+        /// liveness probe is the RPC ping the app injects: on a machine whose security
+        /// product guards service descriptors (the AU ace cannot be made to stick -
+        /// field-proven), the SCM state is permanently AccessDenied while the engine
+        /// answers RPC fine; the probe is then the only honest liveness, and consumers
+        /// ask for liveness, not for SCM vocabulary.
         /// </summary>
         internal EngineAvailability(
             Func<EngineServiceState> readState,
             Func<Task<bool>>? livenessProbe = null,
-            TimeSpan? ttl = null)
+            TimeSpan? ttl = null,
+            TimeProvider? time = null)
         {
             ArgumentNullException.ThrowIfNull(readState);
             _readState = readState;
             _livenessProbe = livenessProbe;
             _ttl = ttl ?? StatusTtl;
+            _time = time ?? TimeProvider.System;
         }
 
         /// <summary>
@@ -117,7 +120,7 @@ namespace Uniwill_Control_Utility.Services
         {
             lock (_sync)
             {
-                if (_cached is not null && DateTime.UtcNow - _cachedUtc < _ttl)
+                if (_cached is not null && _time.GetUtcNow() - _cachedUtc < _ttl)
                     return _cached.Value;
             }
 
@@ -134,7 +137,7 @@ namespace Uniwill_Control_Utility.Services
                     && _lastState.Value != EngineServiceState.Running;
                 _lastState = state;
                 _cached = state;
-                _cachedUtc = DateTime.UtcNow;
+                _cachedUtc = _time.GetUtcNow();
 
                 // Keep the liveness probe's lifetime tied to the state that needs it.
                 // One timer, reused: assigning null here (as this did) orphaned the
@@ -202,7 +205,7 @@ namespace Uniwill_Control_Utility.Services
         /// </summary>
         private void EnsureProbeTimer()
         {
-            _probeTimer ??= new Timer(_ => ProbeNow(), null, TimeSpan.Zero, ProbeInterval);
+            _probeTimer ??= _time.CreateTimer(_ => ProbeNow(), null, TimeSpan.Zero, ProbeInterval);
         }
 
         private void ProbeNow()
