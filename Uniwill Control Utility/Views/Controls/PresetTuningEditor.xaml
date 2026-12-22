@@ -180,6 +180,8 @@
                                        Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                        Text="Unified, per-CCD or per-core offset" />
                     </StackPanel>
+                    <!-- No GroupName: a name groups radios across the whole page, and Adaptive's CPU and
+                         GPU cards are two editors on one page. One panel per group scopes them to this editor. -->
                     <StackPanel Grid.Column="1"
                                 Orientation="Horizontal"
                                 HorizontalAlignment="Right"
@@ -187,7 +189,6 @@
                                 Margin="2,0"
                                 >
                         <RadioButton x:Name="rbCoSystem"
-                                     GroupName="CoMode"
                                      Content="System"
                                      Margin="0,0,8,0"
                                      HorizontalContentAlignment="Center"
@@ -196,7 +197,6 @@
                                      Width="90"
                                      MinWidth="20"/>
                         <RadioButton x:Name="rbCoUnified"
-                                     GroupName="CoMode"
                                      Content="Unified"
                                      IsChecked="True"
                                      Margin="0,0,8,0"
@@ -206,7 +206,6 @@
                                      Width="90"
                                      MinWidth="20"/>
                         <RadioButton x:Name="rbCoPerCcd"
-                                     GroupName="CoMode"
                                      Content="Per-CCD"
                                      HorizontalContentAlignment="Center"
                                      FontSize="13"
@@ -214,7 +213,6 @@
                                      Width="90"
                                      MinWidth="20"/>
                         <RadioButton x:Name="rbCoPerCore"
-                                     GroupName="CoMode"
                                      Content="Per-Core"
                                      HorizontalContentAlignment="Center"
                                      FontSize="13"
@@ -496,8 +494,8 @@
                                            TextWrapping="Wrap" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                            <RadioButton x:Name="rbGpuAppBased" GroupName="GpuTuning" Content="App-based" MinWidth="0" Margin="4,0,12,0" Checked="rbGpuTuning_Checked" />
-                            <RadioButton x:Name="rbGpuExternal" GroupName="GpuTuning" Content="External" MinWidth="0" Checked="rbGpuTuning_Checked" />
+                            <RadioButton x:Name="rbGpuAppBased" Content="App-based" MinWidth="0" Margin="4,0,12,0" Checked="rbGpuTuning_Checked" />
+                            <RadioButton x:Name="rbGpuExternal" Content="External" MinWidth="0" Checked="rbGpuTuning_Checked" />
                         </StackPanel>
                     </Grid>
                     <!-- Divider -->

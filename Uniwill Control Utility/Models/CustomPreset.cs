@@ -202,9 +202,12 @@ namespace Uniwill_Control_Utility.Models
             (HasCpuChanges ? TuningParts.Cpu : TuningParts.None) | (HasGpuChanges ? TuningParts.Gpu : TuningParts.None) |
             (HasFrequencyChanges ? TuningParts.Frequency : TuningParts.None);
 
-        private bool HasCpuChanges => !CpuPowerEnabled || CpuCoMode == CpuCoMode.System ||
+        // Every stored offset counts, whatever the mode: a half whose only edit is one of them must
+        // load as edited, or the editor shows the defaults and its next save writes them back. The
+        // System mode is the stock curve, the default, so it is no change on its own.
+        private bool HasCpuChanges => !CpuPowerEnabled ||
             Differs(CpuSustained, 75) || Differs(CpuBoost, 85) || Differs(CpuTjMax, 95) ||
-            Differs(CpuCoCcd0, 0) || Differs(CpuCoCcd1, 0) ||
+            Differs(CpuCoCcd0, 0) || Differs(CpuCoCcd1, 0) || Differs(CpuCoUnifiedValue, 0) ||
             (CpuCoPerCore is not null && CpuCoPerCore.Any(value => value != 0)) ||
             Differs(IntelPl1, 45) || Differs(IntelPl2, 60) || Differs(IntelVolt, 0);
 

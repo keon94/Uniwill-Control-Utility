@@ -33,6 +33,14 @@ public sealed class PresetSectionSwitchTests
     }
 
     [Fact]
+    public void AUnifiedOffsetAlone_IsACpuEdit_TheSystemCurveAloneIsNot()
+    {
+        // Loaded as unedited, a half shows the defaults, and its next save writes them over it.
+        Assert.Equal(TuningParts.Cpu, new CustomPreset { CpuCoMode = CpuCoMode.Unified, CpuCoUnifiedValue = -20 }.ChangedParts);
+        Assert.Equal(TuningParts.None, new CustomPreset { CpuCoMode = CpuCoMode.System }.ChangedParts);
+    }
+
+    [Fact]
     public void PowerLimitsOff_RunTheCategorysStockLimits_AndTheHalfKeepsItsOwn()
     {
         var half = new CustomPreset { CpuPowerEnabled = false, CpuSustained = 160, CpuBoost = 170, CpuTjMax = 90 };
