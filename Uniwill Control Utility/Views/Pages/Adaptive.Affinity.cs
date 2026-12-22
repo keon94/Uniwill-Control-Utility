@@ -90,6 +90,12 @@ namespace Uniwill_Control_Utility.Views.Pages
                 _ = RefreshRunningAppsAsync();
         }
 
+        private void WriteAffinityTo(AdaptivePreset game)
+        {
+            if (corePicker.IsAvailable)
+                game.AffinityThreads = corePicker.Threads;
+        }
+
         private void Affinity_Toggled(object sender, RoutedEventArgs e) => Affinity_Changed(sender, e);
     }
 }

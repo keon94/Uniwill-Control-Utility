@@ -56,4 +56,21 @@ public sealed class PresetSectionSwitchTests
         var on = new CustomPreset { CpuSustained = 160 };
         Assert.Same(on, PresetProfileApplier.WithStockPower(on, PresetCategory.Office));
     }
+
+    [Fact]
+    public void AsApplied_CarriesTheSystemsValuesForSwitchedOffSections()
+    {
+        var profile = new PowerProfile
+        {
+            Category = PresetCategory.Office,
+            Air = new CustomPreset { CpuPowerEnabled = false, CpuSustained = 160, CpuFrequencyEnabled = false, CpuMaxFrequencyMhz = 3000, GpuTgp = 120 },
+        };
+
+        CustomPreset shown = PresetProfileApplier.AsApplied(new PresetSelection(profile.Category, profile), CoolingVariant.Air);
+
+        Assert.True(shown.CpuPowerEnabled && shown.CpuFrequencyEnabled);
+        Assert.True(shown.CpuSustained < 160);
+        Assert.Equal((0, 120), (shown.CpuMaxFrequencyMhz, shown.GpuTgp));
+        Assert.Equal((160, 3000), (profile.Air.CpuSustained, profile.Air.CpuMaxFrequencyMhz));
+    }
 }

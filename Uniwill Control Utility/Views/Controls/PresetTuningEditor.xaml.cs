@@ -136,6 +136,30 @@ namespace Uniwill_Control_Utility.Views.Controls
 
         private bool _showSectionSwitches;
 
+        /// <summary>
+        /// Whether the values can be changed. Off, they are greyed for reading (Adaptive Mode's
+        /// base preset); the cards still open.
+        /// </summary>
+        public bool Editable
+        {
+            get => _editable;
+            set
+            {
+                _editable = value;
+                ShowEditable();
+            }
+        }
+
+        private bool _editable = true;
+        private bool _gpuPowerSupported = true;
+
+        private void ShowEditable()
+        {
+            ((UIElement)sdCpuPower.Content).EnableOrGrey(_editable);
+            ((UIElement)sdIntelTuning.Content).EnableOrGrey(_editable);
+            sdNvidiaBody.EnableOrGrey(_editable && _gpuPowerSupported);
+        }
+
         private bool EditsCpu => _parts.HasFlag(TuningParts.Cpu);
 
         private bool EditsGpu => _parts.HasFlag(TuningParts.Gpu);
@@ -788,11 +812,8 @@ namespace Uniwill_Control_Utility.Views.Controls
             Switch(panelPowerLimits, togCpuPower);
             Switch(frequencyWindow, togCpuFrequency);
 
-            void Switch(UIElement section, System.Windows.Controls.Primitives.ToggleButton on)
-            {
-                section.IsEnabled = !ShowSectionSwitches || on.IsChecked == true;
-                section.Opacity = section.IsEnabled ? 1 : 0.4;
-            }
+            void Switch(UIElement section, System.Windows.Controls.Primitives.ToggleButton on) =>
+                section.EnableOrGrey(!ShowSectionSwitches || on.IsChecked == true);
         }
 
         private void sectionSwitch_Click(object sender, RoutedEventArgs e)
@@ -806,7 +827,7 @@ namespace Uniwill_Control_Utility.Views.Controls
 
         #endregion
 
-        #region Curve Optimizer        #region Curve Optimizer
+        #region Curve Optimizer
 
         private void rbCoMode_Click(object sender, RoutedEventArgs e)
         {
@@ -1052,8 +1073,8 @@ namespace Uniwill_Control_Utility.Views.Controls
             }
 
             bool supported = info?.Supported == true;
-            sdNvidiaBody.IsEnabled = supported;
-            sdNvidiaBody.Opacity = supported ? 1.0 : 0.55;
+            _gpuPowerSupported = supported;
+            ShowEditable();
             tbGpuPowerReason.Visibility = supported ? Visibility.Collapsed : Visibility.Visible;
 
             if (supported)

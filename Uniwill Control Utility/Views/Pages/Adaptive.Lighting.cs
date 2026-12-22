@@ -22,10 +22,9 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void ResetLightingTracking() => (_lastKeyboard, _lastLightBar) = (null, null);
 
-        private void LoadLightingToUI(AdaptivePreset preset)
+        private void LoadKeyboardToUI(AdaptivePreset preset)
         {
             keyboardEditor.Load(preset.Keyboard);
-            lightBarEditor.Load(preset.LightBar);
             ApplyLbSyncGate();
         }
 

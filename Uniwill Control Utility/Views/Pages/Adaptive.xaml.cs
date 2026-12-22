@@ -63,9 +63,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             PresetProfileApplier.Applied += OnPresetApplied;
             PresetCurves.FanCurveRenamed += OnFanCurveRenamed;
             PresetCurves.CoolingCurveRenamed += OnCoolingCurveRenamed;
-            _halves = new CoolingHalves(cpuTuningEditor, gpuTuningEditor,
-                new HalfEditor((half, _) => frequencyWindow.Load(half), frequencyWindow.WriteTo),
-                FanCurveEditor(), CoolingCurveEditor());
+            SetUpOverrides();
             spFrequency.Visibility = frequencyWindow.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
             tbFrequencyHint.Text = frequencyWindow.Hint;
             spAffinity.Visibility = corePicker.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
@@ -571,28 +569,36 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
         }
 
-        /// <summary>The card's switch; its curve is the halves' (<see cref="FanCurveEditor"/>).</summary>
-        private void LoadEcFanToUI(AdaptivePreset preset, bool resetTracking = true)
+        private void WriteWatercoolerTo(AdaptivePreset game)
         {
-            // Only a full reload restores the switch: back on the page, or the game detected,
-            // an unsaved choice stays.
-            if (sdEcFan.Visibility == Visibility.Visible && resetTracking)
-                cbxEcFanEnabled.IsChecked = preset.EcFanEnabled;
+            game.WcRgbMode = GetRgbModeFromIndex(cbxWcRgbMode.SelectedIndex).ToString();
+            game.WcRgbColor = GetRgbColorFromIndex(cbxWcRgbColor.SelectedIndex).ToString();
         }
 
-
+        private void WriteBs2ProTo(AdaptivePreset game)
+        {
+            game.Bs2ProFanMode = GetBs2ProFanModeFromIndex(cbxBs2ProFanMode.SelectedIndex);
+            game.Bs2ProGear = cbxBs2ProGear.SelectedIndex + 1;
+            game.Bs2ProRpm = (ushort)Math.Clamp((int)(nudBs2ProRpm.Value ?? 0), MinRpm, MaxRpmBs2);
+            game.Bs2ProCurveProfileId = GetBs2ProCurveProfileId(cbxBs2ProCurve.SelectedIndex);
+            game.Bs2ProCurvePointsJson = GetBs2ProCurvePointsJson();
+            game.Bs2ProRgbMode = GetBs2ProRgbModeFromIndex(cbxBs2ProRgbMode.SelectedIndex);
+            game.Bs2ProRgbR = (byte)(nudBs2ProRgbR.Value ?? 0);
+            game.Bs2ProRgbG = (byte)(nudBs2ProRgbG.Value ?? 0);
+            game.Bs2ProRgbB = (byte)(nudBs2ProRgbB.Value ?? 0);
+            game.Bs2ProBrightness = (byte)sliderBs2ProBrightness.Value;
+            game.Bs2ProRgbSpeed = (byte)sliderBs2ProRgbSpeed.Value;
+        }
 
         /// <summary>
-        /// Shows the game's Air and Water halves in its cards, the half for the cooling now first.
-        /// The cards edit copies in place, each its own part; Save stores them. A part never
-        /// edited shows the running preset's category Defaults.
+        /// Shows the game's Air and Water halves in its cards, the half for the cooling now first;
+        /// a section whose Override is off shows the base preset's. The cards edit the game in
+        /// place, each its own part; Save stores it.
         /// </summary>
         private void LoadTuningToUI(AdaptivePreset preset)
         {
-            PresetCategory running = PresetProfiles.Resolve(Settings.Default.presetProfile)?.Category ?? PresetCategory.Gaming;
-            _halves.Load(CopyOf(preset.TuningAir), CopyOf(preset.TuningWater), PresetProfiles.CurrentVariant, running);
+            _halves.Load(preset.TuningAir, preset.TuningWater, PresetProfiles.CurrentVariant, GameBase.Category);
             coolingTabs.Shown = _halves.Shown;
-            corePicker.Show(preset.AffinityThreads);
         }
 
         /// <summary>Every card writes its edits into the half left, then shows the other.</summary>
@@ -603,9 +609,6 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         /// <summary>An edit reaches the shown half at once, so the next tick applies it.</summary>
         private void frequencyWindow_Edited(object? sender, EventArgs e) => frequencyWindow.WriteTo(_halves.For(_halves.Shown));
-
-        private static Models.CustomPreset CopyOf(Models.CustomPreset half) =>
-            System.Text.Json.JsonSerializer.Deserialize<Models.CustomPreset>(System.Text.Json.JsonSerializer.Serialize(half))!;
 
         private void LoadSwitchesToUI(AdaptivePreset preset)
         {
@@ -629,6 +632,8 @@ namespace Uniwill_Control_Utility.Views.Pages
                 cbxAffinityEnabled.IsChecked = preset.AffinityEnabled;
             if (cbxLbEnabled.IsChecked != preset.LbEnabled)
                 cbxLbEnabled.IsChecked = preset.LbEnabled;
+            if (sdEcFan.Visibility == Visibility.Visible)
+                cbxEcFanEnabled.IsChecked = preset.EcFanEnabled;
         }
 
         private void ResetDiffTracking()
@@ -663,26 +668,26 @@ namespace Uniwill_Control_Utility.Views.Pages
         /// Set to false when loading from Page_Loaded or game detection to avoid re-sending unchanged device commands.</param>
         private void loadPreset(string presetName, bool resetTracking)
         {
+            _loadingGame = true;
             try
             {
-                AdaptivePreset preset = adaptivePresetManager.GetPreset(presetName) ?? NewGamePreset();
+                // A new game overrides nothing.
+                _game = adaptivePresetManager.GetPreset(presetName) ?? new AdaptivePreset { isAutoSwitch = true };
 
-                cbExcludeFromSwitching.IsChecked = !preset.isAutoSwitch;
+                cbExcludeFromSwitching.IsChecked = !_game.isAutoSwitch;
 
-                // Like the other switches, an unsaved choice outlives leaving the page.
-                if (resetTracking)
-                    LoadGamePresetToUI(preset);
-                LoadWatercoolerToUI(preset);
-                LoadBs2ProToUI(preset);
-                LoadEcFanToUI(preset, resetTracking);
-                LoadTuningToUI(preset);
-                LoadLightingToUI(preset);
-
+                // An unsaved base preset or switch outlives leaving the page.
                 if (resetTracking)
                 {
-                    LoadSwitchesToUI(preset);
+                    LoadGamePresetToUI(_game);
+                    LoadSwitchesToUI(_game);
                     ResetDiffTracking();
                 }
+
+                foreach (OverridePart part in _overrides)
+                    part.Begin(_game);
+                LoadTuningToUI(_game);
+
                 // When resetTracking is false (Page_Loaded, game detection), leave
                 // tracking vars unchanged so update() won't re-send device commands
                 // for values that are already applied.
@@ -699,86 +704,39 @@ namespace Uniwill_Control_Utility.Views.Pages
             {
                 DiagnosticLogger.LogError(ex, "Failed to load adaptive preset");
             }
+            finally
+            {
+                _loadingGame = false;
+            }
         }
 
         private void savePreset(string presetName)
         {
             try
             {
-                // Load existing preset to preserve the other mode's GPU settings
-                AdaptivePreset? existing = adaptivePresetManager.GetPreset(presetName);
+                // Only the sections with Override on: the others show the base preset's values.
+                foreach (OverridePart part in _overrides)
+                    part.Write();
 
-                AdaptivePreset preset = new AdaptivePreset
-                {
-                    PresetKey = GamePresetKey,
-                    FrequencyEnabled = cbxFrequencyEnabled.IsChecked ?? false,
-                    AffinityEnabled = corePicker.IsAvailable && cbxAffinityEnabled.IsChecked == true,
-                    AffinityThreads = corePicker.IsAvailable ? corePicker.Threads : existing?.AffinityThreads,
-                    WcEnabled = cbxWcEnabled.IsChecked ?? false,
-                    WcRgbMode = GetRgbModeFromIndex(cbxWcRgbMode.SelectedIndex).ToString(),
-                    WcRgbColor = GetRgbColorFromIndex(cbxWcRgbColor.SelectedIndex).ToString(),
-                    Bs2ProEnabled = cbxBs2ProEnabled.IsChecked ?? false,
-                    Bs2ProFanMode = GetBs2ProFanModeFromIndex(cbxBs2ProFanMode.SelectedIndex),
-                    Bs2ProGear = cbxBs2ProGear.SelectedIndex + 1,
-                    Bs2ProRpm = (ushort)Math.Clamp((int)(nudBs2ProRpm.Value ?? 0), MinRpm, MaxRpmBs2),
-                    Bs2ProCurveProfileId = GetBs2ProCurveProfileId(cbxBs2ProCurve.SelectedIndex),
-                    // Gap 3: Save Flydigi custom curve points per-game
-                    Bs2ProCurvePointsJson = GetBs2ProCurvePointsJson(),
-                    Bs2ProRgbMode = GetBs2ProRgbModeFromIndex(cbxBs2ProRgbMode.SelectedIndex),
-                    Bs2ProRgbR = (byte)(nudBs2ProRgbR.Value ?? 0),
-                    Bs2ProRgbG = (byte)(nudBs2ProRgbG.Value ?? 0),
-                    Bs2ProRgbB = (byte)(nudBs2ProRgbB.Value ?? 0),
-                    Bs2ProBrightness = (byte)sliderBs2ProBrightness.Value,
-                    // Gap 2: Save Flydigi RGB speed per-game
-                    Bs2ProRgbSpeed = (byte)sliderBs2ProRgbSpeed.Value,
-                    EcFanEnabled = sdEcFan.Visibility == Visibility.Visible && (cbxEcFanEnabled.IsChecked ?? false),
-                    KbEnabled = cbxKbEnabled.IsChecked ?? false,
-                    KbIdleTimerEnabled = false,
-                    KbIdleTimerMinutes = 0,
-                    Keyboard = keyboardEditor.Read(),
-                    isAutoSwitch = !(cbExcludeFromSwitching.IsChecked ?? false),
-                    CpuTuningEnabled = cbxCpuPowerEnabled.IsChecked ?? false,
-                    GpuTuningEnabled = cbxGpuTuningEnabled.IsChecked ?? false,
-                    // Light Bar
-                    LbEnabled = sdLightBar.Visibility == Visibility.Visible && (cbxLbEnabled.IsChecked ?? false),
-                    LightBar = lightBarEditor.Read(),
-                };
+                _game.PresetKey = GamePresetKey;
+                _game.CpuTuningEnabled = cbxCpuPowerEnabled.IsChecked == true;
+                _game.GpuTuningEnabled = cbxGpuTuningEnabled.IsChecked == true;
+                _game.FrequencyEnabled = cbxFrequencyEnabled.IsChecked == true;
+                _game.AffinityEnabled = corePicker.IsAvailable && cbxAffinityEnabled.IsChecked == true;
+                _game.WcEnabled = cbxWcEnabled.IsChecked == true;
+                _game.EcFanEnabled = sdEcFan.Visibility == Visibility.Visible && cbxEcFanEnabled.IsChecked == true;
+                _game.Bs2ProEnabled = cbxBs2ProEnabled.IsChecked == true;
+                _game.KbEnabled = cbxKbEnabled.IsChecked == true;
+                _game.LbEnabled = sdLightBar.Visibility == Visibility.Visible && cbxLbEnabled.IsChecked == true;
+                _game.isAutoSwitch = cbExcludeFromSwitching.IsChecked != true;
 
-                _halves.WriteShown();
-                (preset.TuningAir, preset.TuningWater) = (CopyOf(_halves.Air), CopyOf(_halves.Water));
-
-                adaptivePresetManager.SavePreset(presetName, preset);
+                adaptivePresetManager.SavePreset(presetName, _game);
             }
             catch (Exception ex)
             {
                 DiagnosticLogger.LogError(ex, "Failed to save adaptive preset");
             }
         }
-
-        /// <summary>The settings a game starts with before the owner saves its own.</summary>
-        /// <summary>A game starts with every card off: nothing changes for it until the user says so.</summary>
-        private static AdaptivePreset NewGamePreset() =>
-            new AdaptivePreset
-            {
-                WcEnabled = false,
-                WcRgbMode = "Static",
-                WcRgbColor = "Red",
-                Bs2ProEnabled = false,
-                Bs2ProFanMode = "Off",
-                Bs2ProGear = 1,
-                Bs2ProRpm = 2000,
-                Bs2ProCurveProfileId = string.Empty,
-                Bs2ProRgbMode = "Static",
-                Bs2ProRgbR = 0,
-                Bs2ProRgbG = 0,
-                Bs2ProRgbB = 255,
-                Bs2ProBrightness = 100,
-                Bs2ProRgbSpeed = 5,
-                Bs2ProCurvePointsJson = string.Empty,
-                EcFanEnabled = false,
-                isAutoSwitch = true,
-                LbEnabled = false,
-            };
 
         /// <summary>
         /// Adds a game or app: asks for one with Browse, or, when discovered games were removed,
@@ -1003,8 +961,8 @@ namespace Uniwill_Control_Utility.Views.Pages
         private byte lastBs2ProRgbB = 0;
         private byte lastBs2ProBrightness = 0;
         private string lastBs2ProSpeed = "Medium";
-        // CPU/GPU tuning: the halves the editor edits for the shown game (copies of the saved
-        // ones until Save), and what the tick last applied ("" for the running preset's own values).
+        // CPU/GPU tuning: the halves the editor edits for the shown game (stored on Save), and
+        // what the tick last applied ("" for the running preset's own values).
         // The shown game's Air and Water halves, and the cards over them.
         private CoolingHalves _halves = new();
         private string? _lastTuningKey;
@@ -1324,7 +1282,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             // unsaved changes (e.g., speed, brightness, color) persist
             // across navigation. Without this, Page_Loaded reloads the
             // preset from disk and overwrites in-flight edits.
-            if (cbxPowerPreset.SelectedItem is string presetName && adaptivePresetManager != null)
+            if (cbxPowerPreset.SelectedItem is string presetName && adaptivePresetManager != null && cbxKbEnabled.IsChecked == true)
             {
                 try
                 {
