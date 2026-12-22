@@ -29,6 +29,7 @@ flowchart TB
 | `UCU.Core` | none (pure domain; net10.0) |
 | `UCU.Contracts` | none — the wire contract uses `System.Text.Json` source generation from the SDK |
 | `UCU.Client` | none — named pipes ship in the BCL |
+| `UCU.Storage` | `Microsoft.Data.Sqlite` (brings SQLite's native `e_sqlite3`) |
 | `UCU.Hardware` | `Serilog` |
 | `UCU.Engine` | `Microsoft.Extensions.Hosting`, `Microsoft.Extensions.Hosting.WindowsServices`, `Serilog`, `Serilog.Extensions.Hosting`, `Serilog.Sinks.File` |
 

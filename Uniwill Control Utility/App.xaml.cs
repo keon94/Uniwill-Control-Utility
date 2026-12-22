@@ -286,8 +286,8 @@ namespace Uniwill_Control_Utility
 
                 Log.Information("Logger initialized");
 
-                foreach (string line in _settingsCarryOverLog)
-                    Log.Information("{SettingsCarryOver}", line);
+                if (_settingsImportLog is not null)
+                    Log.Information("{SettingsImport}", _settingsImportLog);
 
                 // Mixed-install guard. Installing the MSI while the app is running
                 // leaves the running exe in place (Windows cannot replace a locked
@@ -601,19 +601,7 @@ namespace Uniwill_Control_Utility
 
                 await startupProgressReporter.ReportAsync(StartupStage.LoadingSettings);
                 _ = Tablet.TabletDevices;
-                bool firstBoot = false;
-                try
-                {
-                    firstBoot = Settings.Default.FirstBoot;
-                }
-                catch (ConfigurationErrorsException ex)
-                {
-                    if (ex.InnerException is ConfigurationErrorsException innerEx)
-                    {
-                        File.Delete(innerEx.Filename!);
-                    }
-                    Settings.Default.Reload();
-                }
+                bool firstBoot = Settings.Default.FirstBoot;
 
                 bool createdNew;
                 mutex = new Mutex(true, MutexName, out createdNew);
@@ -935,102 +923,19 @@ namespace Uniwill_Control_Utility
             }
         }
 
-        // Filled by PrepareUserSettings, which runs before the logger exists; flushed into
-        // Serilog once it does. Losing these lines would hide a silent settings reset.
-        private static readonly List<string> _settingsCarryOverLog = new();
-
-        private static void PrepareUserSettings()
-        {
-            try
-            {
-                // Presence must be sampled before Upgrade() or any Save: both make every
-                // user setting present in this version's config, which erases the only
-                // evidence of what this version had actually stored.
-                string currentConfigPath = System.Configuration.ConfigurationManager
-                    .OpenExeConfiguration(ConfigurationUserLevel.PerUserRoamingAndLocal).FilePath;
-                Dictionary<string, string>? present = SettingsCarryOver.Read(currentConfigPath);
-
-                // Upgrade() stays once per version. The carry-over pass below must not be
-                // gated on this flag: a leftover config for the running version carries it
-                // false, and gating the pass on it skipped the pass entirely (field,
-                // 0.9.15: EnablePowerBoostMode came back False after the update).
-                bool upgradeRequired = Settings.Default.SettingsUpgradeRequired;
-                if (upgradeRequired)
-                {
-                    Settings.Default.Upgrade();
-                    Settings.Default.SettingsUpgradeRequired = false;
-                }
-
-                // Upgrade() splits on its own choice of predecessor; this fills whatever
-                // that choice missed from the newest older config that does carry it.
-                int adopted;
-                foreach (string line in SettingsCarryOver.Run(
-                             currentConfigPath,
-                             present?.Keys,
-                             UserSettingNames(),
-                             TryCarryOverSetting,
-                             out adopted))
-                {
-                    _settingsCarryOverLog.Add(line);
-                }
-
-                // Zero writes in the steady state: only an upgrade or an adoption changes
-                // settings. The gated write also persists the cleared upgrade flag.
-                if (upgradeRequired || adopted > 0)
-                    Settings.Default.Save();
-            }
-            catch (ConfigurationErrorsException ex)
-            {
-                if (ex.InnerException is ConfigurationErrorsException innerEx &&
-                    !string.IsNullOrWhiteSpace(innerEx.Filename) &&
-                    File.Exists(innerEx.Filename))
-                {
-                    File.Delete(innerEx.Filename);
-                }
-
-                Settings.Default.Reload();
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"Failed to update settings on startup: {ex}");
-            }
-        }
-
-        /// <summary>User-scoped settings this build knows about, by name.</summary>
-        private static IEnumerable<string> UserSettingNames() =>
-            Settings.Default.Properties
-                .Cast<SettingsProperty>()
-                .Where(property => property.Attributes.Contains(typeof(UserScopedSettingAttribute)))
-                // This method owns that flag; carrying it over would only log noise.
-                .Where(property => property.Name != nameof(Settings.SettingsUpgradeRequired))
-                .Select(property => property.Name);
+        // Filled by PrepareUserSettings, which runs before the logger exists; logged once it does.
+        private static string? _settingsImportLog;
 
         /// <summary>
-        /// Stores one carried-over value through the same type conversion the settings
-        /// serializer uses. Returns null on success, or the reason it could not be applied.
+        /// Settings live in the config store (<see cref="StoreSettingsProvider"/>). A store with
+        /// none yet takes them from user.config once; the reload drops anything read before.
         /// </summary>
-        private static string? TryCarryOverSetting(string name, string raw)
+        private static void PrepareUserSettings()
         {
-            SettingsProperty? property = Settings.Default.Properties[name];
-            if (property is null)
-                return "unknown setting";
-
-            try
-            {
-                TypeConverter converter = TypeDescriptor.GetConverter(property.PropertyType);
-                object? converted = converter.ConvertFromInvariantString(raw);
-                if (converted is null)
-                    return "value did not convert";
-
-                Settings.Default[name] = converted;
-                return null;
-            }
-            catch (Exception)
-            {
-                return $"value '{raw}' is not a valid {property.PropertyType.Name}";
-            }
+            _settingsImportLog = UserConfigImport.Run(
+                ConfigDatabase.Store, Settings.Default.Properties.Cast<SettingsProperty>().Select(property => property.Name));
+            Settings.Default.Reload();
         }
-
         private static async Task ReportStartupProgressAsync(
             StartupProgressWindow startupWindow,
             StartupStage stage)

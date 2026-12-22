@@ -15,6 +15,7 @@
 ├── UCU.Contracts/            Verbs, envelope, DTOs, frame codec, capability interfaces, JSON context
 ├── UCU.Client/               EngineClient RPC + capability proxies (the app's only EC path)
 ├── UCU.Hardware/             EcEngine + IEcTransport (\\.\ACPIDriver); engine-only assembly
+├── UCU.Storage/              Data access layer: IConfigStore and its SQLite store (ucu.db)
 ├── UCU.Engine/               The UCUEngine service (pipe server, dispatcher, queues, gate,
 │                             raw-write guard, watchdog, AppSupervision, AppSessionLauncher,
 │                             EngineInstaller)
@@ -24,7 +25,7 @@
 │   ├── Helpers/              WPF converters and behaviors
 │   ├── Localization/         22 embedded translation JSON files
 │   ├── Models/               Settings, protocol frames, curves, SKU and device models
-│   ├── Properties/           Generated .NET user settings
+│   ├── Properties/           Generated settings, kept in the config store
 │   ├── Scripts/              CPU/GPU/system backends, ElevatedProcess, misc helpers
 │   ├── Services/             Device sessions, EC proxies/telemetry, engine lifecycle, profiles
 │   ├── SkuData/              Model-specific profile database
