@@ -9,14 +9,13 @@ using UCU.Core.Supervision;
 namespace Uniwill_Control_Utility.Services
 {
     /// <summary>
-    /// watchers.json: the watcher hub's rule store (story U-201, the plan's
-    /// "per-feature JSON in %LOCALAPPDATA%\UCU\watchers.json"). The WatcherRule
-    /// record IS the file shape - no second schema.
+    /// The watcher hub's rule store (story U-201): the config document
+    /// "watchers". The WatcherRule record IS the document shape - no second schema.
     ///
     /// The rules reference profiles and exe names, not Settings-style slot
-    /// indices, so the file is machine-portable; corrupt content is not
-    /// silently rewritten: it is renamed to .bak (the user's rules are user
-    /// data) and the hub starts with an empty, valid set.
+    /// indices, so they are machine-portable; unreadable content is not
+    /// silently rewritten: it is set aside (the user's rules are user data)
+    /// and the hub starts with an empty, valid set.
     /// </summary>
     public sealed class WatcherStore
     {
@@ -24,13 +23,12 @@ namespace Uniwill_Control_Utility.Services
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
             PropertyNameCaseInsensitive = true,
-            WriteIndented = true,
             Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         };
 
         private readonly object _gate = new();
-        private readonly string _path;
+        private readonly ConfigDocument _document;
         private List<WatcherRule> _rules = new();
 
         /// <summary>Raised after Save (the hub reloads its live set and
@@ -38,15 +36,11 @@ namespace Uniwill_Control_Utility.Services
         public event Action? Changed;
 
         public WatcherStore()
-            : this(Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "UCU", "watchers.json"))
+            : this(ConfigDocument.Named("watchers"))
         {
         }
 
-        public WatcherStore(string path) => _path = path;
-
-        public string FilePath => _path;
+        public WatcherStore(ConfigDocument document) => _document = document;
 
         /// <summary>The current rules (snapshot copy; mutate by saving).</summary>
         public IReadOnlyList<WatcherRule> Rules
@@ -54,20 +48,20 @@ namespace Uniwill_Control_Utility.Services
             get { lock (_gate) return new List<WatcherRule>(_rules); }
         }
 
-        /// <summary>Load from disk (called once at hub start).</summary>
+        /// <summary>Load the stored rules (called once at hub start).</summary>
         public void Load()
         {
             List<WatcherRule> loaded = new();
+            string? text = _document.Read();
             try
             {
-                if (File.Exists(_path))
+                if (text is not null)
                 {
-                    string text = File.ReadAllText(_path);
                     List<WatcherRule>? parsed =
                         JsonSerializer.Deserialize<List<WatcherRule>>(text, JsonOptions);
 
                     if (parsed is null)
-                        throw new InvalidDataException("watchers.json deserialized to null");
+                        throw new InvalidDataException("the watcher rules deserialized to null");
 
                     foreach (WatcherRule rule in parsed)
                     {
@@ -86,17 +80,9 @@ namespace Uniwill_Control_Utility.Services
             }
             catch (Exception ex)
             {
-                // User data: keep the broken file, start clean, say so loudly.
-                string bak = _path + ".bak";
-                try
-                {
-                    File.Move(_path, bak, overwrite: true);
-                    Log.Warning(ex, "[Watcher] watchers.json unreadable - moved to {Bak}, starting empty", bak);
-                }
-                catch (Exception moveEx)
-                {
-                    Log.Error(moveEx, "[Watcher] watchers.json unreadable AND unmovable: {Path}", _path);
-                }
+                // User data: keep the broken rules, start clean, say so loudly.
+                _document.SetAside(text!);
+                Log.Warning(ex, "[Watcher] the watcher rules are unreadable - set aside as {Name}.unreadable, starting empty", _document.Name);
                 loaded.Clear();
             }
 
@@ -123,13 +109,7 @@ namespace Uniwill_Control_Utility.Services
                 sanitized.Add(rule with { CooldownSeconds = Math.Max(1, rule.CooldownSeconds) });
             }
 
-            string directory = Path.GetDirectoryName(_path)!;
-            Directory.CreateDirectory(directory);
-
-            string json = JsonSerializer.Serialize(sanitized, JsonOptions);
-            string temp = _path + ".tmp";
-            File.WriteAllText(temp, json);
-            File.Move(temp, _path, overwrite: true);
+            _document.Write(JsonSerializer.Serialize(sanitized, JsonOptions));
 
             lock (_gate) _rules = sanitized;
 

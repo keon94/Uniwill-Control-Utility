@@ -6,7 +6,7 @@ namespace Uniwill_Control_Utility.Models
 {
     /// <summary>
     /// Persisted settings for the Keyboard RGB page.
-    /// Stored in %APPDATA%\UCU\keyboard_settings.json
+    /// Stored as the keyboard config document
     /// </summary>
     public class KeyboardSettings
     {

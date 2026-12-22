@@ -23,32 +23,18 @@ namespace Uniwill_Control_Utility.Models
     /// </summary>
     public static class VfStockCurveStore
     {
-        private static readonly JsonSerializerOptions _jsonOptions = new() { WriteIndented = true };
-        private static string? _filePath;
-
-        public static string FilePath
-        {
-            get
-            {
-                if (_filePath != null) return _filePath;
-                var appData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UCU");
-                Directory.CreateDirectory(appData);
-                _filePath = Path.Combine(appData, "vf_stock.json");
-                return _filePath;
-            }
-        }
+        public static readonly ConfigDocument Document = ConfigDocument.Named("vf-stock");
 
         /// <summary>
-        /// Loads the stock curve snapshot from disk, or returns null if no snapshot exists yet.
+        /// Loads the stock curve snapshot, or returns null if no snapshot exists yet.
         /// </summary>
         public static List<VfStockPoint>? Load()
         {
-            if (!File.Exists(FilePath))
+            if (Document.Read() is not { } json)
                 return null;
 
             try
             {
-                var json = File.ReadAllText(FilePath);
                 var points = JsonSerializer.Deserialize<List<VfStockPoint>>(json);
                 return points;
             }
@@ -66,8 +52,7 @@ namespace Uniwill_Control_Utility.Models
         {
             try
             {
-                var json = JsonSerializer.Serialize(points, _jsonOptions);
-                AtomicJsonFile.Write(FilePath, json);
+                Document.Write(JsonSerializer.Serialize(points));
             }
             catch
             {
@@ -76,19 +61,8 @@ namespace Uniwill_Control_Utility.Models
         }
 
         /// <summary>
-        /// Deletes the stock snapshot file. Forces a re-capture on next LoadCurve call.
+        /// Deletes the stock snapshot. Forces a re-capture on next LoadCurve call.
         /// </summary>
-        public static void Clear()
-        {
-            try
-            {
-                if (File.Exists(FilePath))
-                    File.Delete(FilePath);
-            }
-            catch
-            {
-                // Stock curve cache file deletion is best-effort; failure is harmless.
-            }
-        }
+        public static void Clear() => Document.Delete();
     }
 }

@@ -12,13 +12,13 @@ flowchart TB
     App --> Local[%LOCALAPPDATA%/UCU]
     App --> Install[Application directory]
 
-    Db --> Prefs[General preferences and active state]
-    Roaming --> Devices[Fan, keyboard, Flydigi, Hydro settings]
-    Local --> Curves[Custom presets, V-F data, overlay, logs]
+    Db --> Prefs[Preferences, games, profiles, device settings]
+    Roaming --> Devices[Nothing but ucu.db]
+    Local --> Curves[Takeover journal, ICC profiles, logs]
     Install --> Legacy[Legacy presets]
 ```
 
-This split reflects incremental development. The JSON stores are moving into the config database one group at a time; backup/import bridges the rest.
+The config database holds all of the app's settings; the folders keep files that are not settings (a journal, imported ICC profiles, logs).
 
 ## Config database (`ucu.db`)
 
@@ -30,7 +30,25 @@ This split reflects incremental development. The JSON stores are moving into the
 | `adaptive-games` | `AdaptivePresetManager` | One per game: its name, and Adaptive Mode's settings for it (base preset, overrides and their values) as JSON. Saving or deleting a game writes only its row. |
 | `adaptive-custom-apps` | `AdaptiveCustomApps` | One per game or app added with Browse: its name, and its path and whether that is a folder. |
 | `adaptive-removed-games` | `AdaptiveRemovedGames` | One per discovered game the user removed from Adaptive Mode (the name; no value). |
+| `documents` | `ConfigDocument` | One per device page's settings, keyed by name, holding the owner's own JSON (see below). Read and written whole; text that no longer reads is set aside as `<name>.unreadable`. |
 | `power-profiles` | `PowerProfileStore` | One per custom power profile, keyed by its id: its place in the list and the profile (category, name, `Air` and `Water` settings, each may name a fan curve in `FanCurveProfile`, `Water` also a pump curve in `CoolingCurveProfile`; the keyboard and light bar it sets, null when none). A save replaces the section in one transaction. The read-only Default profiles are not stored. |
+
+| Document | Owner | Content |
+| --- | --- | --- |
+| `fan-control` | `FanControlSettingsService` | Two fan profiles, each with unified/split EC curves, thresholds and smart-fan configuration: Air at the top level, Water in a `"Water"` object. Each has its own named curves in `CustomCurves` (name and 11 zone duties); `UnifiedPreset`, `CpuPreset` and `GpuPreset` name one of them or a read-only default (Silent, Balanced, Performance, Full Speed, Off). A save rewrites its cooling's profile under the write lock (`ConfigDocument.Update`). |
+| `keyboard` | `KeyboardSettingsService` | Keyboard power, brightness, effect, colors, per-key data, idle behavior. |
+| `keyboard-before-game` | `KeyboardSettingsService` | The user's keyboard state while an Adaptive game overrides it, to restore it across a restart. |
+| `flydigi-bs2pro` | `FlydigiCoolerHidService` | HID cooler fan/RGB/device/curve settings. |
+| `flydigi-bs1` | `FlydigiCoolerBleService` | BLE cooler settings. |
+| `hydro-ui` | `HydroUIService` | Hydro UI connection, pump/fan/RGB/smart-mode state, including the Smart Mode curve (`smartModeCurve`: fan % and pump voltage every 5 °C from 30 to 100 °C), `smartModeHysteresis` (°C) and `smartModeDwellSeconds`. The user's own curves are in `smartModeCurveProfiles`, and `smartModeCurveProfile` names the running one ("Default" is read-only, `HydroSmartCurve.CreateDefault`); `smartModeCurve` stays a copy of it for older builds. |
+| `overlay` | `OverlaySettingsStore` | Overlay visibility, metrics, refresh, scale, opacity, placement and hotkeys. |
+| `power-contract` | `PowerContractStore` | The power contract the last preset apply established (U-107); unreadable means no contract. |
+| `vf-presets` | `VfCurvePresetStore` | V-F curve preset slots. |
+| `vf-stock` | `VfStockCurveStore` | Captured stock V-F points. |
+| `watchers` | `WatcherStore` | Watcher hub rules (U-201); the record is the document. |
+| `shortcuts` | `ShortcutStore` | User shortcut map (U-204): chord -> vetted action. The store sanitises on load (unparseable chord, duplicate chord first-wins, missing payload, 32-row cap). |
+
+On startup `JsonFileImport` moves the files earlier builds kept for these (`fancontrol_settings.json`, `keyboard_settings.json`, `keyboard_saved_settings.json`, `bs2pro_settings.json`, `bs1_settings.json`, `watercooler_settings.json` in `%APPDATA%\UCU`; `overlay.json`, `power_contract.json`, `vf_presets.json`, `vf_stock.json`, `watchers.json`, `shortcuts.json` in `%LOCALAPPDATA%\UCU`) into their documents, once, while a document is absent, as they are, and logs each move. The files stay where they are.
 
 ## .NET user settings
 
@@ -47,27 +65,11 @@ Major setting groups include:
 - Feature gates: Flydigi, GPU power boost, GPU clocks, local dimming.
 
 
-## `%APPDATA%/UCU`
-
-| File | Owner | Content |
-| --- | --- | --- |
-| `fancontrol_settings.json` | `FanControlSettingsService` | Two fan profiles, each with unified/split EC curves, thresholds and smart-fan configuration: Air at the top level, Water in a `"Water"` object. Each has its own named curves in `CustomCurves` (name and 11 zone duties); `UnifiedPreset`, `CpuPreset` and `GpuPreset` name one of them or a read-only default (Silent, Balanced, Performance, Full Speed, Off). |
-| `keyboard_settings.json` | `KeyboardSettingsService` | Keyboard power, brightness, effect, colors, per-key data, idle behavior. |
-| `keyboard_saved_settings.json` | `KeyboardSettingsService` | Pre-Adaptive keyboard state used to restore an override across restart. |
-| `bs2pro_settings.json` | `FlydigiCoolerHidService` | HID cooler fan/RGB/device/curve settings. |
-| `bs1_settings.json` | `FlydigiCoolerBleService` | BLE cooler settings. |
-| `watercooler_settings.json` | `WaterCoolerService` | Hydro UI connection, pump/fan/RGB/smart-mode state, including the Smart Mode curve (`smartModeCurve`: fan % and pump voltage every 5 °C from 30 to 100 °C), `smartModeHysteresis` (°C) and `smartModeDwellSeconds`. The user's own curves are in `smartModeCurveProfiles`, and `smartModeCurveProfile` names the running one ("Default" is read-only, `HydroSmartCurve.CreateDefault`); `smartModeCurve` stays a copy of it for older builds. |
-
-Most of these stores return defaults when files are absent or unreadable. Writes are not uniformly atomic: the central backup importer and overlay store use temporary-file replacement, while several individual settings services write directly.
-
 ## `%LOCALAPPDATA%/UCU`
 
 | File | Owner | Content |
 | --- | --- | --- |
-| `vf_presets.json` | `VfCurvePresetStore` | V-F curve preset slots. |
-| `vf_stock.json` | `VfStockCurveStore` | Captured stock V-F points. |
-| `overlay.json` | `OverlaySettingsStore` | Overlay visibility, metrics, refresh, scale, opacity, placement and hotkeys. |
-| `shortcuts.json` | `ShortcutStore` | User shortcut map (U-204): chord -> vetted action. The record is the file; the store sanitises on load (unparseable chord, duplicate chord first-wins, missing payload, 32-row cap) and quarantines a corrupt file to `.bak`. |
+
 | `oem-takeover-journal.json` | `Services/OemTakeoverService` | User-scope takeover journal (U-203): HKCU Run renames, UWP AppModel `State`, StartupApproved flag bytes - "mutations not yet undone". Merged with the engine journal for the UI. |
 | `icc/` | `Scripts/Misc/Display` | Imported ICC profiles (U-205), validated before they land here and offered next to Windows' own set. Per-user because the spool folder needs administrator rights. |
 | `logs/ucu_log<yyyyMMdd>.txt` | `App` (Serilog file sink) | Structured diagnostic log; daily rolling, 8 MiB per file. Written per user because a per-machine install cannot write its own directory; an unwritable folder degrades logging to the console rather than failing startup. The **Logs** page (footer, below Settings) shows the same entries live: `Services/LogStream` is a third Serilog sink that keeps this session's last 5,000 entries in memory and pushes new ones to the page. The page has search and Ctrl+C copy, and it never reads the file. |

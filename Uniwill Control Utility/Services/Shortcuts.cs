@@ -23,7 +23,7 @@ namespace Uniwill_Control_Utility.Services
         ResumeOemTakeover,
     }
 
-    /// <summary>One chord -> action binding (the shortcuts.json row).</summary>
+    /// <summary>One chord -> action binding (one stored row).</summary>
     public sealed record ShortcutBinding
     {
         public string Chord { get; init; } = string.Empty;
@@ -38,11 +38,11 @@ namespace Uniwill_Control_Utility.Services
     }
 
     /// <summary>
-    /// shortcuts.json (U-204): the user's chord -> action map, same shape and
-    /// discipline as watchers.json - the record IS the file, invalid rows are
-    /// dropped on load (a hand-edited file must not crash the hook), and a
-    /// corrupt file is moved to .bak instead of silently rewritten (the user's
-    /// bindings are user data).
+    /// The config document "shortcuts" (U-204): the user's chord -> action map,
+    /// same shape and discipline as the watcher rules - the record IS the
+    /// document, invalid rows are dropped on load (a hand-edited one must not
+    /// crash the hook), and unreadable content is set aside instead of silently
+    /// rewritten (the user's bindings are user data).
     /// </summary>
     public sealed class ShortcutStore
     {
@@ -54,55 +54,40 @@ namespace Uniwill_Control_Utility.Services
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
             PropertyNameCaseInsensitive = true,
-            WriteIndented = true,
             Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         };
 
-        private readonly string _path;
+        private readonly ConfigDocument _document;
 
         public ShortcutStore()
-            : this(Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "UCU", "shortcuts.json"))
+            : this(ConfigDocument.Named("shortcuts"))
         {
         }
 
-        public ShortcutStore(string path) => _path = path;
-
-        public string FilePath => _path;
+        public ShortcutStore(ConfigDocument document) => _document = document;
 
         public List<ShortcutBinding> Load()
         {
+            if (_document.Read() is not { } text)
+                return new List<ShortcutBinding>();
+
             try
             {
-                if (!File.Exists(_path))
-                    return new List<ShortcutBinding>();
-
-                string text = File.ReadAllText(_path);
                 List<ShortcutBinding>? rows =
                     JsonSerializer.Deserialize<List<ShortcutBinding>>(text, JsonOptions);
                 return Sanitise(rows);
             }
             catch (Exception ex)
             {
-                Log.Warning(ex, "[Shortcuts] shortcuts.json unreadable; starting with no shortcuts");
-                QuarantineCorruptFile();
+                Log.Warning(ex, "[Shortcuts] the shortcuts are unreadable; set aside, starting with none");
+                _document.SetAside(text);
                 return new List<ShortcutBinding>();
             }
         }
 
-        public void Save(IReadOnlyList<ShortcutBinding> bindings)
-        {
-            string? directory = Path.GetDirectoryName(_path);
-            if (!string.IsNullOrEmpty(directory))
-                Directory.CreateDirectory(directory);
-
-            string json = JsonSerializer.Serialize(Sanitise(bindings), JsonOptions);
-            string temp = _path + ".tmp";
-            File.WriteAllText(temp, json);
-            File.Move(temp, _path, overwrite: true);
-        }
+        public void Save(IReadOnlyList<ShortcutBinding> bindings) =>
+            _document.Write(JsonSerializer.Serialize(Sanitise(bindings), JsonOptions));
 
         /// <summary>The load/save gate: a binding without a parseable chord or
         /// without the payload its action needs is dropped, and a chord is used
@@ -142,18 +127,6 @@ namespace Uniwill_Control_Utility.Services
             return valid;
         }
 
-        private void QuarantineCorruptFile()
-        {
-            try
-            {
-                string backup = _path + ".bak";
-                File.Move(_path, backup, overwrite: true);
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex, "[Shortcuts] shortcuts.json unreadable AND unmovable: {Path}", _path);
-            }
-        }
     }
 
     /// <summary>

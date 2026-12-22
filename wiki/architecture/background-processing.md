@@ -54,7 +54,7 @@ flowchart TB
 | Keyboard | 150 ms apply debounce; 1 s idle check; 500 ms wake check. |
 | Light Bar | 150 ms apply debounce. |
 | Display | Brightness slider debounced 400 ms before the WMI write (a drag is not one write per pixel); panel/refresh/ICC state read on navigation. |
-| Automations | Shortcut rows rebuild from `shortcuts.json` on navigation and on culture change; summaries are localized fragments. |
+| Automations | Shortcut rows rebuild from the `shortcuts` config document on navigation and on culture change; summaries are localized fragments. |
 | Overlay Settings | RTSS status every 2 s. |
 | Overlay view model | Configured refresh, clamped 100–5000 ms (store) / ≥16 ms (view model). |
 | V-F curve editor | Live clocks every 2 s; 300 ms resize debounce. |

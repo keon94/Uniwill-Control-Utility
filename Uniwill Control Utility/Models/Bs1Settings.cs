@@ -2,7 +2,7 @@ namespace Uniwill_Control_Utility.Models
 {
     /// <summary>
     /// JSON-serializable settings for the Flydigi BS1 cooling pad.
-    /// Persisted to %APPDATA%\UCU\bs1_settings.json.
+    /// Persisted as the flydigi-bs1 config document.
     ///
     /// Simplified compared to Bs2ProSettings: no RGB, no sub-gear levels,
     /// no device settings (Power-On Start, Smart Start/Stop, Gear Light).

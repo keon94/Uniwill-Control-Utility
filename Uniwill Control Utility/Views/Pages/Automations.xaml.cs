@@ -59,7 +59,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             cbPowerGuardGpu.IsChecked = Settings.Default.PowerGuardGpu;
             cbPowerGuardCpu.IsChecked = Settings.Default.PowerGuardCpu;
 
-            // Watcher Rules card (U-201): rows from watchers.json; edits save
+            // Watcher Rules card (U-201): rows from the watchers document; edits save
             // through the store, which reloads the hosted hub.
             InitWatcherRules();
             InitShortcuts();
@@ -564,7 +564,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         #region Watcher Rules (U-201)
 
-        // The card edits watchers.json through the WatcherStore: every change
+        // The card edits the watcher rules through the WatcherStore: every change
         // goes Save -> the store raises Changed -> the hosted hub reloads its
         // live rule set. The rows carry the rule records; Enabled lives on the
         // row and is folded back into the record at save time.
@@ -583,7 +583,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
             catch (Exception ex)
             {
-                Log.Warning("[Automations] watchers.json load failed: {Message}", ex.Message);
+                Log.Warning("[Automations] watcher rules load failed: {Message}", ex.Message);
             }
 
             icWatcherRules.ItemsSource = _watcherRows;

@@ -316,8 +316,6 @@ namespace Uniwill_Control_Utility.Views.Pages
         private const string RgbModeBreathing = "Breathing";
         private const string RgbModeFlowing = "Flowing";
 
-        // Flydigi custom curve settings file
-        private const string Bs2ProSettingsFile = "bs2pro_settings.json";
 
         // RPM clamp bounds
         private const int MinRpm = 1300;

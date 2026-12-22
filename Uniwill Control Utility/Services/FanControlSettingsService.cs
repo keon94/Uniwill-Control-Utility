@@ -11,19 +11,15 @@ namespace Uniwill_Control_Utility.Services
     /// halves, Water applies while a liquid cooler is attached and Air otherwise
     /// (<see cref="PresetProfiles.CurrentVariant"/>).
     /// <para>
-    /// One file holds both: the Air profile at the top level, where builds before the split
-    /// read it, and the Water profile in a "Water" object those builds ignore. Until Water is
-    /// first saved it is a copy of Air.
+    /// One config document ("fan-control") holds both: the Air profile at the top level and
+    /// the Water profile in a "Water" object. Until Water is first saved it is a copy of Air.
     /// </para>
     /// </summary>
     public static class FanControlSettingsService
     {
         private const string WaterKey = "Water";
 
-        private static readonly string SettingsFolder = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "UCU");
-
-        private static readonly string SettingsFile = Path.Combine(SettingsFolder, "fancontrol_settings.json");
+        private static readonly ConfigDocument Document = ConfigDocument.Named("fan-control");
 
         /// <summary>
         /// Raised whenever settings are saved. Used by the Fan Control page to
@@ -38,8 +34,8 @@ namespace Uniwill_Control_Utility.Services
         {
             try
             {
-                if (File.Exists(SettingsFile))
-                    return Parse(File.ReadAllText(SettingsFile), cooling);
+                if (Document.Read() is { } json)
+                    return Parse(json, cooling);
             }
             catch
             {
@@ -53,9 +49,7 @@ namespace Uniwill_Control_Utility.Services
         {
             try
             {
-                Directory.CreateDirectory(SettingsFolder);
-                string? existing = File.Exists(SettingsFile) ? File.ReadAllText(SettingsFile) : null;
-                AtomicJsonFile.Write(SettingsFile, Merge(existing, settings));
+                Document.Update(existing => Merge(existing, settings));
                 SettingsChanged?.Invoke(null, EventArgs.Empty);
             }
             catch (Exception ex)
@@ -64,7 +58,7 @@ namespace Uniwill_Control_Utility.Services
             }
         }
 
-        /// <summary>Reads one cooling's profile from the file's text.</summary>
+        /// <summary>Reads one cooling's profile from the document.</summary>
         internal static FanControlSettings Parse(string json, CoolingVariant cooling)
         {
             JObject root = JObject.Parse(json);
@@ -76,7 +70,7 @@ namespace Uniwill_Control_Utility.Services
             return settings;
         }
 
-        /// <summary>The file's new text: <paramref name="settings"/> in its cooling's place, the other profile as it was.</summary>
+        /// <summary>The document's new text: <paramref name="settings"/> in its cooling's place, the other profile as it was.</summary>
         internal static string Merge(string? existingJson, FanControlSettings settings)
         {
             JObject root = string.IsNullOrWhiteSpace(existingJson) ? new JObject() : JObject.Parse(existingJson);

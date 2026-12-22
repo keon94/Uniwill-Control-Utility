@@ -29,12 +29,18 @@ namespace Uniwill_Control_Utility.Services
             ["intel"] = "intelPresets.json"
         };
 
-        // File-based stores in AppData / LocalAppData that are not in the preset directory.
-        private static readonly string UcuAppDataFolder = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "UCU");
-
-        private static readonly string UcuLocalAppDataFolder = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UCU");
+        // The settings documents a backup carries: its key, and the config document it is.
+        private static readonly IReadOnlyDictionary<string, string> Documents = new Dictionary<string, string>
+        {
+            ["vfCurvePresets"] = "vf-presets",
+            ["vfStockCurve"] = "vf-stock",
+            ["overlay"] = "overlay",
+            ["fanControl"] = "fan-control",
+            ["keyboard"] = "keyboard",
+            ["bs2pro"] = "flydigi-bs2pro",
+            ["bs1"] = "flydigi-bs1",
+            ["watercooler"] = "hydro-ui",
+        };
 
         public static async Task<PresetBackupResult> ExportAsync(string presetDirectory, string destinationPath)
         {
@@ -56,37 +62,8 @@ namespace Uniwill_Control_Utility.Services
             var bs2proPresets = await ReadFileAsJTokenAsync(Path.Combine(presetDirectory, "bs2pro_settings.json"));
 
 
-            // --- Power profiles (LocalAppData) ---
+            // --- Power profiles ---
             var powerProfiles = JToken.Parse(System.Text.Json.JsonSerializer.Serialize(Models.PowerProfileStore.Load()));
-
-            // --- VfCurvePresetStore (5 slots, LocalAppData) ---
-            var vfCurvePresets = await ReadFileAsJTokenAsync(Models.VfCurvePresetStore.FilePath);
-            int vfCurveCount = 0;
-            if (vfCurvePresets is JArray vfArray)
-            {
-                vfCurveCount = vfArray.Children().Count();
-            }
-
-            // --- VfStockCurveStore (LocalAppData) ---
-            var vfStockCurve = await ReadFileAsJTokenAsync(Models.VfStockCurveStore.FilePath);
-
-            // --- Overlay settings (LocalAppData) ---
-            var overlaySettings = await ReadFileAsJTokenAsync(Path.Combine(UcuLocalAppDataFolder, "overlay.json"));
-
-            // --- Fan Control settings (AppData) ---
-            var fanControlSettings = await ReadFileAsJTokenAsync(Path.Combine(UcuAppDataFolder, "fancontrol_settings.json"));
-
-            // --- Keyboard settings (AppData) ---
-            var keyboardSettings = await ReadFileAsJTokenAsync(Path.Combine(UcuAppDataFolder, "keyboard_settings.json"));
-
-            // --- BS2 Pro settings (AppData) ---
-            var bs2proSettings = await ReadFileAsJTokenAsync(Path.Combine(UcuAppDataFolder, "bs2pro_settings.json"));
-
-            // --- BS1 settings (AppData) ---
-            var bs1Settings = await ReadFileAsJTokenAsync(Path.Combine(UcuAppDataFolder, "bs1_settings.json"));
-
-            // --- HydroUI settings (AppData) ---
-            var watercoolerSettings = await ReadFileAsJTokenAsync(Path.Combine(UcuAppDataFolder, "watercooler_settings.json"));
 
             // --- .NET Application Settings ---
             var appSettings = ExportDotNetSettings();
@@ -101,16 +78,11 @@ namespace Uniwill_Control_Utility.Services
                 ["bs2proPresets"] = bs2proPresets,
 
                 ["powerProfiles"] = powerProfiles,
-                ["vfCurvePresets"] = vfCurvePresets,
-                ["vfStockCurve"] = vfStockCurve,
-                ["overlay"] = overlaySettings,
-                ["fanControl"] = fanControlSettings,
-                ["keyboard"] = keyboardSettings,
-                ["bs2pro"] = bs2proSettings,
-                ["bs1"] = bs1Settings,
-                ["watercooler"] = watercoolerSettings,
                 ["appSettings"] = appSettings
             };
+            foreach ((string key, string document) in Documents)
+                backup[key] = ConfigDocument.Named(document).Read() is { } json ? JToken.Parse(json) : JValue.CreateNull();
+            int vfCurveCount = backup["vfCurvePresets"] is JArray vfArray ? vfArray.Count : 0;
 
             await WriteAtomicAsync(destinationPath, backup.ToString(Formatting.Indented));
             return new PresetBackupResult(customCount, adaptivePresets.Count, vfCurveCount, appSettings != null ? appSettings.Properties().Count() : 0);
@@ -152,8 +124,7 @@ namespace Uniwill_Control_Utility.Services
             }
 
             var preparedPresetFiles = new Dictionary<string, JObject>(StringComparer.OrdinalIgnoreCase);
-            var preparedAppDataFiles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            var preparedLocalAppDataFiles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
             var customCount = 0;
 
             // --- Custom preset files (legacy) ---
@@ -184,73 +155,17 @@ namespace Uniwill_Control_Utility.Services
             }
 
 
-            // --- Power profiles (LocalAppData); a backup older than them has none, and the
+            // --- Power profiles; a backup older than them has none, and the
             // profiles then stay as they are ---
             List<Models.PowerProfile>? importedProfiles = backup["powerProfiles"] is JToken ppToken && ppToken.Type != JTokenType.Null
                 ? System.Text.Json.JsonSerializer.Deserialize<List<Models.PowerProfile>>(ppToken.ToString(Formatting.None)) ?? throw new InvalidDataException()
                 : null;
 
-            // --- VfCurvePresetStore (LocalAppData) ---
-            var vfpToken = backup["vfCurvePresets"];
-            if (vfpToken != null && vfpToken.Type != JTokenType.Null)
-            {
-                preparedLocalAppDataFiles[Models.VfCurvePresetStore.FilePath] =
-                    vfpToken.ToString(Formatting.Indented);
-            }
-            int vfCurveCount = 0;
-            if (vfpToken is JArray vfArr)
-            {
-                vfCurveCount = vfArr.Children().Count();
-            }
-
-            // --- VfStockCurveStore (LocalAppData) ---
-            if (backup["vfStockCurve"] is JToken vscToken && vscToken.Type != JTokenType.Null)
-            {
-                preparedLocalAppDataFiles[Models.VfStockCurveStore.FilePath] =
-                    vscToken.ToString(Formatting.Indented);
-            }
-
-            // --- Overlay settings (LocalAppData) ---
-            if (backup["overlay"] is JToken overlayToken && overlayToken.Type != JTokenType.Null)
-            {
-                preparedLocalAppDataFiles[Path.Combine(UcuLocalAppDataFolder, "overlay.json")] =
-                    overlayToken.ToString(Formatting.Indented);
-            }
-
-            // --- Fan Control settings (AppData) ---
-            if (backup["fanControl"] is JToken fcToken && fcToken.Type != JTokenType.Null)
-            {
-                preparedAppDataFiles[Path.Combine(UcuAppDataFolder, "fancontrol_settings.json")] =
-                    fcToken.ToString(Formatting.Indented);
-            }
-
-            // --- Keyboard settings (AppData) ---
-            if (backup["keyboard"] is JToken kbToken && kbToken.Type != JTokenType.Null)
-            {
-                preparedAppDataFiles[Path.Combine(UcuAppDataFolder, "keyboard_settings.json")] =
-                    kbToken.ToString(Formatting.Indented);
-            }
-
-            // --- BS2 Pro settings (AppData) ---
-            if (backup["bs2pro"] is JToken bs2Token && bs2Token.Type != JTokenType.Null)
-            {
-                preparedAppDataFiles[Path.Combine(UcuAppDataFolder, "bs2pro_settings.json")] =
-                    bs2Token.ToString(Formatting.Indented);
-            }
-
-            // --- BS1 settings (AppData) ---
-            if (backup["bs1"] is JToken bs1Token && bs1Token.Type != JTokenType.Null)
-            {
-                preparedAppDataFiles[Path.Combine(UcuAppDataFolder, "bs1_settings.json")] =
-                    bs1Token.ToString(Formatting.Indented);
-            }
-
-            // --- HydroUI settings (AppData) ---
-            if (backup["watercooler"] is JToken wcToken && wcToken.Type != JTokenType.Null)
-            {
-                preparedAppDataFiles[Path.Combine(UcuAppDataFolder, "watercooler_settings.json")] =
-                    wcToken.ToString(Formatting.Indented);
-            }
+            // --- Settings documents: a backup without one leaves it as it is ---
+            var importedDocuments = Documents
+                .Where(entry => backup[entry.Key] is JToken token && token.Type != JTokenType.Null)
+                .ToDictionary(entry => entry.Value, entry => backup[entry.Key]!.ToString(Formatting.None));
+            int vfCurveCount = backup["vfCurvePresets"] is JArray vfArr ? vfArr.Count : 0;
 
             // --- .NET Application Settings ---
             var appSettingsToken = backup["appSettings"] as JObject;
@@ -263,12 +178,8 @@ namespace Uniwill_Control_Utility.Services
             // Write all preset directory files atomically
             await WritePresetFilesAsync(preparedPresetFiles);
 
-            // Write AppData files
-            await WriteTextFilesAsync(preparedAppDataFiles);
-
-            // Write LocalAppData files
-            await WriteTextFilesAsync(preparedLocalAppDataFiles);
-
+            foreach ((string document, string json) in importedDocuments)
+                ConfigDocument.Named(document).Write(json);
             AdaptivePresetManager.Default.SavePresets(importedGames);
             if (importedProfiles is not null)
             {
@@ -521,13 +432,6 @@ namespace Uniwill_Control_Utility.Services
             }
         }
 
-        private static async Task WriteTextFilesAsync(IReadOnlyDictionary<string, string> files)
-        {
-            foreach (var file in files)
-            {
-                await WriteAtomicAsync(file.Key, file.Value);
-            }
-        }
 
         private static async Task WriteAtomicAsync(string path, string contents)
         {

@@ -4,27 +4,18 @@ namespace Uniwill_Control_Utility.Tests.Services;
 
 /// <summary>
 /// The guardian's contract store (U-107): notes at the acts that apply,
-/// clears at the acts that yield power to the firmware, persists to the
-/// store file so a restart keeps the PREVIOUS session's contract (the EC
-/// keeps the bytes across restarts), and treats a corrupt file as no
+/// clears at the acts that yield power to the firmware, persists to its
+/// config document so a restart keeps the PREVIOUS session's contract (the EC
+/// keeps the bytes across restarts), and treats unreadable content as no
 /// contract — healing toward half-parsed bytes is not a thing.
 /// </summary>
 public sealed class PowerContractStoreTests : IDisposable
 {
-    private readonly string _file;
+    private readonly ConfigDocument _document = ConfigStoreTests.NewDocument("power-contract");
 
-    public PowerContractStoreTests()
-    {
-        _file = Path.Combine(Path.GetTempPath(), "ucu-tests", $"power_contract_{Guid.NewGuid():N}.json");
-        PowerContractStore.OverrideFilePathForTests(_file);
-    }
+    public PowerContractStoreTests() => PowerContractStore.OverrideDocumentForTests(_document);
 
-    public void Dispose()
-    {
-        PowerContractStore.OverrideFilePathForTests(null);
-        if (File.Exists(_file))
-            File.Delete(_file);
-    }
+    public void Dispose() => PowerContractStore.OverrideDocumentForTests(null);
 
     [Fact]
     public void NoteGpu_RecordsTheExactBytes_AndPersists()
@@ -67,10 +58,9 @@ public sealed class PowerContractStoreTests : IDisposable
     }
 
     [Fact]
-    public void CorruptFile_LoadsAsNoContract()
+    public void Unreadable_LoadsAsNoContract()
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
-        File.WriteAllText(_file, "{ this is not json");
+        _document.Write("{ this is not json");
 
         PowerContractStore.Load();
 
@@ -78,7 +68,7 @@ public sealed class PowerContractStoreTests : IDisposable
     }
 
     [Fact]
-    public void MissingFile_LoadsAsNoContract()
+    public void Missing_LoadsAsNoContract()
     {
         PowerContractStore.Load();
 

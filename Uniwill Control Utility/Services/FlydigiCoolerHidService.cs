@@ -358,20 +358,14 @@ namespace Uniwill_Control_Utility.Services
 
         #region Settings Persistence
 
-        private static readonly string SettingsFolder = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "UCU");
+        private static readonly ConfigDocument Document = ConfigDocument.Named("flydigi-bs2pro");
 
         private void LoadSettings()
         {
             try
             {
-                var filePath = Path.Combine(SettingsFolder, "bs2pro_settings.json");
-
-                if (File.Exists(filePath))
-                {
-                    var json = File.ReadAllText(filePath);
+                if (Document.Read() is { } json)
                     _settings = JsonConvert.DeserializeObject<Bs2ProSettings>(json) ?? new Bs2ProSettings();
-                }
             }
             catch (Exception)
             {
@@ -383,11 +377,7 @@ namespace Uniwill_Control_Utility.Services
         {
             try
             {
-                Directory.CreateDirectory(SettingsFolder);
-                var filePath = Path.Combine(SettingsFolder, "bs2pro_settings.json");
-
-                var json = JsonConvert.SerializeObject(_settings, Formatting.Indented);
-                AtomicJsonFile.Write(filePath, json);
+                Document.Write(JsonConvert.SerializeObject(_settings));
                 SettingsChanged?.Invoke(this, EventArgs.Empty);
             }
             catch (Exception ex)
@@ -398,7 +388,7 @@ namespace Uniwill_Control_Utility.Services
 
         public Bs2ProSettings GetSettings() => _settings;
 
-        /// <summary>Persists the current settings to disk.</summary>
+        /// <summary>Stores the current settings.</summary>
         public void PersistSettings() => SaveSettings();
 
         #endregion

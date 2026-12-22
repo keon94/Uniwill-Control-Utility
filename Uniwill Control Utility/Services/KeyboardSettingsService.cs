@@ -6,21 +6,17 @@ using Uniwill_Control_Utility.Models;
 namespace Uniwill_Control_Utility.Services
 {
     /// <summary>
-    /// Loads and saves Keyboard RGB page settings to disk.
+    /// Loads and saves the Keyboard RGB page's settings (config document "keyboard").
     /// </summary>
     public static class KeyboardSettingsService
     {
-        private static readonly string SettingsFolder = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "UCU");
-
-        private static readonly string SettingsFile = Path.Combine(SettingsFolder, "keyboard_settings.json");
+        private static readonly ConfigDocument Document = ConfigDocument.Named("keyboard");
 
         /// <summary>
-        /// Separate file that survives app restarts when Adaptive Mode keyboard override is active.
-        /// Stores the user's original keyboard settings (captured when override was enabled)
-        /// so they can be restored when override is lifted, even after a restart.
+        /// The user's own keyboard settings while an Adaptive game overrides them (captured when
+        /// the override began), so they come back when it ends, even after a restart.
         /// </summary>
-        private static readonly string SavedSettingsFile = Path.Combine(SettingsFolder, "keyboard_saved_settings.json");
+        private static readonly ConfigDocument SavedDocument = ConfigDocument.Named("keyboard-before-game");
 
         /// <summary>
         /// Fired after every Save so open pages (Keyboard) can re-sync their controls
@@ -34,11 +30,8 @@ namespace Uniwill_Control_Utility.Services
         {
             try
             {
-                if (File.Exists(SettingsFile))
-                {
-                    var json = File.ReadAllText(SettingsFile);
+                if (Document.Read() is { } json)
                     return JsonConvert.DeserializeObject<KeyboardSettings>(json) ?? new KeyboardSettings();
-                }
             }
             catch
             {
@@ -51,9 +44,7 @@ namespace Uniwill_Control_Utility.Services
         {
             try
             {
-                Directory.CreateDirectory(SettingsFolder);
-                var json = JsonConvert.SerializeObject(settings, Formatting.Indented);
-                AtomicJsonFile.Write(SettingsFile, json);
+                Document.Write(JsonConvert.SerializeObject(settings));
                 SettingsChanged?.Invoke(null, EventArgs.Empty);
             }
             catch (Exception ex)
@@ -63,7 +54,7 @@ namespace Uniwill_Control_Utility.Services
         }
 
         /// <summary>
-        /// Saves the user's keyboard settings to the override backup file.
+        /// Saves the user's keyboard settings as the override backup.
         /// Called when Adaptive Mode keyboard override is enabled to preserve
         /// the original settings across app restarts.
         /// </summary>
@@ -71,9 +62,7 @@ namespace Uniwill_Control_Utility.Services
         {
             try
             {
-                Directory.CreateDirectory(SettingsFolder);
-                var json = JsonConvert.SerializeObject(settings, Formatting.Indented);
-                AtomicJsonFile.Write(SavedSettingsFile, json);
+                SavedDocument.Write(JsonConvert.SerializeObject(settings));
             }
             catch (Exception ex)
             {
@@ -82,18 +71,14 @@ namespace Uniwill_Control_Utility.Services
         }
 
         /// <summary>
-        /// Loads the user's keyboard settings from the override backup file.
-        /// Returns null if the file doesn't exist.
+        /// Loads the user's keyboard settings from the override backup; null when there is none.
         /// </summary>
         public static KeyboardSettings? LoadForOverride()
         {
             try
             {
-                if (File.Exists(SavedSettingsFile))
-                {
-                    var json = File.ReadAllText(SavedSettingsFile);
+                if (SavedDocument.Read() is { } json)
                     return JsonConvert.DeserializeObject<KeyboardSettings>(json);
-                }
             }
             catch (Exception ex)
             {
@@ -116,15 +101,14 @@ namespace Uniwill_Control_Utility.Services
         }
 
         /// <summary>
-        /// Deletes the override backup file. Called when override is lifted
+        /// Deletes the override backup. Called when override is lifted
         /// so the backup doesn't persist after it's no longer needed.
         /// </summary>
         public static void DeleteSavedSettings()
         {
             try
             {
-                if (File.Exists(SavedSettingsFile))
-                    File.Delete(SavedSettingsFile);
+                SavedDocument.Delete();
             }
             catch (Exception ex)
             {

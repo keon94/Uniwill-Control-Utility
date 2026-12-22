@@ -5,7 +5,7 @@ namespace UCU.Core.Supervision
 {
     /// <summary>
     /// One user-defined automation rule (open-revo watcher_hub.rs port, story
-    /// U-201). Flat on purpose: the record IS the watchers.json shape, so the
+    /// U-201). Flat on purpose: the record IS the stored watchers shape, so the
     /// persistence carries no second schema, and the evaluation stays a pure
     /// function over this data (<see cref="WatcherPolicy"/>).
     ///

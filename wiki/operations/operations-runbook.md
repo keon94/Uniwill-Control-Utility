@@ -473,7 +473,7 @@ Imported profiles are copied to `%LOCALAPPDATA%\UCU\icc` (per-user: the spool fo
 
 ### Keyboard shortcuts do not fire
 
-Shortcuts are user-editable under **Automations → Keyboard shortcuts** and persist in `%LOCALAPPDATA%\UCU\shortcuts.json` (the record is the file; an unreadable file is moved to `.bak` and the map starts empty). Three facts make most "my shortcut does nothing" reports self-diagnosing:
+Shortcuts are user-editable under **Automations → Keyboard shortcuts** and persist in the `shortcuts` config document (the record is the document; an unreadable one is set aside as `shortcuts.unreadable` and the map starts empty). Three facts make most "my shortcut does nothing" reports self-diagnosing:
 
 - **At least one of Ctrl, Alt or Shift is required**, and only one primary key. A modifier-only chord is rejected on save; a hand-edited row that fails the grammar is dropped on load (the hook never fires a bad row).
 - **The chord is matched by the same global hook as the overlay toggles**, and that hook is installed while the overlay is enabled **or** at least one shortcut exists - a shortcut set does not die with the overlay toggle. The hook still runs on its dedicated pumped thread regardless of which consumer asked for it.
@@ -541,7 +541,7 @@ The guardian (Automations → Power Tuning Guardian) is opt-in per feature, **of
 - `heal refused: InvalidValue …` — the contract bytes are no longer valid for this firmware; fix the preset, the guardian does not retry blindly.
 - `heal NOT verified: …` — the write landed but the EC re-read still shows the tuner's bytes: something is actively re-tuning (check Afterburner / OEM control center startup entries).
 
-Cycles are silently skipped while Adaptive is running (its diff-apply loop owns tuning), while the GPU driver-transition cooldown is armed (GPU half only), and when the persisted contract (`%LOCALAPPDATA%\UCU\power_contract.json`) is empty.
+Cycles are silently skipped while Adaptive is running (its diff-apply loop owns tuning), while the GPU driver-transition cooldown is armed (GPU half only), and when the persisted contract (the `power-contract` config document) is empty.
 
 ### Overlay has no FPS value
 
