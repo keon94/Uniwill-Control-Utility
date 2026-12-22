@@ -21,27 +21,6 @@ public sealed class CurveOptimizerModelTests
             Enumerable.Range(0, 8).Select(i => (0b11UL << (i * 2), true)),
             new List<(ulong, long)> { (0x0000_FFFFUL, 96 * Mb) });
 
-    [Fact]
-    public void LegacyUnifiedPreset_MigratesToTheUnifiedMode()
-    {
-        var preset = new CustomPreset { CpuCoUnified = true, CpuCoMode = CpuCoMode.PerCcd };
-
-        preset.Normalize();
-
-        Assert.Equal(CpuCoMode.Unified, preset.CpuCoMode);
-    }
-
-    [Fact]
-    public void LegacyPerCcdPreset_StaysPerCcd()
-    {
-        var preset = new CustomPreset { CpuCoUnified = false, CpuCoCcd0 = -15, CpuCoCcd1 = -25 };
-
-        preset.Normalize();
-
-        Assert.Equal(CpuCoMode.PerCcd, preset.CpuCoMode);
-        Assert.Equal(-15, preset.CpuCoCcd0);
-        Assert.Equal(-25, preset.CpuCoCcd1);
-    }
 
     [Theory]
     [InlineData(10, 0)]

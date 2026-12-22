@@ -55,8 +55,6 @@ namespace Uniwill_Control_Utility.Services
             // --- BS2 Pro settings in preset directory (Adaptive per-game profiles) ---
             var bs2proPresets = await ReadFileAsJTokenAsync(Path.Combine(presetDirectory, "bs2pro_settings.json"));
 
-            // --- CustomPresetStore (5 slots, LocalAppData; the source of the profiles' migration) ---
-            var customPresetStore = await ReadFileAsJTokenAsync(Models.CustomPresetStore.FilePath);
 
             // --- Power profiles (LocalAppData) ---
             var powerProfiles = JToken.Parse(System.Text.Json.JsonSerializer.Serialize(Models.PowerProfileStore.Load()));
@@ -101,7 +99,7 @@ namespace Uniwill_Control_Utility.Services
                 ["customPresets"] = customPresets,
                 ["adaptivePresets"] = adaptivePresets,
                 ["bs2proPresets"] = bs2proPresets,
-                ["customPresetStore"] = customPresetStore,
+
                 ["powerProfiles"] = powerProfiles,
                 ["vfCurvePresets"] = vfCurvePresets,
                 ["vfStockCurve"] = vfStockCurve,
@@ -185,12 +183,6 @@ namespace Uniwill_Control_Utility.Services
                     bs2proPresetsToken as JObject ?? new JObject();
             }
 
-            // --- CustomPresetStore (LocalAppData) ---
-            if (backup["customPresetStore"] is JToken cpsToken && cpsToken.Type != JTokenType.Null)
-            {
-                preparedLocalAppDataFiles[Models.CustomPresetStore.FilePath] =
-                    cpsToken.ToString(Formatting.Indented);
-            }
 
             // --- Power profiles (LocalAppData); a backup older than them has none, and the
             // profiles then stay as they are ---

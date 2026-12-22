@@ -470,8 +470,6 @@ namespace Uniwill_Control_Utility.Views.Windows
 
             tbMain.Title = LocalizationService.Get("Uniwill Control Utility");
 
-            // Migrate legacy custom_presets.json to the new dual-mode file structure.
-            Models.CustomPresetStore.MigrateLegacyFile();
 
              Wpf.Ui.Appearance.SystemThemeWatcher.Watch(this, WindowBackdropType.Mica, true);
         }

@@ -43,7 +43,6 @@ Adaptive Mode follows the same switch. A game's GPU card is the Presets editor's
 - The half for `PresetProfiles.CurrentVariant` is handed to the tool only when it changed, so a cooler switch mid-game changes the profile too.
 - Lifting the game's tuning applies the running preset again, and with it the preset's own profile (`DeviceApplier.DisableCpuGpuOverrideAsync`).
 
-`CustomPreset.GpuTunerProfileId` was called `MVoltProfileId` before. Profiles saved under that name still read, through a read-only alias, and are written back under the new name.
 
 ## mVolt+ (`UCU.GpuTuners/MVolt`)
 

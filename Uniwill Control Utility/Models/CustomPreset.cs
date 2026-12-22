@@ -1,15 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Text.Json;
 using Uniwill_Control_Utility.Services;
 
 namespace Uniwill_Control_Utility.Models
 {
-    /// <summary>
-    /// Which preset slot pool to use — Normal (Dynamic Boost available) or Boost (Power boost mode ON, pure TGP).
-    /// </summary>
+    /// <summary>Normal (Dynamic Boost available) or Boost (Power boost mode on, pure TGP).</summary>
     public enum PresetMode
     {
         Normal,
@@ -29,12 +25,11 @@ namespace Uniwill_Control_Utility.Models
     }
 
     /// <summary>
-    /// A single Custom preset slot that stores ALL tuning controls (CPU + GPU + V-F curve).
+    /// One set of tuning controls (CPU + GPU + V-F curve): a power profile's Air or Water half,
+    /// or an Adaptive game's.
     /// </summary>
     public class CustomPreset
     {
-        public const int MaxSlots = 5;
-
         /// <summary> CPU Sustained (SPL) in watts </summary>
         public double CpuSustained { get; set; } = 75;
 
@@ -63,12 +58,7 @@ namespace Uniwill_Control_Utility.Models
         /// <summary> CPU Curve Optimizer offset for CCD1 (signed, -50 to 0) </summary>
         public double CpuCoCcd1 { get; set; } = 0;
 
-        /// <summary>
-        /// The mode selector. <see cref="CpuCoUnified"/> is the pre-per-core field and stays
-        /// authoritative for the unified case: a preset saved before per-core existed has the
-        /// bool and no mode, and the deserializer's default (PerCcd) is exactly what
-        /// <c>false</c> meant. See <see cref="Normalize"/>.
-        /// </summary>
+        /// <summary>How the Curve Optimizer offsets are addressed.</summary>
         public CpuCoMode CpuCoMode { get; set; } = CpuCoMode.PerCcd;
 
         /// <summary>
@@ -78,12 +68,6 @@ namespace Uniwill_Control_Utility.Models
         /// </summary>
         public int[] CpuCoPerCore { get; set; } = Array.Empty<int>();
 
-        /// <summary>
-        /// Legacy mode selector (true = unified, false = per-CCD), kept so presets saved before
-        /// per-core existed still load and so older builds can still read ours.
-        /// <see cref="CpuCoMode"/> is the authority; keep this in step when writing.
-        /// </summary>
-        public bool CpuCoUnified { get; set; } = false;
 
         /// <summary> Unified CO offset value (signed, -50 to 0) </summary>
         public double CpuCoUnifiedValue { get; set; } = 0;
@@ -121,17 +105,6 @@ namespace Uniwill_Control_Utility.Models
         /// </summary>
         public string? GpuTunerProfileId { get; set; }
 
-        /// <summary>
-        /// Reads the field's earlier name, so profiles saved before GPU tuners keep their
-        /// mVolt+ choice. Never written: the getter is null and nulls are skipped.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("MVoltProfileId")]
-        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-        public string? LegacyMVoltProfileId
-        {
-            get => null;
-            set => GpuTunerProfileId ??= value;
-        }
 
         /// <summary>
         /// The fan curve (by name, from this cooling's list on the Fan Control page) that both
@@ -144,10 +117,6 @@ namespace Uniwill_Control_Utility.Models
         /// this half applies; null leaves the page's choice alone. Only a Water half names one.
         /// </summary>
         public string? CoolingCurveProfile { get; set; }
-
-        // The curves themselves stay on their pages. Presets once carried a silent copy of the
-        // Fan Control page and wrote it back on every apply (until 2026-12-14); older files'
-        // Fan* entries are ignored on load and dropped on the next save.
 
         private static bool Differs(double value, double defaultValue) => Math.Abs(value - defaultValue) > 1e-9;
 
@@ -167,17 +136,11 @@ namespace Uniwill_Control_Utility.Models
         public static double ClampCo(double value) => Math.Clamp(value, CoMinimum, 0);
 
         /// <summary>
-        /// Brings a deserialized preset into the current shape: the legacy unified bool maps
-        /// onto the mode, every offset is clamped to -50..0, a null per-core array becomes
-        /// empty. Pure and idempotent - it runs on load and never writes.
+        /// Keeps a deserialized preset in range: every offset clamped to -50..0, no negative
+        /// clock, a null per-core array empty. Pure and idempotent - it runs on load and never writes.
         /// </summary>
         public void Normalize()
         {
-#pragma warning disable CS0618 // the legacy field is exactly what this maps
-            if (CpuCoUnified)
-                CpuCoMode = CpuCoMode.Unified;
-#pragma warning restore CS0618
-
             CpuCoUnifiedValue = ClampCo(CpuCoUnifiedValue);
             CpuCoCcd0 = ClampCo(CpuCoCcd0);
             CpuCoCcd1 = ClampCo(CpuCoCcd1);
@@ -240,133 +203,5 @@ namespace Uniwill_Control_Utility.Models
 
         [System.Text.Json.Serialization.JsonIgnore]
         public bool HasChanges => HasTuningChanges;
-    }
-
-    /// <summary>
-    /// Persists 5 Custom preset slots to a JSON file in the user's AppData folder.
-    /// Maintains two separate pools — Normal (Dynamic Boost available) and Boost (Power boost mode ON, pure TGP).
-    /// </summary>
-    public static class CustomPresetStore
-    {
-        private static readonly JsonSerializerOptions _serializeOptions = new()
-        {
-            WriteIndented = true
-        };
-
-        private static string AppDataDirectory
-        {
-            get
-            {
-                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UCU");
-                Directory.CreateDirectory(dir);
-                return dir;
-            }
-        }
-
-        private static string FilePathFor(PresetMode mode)
-        {
-            return Path.Combine(AppDataDirectory, mode == PresetMode.Normal ? "custom_presets_normal.json" : "custom_presets_boost.json");
-        }
-
-        /// <summary>
-        /// Legacy path for backward compatibility — maps to Normal mode.
-        /// </summary>
-        public static string FilePath => FilePathFor(PresetMode.Normal);
-
-        /// <summary>
-        /// Loads 5 preset slots for the given mode.
-        /// </summary>
-        public static CustomPreset[] Load(PresetMode mode) => LoadFrom(FilePathFor(mode));
-
-        /// <summary>
-        /// Loads 5 preset slots from one file. The path-taking half exists so a test can drive the
-        /// real read over a temporary file instead of the owner's presets. A file from an older
-        /// build that still carries fields this model no longer has (the rail currents) loads
-        /// without error: <see cref="JsonSerializer"/> ignores members it does not know.
-        /// </summary>
-        internal static CustomPreset[] LoadFrom(string path)
-        {
-            var presets = Enumerable.Range(0, CustomPreset.MaxSlots)
-                .Select(_ => new CustomPreset())
-                .ToArray();
-
-            if (!File.Exists(path))
-                return presets;
-
-            try
-            {
-                var json = File.ReadAllText(path);
-                var loaded = JsonSerializer.Deserialize<List<CustomPreset>>(json);
-                if (loaded != null)
-                {
-                    for (int i = 0; i < CustomPreset.MaxSlots && i < loaded.Count; i++)
-                    {
-                        presets[i] = loaded[i] ?? new CustomPreset();
-
-                        // Shape the legacy file into the current model in memory only: the
-                        // unified bool becomes the mode, offsets clamp to -50..0. Saving is
-                        // the user's edit, never a side effect of reading.
-                        presets[i].Normalize();
-                    }
-                }
-            }
-            catch
-            {
-                // Corrupt file — return empty presets
-            }
-
-            return presets;
-        }
-
-        /// <summary>
-        /// Legacy overload — loads Normal mode presets for backward compatibility.
-        /// </summary>
-        public static CustomPreset[] Load() => Load(PresetMode.Normal);
-
-        /// <summary>
-        /// Saves 5 preset slots for the given mode.
-        /// </summary>
-        public static void Save(CustomPreset[] presets, PresetMode mode) => SaveTo(FilePathFor(mode), presets);
-
-        /// <summary>Writes the 5 slots to one file; see <see cref="LoadFrom"/>.</summary>
-        internal static void SaveTo(string path, CustomPreset[] presets)
-        {
-            try
-            {
-                var json = JsonSerializer.Serialize(presets.ToList(), _serializeOptions);
-                AtomicJsonFile.Write(path, json);
-            }
-            catch
-            {
-                // Silent fail — presets are in-memory
-            }
-        }
-
-        /// <summary>
-        /// Legacy overload — saves to Normal mode for backward compatibility.
-        /// </summary>
-        public static void Save(CustomPreset[] presets) => Save(presets, PresetMode.Normal);
-
-        /// <summary>
-        /// Migrates legacy custom_presets.json to the new Normal-mode file if it doesn't already exist.
-        /// Call once at startup.
-        /// </summary>
-        public static void MigrateLegacyFile()
-        {
-            var legacyPath = Path.Combine(AppDataDirectory, "custom_presets.json");
-            var normalPath = FilePathFor(PresetMode.Normal);
-
-            if (File.Exists(legacyPath) && !File.Exists(normalPath))
-            {
-                try
-                {
-                    File.Copy(legacyPath, normalPath);
-                }
-                catch
-                {
-                    // Ignore migration failures — Normal pool will start empty
-                }
-            }
-        }
     }
 }

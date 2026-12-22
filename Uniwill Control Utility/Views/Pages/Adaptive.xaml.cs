@@ -712,7 +712,6 @@ namespace Uniwill_Control_Utility.Views.Pages
 
                 AdaptivePreset preset = new AdaptivePreset
                 {
-                    PresetEnabled = GamePresetKey is not null,
                     PresetKey = GamePresetKey,
                     FrequencyEnabled = cbxFrequencyEnabled.IsChecked ?? false,
                     AffinityEnabled = corePicker.IsAvailable && cbxAffinityEnabled.IsChecked == true,

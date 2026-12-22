@@ -1,6 +1,5 @@
 using UCU.Storage;
 using Uniwill_Control_Utility.Models;
-using Uniwill_Control_Utility.Services;
 
 namespace Uniwill_Control_Utility.Tests.Models;
 
@@ -26,26 +25,6 @@ public sealed class PowerProfileStoreTests
         Assert.Contains("\"Category\":\"Turbo\"", store.Read(PowerProfileStore.Section)[max.Id.ToString("D")]);
     }
 
-    [Fact]
-    public void TheOldFiles_MoveIn_OnlyWhileTheirSectionIsEmpty()
-    {
-        string roaming = Directory.CreateTempSubdirectory("ucu-roaming").FullName;
-        string local = Directory.CreateTempSubdirectory("ucu-local").FullName;
-        File.WriteAllText(Path.Combine(roaming, "adaptivePresets.json"), """{ "Doom": { "TuningEnabled": true } }""");
-        File.WriteAllText(Path.Combine(roaming, "adaptive_removed_games.json"), """["Quake", "QUAKE"]""");
-        File.WriteAllText(Path.Combine(roaming, "adaptive_custom_apps.json"), """[{ "Name": "Bench", "Path": "C:\\Bench\\bench.exe", "IsFolder": false }]""");
-        File.WriteAllText(Path.Combine(local, "power_profiles.json"), System.Text.Json.JsonSerializer.Serialize(new[] { new PowerProfile { Name = "Max" } }));
-        SqliteConfigStore store = NewStore();
-
-        Assert.Equal(4, JsonFileImport.Run(store, roaming, local).Count);
-        File.WriteAllText(Path.Combine(roaming, "adaptivePresets.json"), """{ "Hades": {} }""");
-        Assert.Empty(JsonFileImport.Run(store, roaming, local));
-
-        Assert.True(new AdaptivePresetManager(store).GetPreset("Doom")!.GpuTuningEnabled);
-        Assert.Equal("Max", PowerProfileStore.Load(store).Single().Name);
-        Assert.Single(store.Read(AdaptiveRemovedGames.Section));
-        Assert.Contains("bench.exe", store.Read(AdaptiveCustomApps.Section)["Bench"]);
-    }
     [Theory]
     [InlineData("Gaming", true)]
     [InlineData("turbo", true)]
@@ -55,14 +34,14 @@ public sealed class PowerProfileStoreTests
         Assert.Equal(isDefault, PowerProfileKey.TryParseDefault(key, out _));
 
     [Fact]
-    public void Catalog_ResolvesDefaultsProfilesAndLegacyKeys()
+    public void Catalog_ResolvesDefaultsAndProfiles()
     {
-        var profile = new PowerProfile { Category = PresetCategory.Turbo, Name = "Max", LegacyKeys = { "Custom 1 (Boost)" } };
+        var profile = new PowerProfile { Category = PresetCategory.Turbo, Name = "Max" };
         var catalog = new PowerProfileCatalog(new[] { profile });
 
         Assert.Equal("Gaming (Default)", catalog.Resolve("Gaming")!.DisplayName);
         Assert.Equal("Turbo (Max)", catalog.Resolve(profile.Key)!.DisplayName);
-        Assert.Same(profile, catalog.Resolve("custom 1 (boost)")!.Profile);
+        Assert.Null(catalog.Resolve("Custom 1 (Boost)"));
         Assert.Null(catalog.Resolve(PowerProfileKey.ForProfile(Guid.NewGuid())));
         Assert.Equal(new[] { "Turbo (Default)", "Turbo (Max)" }, catalog.In(PresetCategory.Turbo).Select(s => s.DisplayName));
     }

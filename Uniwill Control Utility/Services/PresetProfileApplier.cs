@@ -30,12 +30,6 @@ namespace Uniwill_Control_Utility.Services
         /// <summary>The presets the Performance button cycles through: all of them.</summary>
         public static string[] GetCycleProfileNames() => GetProfileNames();
 
-        /// <summary>
-        /// The key a pre-category Custom slot was stored under, e.g. slot 0, Boost →
-        /// "Custom 1 (Boost)". Migrated profiles still answer to these keys.
-        /// </summary>
-        public static string CustomProfileKey(int slot, Models.PresetMode mode) =>
-            mode == Models.PresetMode.Boost ? $"Custom {slot + 1} (Boost)" : $"Custom {slot + 1}";
 
         /// <summary>
         /// True for a category's Default profile, which hands CPU limits, GPU power and the
