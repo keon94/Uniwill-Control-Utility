@@ -38,7 +38,6 @@ Major setting groups include:
 - Lighting/battery: light-bar values and battery mode.
 - Feature gates: Flydigi, GPU power boost, GPU clocks, local dimming.
 
-Earlier builds kept these in .NET's per-version `user.config`. While the database holds no settings, startup takes them from the newest version's `user.config` once (`UserConfigImport`); settings no longer declared are dropped. That import goes away once installs have moved.
 
 ## `%APPDATA%/UCU`
 

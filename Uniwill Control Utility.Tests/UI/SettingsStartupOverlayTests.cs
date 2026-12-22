@@ -30,7 +30,6 @@ public sealed class SettingsStartupOverlayTests
             "Uniwill Control Utility",
             "App.xaml.cs"));
 
-        int settingsUpgrade = source.IndexOf("PrepareUserSettings();", StringComparison.Ordinal);
         int guardedStartup = source.IndexOf(
             "try",
             source.IndexOf("private async void OnStartup", StringComparison.Ordinal),
@@ -42,10 +41,8 @@ public sealed class SettingsStartupOverlayTests
             "if (showStartupProgressOverlay)",
             StringComparison.Ordinal);
 
-        Assert.True(settingsUpgrade >= 0, "User settings must be upgraded before startup preferences are read.");
-        Assert.True(guardedStartup >= 0 && guardedStartup < settingsUpgrade,
-            "Settings preparation and preference reads must be inside the startup exception boundary.");
-        Assert.True(preferenceRead > settingsUpgrade);
+        Assert.True(guardedStartup >= 0 && guardedStartup < preferenceRead,
+            "Preference reads must be inside the startup exception boundary.");
         Assert.True(conditionalWindow > preferenceRead);
         Assert.Contains(
             "StartupProgressReporter.Create(showStartupProgressOverlay",
