@@ -19,6 +19,9 @@ namespace CpuAffinityUtility
         private static ulong _mask;
         private static int _currentMode = -1;
 
+        /// <summary>The mask every process gets from the preset's CCD choice; null when none is set.</summary>
+        public static ulong? CurrentMask => _currentMode < 0 ? null : _mask;
+
         public static void SetGlobalAffinity(int mode)
         {
             if (mode == _currentMode) return;

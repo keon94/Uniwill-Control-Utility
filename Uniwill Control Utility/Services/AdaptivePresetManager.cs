@@ -24,6 +24,10 @@ namespace Uniwill_Control_Utility.Services
         public int CpuMinFrequencyMhz { get; set; }
         public int CpuMaxFrequencyMhz { get; set; }
         public bool CpuKeepCoresAwake { get; set; }
+        // The cores the game's processes may run on (CpuCore.Index); the frequency window still
+        // applies to every core.
+        public bool AffinityEnabled { get; set; }
+        public List<int>? AffinityCores { get; set; }
 
         // HydroUI (Hydro UI) per-game settings
         public bool WcEnabled { get; set; } = false;

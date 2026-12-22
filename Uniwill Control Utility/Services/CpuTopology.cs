@@ -48,6 +48,33 @@ namespace Uniwill_Control_Utility.Services
         public bool HasX3D => Ccds.Any(ccd => ccd.IsX3D);
 
         public IEnumerable<CpuCore> Cores => Ccds.SelectMany(ccd => ccd.Cores);
+
+        /// <summary>The logical processors of the given cores, as an affinity mask; unknown indexes are left out.</summary>
+        public ulong MaskOf(IEnumerable<int> cores)
+        {
+            var wanted = cores.ToHashSet();
+            return Cores.Where(core => wanted.Contains(core.Index))
+                .SelectMany(core => core.LogicalProcessors)
+                .Where(lp => lp < 64)
+                .Aggregate(0UL, (mask, lp) => mask | (1UL << lp));
+        }
+
+        /// <summary>Every core's logical processors.</summary>
+        public ulong AllMask => MaskOf(Cores.Select(core => core.Index));
+
+        /// <summary>"0-7, 12": the cores a mask holds, for the log.</summary>
+        public string Describe(ulong mask)
+        {
+            var runs = new List<(int First, int Last)>();
+            foreach (int core in Cores.Where(c => c.LogicalProcessors.Any(lp => lp < 64 && (mask & (1UL << lp)) != 0)).Select(c => c.Index))
+            {
+                if (runs.Count > 0 && runs[^1].Last == core - 1)
+                    runs[^1] = (runs[^1].First, core);
+                else
+                    runs.Add((core, core));
+            }
+            return string.Join(", ", runs.Select(r => r.First == r.Last ? $"{r.First}" : $"{r.First}-{r.Last}"));
+        }
     }
 
     /// <summary>
