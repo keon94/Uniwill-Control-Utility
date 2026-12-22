@@ -670,7 +670,7 @@ namespace Uniwill_Control_Utility.Services
                 PresetCurves.RememberPages();
 
             AdaptiveGame.SetPreset(key);
-            DiagnosticLogger.LogInfo($"[Adaptive] running preset: {PresetProfiles.RunningKey}{(key is null ? "" : " (Use Preset)")}");
+            DiagnosticLogger.LogInfo($"[Adaptive] running preset: {PresetProfiles.RunningKey}{(key is null ? "" : " (the game's base preset)")}");
             SyncManualControlLock();
             return DisableCpuGpuOverrideAsync();
         }

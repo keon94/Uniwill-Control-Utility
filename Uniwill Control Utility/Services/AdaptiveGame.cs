@@ -13,7 +13,7 @@ namespace Uniwill_Control_Utility.Services
         public static string? Current { get; private set; }
 
         /// <summary>
-        /// The key of the preset "Use Preset" runs in place of the user's own; null while the
+        /// The key of the preset a game's base preset runs in place of the user's own; null while the
         /// user's runs. Set through <see cref="DeviceApplier.SetGamePresetAsync"/>.
         /// </summary>
         public static string? Preset { get; private set; }

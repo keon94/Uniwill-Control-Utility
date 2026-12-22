@@ -12,7 +12,7 @@ namespace Uniwill_Control_Utility.Services
 {
     public class AdaptivePreset
     {
-        // "Use Preset": the base preset (its stored key) that runs for this game in place of the
+        // The base preset (its stored key) that runs for this game in place of the
         // user's own; null is "Current", which switches nothing. The overrides (CPU/GPU tuning,
         // the frequency window, Hydro UI, EC fans) go on top of whichever preset runs.
         public string? PresetKey { get; set; }
