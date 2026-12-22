@@ -12,7 +12,7 @@ namespace Uniwill_Control_Utility.Services
     /// (<see cref="PresetProfiles.CurrentVariant"/>).
     /// <para>
     /// One config document ("fan-control") holds both: the Air profile at the top level and
-    /// the Water profile in a "Water" object. Until Water is first saved it is a copy of Air.
+    /// the Water profile in a "Water" object. Until Water is first saved it reads as a copy of Air.
     /// </para>
     /// </summary>
     public static class FanControlSettingsService

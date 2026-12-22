@@ -40,15 +40,13 @@ The config database holds all of the app's settings; the folders keep files that
 | `keyboard-before-game` | `KeyboardSettingsService` | The user's keyboard state while an Adaptive game overrides it, to restore it across a restart. |
 | `flydigi-bs2pro` | `FlydigiCoolerHidService` | HID cooler fan/RGB/device/curve settings. |
 | `flydigi-bs1` | `FlydigiCoolerBleService` | BLE cooler settings. |
-| `hydro-ui` | `HydroUIService` | Hydro UI connection, pump/fan/RGB/smart-mode state, including the Smart Mode curve (`smartModeCurve`: fan % and pump voltage every 5 °C from 30 to 100 °C), `smartModeHysteresis` (°C) and `smartModeDwellSeconds`. The user's own curves are in `smartModeCurveProfiles`, and `smartModeCurveProfile` names the running one ("Default" is read-only, `HydroSmartCurve.CreateDefault`); `smartModeCurve` stays a copy of it for older builds. |
+| `hydro-ui` | `HydroUIService` | Hydro UI connection, pump/fan/RGB/smart-mode state, `smartModeHysteresis` (°C) and `smartModeDwellSeconds`. The user's Smart Mode curves (fan % and pump voltage every 5 °C from 30 to 100 °C) are in `smartModeCurveProfiles`, and `smartModeCurveProfile` names the running one; "Default" is read-only (`HydroSmartCurve.CreateDefault`) and runs for a missing or unknown name. |
 | `overlay` | `OverlaySettingsStore` | Overlay visibility, metrics, refresh, scale, opacity, placement and hotkeys. |
 | `power-contract` | `PowerContractStore` | The power contract the last preset apply established (U-107); unreadable means no contract. |
 | `vf-presets` | `VfCurvePresetStore` | V-F curve preset slots. |
 | `vf-stock` | `VfStockCurveStore` | Captured stock V-F points. |
 | `watchers` | `WatcherStore` | Watcher hub rules (U-201); the record is the document. |
 | `shortcuts` | `ShortcutStore` | User shortcut map (U-204): chord -> vetted action. The store sanitises on load (unparseable chord, duplicate chord first-wins, missing payload, 32-row cap). |
-
-On startup `JsonFileImport` moves the files earlier builds kept for these (`fancontrol_settings.json`, `keyboard_settings.json`, `keyboard_saved_settings.json`, `bs2pro_settings.json`, `bs1_settings.json`, `watercooler_settings.json` in `%APPDATA%\UCU`; `overlay.json`, `power_contract.json`, `vf_presets.json`, `vf_stock.json`, `watchers.json`, `shortcuts.json` in `%LOCALAPPDATA%\UCU`) into their documents, once, while a document is absent, as they are, and logs each move. The files stay where they are.
 
 ## .NET user settings
 
@@ -123,10 +121,6 @@ Import validates the top-level shape, accepts legacy version `1`, prepares data 
 | Migration | Rule |
 | --- | --- |
 | .NET settings | Framework `Upgrade()` once per application version. |
-
-| Watercooler | Legacy Smart Pump fields migrate only when current Smart Mode fields remain defaults. A curve from before the named profiles becomes the profile "Custom", unless it equals Default. |
-| Fan Control | The single Custom slot (`UnifiedDuties`, `CpuDuties`, `GpuDuties`) becomes the named curves "Custom", "Custom 2", ... on load; the old keys go with the next save. |
-| Watercooler curve | A file without `smartModeCurve` gets one built from the low/high thresholds and idle/boost speeds (an even ramp through the intermediate fan/pump values), and `smartModeHysteresis` resets to 5 °C because the stored value was never applied before. The threshold fields stay in the file so older builds still read it. |
 | Backup | Version 1 merges legacy custom/adaptive objects; version 2 restores the broader state set. |
 
 ## Configuration change checklist

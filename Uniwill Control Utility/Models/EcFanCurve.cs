@@ -31,22 +31,6 @@ namespace Uniwill_Control_Utility.Models
         /// <summary>The GPU fan curve's default thresholds: <see cref="DefaultTemperatures"/>.</summary>
         public static readonly int[] GpuTemperatures = DefaultTemperatures;
 
-        /// <summary>
-        /// The default before thresholds started at 30 °C: XMG Control Center's 9-point scale,
-        /// 55-95 °C in 5 °C steps plus the 97 °C overflow.
-        /// </summary>
-        private static readonly int[] PreviousDefaultTemperatures = { 0, 55, 60, 65, 70, 75, 80, 85, 90, 95, 97 };
-
-        /// <summary>
-        /// Thresholds as they should be read: a saved copy of the previous default becomes the
-        /// current default, since it was only the default stored alongside a curve, never a
-        /// choice. Anything else, null included, is returned as it is.
-        /// </summary>
-        public static int[]? UpgradeDefaultTemperatures(int[]? saved) =>
-            saved is not null && saved.AsSpan().SequenceEqual(PreviousDefaultTemperatures)
-                ? (int[])DefaultTemperatures.Clone()
-                : saved;
-
         /// <summary>Duty percentage (0-100) for each zone index 0-10. Index 0 is always 0.</summary>
         public List<int> Duties { get; set; } = new();
 
