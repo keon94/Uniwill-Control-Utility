@@ -10,7 +10,7 @@ namespace Uniwill_Control_Utility.Tests.Services;
 
 /// <summary>
 /// Adaptive Mode's choice of running game, unchanged by the move from a timer scan to
-/// window events: a process match wins in list order, window titles count only when no
+/// window events: a process match wins in list order (the most specific of nested entries), window titles count only when no
 /// process matched (the longest game name wins), and an app added with Browse matches by
 /// its .exe or folder alone.
 /// </summary>
@@ -33,6 +33,20 @@ public sealed class AdaptiveGameDetectorTests
 
         Assert.Equal("Doom Eternal", AdaptiveGameDetector.ByProcess(new[] { Doom, Hades }, Everyone, processes));
         Assert.Equal("Hades", AdaptiveGameDetector.ByProcess(new[] { Hades, Doom }, Everyone, processes));
+    }
+
+    [Fact]
+    public void NestedEntries_TheMostSpecificWins_WhateverTheListOrder()
+    {
+        Game games = new() { gameName = "Games", appType = AdaptiveCustomApps.FolderType, path = @"D:\Games" };
+        Game foo = new() { gameName = "Foo", appType = AdaptiveCustomApps.FolderType, path = @"D:\Games\Foo" };
+        Game fooExe = new() { gameName = "foo", appType = AdaptiveCustomApps.AppType, path = @"D:\Games\Foo\foo.exe", exe = "foo" };
+        var fooRunning = new List<Running> { new(@"D:\Games\Foo\foo.exe", "foo") };
+        var barRunning = new List<Running> { new(@"D:\Games\Bar\bar.exe", "bar") };
+
+        Assert.Equal("foo", AdaptiveGameDetector.ByProcess(new[] { games, foo, fooExe }, Everyone, fooRunning));
+        Assert.Equal("Foo", AdaptiveGameDetector.ByProcess(new[] { games, foo }, Everyone, fooRunning));
+        Assert.Equal("Games", AdaptiveGameDetector.ByProcess(new[] { fooExe, games }, Everyone, barRunning));
     }
 
     [Fact]
