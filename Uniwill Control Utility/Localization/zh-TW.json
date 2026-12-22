@@ -1211,5 +1211,6 @@
   "Use Preset": "使用預設",
   "Rename": "重新命名",
   "Browse...": "瀏覽...",
-  "Put back {0}": "還原 {0}"
+  "Put back {0}": "還原 {0}",
+  "Copy from {0}": "從{0}複製"
 }

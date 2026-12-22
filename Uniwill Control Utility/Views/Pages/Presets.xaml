@@ -256,20 +256,7 @@
                                                              ProfileAdded="profilePicker_ProfileAdded"
                                                              ProfileRenamed="profilePicker_ProfileRenamed"
                                                              ProfileDeleted="profilePicker_ProfileDeleted" />
-                                <UniformGrid x:Name="variantTabs" Grid.Column="2" Columns="2" Rows="1">
-                                    <Button x:Name="btnAirVariant" Style="{StaticResource ProfileButtonStyle}" Click="btnAirVariant_Click">
-                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                            <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE9CA;" FontSize="18" Margin="0,0,8,0" />
-                                            <TextBlock VerticalAlignment="Center" Text="Air" />
-                                        </StackPanel>
-                                    </Button>
-                                    <Button x:Name="btnWaterVariant" Style="{StaticResource ProfileButtonStyle}" Click="btnWaterVariant_Click">
-                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                            <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xEB42;" FontSize="18" Margin="0,0,8,0" />
-                                            <TextBlock VerticalAlignment="Center" Text="Water" />
-                                        </StackPanel>
-                                    </Button>
-                                </UniformGrid>
+                                <controls:CoolingVariantTabs x:Name="variantTabs" Grid.Column="2" ShownChanged="variantTabs_ShownChanged" CopyRequested="variantTabs_CopyRequested" />
                             </Grid>
                             <TextBlock x:Name="tbVariantNote"
                                        Margin="4,6,4,0"

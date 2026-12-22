@@ -1,0 +1,38 @@
+<UserControl x:Class="Uniwill_Control_Utility.Views.Controls.CoolingVariantTabs"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+
+    <!-- Air | Water: which cooling half the editors below show; Copy takes the other's values -->
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <UniformGrid Columns="2" Rows="1">
+            <Button x:Name="btnAir" Style="{StaticResource ProfileButtonStyle}" Click="btnAir_Click">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE9CA;" FontSize="18" Margin="0,0,8,0" />
+                    <TextBlock VerticalAlignment="Center" Text="Air" />
+                </StackPanel>
+            </Button>
+            <Button x:Name="btnWater" Style="{StaticResource ProfileButtonStyle}" Click="btnWater_Click">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xEB42;" FontSize="18" Margin="0,0,8,0" />
+                    <TextBlock VerticalAlignment="Center" Text="Water" />
+                </StackPanel>
+            </Button>
+        </UniformGrid>
+        <ui:Button x:Name="btnCopy"
+                   Grid.Column="1"
+                   Margin="8,0,0,0"
+                   VerticalAlignment="Stretch"
+                   Appearance="Secondary"
+                   Click="btnCopy_Click">
+            <StackPanel Orientation="Horizontal">
+                <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8C8;" FontSize="16" Margin="0,0,8,0" />
+                <TextBlock x:Name="tbCopy" VerticalAlignment="Center" />
+            </StackPanel>
+        </ui:Button>
+    </Grid>
+</UserControl>

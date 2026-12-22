@@ -137,6 +137,27 @@
                                           DisplayMemberPath="DisplayName"
                                           SelectionChanged="cbxGamePreset_SelectionChanged" />
                             </Grid>
+                            <!-- Air | Water: the half the CPU and GPU cards below show; Affinity is the game's -->
+                            <Grid Margin="0,12,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <ui:TextBlock FontTypography="Body" Text="Cooling" />
+                                    <ui:TextBlock Margin="0,2,0,0"
+                                                  FontTypography="Caption"
+                                                  Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                  Text="Water applies while the liquid cooler is connected, Air otherwise."
+                                                  TextWrapping="Wrap" />
+                                </StackPanel>
+                                <controls:CoolingVariantTabs x:Name="coolingTabs"
+                                                             Grid.Column="1"
+                                                             MinWidth="420"
+                                                             Margin="8,0,0,0"
+                                                             ShownChanged="coolingTabs_ShownChanged"
+                                                             CopyRequested="coolingTabs_CopyRequested" />
+                            </Grid>
                         <!-- CPU: this game's power, frequency window and cores over the base preset,
                              each switched on its own -->
                         <ui:CardExpander x:Name="sdCpu"
@@ -182,8 +203,6 @@
                                 </Grid>
                                 <controls:PresetTuningEditor x:Name="cpuTuningEditor"
                                                              Parts="Cpu"
-                                                             ShowFrequency="False"
-                                                             ShowVariantTabs="True"
                                                              Margin="0,8,0,0"
                                                              Edited="tuningEditor_Edited"
                                                              VfCurveSaved="tuningEditor_Edited" />
@@ -225,7 +244,7 @@
                                                       FontTypography="Caption"
                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                                       TextWrapping="Wrap" />
-                                        <controls:CpuFrequencyWindow x:Name="frequencyWindow" Grid.Column="1" />
+                                        <controls:CpuFrequencyWindow x:Name="frequencyWindow" Grid.Column="1" Edited="frequencyWindow_Edited" />
                                     </Grid>
                                 </StackPanel>
                                 <!-- Affinity: the cores this game's processes may run on -->
@@ -294,8 +313,6 @@
                             </ui:CardExpander.Header>
                             <controls:PresetTuningEditor x:Name="gpuTuningEditor"
                                                          Parts="Gpu"
-                                                         ShowFrequency="False"
-                                                         ShowVariantTabs="True"
                                                          Edited="tuningEditor_Edited"
                                                          VfCurveSaved="tuningEditor_Edited" />
                         </ui:CardExpander>

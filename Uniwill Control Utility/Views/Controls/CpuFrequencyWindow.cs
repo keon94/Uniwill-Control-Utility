@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Services;
 
 namespace Uniwill_Control_Utility.Views.Controls;
@@ -87,6 +88,20 @@ public sealed class CpuFrequencyWindow : StackPanel
             _slider.SetValues(floor > 0 ? floor : _slider.Minimum, cap > 0 ? cap : _slider.Maximum);
         }
         finally { _quiet--; }
+    }
+
+    /// <summary>Shows a cooling half's window.</summary>
+    public void Load(CustomPreset half) => Show(half.CpuMinFrequencyMhz, half.CpuMaxFrequencyMhz, half.CpuKeepCoresAwake);
+
+    /// <summary>Writes the window into a half. Unknown clocks, no slider: the half keeps what it has.</summary>
+    public void WriteTo(CustomPreset half)
+    {
+        if (!IsAvailable)
+            return;
+
+        half.CpuMinFrequencyMhz = Floor;
+        half.CpuMaxFrequencyMhz = Cap;
+        half.CpuKeepCoresAwake = KeepAwake;
     }
 
     /// <summary>Awake, the low thumb may go to the top; asleep, back to the base clock (a floor above it comes down).</summary>

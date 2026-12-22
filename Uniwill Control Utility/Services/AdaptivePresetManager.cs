@@ -19,11 +19,16 @@ namespace Uniwill_Control_Utility.Services
         public bool PresetEnabled { get; set; } = false;
         public string? PresetKey { get; set; }
 
-        // The CPU frequency window over the base preset, in MHz (0 = none at that end).
+        // The CPU frequency window over the base preset: the halves' window, as a preset's.
         public bool FrequencyEnabled { get; set; } = false;
+        // The window as builds before kept it, the game's own (MHz, 0 = none at that end):
+        // read into both halves on load (Normalize), never written.
         public int CpuMinFrequencyMhz { get; set; }
         public int CpuMaxFrequencyMhz { get; set; }
         public bool CpuKeepCoresAwake { get; set; }
+        public bool ShouldSerializeCpuMinFrequencyMhz() => false;
+        public bool ShouldSerializeCpuMaxFrequencyMhz() => false;
+        public bool ShouldSerializeCpuKeepCoresAwake() => false;
         // The cores the game's processes may run on (CpuCore.Index); the frequency window still
         // applies to every core.
         public bool AffinityEnabled { get; set; }
@@ -116,33 +121,29 @@ namespace Uniwill_Control_Utility.Services
                 PresetKey = null;
             if (TuningEnabled)
                 CpuTuningEnabled = GpuTuningEnabled = true;
+            MoveWindowIntoHalves();
             TuningEnabled = false;
-            MoveWindowOutOfTuning();
             if (IsOldStartingPoint)
                 WcEnabled = Bs2ProEnabled = EcFanEnabled = false;
         }
 
         /// <summary>
-        /// The frequency window used to ride in the tuning halves. It is an override of its own
-        /// now: a window found there moves here, on when the tuning was, and leaves the halves.
+        /// The frequency window is the halves' own, as a preset's. Builds before kept it as the
+        /// game's: that goes into both halves. Builds before those kept it in the halves already,
+        /// switched with the one tuning switch: that turns the Frequency switch on.
         /// </summary>
-        private void MoveWindowOutOfTuning()
+        private void MoveWindowIntoHalves()
         {
-            Models.CustomPreset? withWindow = new[] { TuningAir, TuningWater }
-                .FirstOrDefault(h => h.CpuMinFrequencyMhz != 0 || h.CpuMaxFrequencyMhz != 0);
-            if (withWindow is null)
-                return;
-
-            if (!FrequencyEnabled && CpuMinFrequencyMhz == 0 && CpuMaxFrequencyMhz == 0)
+            Models.CustomPreset[] halves = { TuningAir, TuningWater };
+            if (CpuMinFrequencyMhz != 0 || CpuMaxFrequencyMhz != 0 || CpuKeepCoresAwake)
             {
-                (CpuMinFrequencyMhz, CpuMaxFrequencyMhz) = (withWindow.CpuMinFrequencyMhz, withWindow.CpuMaxFrequencyMhz);
-                FrequencyEnabled = CpuTuningEnabled;
+                foreach (Models.CustomPreset half in halves)
+                    (half.CpuMinFrequencyMhz, half.CpuMaxFrequencyMhz, half.CpuKeepCoresAwake) = (CpuMinFrequencyMhz, CpuMaxFrequencyMhz, CpuKeepCoresAwake);
+                (CpuMinFrequencyMhz, CpuMaxFrequencyMhz, CpuKeepCoresAwake) = (0, 0, false);
             }
-
-            foreach (Models.CustomPreset half in new[] { TuningAir, TuningWater })
+            else if (TuningEnabled && halves.Any(h => h.ChangedParts.HasFlag(Models.TuningParts.Frequency)))
             {
-                half.CpuMinFrequencyMhz = half.CpuMaxFrequencyMhz = 0;
-                half.CpuKeepCoresAwake = false;
+                FrequencyEnabled = true;
             }
         }
 

@@ -103,7 +103,7 @@ public sealed class AdaptiveTuningTests : IDisposable
     }
 
     [Fact]
-    public void AGameSavedBeforeBasePresets_RunsCurrentPreset_AndItsWindowBecomesTheFrequencyOverride()
+    public void AGameSavedBeforeBasePresets_RunsCurrentPreset_AndItsWindowTurnsFrequencyOn()
     {
         File.WriteAllText(_file, """
             {
@@ -115,9 +115,27 @@ public sealed class AdaptiveTuningTests : IDisposable
         AdaptivePreset game = new AdaptivePresetManager(_file).GetPreset("Doom")!;
 
         Assert.Null(game.PresetKey);
-        Assert.Equal((true, 0, 4200), (game.FrequencyEnabled, game.CpuMinFrequencyMhz, game.CpuMaxFrequencyMhz));
-        Assert.Equal(0, game.TuningAir.CpuMaxFrequencyMhz);
+        Assert.Equal((true, 4200), (game.FrequencyEnabled, game.TuningAir.CpuMaxFrequencyMhz));
         Assert.Equal(90, game.TuningAir.CpuSustained);
+    }
+
+    [Fact]
+    public void AGamesOwnWindow_GoesIntoBothHalves_AsTheirFrequencyPart_AndIsNotWrittenBack()
+    {
+        File.WriteAllText(_file, """{ "Games": { "FrequencyEnabled": true, "CpuMinFrequencyMhz": 5450, "CpuKeepCoresAwake": true } }""");
+        var manager = new AdaptivePresetManager(_file);
+        AdaptivePreset game = manager.GetPreset("Games")!;
+
+        foreach (CustomPreset half in new[] { game.TuningAir, game.TuningWater })
+        {
+            Assert.Equal((5450, 0, true), (half.CpuMinFrequencyMhz, half.CpuMaxFrequencyMhz, half.CpuKeepCoresAwake));
+            Assert.Equal(TuningParts.Frequency, half.ChangedParts);
+        }
+
+        manager.SavePreset("Games", game);
+        var saved = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(_file))["Games"]!;
+        Assert.Null(saved["CpuMinFrequencyMhz"]);
+        Assert.Equal(5450, (int)saved["TuningWater"]!["CpuMinFrequencyMhz"]!);
     }
     [Fact]
     public void CardsUcuOnceSwitchedOnForEveryGame_LoadAsOff_UnlessTheUserChangedTheGame()
