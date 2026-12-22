@@ -160,9 +160,7 @@ path. Each shipped route needs its own pass.
   settings and presets in `%APPDATA%\UCU` / `%LOCALAPPDATA%\UCU`; a log
   directory that cannot be created must degrade logging to the console, not
   abort the launch (the launch-level symptom of this defect is an
-  "Access to the path …\current\logs is denied" popup). Known gap:
-  `Settings.Default.Path` defaults to empty, so `adaptivePresets.json` is
-  relative to the install root. Also confirm prerequisites, the settings
+  "Access to the path …\current\logs is denied" popup). Also confirm prerequisites, the settings
   upgrade, preserved user data, and that the autostart task points at the new
   path (the app self-heals the task after a zip → MSI migration).
 - Test in-app update discovery against a local feed

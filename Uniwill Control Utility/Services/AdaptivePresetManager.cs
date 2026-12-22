@@ -275,8 +275,68 @@ namespace Uniwill_Control_Utility.Services
 
     public class AdaptivePresetManager
     {
+        private const string FileName = "adaptivePresets.json";
+
+        /// <summary>
+        /// Where the games' settings live: in %APPDATA%\UCU with Adaptive Mode's other files,
+        /// outside the install folder an update replaces.
+        /// </summary>
+        public static string DefaultFilePath { get; } = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "UCU", FileName);
+
+        private static int _legacyLooked;
+
         private readonly string _filePath;
         private Dictionary<string, AdaptivePreset> _presets;
+
+        /// <summary>
+        /// The games' settings at <see cref="DefaultFilePath"/>, moved there from the install
+        /// folder (<paramref name="installPath"/>) the first time.
+        /// </summary>
+        public static AdaptivePresetManager OpenDefault(string? installPath)
+        {
+            if (System.Threading.Interlocked.Exchange(ref _legacyLooked, 1) == 0)
+                MoveLegacyFile(installPath, DefaultFilePath);
+            return new AdaptivePresetManager(File.Exists(DefaultFilePath) ? DefaultFilePath : LegacyFile(installPath) ?? DefaultFilePath);
+        }
+
+        /// <summary>
+        /// Builds before kept the file by the install path, which has no trailing separator: the
+        /// name glued on ("...\currentadaptivePresets.json"), or inside it. The first found moves
+        /// to <paramref name="target"/> unless a file is there already. A source that cannot be
+        /// removed stays behind; with the target in place it is never read again.
+        /// </summary>
+        internal static void MoveLegacyFile(string? installPath, string target)
+        {
+            if (File.Exists(target) || LegacyFile(installPath) is not { } legacy)
+                return;
+
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Copy(legacy, target);
+                Scripts.Misc.DiagnosticLogger.LogInfo($"[Adaptive] games' settings moved from {legacy} to {target}");
+            }
+            catch (Exception ex)
+            {
+                Scripts.Misc.DiagnosticLogger.LogError(ex, $"[Adaptive] moving the games' settings from {legacy} failed; reading them there");
+                return;
+            }
+
+            try
+            {
+                File.Delete(legacy);
+            }
+            catch (Exception ex)
+            {
+                Scripts.Misc.DiagnosticLogger.LogWarning($"[Adaptive] the old games' settings file {legacy} stays: {ex.Message}");
+            }
+        }
+
+        private static string? LegacyFile(string? installPath) =>
+            string.IsNullOrEmpty(installPath)
+                ? null
+                : new[] { installPath + FileName, Path.Combine(installPath, FileName) }.FirstOrDefault(File.Exists);
 
         public AdaptivePresetManager(string filePath)
         {

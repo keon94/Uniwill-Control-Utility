@@ -50,7 +50,7 @@ namespace Uniwill_Control_Utility.Services
             }
 
             // --- Adaptive presets ---
-            var adaptivePresets = await ReadPresetObjectAsync(Path.Combine(presetDirectory, "adaptivePresets.json"));
+            var adaptivePresets = await ReadPresetObjectAsync(AdaptivePresetManager.DefaultFilePath);
 
             // --- BS2 Pro settings in preset directory (Adaptive per-game profiles) ---
             var bs2proPresets = await ReadFileAsJTokenAsync(Path.Combine(presetDirectory, "bs2pro_settings.json"));
@@ -176,7 +176,7 @@ namespace Uniwill_Control_Utility.Services
 
             // --- Adaptive presets ---
             ValidatePresets(adaptivePresets);
-            var adaptivePath = Path.Combine(presetDirectory, "adaptivePresets.json");
+            var adaptivePath = AdaptivePresetManager.DefaultFilePath;
             var mergedAdaptive = await ReadPresetObjectAsync(adaptivePath);
             MergePresets(mergedAdaptive, adaptivePresets);
             preparedPresetFiles[adaptivePath] = mergedAdaptive;
@@ -319,7 +319,7 @@ namespace Uniwill_Control_Utility.Services
             }
 
             ValidatePresets(adaptivePresets);
-            var adaptivePath = Path.Combine(presetDirectory, "adaptivePresets.json");
+            var adaptivePath = AdaptivePresetManager.DefaultFilePath;
             var mergedAdaptive = await ReadPresetObjectAsync(adaptivePath);
             MergePresets(mergedAdaptive, adaptivePresets);
             preparedFiles[adaptivePath] = mergedAdaptive;

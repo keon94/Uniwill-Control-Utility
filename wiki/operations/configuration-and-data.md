@@ -15,7 +15,7 @@ flowchart TB
     UserConfig --> Prefs[General preferences and active state]
     Roaming --> Devices[Fan, keyboard, Flydigi, Hydro settings]
     Local --> Curves[Custom presets, V-F data, overlay, logs]
-    Install --> Legacy[Legacy presets and adaptivePresets.json]
+    Install --> Legacy[Legacy presets]
 ```
 
 This split reflects incremental development rather than one unified store. Backup/import bridges most locations.
@@ -45,6 +45,7 @@ At startup, `Settings.Default.Upgrade()` migrates compatible settings from the p
 | `keyboard_saved_settings.json` | `KeyboardSettingsService` | Pre-Adaptive keyboard state used to restore an override across restart. |
 | `bs2pro_settings.json` | `FlydigiCoolerHidService` | HID cooler fan/RGB/device/curve settings. |
 | `bs1_settings.json` | `FlydigiCoolerBleService` | BLE cooler settings. |
+| `adaptivePresets.json` | `AdaptivePresetManager` | Adaptive Mode's settings per game: base preset, overrides and their values. Builds before kept it by the install folder (`Settings.Default.Path`, which has no trailing separator, so the file was `...\currentadaptivePresets.json`); `AdaptivePresetManager.OpenDefault` moves it here once. |
 | `adaptive_custom_apps.json` | `AdaptiveCustomApps` | Games and apps added to Adaptive Mode with Browse: a name, a path, and whether the path is a folder. |
 | `adaptive_removed_games.json` | `AdaptiveRemovedGames` | Names of discovered games the user removed from Adaptive Mode. |
 | `watercooler_settings.json` | `WaterCoolerService` | Hydro UI connection, pump/fan/RGB/smart-mode state, including the Smart Mode curve (`smartModeCurve`: fan % and pump voltage every 5 °C from 30 to 100 °C), `smartModeHysteresis` (°C) and `smartModeDwellSeconds`. The user's own curves are in `smartModeCurveProfiles`, and `smartModeCurveProfile` names the running one ("Default" is read-only, `HydroSmartCurve.CreateDefault`); `smartModeCurve` stays a copy of it for older builds. |
@@ -83,13 +84,12 @@ The executable directory is stored in `Settings.Default.Path`. Current/legacy fi
 
 | File | Status |
 | --- | --- |
-| `adaptivePresets.json` | Active per-game Adaptive Mode profile store. |
 | `apuPresets.json` | Legacy custom AMD APU store retained by backup/import. |
 | `amdDtCpuPresets.json` | Legacy custom AMD desktop store retained by backup/import. |
 | `intelPresets.json` | Legacy custom Intel store retained by backup/import. |
 | `bs2pro_settings.json` | Legacy/application-directory preset data included in backup/import. |
 
-Adaptive presets resolve through `Settings.Default.Path`, whose default is empty, so the file is relative to the working directory - the application directory. A per-machine (MSI) install runs the app unelevated from Program Files, where that user has no write access, so this path needs a per-user default; the portable ZIP remains the layout where the current behaviour is least surprising. The engine service is what makes the per-machine install viable: the privileged EC work moved out of the app.
+Adaptive presets used to resolve through `Settings.Default.Path` too; they live in `%APPDATA%/UCU` now, so an update replacing the version folder cannot take them, and a per-machine (MSI) install, run unelevated from Program Files, can still write them. The engine service is what makes the per-machine install viable: the privileged EC work moved out of the app.
 
 ## Packaged read-only data
 

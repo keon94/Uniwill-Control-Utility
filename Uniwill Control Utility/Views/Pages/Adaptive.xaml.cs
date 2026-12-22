@@ -291,7 +291,6 @@ namespace Uniwill_Control_Utility.Views.Pages
         }
 
         // Named constants for repeated magic strings
-        private const string AdaptivePresetsFile = "adaptivePresets.json";
 
         // BS2 Pro fan mode identifiers
         private const string FanModeGear = "Gear";
@@ -331,7 +330,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         // RyzenAdj curve optimizer 20-bit bias base
     
-        private AdaptivePresetManager adaptivePresetManager = new AdaptivePresetManager(Settings.Default.Path + AdaptivePresetsFile);
+        private AdaptivePresetManager adaptivePresetManager = AdaptivePresetManager.OpenDefault(Settings.Default.Path);
         private DeviceApplier? _deviceApplier;
         private FlydigiSmartControl? _bs2ProSmartControl;
         private FlydigiTemperatureProvider? _bs2ProTempProvider;
@@ -830,7 +829,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         {
             try
             {
-                adaptivePresetManager = new AdaptivePresetManager(Settings.Default.Path + "adaptivePresets.json");
+                adaptivePresetManager = AdaptivePresetManager.OpenDefault(Settings.Default.Path);
                 AdaptivePreset preset = adaptivePresetManager.GetPreset(presetName) ?? NewGamePreset();
 
                 cbExcludeFromSwitching.IsChecked = !preset.isAutoSwitch;
@@ -1840,7 +1839,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             {
                 Dispatcher.InvokeAsync(() =>
                 {
-                    adaptivePresetManager = new AdaptivePresetManager(Settings.Default.Path + "adaptivePresets.json");
+                    adaptivePresetManager = AdaptivePresetManager.OpenDefault(Settings.Default.Path);
                     // Don't reset tracking on navigation — just load the preset UI values
                     loadPreset(presetName, resetTracking: false);
                     // Ensure Keyboard RGB effect controls visibility matches the mode selector.
