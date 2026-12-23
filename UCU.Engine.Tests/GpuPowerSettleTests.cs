@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using UCU.Contracts;
-using UCU.Hardware.Devices;
 
 namespace UCU.Engine.Tests;
 
@@ -30,15 +29,14 @@ public sealed class GpuPowerSettleTests
     public async Task SettlesFiveSecondsAfterTheLastF7Change()
     {
         _settle.NoteModeWrite("stock mode 2");
-        At(1, ModeEvent);
-        At(3, () => _budget.F7 = 175_000);
+        At(8, () => _budget.F7 = 175_000);
 
         Assert.True((await WaitAsync()).Settled);
-        Assert.Equal(8, _seconds);
+        Assert.Equal(13, _seconds);
     }
 
     [Fact]
-    public async Task WithoutTheFirmwaresEvent_WaitsOutTheGracePeriod()
+    public async Task ASteadyF7_StillWaitsTenSecondsAfterAModeWrite()
     {
         _settle.NoteModeWrite("stock mode 2");
 
@@ -47,14 +45,20 @@ public sealed class GpuPowerSettleTests
     }
 
     [Fact]
-    public async Task AnotherModeEvent_StartsTheWaitAgain()
+    public async Task AnotherModeWrite_StartsTheWaitAgain()
     {
         _settle.NoteModeWrite("stock mode 2");
-        At(1, ModeEvent);
-        At(5, ModeEvent);
+        At(5, () => _settle.NoteModeWrite("stock mode 1"));
 
         Assert.True((await WaitAsync()).Settled);
-        Assert.Equal(10, _seconds);
+        Assert.Equal(15, _seconds);
+    }
+
+    [Fact]
+    public async Task WithNoModeWrite_FiveSteadySecondsAreEnough()
+    {
+        Assert.True((await WaitAsync()).Settled);
+        Assert.Equal(5, _seconds);
     }
 
     [Fact]
@@ -82,18 +86,15 @@ public sealed class GpuPowerSettleTests
     [Fact]
     public async Task OverThePipe_AModeWriteIsFollowedToItsEnd()
     {
-        var events = new FakeFirmwareEvents();
-        await using var host = await EngineHostFixture.StartAsync(o => o with { FirmwareEventsOverride = events });
+        await using var host = await EngineHostFixture.StartAsync();
         await host.Power.ApplyOemStockModeAsync(2);
-        Assert.True(SpinWait.SpinUntil(() => events.Listening, TimeSpan.FromSeconds(5)));
-        events.Raise(AcpiFirmwareEvents.ModeStateWritten);
+        var waited = System.Diagnostics.Stopwatch.StartNew();
 
         Assert.True((await host.Gpu.WaitPowerSettledAsync()).Settled);
+        Assert.True(waited.Elapsed > TimeSpan.FromSeconds(8), $"settled after {waited.Elapsed}: the mode write was not noted");
     }
 
     private void At(int second, Action step) => _script[second] = step;
-
-    private void ModeEvent() => _settle.NoteFirmwareEvent(AcpiFirmwareEvents.ModeStateWritten);
 
     private Task<PowerSettleDto> WaitAsync() => _settle.WaitAsync(CancellationToken.None);
 }
