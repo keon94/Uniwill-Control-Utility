@@ -63,41 +63,33 @@ namespace Uniwill_Control_Utility.Services
         /// Builds a RyzenAdj command string for the given preset key: the SKU's CPU limits
         /// for a Default, the profile's CPU/GPU values for a profile. GPU power is skipped
         /// when the profile carries a V-F curve (power is applied separately through
-        /// SetPowerLimit around the curve).
-        /// <paramref name="startup"/> is the startup restore's flag: with
-        /// "Apply GPU clock offsets at startup" off it emits the power limit without
-        /// any clock write, so core/memory/V-F stay as the user left them; with
-        /// "Apply CPU Curve Optimizer at startup" off it emits no Curve Optimizer
-        /// token at all, so the CPU keeps the curve the user left it with. While an external
-        /// GPU tuner is in use it emits no GPU token at all: power and clocks are the tuner's.
+        /// SetPowerLimit around the curve). While an external GPU tuner is in use it emits no
+        /// GPU token at all: power and clocks are the tuner's.
         /// Returns empty string for "None" or a key that names nothing.
         /// </summary>
-        public static string BuildCommandString(string profileName, bool startup = false)
+        public static string BuildCommandString(string profileName)
         {
             if (string.Equals(profileName, "None", StringComparison.OrdinalIgnoreCase) ||
                 PresetProfiles.Resolve(profileName) is not { } selection)
                 return string.Empty;
 
             if (PresetProfiles.SettingsFor(selection) is { } preset)
-                return BuildTuningCommand(WithStockPower(preset, selection.Category), startup);
+                return BuildTuningCommand(WithStockPower(preset, selection.Category));
 
             var parts = new List<string>();
-            BuildSkuProfileCommand(selection.Category, parts, SkipsGpuClocks(startup) || GpuTuner.IsExternal);
+            BuildSkuProfileCommand(selection.Category, parts);
             return string.Join(" ", parts) + " ";
         }
 
         /// <summary>The command string of a profile half's CPU and GPU tuning. With a
         /// <paramref name="plan"/> (a live apply on AMD), the CPU part is written for the plan's
         /// power state; without one (the stored automation strings) it is the profile as saved.</summary>
-        private static string BuildTuningCommand(CustomPreset preset, bool startup, PresetPowerPlan? plan = null, TuningParts tuning = TuningParts.All)
+        private static string BuildTuningCommand(CustomPreset preset, PresetPowerPlan? plan = null, TuningParts tuning = TuningParts.All)
         {
             var parts = new List<string>();
-            bool external = GpuTuner.IsExternal;
-            bool skipClocks = SkipsGpuClocks(startup) || external;
             bool vfCurveActive = preset.VfCurveOffsets.Count > 0;
             BuildCustomCommandFromPreset(parts, preset,
-                skipGpuPower: !tuning.HasFlag(TuningParts.Gpu) || external || (vfCurveActive && !skipClocks),
-                skipClocks: skipClocks, skipCo: SkipsCurveOptimizer(startup), plan: plan,
+                skipGpu: !tuning.HasFlag(TuningParts.Gpu) || GpuTuner.IsExternal || vfCurveActive, plan: plan,
                 skipCpu: !tuning.HasFlag(TuningParts.Cpu), skipFrequency: !tuning.HasFlag(TuningParts.Frequency));
             return string.Join(" ", parts) + " ";
         }
@@ -200,7 +192,7 @@ namespace Uniwill_Control_Utility.Services
         /// current cooling half, then the profile's keyboard and light bar if it sets them. Every preset apply ends here: the Presets page, the tray,
         /// the Performance button, automations and the startup restore, via the arbiter.
         /// </summary>
-        public static async Task ApplyProfileAsync(string profileName, string? displayName, bool startup = false)
+        public static async Task ApplyProfileAsync(string profileName, string? displayName)
         {
             if (PresetProfiles.Resolve(profileName) is not { } selection)
             {
@@ -219,12 +211,8 @@ namespace Uniwill_Control_Utility.Services
             string display = string.IsNullOrEmpty(displayName) ? selection.DisplayName : displayName;
             try
             {
-                await ApplySelectionAsync(selection, display, startup).ConfigureAwait(false);
-
-                // A startup apply that left the clocks or the Curve Optimizer alone did not write
-                // the whole preset: a later Apply still has those to write.
-                if (!SkipsGpuClocks(startup) && !SkipsCurveOptimizer(startup))
-                    LastAppliedStamp = stamp;
+                await ApplySelectionAsync(selection, display).ConfigureAwait(false);
+                LastAppliedStamp = stamp;
             }
             finally
             {
@@ -232,7 +220,7 @@ namespace Uniwill_Control_Utility.Services
             }
         }
 
-        private static async Task ApplySelectionAsync(PresetSelection selection, string display, bool startup)
+        private static async Task ApplySelectionAsync(PresetSelection selection, string display)
         {
             CustomPreset? preset = PresetProfiles.SettingsFor(selection) is { } half ? WithStockPower(half, selection.Category) : null;
 
@@ -242,12 +230,12 @@ namespace Uniwill_Control_Utility.Services
             if (preset is null)
             {
                 // 2. A Default's SKU limits and stock curve.
-                await RyzenAdj_To_UCU.TranslateAsync(BuildCommandString(selection.Key, startup), appliedName: display, localizeAppliedName: false);
+                await RyzenAdj_To_UCU.TranslateAsync(BuildCommandString(selection.Key), appliedName: display, localizeAppliedName: false);
                 return;
             }
 
             // 2-4. The profile half's CPU and GPU tuning.
-            await ApplyTuningCoreAsync(preset, display, startup, preset.GpuTunerProfileId, announce: true).ConfigureAwait(false);
+            await ApplyTuningCoreAsync(preset, display, preset.GpuTunerProfileId, announce: true).ConfigureAwait(false);
 
             // 5. The Fan Control page's curve: the firmware mode above handed the fans to the
             //    category's table, and a profile runs the page's settings instead. The curves
@@ -274,11 +262,11 @@ namespace Uniwill_Control_Utility.Services
         public static Task ApplyTuningAsync(CustomPreset half, string display, TuningParts parts = TuningParts.All)
         {
             LastAppliedStamp = null;
-            return ApplyTuningCoreAsync(half, display, startup: false,
+            return ApplyTuningCoreAsync(half, display,
                 half.GpuTunerProfileId ?? GpuTunerProfileOf(PresetProfiles.RunningKey), announce: false, parts);
         }
 
-        private static async Task ApplyTuningCoreAsync(CustomPreset preset, string display, bool startup, string? tunerProfileId, bool announce,
+        private static async Task ApplyTuningCoreAsync(CustomPreset preset, string display, string? tunerProfileId, bool announce,
             TuningParts parts = TuningParts.All)
         {
             bool cpu = parts.HasFlag(TuningParts.Cpu);
@@ -296,25 +284,17 @@ namespace Uniwill_Control_Utility.Services
 
             // 2. RyzenAdj / SMU / NVIDIA commands. Awaited before any EC power write: the SMU
             // would otherwise overwrite the ceiling the EC just set.
-            string command = BuildTuningCommand(preset, startup, plan, parts);
+            string command = BuildTuningCommand(preset, plan, parts);
             if (announce)
                 await RyzenAdj_To_UCU.TranslateAsync(command, appliedName: display, localizeAppliedName: false);
             else
                 await RyzenAdj_To_UCU.TranslateAsync(command);
 
             // 3. GPU clocks: the external tuner's profile when tuning is External, otherwise the V-F
-            // curve (the command string carried the plain offsets). Skipped outright when the
-            // startup apply is told to leave the GPU clocks alone: the curve carries the core
-            // offsets and the memory offset, so writing it would defeat the option. The power
-            // limit above already landed.
+            // curve (the command string carried the plain offsets).
             if (!gpu)
             {
                 // The GPU part stays the running preset's.
-            }
-            else if (SkipsGpuClocks(startup))
-            {
-                Scripts.Misc.DiagnosticLogger.LogInfo(
-                    "[Startup] GPU clocks skipped by 'Apply GPU clock offsets at startup': core clock offset, V-F curve and memory offset not applied (power limits and fans still applied)");
             }
             else if (GpuTuner.IsExternal)
             {
@@ -323,15 +303,6 @@ namespace Uniwill_Control_Utility.Services
             else if (preset.VfCurveOffsets.Count > 0)
             {
                 ApplyVfCurveFromPreset(preset);
-            }
-
-            // The Curve Optimizer rides the command string, which already omitted it. Say so
-            // once, so a boot with "Apply CPU Curve Optimizer at startup" off does not look
-            // like a silently lost undervolt.
-            if (cpu && SkipsCurveOptimizer(startup))
-            {
-                Scripts.Misc.DiagnosticLogger.LogInfo(
-                    "[Startup] CPU Curve Optimizer skipped by 'Apply CPU Curve Optimizer at startup': per-core and unified CO offsets not applied (power limits, temperatures and fans still applied)");
             }
 
             // 4. EC CPU power limits (AMD APU only). A Default, and a half with its power limits
@@ -410,27 +381,6 @@ namespace Uniwill_Control_Utility.Services
             Services.PowerContractStore.NoteCpuApplied(verdict.Pl1, verdict.Pl2);
         }
 
-        /// <summary>
-        /// True when a startup apply must leave the GPU clock offsets alone: the user
-        /// unchecked "Apply GPU clock offsets at startup". The power limit and every
-        /// other preset value (EC limits, fans, activation) still apply; only the core
-        /// offset, the V-F curve and the memory offset are skipped. A manual apply
-        /// passes startup=false and ignores the setting.
-        /// </summary>
-        private static bool SkipsGpuClocks(bool startup) =>
-            startup && !Settings.Default.ApplyGpuClocksOnStartup;
-
-        /// <summary>
-        /// True when a startup apply must leave the CPU Curve Optimizer alone: the user
-        /// unchecked "Apply CPU Curve Optimizer at startup". The power limits, the thermal
-        /// limits, the Intel PL path, the EC limits and the fans still apply; only the
-        /// --set-coall / --set-coper / --set-coper-batch writes are skipped. A zero offset
-        /// is a real value that resets the curve, so the tokens are omitted, never zeroed.
-        /// A manual apply passes startup=false and ignores the setting.
-        /// </summary>
-        private static bool SkipsCurveOptimizer(bool startup) =>
-            startup && !Settings.Default.ApplyCpuCurveOptimizerOnStartup;
-
         private static void ApplyVfCurveFromPreset(CustomPreset preset)
         {
             var offsets = preset.VfCurveOffsets;
@@ -459,7 +409,7 @@ namespace Uniwill_Control_Utility.Services
         /// <summary>
         /// Builds RyzenAdj command parts from a CustomPreset object.
         /// </summary>
-        private static void BuildCustomCommandFromPreset(List<string> parts, CustomPreset preset, bool skipGpuPower, bool skipClocks = false, bool skipCo = false, PresetPowerPlan? plan = null,
+        private static void BuildCustomCommandFromPreset(List<string> parts, CustomPreset preset, bool skipGpu, PresetPowerPlan? plan = null,
             bool skipCpu = false, bool skipFrequency = false)
         {
             // The window is the Windows power plan's, whatever the processor.
@@ -490,7 +440,7 @@ namespace Uniwill_Control_Utility.Services
                 if (plan is { UsesStockCurve: true })
                     AppendSystemCurve(parts, CpuTopologyReader.Read()); // never skipped: the safer curve
                 else
-                    AppendCoCommands(parts, preset, CpuTopologyReader.Read(), skipCo);
+                    AppendCoCommands(parts, preset, CpuTopologyReader.Read());
 
                 if (plan is { OnBattery: true })
                     MoveCurveAheadOfLimits(parts, limitsAt, curveAt);
@@ -506,15 +456,10 @@ namespace Uniwill_Control_Utility.Services
                     $"[Presets] CPU part skipped: processor family is {Family.TYPE}, so the profile's power limits and Curve Optimizer were not sent");
             }
 
-            if (!skipGpuPower && !string.IsNullOrEmpty(NvTuning.GetGpuName()))
+            if (!skipGpu && !string.IsNullOrEmpty(NvTuning.GetGpuName()))
             {
                 (int totalWatts, int dbOffset) = GpuPowerFor(preset);
-                bool clocks = GpuTuner.OwnsClocks;
-                int core = clocks ? (int)preset.GpuCoreOffset : 0;
-                int mem = clocks ? (int)preset.GpuMemOffset : 0;
-                parts.Add(skipClocks
-                    ? $"--NVIDIA-Power={totalWatts}-{dbOffset}"
-                    : $"--NVIDIA-Clocks=0-{core}-{mem}-{totalWatts}-{dbOffset}");
+                parts.Add($"--NVIDIA-Clocks=0-{(int)preset.GpuCoreOffset}-{(int)preset.GpuMemOffset}-{totalWatts}-{dbOffset}");
             }
         }
 
@@ -526,7 +471,7 @@ namespace Uniwill_Control_Utility.Services
         private static string CpuFrequencyFloor(int megahertz) =>
             $"--{Scripts.RyzenAdj_To_UCU.CpuFrequencyFloorCommand}={Math.Max(0, megahertz)}";
 
-        private static void BuildSkuProfileCommand(PresetCategory category, List<string> parts, bool skipClocks = false)
+        private static void BuildSkuProfileCommand(PresetCategory category, List<string> parts)
         {
             (int cpuPl1, int cpuPl2) = StockCpuLimits(category);
             if (Family.TYPE == Family.ProcessorType.Amd_Apu)
@@ -551,7 +496,7 @@ namespace Uniwill_Control_Utility.Services
             // NVIDIA GPU power: stock presets yield GPU power to the firmware's
             // per-mode factory table (OpenRevo's approach), so only the clock
             // fields are emitted and no cTGP/DB write happens.
-            if (!skipClocks && !string.IsNullOrEmpty(NvTuning.GetGpuName()))
+            if (!GpuTuner.IsExternal && !string.IsNullOrEmpty(NvTuning.GetGpuName()))
             {
                 parts.Add("--NVIDIA-Clocks=0-0-0");
             }
@@ -565,9 +510,6 @@ namespace Uniwill_Control_Utility.Services
         /// Per-core and per-CCD write one command per core the topology reports, so a
         /// BIOS-disabled CCD contributes no writes and no core keeps a value from an earlier
         /// preset. Unified stays one package-wide command.
-        ///
-        /// <paramref name="skip"/> is the startup gate: true emits nothing, which is how the
-        /// Curve Optimizer is left alone (a 0 offset would reset the curve).
         /// </summary>
         /// <summary>
         /// A Default runs the system's own curve, so it writes every core's Curve Optimizer back to
@@ -612,14 +554,11 @@ namespace Uniwill_Control_Utility.Services
             return string.Join(" ", parts) + " ";
         }
 
-        internal static void AppendCoCommands(List<string> parts, CustomPreset preset, CpuTopology topology, bool skip = false)
+        internal static void AppendCoCommands(List<string> parts, CustomPreset preset, CpuTopology topology)
         {
             ArgumentNullException.ThrowIfNull(parts);
             ArgumentNullException.ThrowIfNull(preset);
             ArgumentNullException.ThrowIfNull(topology);
-
-            if (skip)
-                return;
 
             if (preset.CpuCoMode == CpuCoMode.Unified)
             {

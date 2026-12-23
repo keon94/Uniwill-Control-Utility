@@ -543,7 +543,7 @@ namespace Uniwill_Control_Utility.Views.Windows
                     if (bootArbiter is not null)
                         await bootArbiter.RequestAsync(PresetIntentSource.BootRestore, savedPreset.Key);
                     else
-                        await PresetProfileApplier.ApplyProfileAsync(savedPreset.Key, savedPreset.DisplayName, startup: true);
+                        await PresetProfileApplier.ApplyProfileAsync(savedPreset.Key, savedPreset.DisplayName);
                     ToastNotification.ShowToastNotification(
                         interruptedPreset is null
                             ? LocalizationService.Format("{0} Applied", savedPreset.DisplayName)
@@ -579,7 +579,7 @@ namespace Uniwill_Control_Utility.Views.Windows
                     }
                     else
                     {
-                        await RyzenAdj_To_UCU.TranslateAsync(StartupCommandWithoutGatedOffsets(Settings.Default.CommandString));
+                        await RyzenAdj_To_UCU.TranslateAsync(Settings.Default.CommandString);
                         ToastNotification.ShowToastNotification("Settings Reapplied");
                     }
                 }
@@ -2074,8 +2074,7 @@ namespace Uniwill_Control_Utility.Views.Windows
                 return await arbiter.RequestAsync(source, profileName, superseded);
 
             await PresetProfileApplier.ApplyProfileAsync(
-                profileName, PresetProfileApplier.DisplayName(profileName),
-                startup: source == PresetIntentSource.BootRestore);
+                profileName, PresetProfileApplier.DisplayName(profileName));
             return new PresetArbiterResult(true, PresetArbiterAction.Apply, "applied (no arbiter)");
         }
 
@@ -2905,75 +2904,6 @@ namespace Uniwill_Control_Utility.Views.Windows
             // Fan Control: disable if EC fan override is active
             bool ecFanOverridden = deviceApplier != null && deviceApplier.IsEcFanOverridden;
             miSectionFanControl.IsEnabled = !ecFanOverridden && IsFanCustomizationAllowed();
-        }
-
-        #endregion
-
-        #region Custom Preset Boot Apply
-
-        /// <summary>
-        /// The stored CommandString replayed at startup may carry a --NVIDIA-Clocks
-        /// token from an earlier manual apply. With "Apply GPU clock offsets at
-        /// startup" off, only its power fields survive (as --NVIDIA-Power); the clock
-        /// fields are dropped rather than zeroed, because writing core/memory 0 resets
-        /// the offsets to stock instead of leaving them alone.
-        ///
-        /// The same replay can carry Curve Optimizer tokens; with "Apply CPU Curve
-        /// Optimizer at startup" off they are dropped (not zeroed: a 0 offset is a real
-        /// write that resets the curve). Each switch strips only its own tokens, so the
-        /// two are independent.
-        /// </summary>
-        private static string StartupCommandWithoutGatedOffsets(string command) =>
-            StripStartupGatedOffsets(
-                command,
-                stripClocks: !Settings.Default.ApplyGpuClocksOnStartup,
-                stripCurveOptimizer: !Settings.Default.ApplyCpuCurveOptimizerOnStartup);
-
-        internal static string StripStartupGatedOffsets(string command, bool stripClocks, bool stripCurveOptimizer)
-        {
-            if (string.IsNullOrWhiteSpace(command) || (!stripClocks && !stripCurveOptimizer))
-                return command;
-
-            bool skippedClocks = false;
-            bool skippedCurveOptimizer = false;
-            var tokens = command.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-                .Select(token =>
-                {
-                    if (stripClocks && token.StartsWith("--NVIDIA-Clocks=", StringComparison.Ordinal))
-                    {
-                        skippedClocks = true;
-                        string[] fields = token["--NVIDIA-Clocks=".Length..].Split('-');
-                        // 0-core-mem-watts-dbOffset; a negative offset leaves an empty field.
-                        return fields.Length >= 5 ? $"--NVIDIA-Power={string.Join('-', fields[^2..])}" : string.Empty;
-                    }
-
-                    if (stripCurveOptimizer
-                        && (token.StartsWith("--set-coall=", StringComparison.Ordinal)
-                            || token.StartsWith("--set-coper=", StringComparison.Ordinal)
-                            || token.StartsWith("--set-coper-batch=", StringComparison.Ordinal)))
-                    {
-                        skippedCurveOptimizer = true;
-                        return string.Empty;
-                    }
-
-                    return token;
-                })
-                .Where(token => token.Length > 0);
-
-            string stripped = string.Join(' ', tokens);
-            if (skippedClocks)
-            {
-                Log.Information(
-                    "[Startup] GPU clocks skipped by 'Apply GPU clock offsets at startup': core clock offset, V-F curve and memory offset not applied (power limits and fans still applied)");
-            }
-
-            if (skippedCurveOptimizer)
-            {
-                Log.Information(
-                    "[Startup] CPU Curve Optimizer skipped by 'Apply CPU Curve Optimizer at startup': per-core and unified CO offsets not applied (power limits, temperatures and fans still applied)");
-            }
-
-            return stripped;
         }
 
         #endregion
