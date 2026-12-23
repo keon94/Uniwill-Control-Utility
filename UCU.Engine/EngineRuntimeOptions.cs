@@ -140,12 +140,6 @@ namespace UCU.Engine
         public UCU.Hardware.Gpu.INvApiPowerBudget? PowerBudgetOverride { get; init; }
 
         /// <summary>
-        /// Firmware event override, same test seam: the production source subscribes to the
-        /// real laptop's ACPI events. Tests raise the codes themselves.
-        /// </summary>
-        public UCU.Hardware.Devices.IFirmwareEvents? FirmwareEventsOverride { get; init; }
-
-        /// <summary>
         /// OEM takeover service override, same test seam (story U-203): the
         /// production service stops and re-arms REAL OEM services, disables
         /// REAL scheduled tasks, rewrites REAL HKLM run keys and kills REAL

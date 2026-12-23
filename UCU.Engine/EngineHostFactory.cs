@@ -103,10 +103,7 @@ namespace UCU.Engine
                 // settled after a power-mode change: an external tuner's profile waits for it.
                 services.AddSingleton<UCU.Hardware.Gpu.INvApiPowerBudget>(
                     options.PowerBudgetOverride ?? new UCU.Hardware.Gpu.NvApiPowerBudget());
-                services.AddSingleton<UCU.Hardware.Devices.IFirmwareEvents>(
-                    options.FirmwareEventsOverride ?? new UCU.Hardware.Devices.AcpiFirmwareEvents());
                 services.AddSingleton<GpuPowerSettle>();
-                services.AddHostedService<FirmwareEventListener>();
 
                 // The GPU power-ceiling override: HKLM records on the display
                 // driver's key plus a display-adapter restart, then the runtime rail

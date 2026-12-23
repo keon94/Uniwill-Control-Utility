@@ -92,15 +92,15 @@ A failed apply is logged and shown as a toast ("mVolt+ profile not applied"); th
 
 ### Waiting for the power budget (engine verb `gpu.wait_power_settled`)
 
-F7 is the laptop's GPU power budget in the NVIDIA driver. The EC republishes it some time after the power mode is written, and mVolt+ fails when F7 moves during its write ("F7 power request: F7 changed …"). It then refuses every power cap until the user presses Reset, so UCU waits first and never retries.
+F7 is the laptop's GPU power budget in the NVIDIA driver. The EC can republish it after the power mode is written, and mVolt+ fails when F7 moves during its write ("F7 power request: F7 changed …"). It then refuses every power cap until the user presses Reset, so UCU waits first and never retries.
 
-- The engine (`GpuPowerSettle`) notes each power-mode write. `FirmwareEventListener` hears the firmware's own event for it (`AcpiTest_EventULong` code 168 in `root\WMI`) from engine start, before the app runs.
-- F7 has settled when it stood still for 5 s since its last change and since the last mode write or event. If no event comes, the mode write counts as done after 10 s.
+- The engine (`GpuPowerSettle`) notes each power-mode write.
+- F7 has settled when it stood still for 5 s and the last mode write is at least 10 s old. A new mode write starts those 10 s again.
 - F7 is read once a second, and only while an apply waits.
 - After 60 s without a settled or readable F7, mVolt+ is not run, and the "profile not applied" toast says why.
 - Only the newest apply counts. A preset does not wait for its GPU profile. The next preset drops a waiting apply, and lets a running mVolt+ finish before it writes the power mode.
 - With no engine there is no power-mode write, so mVolt+ runs at once.
 
-The 5, 10 and 60 s are estimates. The engine log lines tagged `[PowerSettle]` give the time of every event and F7 change after the mode write.
+The 5, 10 and 60 s are estimates. The engine log lines tagged `[PowerSettle]` give the time of every F7 change after the mode write. At the first measured startup (2026-12-23) F7 did not move at all, so the wait is a precaution: it has not been shown to prevent the failure. The firmware's own mode event (`AcpiTest_EventULong` 168) is not used, because it did not come for the mode writes seen.
 
 Known failure: mVolt+ refuses every profile that sets a power cap with "A previous power-cap operation is incomplete" when its own power-cap lease (`Data\power-cap-<GPU>.txt`) was left unfinished. No UCU retry clears it. The user presses Reset in mVolt+'s Power cap (watts) tile.

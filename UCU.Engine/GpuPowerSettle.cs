@@ -1,30 +1,26 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using UCU.Contracts;
-using UCU.Hardware.Devices;
 using UCU.Hardware.Gpu;
 
 namespace UCU.Engine
 {
     /// <summary>
     /// Tells when the laptop's GPU power budget (the driver's F7 value) has settled after a
-    /// power-mode change. The EC republishes F7 on its own some time after the mode is written,
-    /// and a tuner that sets a power cap across that moment fails and stays locked (mVolt+,
-    /// 2026-12-23).
+    /// power-mode change. The EC can republish F7 on its own after the mode is written, and a
+    /// tuner whose power cap write meets a moving F7 fails and stays locked (mVolt+, 2026-12-23).
     ///
-    /// A mode write, or the firmware's own event for one, starts the clock. F7 is read only
-    /// while somebody waits. It has settled when it stood still for <see cref="SteadyFor"/>
-    /// since its last change and since the last mode write or event. A mode write whose event
-    /// never comes counts as done after <see cref="EventGrace"/>.
+    /// F7 is read only while somebody waits. It has settled when it stood still for
+    /// <see cref="SteadyFor"/> and the last mode write is <see cref="AfterModeWrite"/> old.
     ///
-    /// Every mode write, event and F7 change is logged with its time after the mode write:
-    /// the limits below are estimates until a few startups have been measured.
+    /// Every mode write and F7 change is logged with its time after the mode write: the limits
+    /// below are estimates. At the first measured startup F7 did not move at all.
     /// </summary>
     public sealed class GpuPowerSettle
     {
         internal static readonly TimeSpan ReadEvery = TimeSpan.FromSeconds(1);
         internal static readonly TimeSpan SteadyFor = TimeSpan.FromSeconds(5);
-        internal static readonly TimeSpan EventGrace = TimeSpan.FromSeconds(10);
+        internal static readonly TimeSpan AfterModeWrite = TimeSpan.FromSeconds(10);
         internal static readonly TimeSpan GiveUpAfter = TimeSpan.FromSeconds(PowerSettleDto.MaxWaitSeconds);
 
         private readonly INvApiPowerBudget _budget;
@@ -34,7 +30,6 @@ namespace UCU.Engine
 
         private readonly object _lock = new();
         private TimeSpan? _modeWrittenAt;
-        private TimeSpan? _eventAt;
         private int _newestWait;
 
         public GpuPowerSettle(INvApiPowerBudget budget, ILogger<GpuPowerSettle> log)
@@ -63,22 +58,6 @@ namespace UCU.Engine
             _log.LogInformation("[PowerSettle] {What} written", what);
         }
 
-        /// <summary>The firmware raised an event; only the mode one matters here.</summary>
-        public void NoteFirmwareEvent(uint code)
-        {
-            if (code != AcpiFirmwareEvents.ModeStateWritten)
-            {
-                _log.LogDebug("[PowerSettle] firmware event {Code}", code);
-                return;
-            }
-
-            TimeSpan now = _now();
-            lock (_lock)
-                _eventAt = now;
-
-            _log.LogInformation("[PowerSettle] firmware event {Code} (mode state written){After}", code, AfterModeWrite(now));
-        }
-
         /// <summary>Waits for F7 to settle. A newer call ends this one: only the newest apply matters.</summary>
         public async Task<PowerSettleDto> WaitAsync(CancellationToken cancellationToken)
         {
@@ -96,7 +75,7 @@ namespace UCU.Engine
                 {
                     changedAt = now;
                     _log.LogInformation("[PowerSettle] F7 {From} -> {To}{After}",
-                        last is null ? "(first read)" : Describe(last), Describe(read), AfterModeWrite(now));
+                        last is null ? "(first read)" : Describe(last), Describe(read), SinceModeWrite(now));
                 }
 
                 last = read;
@@ -107,7 +86,7 @@ namespace UCU.Engine
                 if (read.F7Milliwatts is not null && IsQuiet(changedAt, now))
                 {
                     _log.LogInformation("[PowerSettle] settled at {F7} after a {Waited:F1} s wait{After}",
-                        Describe(read), (now - started).TotalSeconds, AfterModeWrite(now));
+                        Describe(read), (now - started).TotalSeconds, SinceModeWrite(now));
                     return new PowerSettleDto { Settled = true };
                 }
 
@@ -125,13 +104,7 @@ namespace UCU.Engine
         private bool IsQuiet(TimeSpan changedAt, TimeSpan now)
         {
             lock (_lock)
-            {
-                bool modeDone = _modeWrittenAt is not { } written || _eventAt >= written || now - written >= EventGrace;
-                return modeDone
-                    && now - changedAt >= SteadyFor
-                    && !(now - _modeWrittenAt < SteadyFor)
-                    && !(now - _eventAt < SteadyFor);
-            }
+                return now - changedAt >= SteadyFor && !(now - _modeWrittenAt < AfterModeWrite);
         }
 
         private PowerSettleDto NotSettled(string reason)
@@ -143,7 +116,7 @@ namespace UCU.Engine
         private static string Describe(GpuPowerBudgetState state) =>
             state.F7Milliwatts is { } f7 ? $"{f7} mW" : $"unreadable ({state.Reason})";
 
-        private string AfterModeWrite(TimeSpan now)
+        private string SinceModeWrite(TimeSpan now)
         {
             lock (_lock)
                 return _modeWrittenAt is { } written ? $", {(now - written).TotalSeconds:F3} s after the mode write" : "";
