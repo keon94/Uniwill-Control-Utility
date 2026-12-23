@@ -740,6 +740,7 @@ namespace Uniwill_Control_Utility
                     action => startupWindow.Dispatcher.InvokeAsync(action),
                     slowTaskLabelKey: "Connecting devices");
 
+                SystemSettings.Current.FirstRun = firstBoot;
                 var phase1Tasks = new List<Task>();
 
                 // Hardware detection + sensor initialization (WMI + LHM).

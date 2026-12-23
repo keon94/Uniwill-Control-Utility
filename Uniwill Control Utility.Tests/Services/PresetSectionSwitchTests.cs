@@ -19,17 +19,17 @@ public sealed class PresetSectionSwitchTests
             new List<(ulong, long)> { (0x0000_FFFFUL, 96 * Mb), (0xFFFF_0000UL, 32 * Mb) });
 
     [Fact]
-    public void SystemCurveOptimizer_WritesTheStockCurve_WhateverOffsetsTheHalfKeeps()
+    public void SystemCurveOptimizer_WritesTheSystemsCurve_WhateverOffsetsTheHalfKeeps()
     {
         var system = new List<string>();
         PresetProfileApplier.AppendCoCommands(system,
             new CustomPreset { CpuCoMode = CpuCoMode.System, CpuCoCcd0 = -30, CpuCoUnifiedValue = -20, CpuCoPerCore = new[] { -40 } },
             TwoByEight());
 
-        var stock = new List<string>();
-        PresetProfileApplier.AppendStockCurve(stock, TwoByEight());
+        var own = new List<string>();
+        PresetProfileApplier.AppendSystemCurve(own, TwoByEight());
 
-        Assert.Equal(stock, system);
+        Assert.Equal(own, system);
     }
 
     [Fact]

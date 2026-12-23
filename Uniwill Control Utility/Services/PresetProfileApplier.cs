@@ -208,6 +208,11 @@ namespace Uniwill_Control_Utility.Services
                 return;
             }
 
+            // Before a boot's first preset writes anything: what the machine runs on its own.
+            // The CPU's part needs its family.
+            await App.PlatformIdentityDetected.ConfigureAwait(false);
+            await Task.Run(SystemSettings.Current.EnsureCaptured).ConfigureAwait(false);
+
             LastAppliedVariant = PresetProfiles.CurrentVariant;
             LastAppliedStamp = null;
             string stamp = StampOf(selection);
@@ -286,7 +291,7 @@ namespace Uniwill_Control_Utility.Services
             if (plan is { UsesStockCurve: true })
             {
                 Scripts.Misc.DiagnosticLogger.LogInfo(
-                    $"[Power] on battery: '{display}' asks {plan.Limits.RequestedPl1}/{plan.Limits.RequestedPl2} W, over the {plan.CpuCeiling} W envelope; applying {plan.Limits.Pl1}/{plan.Limits.Pl2} W with the stock curve (CO 0) instead of the profile's Curve Optimizer");
+                    $"[Power] on battery: '{display}' asks {plan.Limits.RequestedPl1}/{plan.Limits.RequestedPl2} W, over the {plan.CpuCeiling} W envelope; applying {plan.Limits.Pl1}/{plan.Limits.Pl2} W with the system's curve instead of the profile's Curve Optimizer");
             }
 
             // 2. RyzenAdj / SMU / NVIDIA commands. Awaited before any EC power write: the SMU
@@ -493,7 +498,7 @@ namespace Uniwill_Control_Utility.Services
 
                 int curveAt = parts.Count;
                 if (plan is { UsesStockCurve: true })
-                    AppendStockCurve(parts, CpuTopologyReader.Read()); // never skipped: the safer curve
+                    AppendSystemCurve(parts, CpuTopologyReader.Read()); // never skipped: the safer curve
                 else
                     AppendCoCommands(parts, preset, CpuTopologyReader.Read(), skipCo);
 
@@ -523,11 +528,11 @@ namespace Uniwill_Control_Utility.Services
             }
         }
 
-        /// <summary>The CPU frequency cap command; 0 lifts the cap.</summary>
+        /// <summary>The CPU frequency cap command; 0 is the system's own.</summary>
         private static string CpuFrequencyCap(int megahertz) =>
             $"--{Scripts.RyzenAdj_To_UCU.CpuFrequencyCapCommand}={Math.Max(0, megahertz)}";
 
-        /// <summary>The CPU frequency floor command; 0 lifts the floor.</summary>
+        /// <summary>The CPU frequency floor command; 0 is the system's own.</summary>
         private static string CpuFrequencyFloor(int megahertz) =>
             $"--{Scripts.RyzenAdj_To_UCU.CpuFrequencyFloorCommand}={Math.Max(0, megahertz)}";
 
@@ -546,7 +551,7 @@ namespace Uniwill_Control_Utility.Services
                 parts.Add(CpuFrequencyCap(0)); // a profile's cap and floor must not outlive it, like its curve
                 parts.Add(CpuFrequencyFloor(0));
 
-                AppendStockCurve(parts, CpuTopologyReader.Read());
+                AppendSystemCurve(parts, CpuTopologyReader.Read());
             }
             else if (Family.TYPE == Family.ProcessorType.Intel)
             {
@@ -575,14 +580,14 @@ namespace Uniwill_Control_Utility.Services
         /// Curve Optimizer is left alone (a 0 offset would reset the curve).
         /// </summary>
         /// <summary>
-        /// A Default runs the CPU's stock curve, so it writes every core's Curve Optimizer back
-        /// to 0: the SMU keeps the last offsets it was given, and a profile's undervolt must not
-        /// outlive it. One tuned at 125 W (-40/-25) crashed the machine under Office's 45 W on
+        /// A Default runs the system's own curve, so it writes every core's Curve Optimizer back to
+        /// <see cref="SystemCurve"/>: the SMU keeps the last offsets it was given, and a profile's
+        /// undervolt must not outlive it. One tuned at 125 W (-40/-25) crashed the machine under Office's 45 W on
         /// 2026-12-10, when a Default left it in place. Never skipped, not even by the startup
-        /// switch: the stock curve can only be the safer one.
+        /// switch: the curve this machine boots with can only be the safer one.
         /// </summary>
-        internal static void AppendStockCurve(List<string> parts, CpuTopology topology) =>
-            AppendCoCommands(parts, new CustomPreset { CpuCoMode = CpuCoMode.PerCcd }, topology);
+        internal static void AppendSystemCurve(List<string> parts, CpuTopology topology) =>
+            AppendCoCommands(parts, new CustomPreset { CpuCoMode = CpuCoMode.System }, topology);
 
         /// <summary>
         /// Moves the Curve Optimizer tokens (from <paramref name="curveAt"/> to the end) ahead of
@@ -604,14 +609,14 @@ namespace Uniwill_Control_Utility.Services
 
         /// <summary>
         /// What an apply writes when the line went to battery after its CO went out for AC:
-        /// the stock curve first, then the plan's clamped SMU limits, so the CO is back at 0
-        /// before any power limit drops. The EC limits follow separately.
+        /// the system's curve first, then the plan's clamped SMU limits, so the profile's CO is
+        /// gone before any power limit drops. The EC limits follow separately.
         /// </summary>
         internal static string BuildBatteryFallbackCommand(PresetPowerPlan plan, CpuTopology topology)
         {
             ArgumentNullException.ThrowIfNull(plan);
             var parts = new List<string>();
-            AppendStockCurve(parts, topology);
+            AppendSystemCurve(parts, topology);
             parts.Add($"--slow-limit={plan.Limits.Pl1 * 1000}");
             parts.Add($"--fast-limit={plan.Limits.Pl2 * 1000}");
             return string.Join(" ", parts) + " ";
@@ -626,20 +631,15 @@ namespace Uniwill_Control_Utility.Services
             if (skip)
                 return;
 
-            if (preset.CpuCoMode == CpuCoMode.System)
-            {
-                AppendStockCurve(parts, topology);
-                return;
-            }
-
             if (preset.CpuCoMode == CpuCoMode.Unified)
             {
                 parts.Add($"--set-coall={EncodeCoAll(CustomPreset.ClampCo((int)preset.CpuCoUnifiedValue))}");
                 return;
             }
 
-            int ccd0 = CustomPreset.ClampCo((int)preset.CpuCoCcd0);
-            int ccd1 = CustomPreset.ClampCo((int)preset.CpuCoCcd1);
+            bool system = preset.CpuCoMode == CpuCoMode.System;
+            int ccd0 = system ? 0 : CustomPreset.ClampCo((int)preset.CpuCoCcd0);
+            int ccd1 = system ? 0 : CustomPreset.ClampCo((int)preset.CpuCoCcd1);
 
             if (topology.CoreCount == 0)
             {
@@ -654,8 +654,8 @@ namespace Uniwill_Control_Utility.Services
                 return;
             }
 
-            int[]? perCore = preset.CpuCoMode == CpuCoMode.PerCore
-                ? preset.BuildPerCoreMap(topology)
+            int[]? perCore = system ? SystemCurve.Offsets(topology)
+                : preset.CpuCoMode == CpuCoMode.PerCore ? preset.BuildPerCoreMap(topology)
                 : null;
 
             var values = new List<uint>(topology.CoreCount);
@@ -682,7 +682,7 @@ namespace Uniwill_Control_Utility.Services
         /// Layout: ((ccd << 8) | core) << 20 | offset20
         /// offset20: 20-bit biased — negative = 0x100000 - |offset|
         /// </summary>
-        private static uint BuildCoperArg(int ccd, int core, int offset)
+        internal static uint BuildCoperArg(int ccd, int core, int offset)
         {
             int magnitude = Math.Min(Math.Abs(offset), 0xFFFFF);
             uint encoded20 = offset < 0

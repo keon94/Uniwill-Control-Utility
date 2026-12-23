@@ -331,6 +331,7 @@
   "On enter or exit": "При появлении или уходе",
   "One bundle for support: versions, hardware, engine and takeover state, logs and journals": "Один пакет для поддержки: версии, оборудование, состояние движка и перехвата, логи и журналы",
   "One offset per physical core": "Одно смещение на каждое физическое ядро",
+  "Relative to the CPU's factory curve": "Относительно заводской кривой ЦП",
   "Open Settings": "Открыть настройки",
   "Partially paused": "Частично приостановлено",
   "Pause OEM Control Center": "Приостановить OEM Control Center",

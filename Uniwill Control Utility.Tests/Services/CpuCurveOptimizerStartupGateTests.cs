@@ -100,10 +100,10 @@ public sealed class CpuCurveOptimizerStartupGateTests
     }
 
     [Fact]
-    public void ADefault_WritesEveryCoreBackToTheStockCurve()
+    public void ADefault_WritesEveryCoreBackToTheSystemsCurve()
     {
         var parts = new List<string>();
-        PresetProfileApplier.AppendStockCurve(parts, TwoByEight());
+        PresetProfileApplier.AppendSystemCurve(parts, TwoByEight());
 
         // One batch for the 16 cores; the engine writes them one by one.
         string batch = Assert.Single(parts);
@@ -123,7 +123,7 @@ public sealed class CpuCurveOptimizerStartupGateTests
         sku = sku.Substring(0, sku.IndexOf("/// <summary>", StringComparison.Ordinal));
 
         // Unconditional: no skip flag reaches the Default's builder.
-        Assert.Contains("AppendStockCurve(parts, CpuTopologyReader.Read());", sku, StringComparison.Ordinal);
+        Assert.Contains("AppendSystemCurve(parts, CpuTopologyReader.Read());", sku, StringComparison.Ordinal);
         Assert.DoesNotContain("skipCo", sku, StringComparison.Ordinal);
     }
 

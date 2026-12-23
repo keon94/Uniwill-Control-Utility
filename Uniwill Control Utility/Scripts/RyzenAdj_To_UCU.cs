@@ -29,12 +29,12 @@ namespace Uniwill_Control_Utility.Scripts
         private const string WinPowerValueBalanced = "1";
         private const string WinPowerValueHighPerformance = "2";
 
-        /// <summary>--cpu-freq-max=MHz caps the CPU clock through the power plan; 0 lifts it.</summary>
+        /// <summary>--cpu-freq-max=MHz caps the CPU clock through the power plan; 0 puts back the system's own.</summary>
         internal const string CpuFrequencyCapCommand = "cpu-freq-max";
 
         /// <summary>
         /// --cpu-freq-min=MHz holds the CPU at or above a clock, up to the base clock, through the
-        /// power plan; 0 lifts it. Anything after a comma (",1", idle states off, in older builds) is ignored.
+        /// power plan; 0 puts back the system's own. Anything after a comma (",1", idle states off, in older builds) is ignored.
         /// </summary>
         internal const string CpuFrequencyFloorCommand = "cpu-freq-min";
 
@@ -271,6 +271,7 @@ namespace Uniwill_Control_Utility.Scripts
                                     continue;
                                 }
 
+                                SystemCurve.NoteWrite(coperValues);
                                 try
                                 {
                                     cpu.ExecuteCoperBatchAsync(coperValues).GetAwaiter().GetResult();
@@ -299,6 +300,9 @@ namespace Uniwill_Control_Utility.Scripts
                                 uint ryzenAdjCommandValue = (uint)ryzenAdjCommandValueSigned;
 
                                 if (ryzenAdjCommand.Contains("skin")) ryzenAdjCommandValue *= 256; // millidegrees to decidegrees
+
+                                if (ryzenAdjCommandString == "set-coall")
+                                    SystemCurve.NoteWriteAll(ryzenAdjCommandValue);
 
                                 DiagnosticLogger.LogInfo($"SMU sending: {ryzenAdjCommandString} = 0x{ryzenAdjCommandValue:X} ({ryzenAdjCommandValue})");
 
