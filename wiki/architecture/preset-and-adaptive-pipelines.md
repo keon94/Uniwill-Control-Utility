@@ -18,7 +18,7 @@ A preset is a **category** (Office, Gaming, Turbo) and, inside it, either the ca
 
 A category is a firmware base mode: applying any of its presets first selects that OEM mode, and a profile then applies its own values on top of it. A Default applies nothing more, so CPU limits, GPU TGP and fans stay with the firmware's per-mode table.
 
-A Default does write some things back: the settings of the system itself. `AppendSystemCurve` puts every core's Curve Optimizer back to the offsets the BIOS started the CPU with, on every Default apply, including the startup restore with "Apply CPU Curve Optimizer at startup" off. The SMU keeps the last offsets it was given, so without this a profile's undervolt carries over. That happened on 2026-12-10: −40/−25, tuned at 125 W, stayed live under Office's 45 W and crashed the machine. The CPU frequency window goes back the same way.
+A Default does write some things back: the settings of the system itself. `AppendSystemCurve` puts every core's Curve Optimizer back to the offsets the BIOS started the CPU with, on every Default apply. The SMU keeps the last offsets it was given, so without this a profile's undervolt carries over. That happened on 2026-12-10: −40/−25, tuned at 125 W, stayed live under Office's 45 W and crashed the machine. The CPU frequency window goes back the same way.
 
 `SystemSettings` knows those values. It reads them once per boot, before the first preset writes anything, into the `system-settings` section of the config store: `cpu-curve` (one offset per core, relative to the factory curve, from the SMU query `get-coper-options`), `cpu-max-frequency` and `cpu-min-state` (the power plan's, on AC and battery). A setting can outlive a reboot, as the power plan does, so each UCU write is recorded first (`<setting>.written`) and a boot that starts with that value keeps the system value known before. An update from a build without the record waits for the next boot. Until a value is known, the factory curve and Windows' Balanced defaults stand in. Power limits are not recorded: the firmware has its own per performance mode. Neither are GPU offsets: the driver starts at 0.
 
@@ -94,7 +94,6 @@ While GPU tuning is External ([GPU tuners](gpu-tuners.md)), the external tool ow
 - The command string carries no GPU token at all, and every `NvTuning` writer refuses, so no page can set GPU clocks or power behind the tool.
 - After the CPU part, `GpuTuner.ApplyAsync` applies the half's profile and waits for the tool. A half with no profile, or one the tool no longer has, leaves the GPU as it is and logs it.
 - A category's Default has no profile, so it leaves the GPU as the tool last set it.
-- "Apply GPU clock offsets at startup" off skips the tool's apply at startup too.
 
 ### Fan ownership at startup
 

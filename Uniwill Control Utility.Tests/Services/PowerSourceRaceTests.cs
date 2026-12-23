@@ -49,7 +49,7 @@ public sealed class PowerSourceRaceTests
     {
         var parts = new List<string>
         {
-            "--NVIDIA-Power=95-0",
+            "--NVIDIA-Clocks=0-0-0-95-0",
             "--slow-limit=35000", "--fast-limit=35000", "--tctl-temp=95", "--cHTC-temp=95",
             "--set-coall=0",
         };
@@ -58,21 +58,10 @@ public sealed class PowerSourceRaceTests
 
         Assert.Equal(new[]
         {
-            "--NVIDIA-Power=95-0",
+            "--NVIDIA-Clocks=0-0-0-95-0",
             "--set-coall=0",
             "--slow-limit=35000", "--fast-limit=35000", "--tctl-temp=95", "--cHTC-temp=95",
         }, parts);
-    }
-
-    [Fact]
-    public void MoveCurveAheadOfLimits_WithNoCurveTokens_ChangesNothing()
-    {
-        // The startup gate can leave the curve out entirely.
-        var parts = new List<string> { "--slow-limit=35000", "--fast-limit=35000" };
-
-        PresetProfileApplier.MoveCurveAheadOfLimits(parts, limitsAt: 0, curveAt: 2);
-
-        Assert.Equal(new[] { "--slow-limit=35000", "--fast-limit=35000" }, parts);
     }
 
     [Fact]
@@ -82,7 +71,7 @@ public sealed class PowerSourceRaceTests
         string core = Section(applier, "private static async Task ApplyTuningCoreAsync", "/// <summary>");
 
         Assert.Contains("PlanFor(preset)", core, StringComparison.Ordinal);
-        Assert.Contains("BuildTuningCommand(preset, startup, plan, parts)", core, StringComparison.Ordinal);
+        Assert.Contains("BuildTuningCommand(preset, plan, parts)", core, StringComparison.Ordinal);
         Assert.Contains("ApplyEcCpuLimitsAsync(plan)", core, StringComparison.Ordinal);
 
         // The EC write re-reads the line and resets the curve before a clamp the CO was not written for.

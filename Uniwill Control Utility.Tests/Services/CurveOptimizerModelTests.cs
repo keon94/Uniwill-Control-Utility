@@ -164,4 +164,20 @@ public sealed class CurveOptimizerModelTests
         Assert.Single(parts);
         Assert.Equal("--set-coall=16777196", parts[0]);
     }
+
+    [Fact]
+    public void ADefault_WritesEveryCoreBackToTheSystemsCurve()
+    {
+        var parts = new List<string>();
+        PresetProfileApplier.AppendSystemCurve(parts, TwoByEight());
+
+        // One batch for the 16 cores; the engine writes them one by one.
+        string batch = Assert.Single(parts);
+        Assert.StartsWith("--set-coper-batch=", batch, StringComparison.Ordinal);
+        uint[] args = batch.Substring("--set-coper-batch=".Length).Split(',').Select(uint.Parse).ToArray();
+
+        Assert.Equal(16, args.Length);
+        Assert.All(args, arg => Assert.Equal(0u, arg & 0xFFFFF)); // the 20-bit offset: 0 on every core
+        Assert.Equal(16, args.Select(arg => arg >> 20).Distinct().Count()); // and every core addressed
+    }
 }
