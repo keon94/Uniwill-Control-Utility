@@ -51,8 +51,6 @@ public sealed class SettingsPageToggleReflectionTests
     [InlineData("cbStartBoot_Unchecked", "ScheduledTaskService.Unregister", "cbStartBoot", "_startOnBoot")]
     [InlineData("cbCpuAdvancedPerformanceMenu_Checked", "WriteCpuApMenuUnlock", "cbCpuAdvancedPerformanceMenu", "_apMenuUnlocked")]
     [InlineData("cbCpuAdvancedPerformanceMenu_Unchecked", "WriteCpuApMenuUnlock", "cbCpuAdvancedPerformanceMenu", "_apMenuUnlocked")]
-    [InlineData("cbPowerBoostMode_Checked", "InvalidatePresetsPage", "cbPowerBoostMode", "_powerBoost")]
-    [InlineData("cbPowerBoostMode_Unchecked", "InvalidatePresetsPage", "cbPowerBoostMode", "_powerBoost")]
     [InlineData("cbHideFlydigi_Checked", "RefreshNavigationItems", "cbHideFlydigi", "_flydigiEnabled")]
     [InlineData("cbHideFlydigi_Unchecked", "RefreshNavigationItems", "cbHideFlydigi", "_flydigiEnabled")]
     public void ActuatingHandlers_ActuateOnlyOnUserIntent(
@@ -103,7 +101,6 @@ public sealed class SettingsPageToggleReflectionTests
             ("cbWebcamToggle", "_webcamOn"),
             ("cbTouchpadToggle", "_touchpadOn"),
             ("cbStartBoot", "_startOnBoot"),
-            ("cbPowerBoostMode", "_powerBoost"),
             ("cbHideFlydigi", "_flydigiEnabled"),
             ("cbCpuAdvancedPerformanceMenu", "_apMenuUnlocked"),
         ];
@@ -126,7 +123,6 @@ public sealed class SettingsPageToggleReflectionTests
         (string Toggle, string Setting, string Belief)[] rows =
         [
             ("cbStartBoot", "Settings.Default.StartOnBoot", "_startOnBoot"),
-            ("cbPowerBoostMode", "Settings.Default.EnablePowerBoostMode", "_powerBoost"),
             ("cbHideFlydigi", "Settings.Default.EnableFlydigi", "_flydigiEnabled"),
             ("cbCpuAdvancedPerformanceMenu", "Settings.Default.EnableCpuAdvancedPerformanceMenu", "_apMenuUnlocked"),
             ("cbTouchpadToggle", "Settings.Default.TouchpadEnabled", "_touchpadOn"),
@@ -265,9 +261,7 @@ public sealed class SettingsPageToggleReflectionTests
     }
 
     /// <summary>
-    /// A handler's body, whichever way it is declared. The Power boost mode rows await a modal
-    /// (the risk notice, the restore-first notice), so those two are <c>async void</c>; every
-    /// other row is a plain <c>void</c> handler and the shape pin must not care which.
+    /// A handler's body, declared <c>void</c> or <c>async void</c>: the shape pin must not care which.
     /// </summary>
     private static string HandlerBody(string source, string handler)
     {

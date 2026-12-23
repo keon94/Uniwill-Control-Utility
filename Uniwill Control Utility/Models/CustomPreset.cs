@@ -5,13 +5,6 @@ using Uniwill_Control_Utility.Services;
 
 namespace Uniwill_Control_Utility.Models
 {
-    /// <summary>Normal (Dynamic Boost available) or Boost (Power boost mode on, pure TGP).</summary>
-    public enum PresetMode
-    {
-        Normal,
-        Boost
-    }
-
     /// <summary>
     /// How the CPU's Curve Optimizer offsets are addressed. Unified writes one value for the
     /// whole package; PerCcd writes one per CCD; PerCore writes one per physical core.

@@ -8,6 +8,17 @@
              mc:Ignorable="d"
              d:DesignWidth="900">
 
+    <UserControl.Resources>
+        <!-- Under a power limit set above what the laptop ships with. -->
+        <Style x:Key="AboveStockNote" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,2,0,0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Visibility" Value="Collapsed" />
+        </Style>
+    </UserControl.Resources>
+
     <!-- A preset's CPU and GPU tuning cards, one cooling half at a time; the host has the Air | Water tabs. -->
     <StackPanel>
         <!-- CPU Power Tuning (SMU) -->
@@ -63,6 +74,7 @@
                                        FontTypography="Caption"
                                        Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                        Text="Sustained power limit (SMU slow-limit)" />
+                        <TextBlock x:Name="noteSustained" Style="{StaticResource AboveStockNote}" />
                     </StackPanel>
                     <StackPanel Grid.Column="1"
                                 Orientation="Horizontal"
@@ -94,6 +106,7 @@
                                        FontTypography="Caption"
                                        Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                        Text="Boost power limit (SMU fast-limit)" />
+                        <TextBlock x:Name="noteBoost" Style="{StaticResource AboveStockNote}" />
                     </StackPanel>
                     <StackPanel Grid.Column="1"
                                 Orientation="Horizontal"
@@ -386,6 +399,7 @@
                                        FontTypography="Caption"
                                        Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                        Text="Sustained power limit" />
+                        <TextBlock x:Name="noteIntelPl1" Style="{StaticResource AboveStockNote}" />
                     </StackPanel>
                     <StackPanel Grid.Column="1"
                                 Orientation="Horizontal"
@@ -397,7 +411,7 @@
                                    VerticalAlignment="Center"
                                    Margin="0,0,8,0"
                                    Text="45 W" />
-                        <Slider x:Name="sdIntelPl1" Width="140" Maximum="200" Minimum="10" Value="45" TickFrequency="5" IsSnapToTickEnabled="True" TickPlacement="Both" VerticalAlignment="Center" TouchDown="SizeSlider_TouchDown" ValueChanged="Slider_ValueChanged" />
+                        <Slider x:Name="sdIntelPl1" Width="140" Maximum="255" Minimum="10" Value="45" TickFrequency="5" IsSnapToTickEnabled="True" TickPlacement="Both" VerticalAlignment="Center" TouchDown="SizeSlider_TouchDown" ValueChanged="Slider_ValueChanged" />
                     </StackPanel>
                 </Grid>
                 <!-- Divider -->
@@ -417,6 +431,7 @@
                                        FontTypography="Caption"
                                        Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                        Text="Boost power limit" />
+                        <TextBlock x:Name="noteIntelPl2" Style="{StaticResource AboveStockNote}" />
                     </StackPanel>
                     <StackPanel Grid.Column="1"
                                 Orientation="Horizontal"
@@ -428,7 +443,7 @@
                                    VerticalAlignment="Center"
                                    Margin="0,0,8,0"
                                    Text="60 W" />
-                        <Slider x:Name="sdIntelPl2" Width="140" Maximum="200" Minimum="10" Value="60" TickFrequency="5" IsSnapToTickEnabled="True" TickPlacement="Both" VerticalAlignment="Center" TouchDown="SizeSlider_TouchDown" ValueChanged="Slider_ValueChanged" />
+                        <Slider x:Name="sdIntelPl2" Width="140" Maximum="255" Minimum="10" Value="60" TickFrequency="5" IsSnapToTickEnabled="True" TickPlacement="Both" VerticalAlignment="Center" TouchDown="SizeSlider_TouchDown" ValueChanged="Slider_ValueChanged" />
                     </StackPanel>
                 </Grid>
                 <!-- Intel Undervolt controls container — removed: voltage control is AMD-only -->
@@ -532,6 +547,7 @@
                                        FontTypography="Caption"
                                        Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                        Text="Base power limit of the GPU" />
+                        <TextBlock x:Name="noteNvPower" Style="{StaticResource AboveStockNote}" />
                     </StackPanel>
                     <StackPanel Grid.Column="1"
                                 Orientation="Horizontal"
@@ -546,8 +562,8 @@
                         <Slider x:Name="sdNvPower" Width="140" Maximum="175" Minimum="50" TickFrequency="5" IsSnapToTickEnabled="True" TickPlacement="Both" VerticalAlignment="Center" TouchDown="SizeSlider_TouchDown" ValueChanged="Slider_ValueChanged" />
                     </StackPanel>
                 </Grid>
-                <!-- Dynamic Boost Controls (hidden when Power boost mode is ON) -->
-                <StackPanel x:Name="DynamicBoostPanel">
+                <!-- Dynamic Boost -->
+                <StackPanel>
                     <!-- Divider -->
                     <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
                     <!-- Dynamic Boost Toggle -->

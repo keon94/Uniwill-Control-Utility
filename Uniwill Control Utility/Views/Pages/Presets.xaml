@@ -188,20 +188,7 @@
                                                   VerticalAlignment="Center"
                                                   Text="Extra GPU power" />
 
-                                    <!-- The one state with nothing to measure: the unlock is
-                                         live while the feature that owns it is off. One line,
-                                         and the two ways out of it. -->
-                                    <ui:TextBlock x:Name="tbRomStatusPbmOff"
-                                                  MaxWidth="480"
-                                                  Margin="24,0,0,0"
-                                                  VerticalAlignment="Center"
-                                                  FontTypography="Caption"
-                                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                                  TextWrapping="Wrap"
-                                                  Visibility="Collapsed"
-                                                  Text="Extra GPU power is applied but Power boost mode is off. Restore stock to turn it off, or turn Power boost mode on." />
-
-                                    <StackPanel x:Name="spRomStatusValues" Orientation="Horizontal" Margin="24,0,0,0">
+                                    <StackPanel Orientation="Horizontal" Margin="24,0,0,0">
                                         <StackPanel Margin="0,0,16,0">
                                             <TextBlock FontSize="12" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Text="Request" />
                                             <TextBlock x:Name="tbRomStatRequest" Margin="0,2,0,0" FontSize="13" FontWeight="SemiBold" Text="-- W" />
@@ -301,23 +288,10 @@
                                 </StackPanel>
                             </ui:CardExpander.Header>
                             <StackPanel>
-                                <!-- Power boost mode off while an override is live: the card is
-                                     shown for one reason only - removing the override. The line
-                                     says why, and Restore stock is the act. -->
-                                <ui:TextBlock x:Name="tbRomPbmOffLine"
-                                              Margin="0,8,0,0"
-                                              FontTypography="Caption"
-                                              Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                              TextWrapping="Wrap"
-                                              Visibility="Collapsed"
-                                              Text="Extra GPU power is applied but Power boost mode is off. Restore stock to turn it off, or turn Power boost mode on." />
-
                                 <!-- One row: the statement on the left, both actions on the right,
                                      because the statement is what gates them. Both actions stay on
                                      the card - the irrelevant one is disabled and explained, never
-                                     hidden and never a silent no-op. The "still applied, feature
-                                     off" state has nothing to state, so the checkbox goes and
-                                     Restore stock stands alone in the row. -->
+                                     hidden and never a silent no-op. -->
                                 <StackPanel>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
@@ -600,7 +574,7 @@
             </Grid>
         </ScrollViewer>
 
-        <!-- Row 1: Bottom bar: the preset mode label, Undo, Save and Apply -->
+        <!-- Row 1: Bottom bar: Undo, Save and Apply -->
         <ui:Card Grid.Row="1"
               x:Name="bottomBar"
               Margin="12,8,16,12"
@@ -613,16 +587,6 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-
-            <!-- Center: Boost mode label (hidden by default) -->
-            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                <ui:TextBlock x:Name="lblPresetMode"
-                               VerticalAlignment="Center"
-                               FontSize="13"
-                               FontWeight="Bold"
-                               Foreground="{DynamicResource AccentFillColorDefaultBrush}"
-                               Visibility="Collapsed" />
-            </StackPanel>
 
             <!-- Right: Undo and Save (a custom profile only), and Apply. The running preset is in the title bar. -->
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
