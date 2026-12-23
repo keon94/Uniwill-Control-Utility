@@ -75,6 +75,7 @@ The [developer guide](wiki/operations/developer-guide.md) covers running a local
 
 - **[Uniwill Control Utility](https://github.com/Uniwill-Control-Utility/Uniwill-Control-Utility)** and its contributors: the app this fork is built on. It is itself built on [UXTU](https://github.com/JamesCJ60/Universal-x86-Tuning-Utility).
 - **The projects behind the device support** are credited in [upstream's README](https://github.com/Uniwill-Control-Utility/Uniwill-Control-Utility#credits) and [docs/device-protocol-references.md](docs/device-protocol-references.md).
+- **Extended architecture orchestration and reviews** done by Keon Amini.
 - **AI:** this fork's changes were written with Claude Code. Upstream has [its own note](https://github.com/Uniwill-Control-Utility/Uniwill-Control-Utility#ai-disclaimer).
 
 Licensed under the [GNU GPL v3.0](LICENSE), like upstream.
