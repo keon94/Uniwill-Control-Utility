@@ -34,7 +34,7 @@ On the Presets page, App-based shows all of UCU's own GPU controls: TGP, Dynamic
 While `GpuTuner.External` is set:
 
 - Every GPU writer in `NvTuning` (clocks, maximum clock, power limit, V-F curve writes and resets, undervolt curve) returns without writing and logs `skipped, <tool> tunes the GPU`. That covers the Presets page, Adaptive Mode, automations and the startup restore. `ExternalGpuTunerOwnershipTests` keeps every writer gated.
-- A preset's command string carries no GPU token. After the CPU part, `GpuTuner.ApplyAsync` applies the profile the cooling half names (`CustomPreset.GpuTunerProfileId`). A half with no profile, or one the tool no longer has, leaves the GPU as it is and logs it.
+- A preset's command string carries no GPU token. After the CPU part, `GpuTuner.QueueApply` applies, in the background, the profile the cooling half names (`CustomPreset.GpuTunerProfileId`). A half with no profile, or one the tool no longer has, leaves the GPU as it is and logs it.
 - The firmware mode a category selects still sets the EC's own GPU table.
 - The thermal failsafe's emergency GPU power reset talks to the EC directly and is not gated: it is a safety path.
 
@@ -90,6 +90,17 @@ In both routes, applies are serialized so two presets never race on the GPU, and
 
 A failed apply is logged and shown as a toast ("mVolt+ profile not applied"); the preset's own settings still apply. On the engine route the engine reads mVolt+'s output, which on failure is a JSON line such as `{"success":false,"stage":"validation","error":"…"}`, and the toast and log carry that `error` text. The prompt route only knows the exit code.
 
-One refusal is retried: "F7 power request: F7 changed while preparing the write." It means the GPU's firmware power request moved while mVolt+ was preparing the write. That happens for a moment after a preset switches the EC's power mode. `MVoltClient` waits 2 s and applies once more. The engine log shows both runs.
+### Waiting for the power budget (engine verb `gpu.wait_power_settled`)
+
+F7 is the laptop's GPU power budget in the NVIDIA driver. The EC republishes it some time after the power mode is written, and mVolt+ fails when F7 moves during its write ("F7 power request: F7 changed …"). It then refuses every power cap until the user presses Reset, so UCU waits first and never retries.
+
+- The engine (`GpuPowerSettle`) notes each power-mode write. `FirmwareEventListener` hears the firmware's own event for it (`AcpiTest_EventULong` code 168 in `root\WMI`) from engine start, before the app runs.
+- F7 has settled when it stood still for 5 s since its last change and since the last mode write or event. If no event comes, the mode write counts as done after 10 s.
+- F7 is read once a second, and only while an apply waits.
+- After 60 s without a settled or readable F7, mVolt+ is not run, and the "profile not applied" toast says why.
+- Only the newest apply counts. A preset does not wait for its GPU profile. The next preset drops a waiting apply, and lets a running mVolt+ finish before it writes the power mode.
+- With no engine there is no power-mode write, so mVolt+ runs at once.
+
+The 5, 10 and 60 s are estimates. The engine log lines tagged `[PowerSettle]` give the time of every event and F7 change after the mode write.
 
 Known failure: mVolt+ refuses every profile that sets a power cap with "A previous power-cap operation is incomplete" when its own power-cap lease (`Data\power-cap-<GPU>.txt`) was left unfinished. No UCU retry clears it. The user presses Reset in mVolt+'s Power cap (watts) tile.

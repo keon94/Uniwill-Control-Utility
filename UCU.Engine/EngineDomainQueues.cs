@@ -90,8 +90,9 @@ namespace UCU.Engine
 
             // A tuner profile apply launches the tool in the user's session and waits for
             // it (up to 25 s): no EC hardware, and no business parking the telemetry queue.
-            // The app serializes its own applies.
-            if (verb == EngineVerbs.Gpu.ApplyTunerProfile)
+            // The app serializes its own applies. The wait before one only reads, for up to
+            // a minute.
+            if (verb == EngineVerbs.Gpu.ApplyTunerProfile || verb == EngineVerbs.Gpu.WaitPowerSettled)
                 return null;
 
             // The documented fallback, as a lookup that cannot throw: the

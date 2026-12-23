@@ -477,6 +477,12 @@ namespace UCU.Client
                 EngineVerbs.Gpu.ApplyTunerProfile,
                 EngineSerializer.ToParams(new TunerProfileRequestDto { Tuner = tuner, ProfileId = profileId }),
                 cancellationToken);
+
+        public Task<PowerSettleDto> WaitPowerSettledAsync(CancellationToken cancellationToken = default) =>
+            _client.InvokeAsync<PowerSettleDto>(
+                EngineVerbs.Gpu.WaitPowerSettled,
+                TimeSpan.FromSeconds(PowerSettleDto.MaxWaitSeconds + 15), // the engine answers first
+                cancellationToken);
     }
 
     /// <summary>Engine identity proxies.</summary>
