@@ -135,6 +135,8 @@ public sealed class EngineHostFixture : IAsyncDisposable
             // Hermetic default: the production store writes REAL records into the
             // display driver's HKLM key and restarts the display adapter.
             GpuRomOverrideOverride = romOverrides,
+            // Hermetic default: the production restarter blanks the REAL screen.
+            GpuRestarterOverride = new FakeGpuRestarter(),
             LogDirectory = Path.Combine(Path.GetTempPath(), "ucu-engine-tests", pipeName),
         };
 

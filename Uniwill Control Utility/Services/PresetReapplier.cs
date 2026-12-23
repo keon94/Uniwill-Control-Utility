@@ -160,7 +160,8 @@ namespace Uniwill_Control_Utility.Services
             }
         }
 
-        private static Task ReapplySelection(PresetArbiter arbiter, PresetIntentSource source)
+        /// <summary>Applies the running preset again.</summary>
+        internal static Task ReapplySelection(PresetArbiter arbiter, PresetIntentSource source)
         {
             string profile = PresetProfiles.RunningKey;
             return string.IsNullOrEmpty(profile)

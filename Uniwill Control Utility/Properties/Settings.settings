@@ -175,6 +175,9 @@
     <Setting Name="UseExternalGpuTuner" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">False</Value>
     </Setting>
+    <Setting Name="ResetGpuOnStartup" Type="System.Boolean" Scope="User">
+      <Value Profile="(Default)">False</Value>
+    </Setting>
 <Setting Name="GpuUnlockConsentGiven" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">False</Value>
     </Setting>

@@ -37,7 +37,20 @@ namespace Uniwill_Control_Utility.Services
             }
         }
 
-        // Never faults: the next job and WithdrawAsync await it.
+        /// <summary>Completes once no job waits or runs, newer ones included.</summary>
+        public async Task WhenIdleAsync()
+        {
+            Task last;
+            do
+            {
+                lock (_lock)
+                    last = _last;
+                await last.ConfigureAwait(false);
+            }
+            while (!ReferenceEquals(last, Volatile.Read(ref _last)));
+        }
+
+        // Never faults: the next job and the two waits above await it.
         private static async Task RunAfterAsync(Task previous, Func<CancellationToken, Task> job, CancellationToken ct)
         {
             await previous.ConfigureAwait(false);

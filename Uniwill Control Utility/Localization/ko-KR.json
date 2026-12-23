@@ -1185,5 +1185,8 @@
   "Per-game cooling curve and RGB for the LCT watercooler": "LCT 수랭 쿨러의 게임별 냉각 곡선 및 RGB",
   "The keyboard backlight this preset sets, on Air and Water alike": "이 프리셋이 설정하는 키보드 백라이트(공랭과 수랭 공통)",
   "The front light bar this preset sets, on Air and Water alike": "이 프리셋이 설정하는 전면 라이트 바(공랭과 수랭 공통)",
-  "Above the stock limit of {0} W": "기본 한도 {0} W를 초과함"
+  "Above the stock limit of {0} W": "기본 한도 {0} W를 초과함",
+  "Reset GPU on startup": "시작 시 GPU 재설정",
+  "Once per Windows startup: apply the tuner's profile, reset the GPU, then apply the profile again.": "Windows를 시작할 때마다 한 번: 튜너의 프로필을 적용하고 GPU를 재설정한 다음 프로필을 다시 적용합니다.",
+  "A workaround for a problem whose cause is not known: after Windows starts, the GPU can stay slower than it should be until it is reset once. UCU runs without its window until the second apply is done. The screen goes black briefly, and WSL loses the GPU until WSL is restarted. Takes effect the next time Windows starts.": "원인이 알려지지 않은 문제에 대한 임시 해결 방법입니다. Windows가 시작된 후 GPU를 한 번 재설정할 때까지 GPU가 정상보다 느린 상태로 남을 수 있습니다. 두 번째 적용이 끝날 때까지 UCU는 창 없이 실행됩니다. 화면이 잠시 검게 변하며, WSL을 다시 시작할 때까지 WSL에서 GPU를 사용할 수 없습니다. 다음에 Windows를 시작할 때부터 적용됩니다."
 }

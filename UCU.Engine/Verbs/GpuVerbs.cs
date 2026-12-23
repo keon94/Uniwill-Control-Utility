@@ -1,4 +1,6 @@
+using Serilog;
 using UCU.Contracts;
+using UCU.Hardware.Devices;
 using UCU.Hardware.Gpu;
 
 namespace UCU.Engine
@@ -18,8 +20,18 @@ namespace UCU.Engine
     /// </summary>
     internal static class GpuVerbs
     {
-        public static void Register(Action<string, VerbHandler> add, IGpuTuningService tuning, IGpuRomOverrideService romOverrides)
+        private static readonly PnpDeviceFilter EveryDisplayAdapter = new()
         {
+            DeviceClass = "Display",
+            FriendlyNamePatterns = new[] { "*" },
+        };
+
+        public static void Register(
+            Action<string, VerbHandler> add, IGpuTuningService tuning, IGpuRomOverrideService romOverrides,
+            IPnpDeviceService devices, IGpuRestarter restarter)
+        {
+            add(EngineVerbs.Gpu.RestartAdapters, async (p, ct) => await RestartAdaptersAsync(devices, restarter, ct).ConfigureAwait(false));
+
             add(EngineVerbs.Gpu.ApplyVfCurve, (p, ct) =>
             {
                 VfCurveOffsetsDto dto = EngineSerializer.BindParams<VfCurveOffsetsDto>(p);
@@ -56,6 +68,30 @@ namespace UCU.Engine
                 return Task.FromResult<object?>(romOverrides.SetRailLimits(
                     dto.NvvddMilliamps, dto.MsvddMilliamps, dto.BoardInputMilliamps));
             });
+        }
+
+        private static async Task<bool> RestartAdaptersAsync(IPnpDeviceService devices, IGpuRestarter restarter, CancellationToken ct)
+        {
+            IReadOnlyList<string> adapters = await devices.GetRunningAsync(EveryDisplayAdapter, ct).ConfigureAwait(false);
+            if (adapters.Count == 0)
+                throw new InvalidOperationException("no running display adapter to restart");
+
+            var failures = new List<string>();
+            foreach (string adapter in adapters)
+            {
+                try
+                {
+                    restarter.Restart(adapter);
+                    Log.Information("[GpuRestart] {Adapter} restarted", adapter);
+                }
+                catch (Exception ex)
+                {
+                    Log.Warning(ex, "[GpuRestart] {Adapter} did not restart", adapter);
+                    failures.Add(ex.Message);
+                }
+            }
+
+            return failures.Count == 0 ? true : throw new InvalidOperationException(string.Join("; ", failures));
         }
     }
 }

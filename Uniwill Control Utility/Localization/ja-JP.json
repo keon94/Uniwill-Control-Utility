@@ -1185,5 +1185,8 @@
   "Per-game cooling curve and RGB for the LCT watercooler": "LCT 水冷クーラーのゲームごとの冷却カーブと RGB",
   "The keyboard backlight this preset sets, on Air and Water alike": "このプリセットが設定するキーボードのバックライト（空冷・水冷共通）",
   "The front light bar this preset sets, on Air and Water alike": "このプリセットが設定する前面のライトバー（空冷・水冷共通）",
-  "Above the stock limit of {0} W": "標準の上限 {0} W を超えています"
+  "Above the stock limit of {0} W": "標準の上限 {0} W を超えています",
+  "Reset GPU on startup": "起動時に GPU をリセット",
+  "Once per Windows startup: apply the tuner's profile, reset the GPU, then apply the profile again.": "Windows の起動ごとに 1 回: チューナーのプロファイルを適用し、GPU をリセットしてから、プロファイルをもう一度適用します。",
+  "A workaround for a problem whose cause is not known: after Windows starts, the GPU can stay slower than it should be until it is reset once. UCU runs without its window until the second apply is done. The screen goes black briefly, and WSL loses the GPU until WSL is restarted. Takes effect the next time Windows starts.": "原因が分かっていない問題への回避策です。Windows の起動後、GPU は一度リセットするまで本来より遅いままになることがあります。2 回目の適用が終わるまで、UCU はウィンドウなしで動作します。画面が一時的に黒くなり、WSL を再起動するまで WSL から GPU を使えなくなります。次回の Windows 起動時から有効になります。"
 }

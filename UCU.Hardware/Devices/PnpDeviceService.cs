@@ -47,6 +47,9 @@ namespace UCU.Hardware.Devices
     {
         Task<PnpDeviceState?> GetStateAsync(PnpDeviceFilter filter, CancellationToken cancellationToken = default);
 
+        /// <summary>The instance ids of every matching device that is present and running.</summary>
+        Task<IReadOnlyList<string>> GetRunningAsync(PnpDeviceFilter filter, CancellationToken cancellationToken = default);
+
         /// <summary>True when the mutation ran and the verification re-read sees
         /// the requested state.</summary>
         Task<bool> SetEnabledAsync(PnpDeviceFilter filter, bool enabled, CancellationToken cancellationToken = default);
@@ -104,6 +107,11 @@ namespace UCU.Hardware.Devices
                 return null;
             }, cancellationToken).ConfigureAwait(false);
         }
+
+        public async Task<IReadOnlyList<string>> GetRunningAsync(PnpDeviceFilter filter, CancellationToken cancellationToken = default) =>
+            await Task.Run(
+                () => EnumerateMatching(filter).Where(d => d.Present && d.Running).Select(d => d.InstanceId).ToArray(),
+                cancellationToken).ConfigureAwait(false);
 
         public async Task<bool> SetEnabledAsync(PnpDeviceFilter filter, bool enabled, CancellationToken cancellationToken = default)
         {

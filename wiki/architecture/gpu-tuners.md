@@ -103,4 +103,21 @@ F7 is the laptop's GPU power budget in the NVIDIA driver. The EC can republish i
 
 The 5, 10 and 60 s are estimates. The engine log lines tagged `[PowerSettle]` give the time of every F7 change after the mode write. At the first measured startup (2026-12-23) F7 did not move at all, so the wait is a precaution: it has not been shown to prevent the failure. The firmware's own mode event (`AcpiTest_EventULong` 168) is not used, because it did not come for the mode writes seen.
 
+### Reset GPU on startup (`GpuStartupReset`)
+
+A workaround, off by default, set under External GPU Tuner in Settings. After Windows starts, the GPU can stay slower than it should be until it is reset; the cause is unknown. Measured by hand on 2026-12-23: apply, reset, apply again was fast in 3 of 3 tries, and a reset before the first apply was still slow (1 of 1). The automatic version runs sooner after sign-in than those tries did.
+
+Once per Windows startup, when the setting is on and an external tuner is in use:
+
+1. The app starts headless: no splash, no window, no hardware monitoring. Open GPU handles crash the app when the GPU is reset. The background services do run.
+2. The startup restore applies the preset and its tuner profile as usual.
+3. The engine restarts every running display adapter (`gpu.restart_adapters`, `pnputil /restart-device`). The screen goes black briefly, and WSL loses the GPU until it is restarted.
+4. The preset is applied again, with the usual wait for the power budget.
+5. Hardware monitoring and the window start.
+
+- The boot is marked done in the config store before step 2, so a crash on the way cannot loop. Turning the setting on marks the running boot too: it counts from the next Windows startup.
+- The reset is skipped when the first apply set no profile (it failed, or the preset names none).
+- A failed reset is logged, and the preset is still applied again.
+- With the setting off, none of this runs.
+
 Known failure: mVolt+ refuses every profile that sets a power cap with "A previous power-cap operation is incomplete" when its own power-cap lease (`Data\power-cap-<GPU>.txt`) was left unfinished. No UCU retry clears it. The user presses Reset in mVolt+'s Power cap (watts) tile.
