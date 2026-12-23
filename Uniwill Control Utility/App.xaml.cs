@@ -942,7 +942,13 @@ namespace Uniwill_Control_Utility
 
         /// <summary>The startup's GPU reset: waits for the tuner's apply, resets, applies the preset again.</summary>
         private static Task ResetGpuOnceAsync() => GpuStartupReset.Current.RunAsync(
-            GpuTuner.WhenAppliedAsync,
+            async () =>
+            {
+                // The cooler can connect after the startup restore, which then applied the Air
+                // half; the tuner profile may be in the Water half that follows.
+                await _host.Services.GetRequiredService<PresetReapplier>().StartupChecked;
+                return await GpuTuner.WhenAppliedAsync();
+            },
             RestartGpuAsync,
             async () =>
             {
