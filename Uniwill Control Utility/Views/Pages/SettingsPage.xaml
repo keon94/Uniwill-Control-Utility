@@ -447,6 +447,32 @@
                                           SelectionChanged="cbxExternalGpuTuner_SelectionChanged" />
                             </Grid>
 
+                            <!-- Row: Reset GPU on startup (belongs to the tuner above; the tooltip is set in code) -->
+                            <Grid x:Name="ResetGpuRow" Margin="0,12,0,0" Background="Transparent">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ui:TextBlock FontTypography="Body" Text="Reset GPU on startup" />
+                                        <ui:SymbolIcon Margin="6,0,0,0" Symbol="Info20" FontSize="14"
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                    </StackPanel>
+                                    <ui:TextBlock Margin="0,2,0,0"
+                                                   FontTypography="Caption"
+                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                   Text="Once per Windows startup: apply the tuner&apos;s profile, reset the GPU, then apply the profile again."
+                                                   TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ui:ToggleSwitch x:Name="cbResetGpuOnStartup"
+                                                 Grid.Column="1"
+                                                 LabelPosition="Left"
+                                                 OnContent="On"
+                                                 OffContent="Off"
+                                                 Click="cbResetGpuOnStartup_Click" />
+                            </Grid>
+
                             <!-- Divider -->
                             <Border Height="1" Margin="-58,12,-46,12"
                                     Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />

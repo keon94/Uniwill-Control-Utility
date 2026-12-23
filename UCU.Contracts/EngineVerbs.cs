@@ -167,6 +167,13 @@ namespace UCU.Contracts
             /// wait ends an older one. Reads only.
             /// </summary>
             public const string WaitPowerSettled = "gpu.wait_power_settled";
+
+            /// <summary>
+            /// Restarts every running display adapter, one after the other. The screen goes
+            /// black briefly and the GPU loses its tuning. Answers true once all came back; a
+            /// restart that fails is a fault, after the others were still tried.
+            /// </summary>
+            public const string RestartAdapters = "gpu.restart_adapters";
         }
 
         public static class Keyboard

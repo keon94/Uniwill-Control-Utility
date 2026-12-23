@@ -163,6 +163,9 @@ namespace UCU.Engine
         /// </summary>
         public UCU.Hardware.Gpu.IGpuRomOverrideService? GpuRomOverrideOverride { get; init; }
 
+        /// <summary>Display adapter restart override, same test seam: the production one blanks the REAL screen.</summary>
+        public UCU.Hardware.Gpu.IGpuRestarter? GpuRestarterOverride { get; init; }
+
         /// <summary>Engine build identity reported in <c>engine.get_info</c>.</summary>
         public string EngineVersion { get; init; } = ReadEngineVersion();
 

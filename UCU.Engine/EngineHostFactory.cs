@@ -105,6 +105,9 @@ namespace UCU.Engine
                     options.PowerBudgetOverride ?? new UCU.Hardware.Gpu.NvApiPowerBudget());
                 services.AddSingleton<GpuPowerSettle>();
 
+                services.AddSingleton<UCU.Hardware.Gpu.IGpuRestarter>(
+                    options.GpuRestarterOverride ?? new UCU.Hardware.Gpu.PnputilGpuRestarter());
+
                 // The GPU power-ceiling override: HKLM records on the display
                 // driver's key plus a display-adapter restart, then the runtime rail
                 // currents (a separate NVAPI call the records do not move), the laptop's
@@ -116,7 +119,7 @@ namespace UCU.Engine
                     options.GpuRomOverrideOverride ?? new UCU.Hardware.Gpu.GpuRomOverrideStore(
                         new UCU.Hardware.Gpu.DisplayDriverRomRegistry(
                             sp.GetRequiredService<UCU.Hardware.Devices.IPnpDeviceService>()),
-                        new UCU.Hardware.Gpu.PnputilGpuRestarter(),
+                        sp.GetRequiredService<UCU.Hardware.Gpu.IGpuRestarter>(),
                         new UCU.Hardware.Gpu.NvmlPowerCeilingProbe(),
                         new GatedEcGpuPower(sp.GetRequiredService<EcEngineGate>()),
                         new UCU.Hardware.Gpu.NvApiPowerRequest(),

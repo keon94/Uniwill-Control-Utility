@@ -1185,5 +1185,8 @@
   "Per-game cooling curve and RGB for the LCT watercooler": "Cromlin oeri a RGB fesul gêm ar gyfer oerydd dŵr LCT",
   "The keyboard backlight this preset sets, on Air and Water alike": "Golau cefn y bysellfwrdd y mae'r rhagosodiad hwn yn ei osod, yr un fath ar Aer a Dŵr",
   "The front light bar this preset sets, on Air and Water alike": "Y bar golau blaen y mae'r rhagosodiad hwn yn ei osod, yr un fath ar Aer a Dŵr",
-  "Above the stock limit of {0} W": "Uwchlaw'r terfyn gwreiddiol o {0} W"
+  "Above the stock limit of {0} W": "Uwchlaw'r terfyn gwreiddiol o {0} W",
+  "Reset GPU on startup": "Ailosod y GPU wrth gychwyn",
+  "Once per Windows startup: apply the tuner's profile, reset the GPU, then apply the profile again.": "Unwaith bob tro y mae Windows yn cychwyn: rhoi proffil y tiwniwr ar waith, ailosod y GPU, yna rhoi'r proffil ar waith eto.",
+  "A workaround for a problem whose cause is not known: after Windows starts, the GPU can stay slower than it should be until it is reset once. UCU runs without its window until the second apply is done. The screen goes black briefly, and WSL loses the GPU until WSL is restarted. Takes effect the next time Windows starts.": "Datrysiad dros dro i broblem nad yw ei hachos yn hysbys: ar ôl i Windows gychwyn, gall y GPU aros yn arafach nag y dylai fod nes iddo gael ei ailosod unwaith. Mae UCU yn rhedeg heb ei ffenestr nes bod yr ail osodiad wedi'i gwblhau. Mae'r sgrin yn mynd yn ddu am ychydig, ac mae WSL yn colli'r GPU nes i WSL gael ei ailgychwyn. Daw i rym y tro nesaf y bydd Windows yn cychwyn."
 }

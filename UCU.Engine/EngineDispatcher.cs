@@ -32,12 +32,12 @@ namespace UCU.Engine
             IAmdSmuService smu, IIntelMsrService msr, IMiniLedService miniLed,
             IOemTakeoverService oemTakeover, UCU.Hardware.Gpu.IGpuTuningService gpuTuning,
             UCU.Hardware.Gpu.IGpuRomOverrideService gpuRomOverrides, GpuPowerSettle powerSettle,
-            EcRawWriteGuard rawWriteGuard, EngineRuntimeOptions options)
+            UCU.Hardware.Gpu.IGpuRestarter gpuRestarter, EcRawWriteGuard rawWriteGuard, EngineRuntimeOptions options)
         {
             _gate = gate;
             _queues = queues;
             _appExit = appExit;
-            _handlers = BuildHandlers(gate, appExit, metrics, devices, nvram, smu, msr, miniLed, oemTakeover, gpuTuning, gpuRomOverrides, powerSettle, rawWriteGuard, options.RtssLaunchOverride, options.GpuTunerRunOverride);
+            _handlers = BuildHandlers(gate, appExit, metrics, devices, nvram, smu, msr, miniLed, oemTakeover, gpuTuning, gpuRomOverrides, powerSettle, gpuRestarter, rawWriteGuard, options.RtssLaunchOverride, options.GpuTunerRunOverride);
         }
 
         public IReadOnlyCollection<string> Verbs => _handlers.Keys;
@@ -109,7 +109,7 @@ namespace UCU.Engine
             IPnpDeviceService devices, IFwNvramService nvram, IAmdSmuService smu, IIntelMsrService msr,
             IMiniLedService miniLed, IOemTakeoverService oem, UCU.Hardware.Gpu.IGpuTuningService gpuTuning,
             UCU.Hardware.Gpu.IGpuRomOverrideService gpuRomOverrides, GpuPowerSettle powerSettle,
-            EcRawWriteGuard rawWriteGuard, Func<string, bool>? rtssLaunch,
+            UCU.Hardware.Gpu.IGpuRestarter gpuRestarter, EcRawWriteGuard rawWriteGuard, Func<string, bool>? rtssLaunch,
             Func<string, (bool Started, int? ExitCode, string Output)>? gpuTunerRun)
         {
             var handlers = new Dictionary<string, VerbHandler>(StringComparer.Ordinal);
@@ -140,7 +140,7 @@ namespace UCU.Engine
             // writes order against each other, away from the EC verbs. The ROM
             // override pair is the exception and runs inline (EngineDomainQueues:
             // a GPU restart outlives the queue's hardware budget).
-            GpuVerbs.Register(Add, gpuTuning, gpuRomOverrides);
+            GpuVerbs.Register(Add, gpuTuning, gpuRomOverrides, devices, gpuRestarter);
 
             // Runs inline (EngineDomainQueues): a user-session process launch that waits
             // up to 25 s for the tuner must not park the telemetry queue.

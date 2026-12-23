@@ -160,6 +160,12 @@ namespace Uniwill_Control_Utility
         /// </summary>
         internal static bool GuardianRestart { get; private set; }
 
+        /// <summary>
+        /// Set while the app starts without its splash, window and hardware monitoring, because
+        /// the GPU is about to be reset (<see cref="GpuStartupReset"/>).
+        /// </summary>
+        internal static bool Headless { get; private set; }
+
         private Mutex? mutex;
         private const string MutexName = "UniwillControlUtility";
 
@@ -237,8 +243,9 @@ namespace Uniwill_Control_Utility
                 // running instance and exits within a second, so the splash would
                 // only flash.
                 bool handoffInstance = IsAppAlreadyRunning();
+                Headless = !handoffInstance && GpuStartupReset.IsDue;
                 bool showStartupProgressOverlay = Settings.Default.ShowStartupProgressOverlay
-                    && !GuardianRestart && !handoffInstance;
+                    && !GuardianRestart && !handoffInstance && !Headless;
                 if (showStartupProgressOverlay)
                 {
                     startupWindow = new StartupProgressWindow();
@@ -383,7 +390,8 @@ namespace Uniwill_Control_Utility
                     .ConfigureServices((context, services) =>
                     {
                         // App Host
-                        services.AddHostedService<ApplicationHostService>();
+                        services.AddSingleton<ApplicationHostService>();
+                        services.AddHostedService(provider => provider.GetRequiredService<ApplicationHostService>());
                         services.AddSingleton(startupProgressReporter);
 
                         // Page resolver service
@@ -631,6 +639,7 @@ namespace Uniwill_Control_Utility
                 // The total wait is the slowest individual task, not the sum.
 
                 var monitoring = _host.Services.GetRequiredService<IHardwareMonitoringService>();
+                IDisposable? parkedMonitoring = Headless ? monitoring.Suspend() : null;
 
                 // Wire the power capability to the static field before startup preset apply.
                 // The MainWindowViewModel constructor also sets this field (idempotent —
@@ -847,6 +856,14 @@ namespace Uniwill_Control_Utility
 
                 await _host.StartAsync(CancellationToken.None);
 
+                if (Headless)
+                {
+                    await ResetGpuOnceAsync();
+                    parkedMonitoring?.Dispose();
+                    Headless = false;
+                    await _host.Services.GetRequiredService<ApplicationHostService>().OpenMainWindowAsync();
+                }
+
                 // The dashboard window must be shown for its navigation to
                 // start the metrics timers, and the first tick fills it 1-2 s
                 // (healthy) up to ~6 s (guarded: the sensor probe parks and
@@ -922,6 +939,35 @@ namespace Uniwill_Control_Utility
             }
         }
 
+
+        /// <summary>The startup's GPU reset: waits for the tuner's apply, resets, applies the preset again.</summary>
+        private static Task ResetGpuOnceAsync() => GpuStartupReset.Current.RunAsync(
+            GpuTuner.WhenAppliedAsync,
+            RestartGpuAsync,
+            async () =>
+            {
+                await PresetReapplier.ReapplySelection(
+                    _host.Services.GetRequiredService<PresetArbiter>(), PresetIntentSource.GpuDriverReset);
+                await GpuTuner.WhenAppliedAsync();
+            });
+
+        /// <summary>
+        /// Restarts the display adapters through the engine. Hardware monitoring is parked already;
+        /// the app's own NVML context would die with the device too, so it is closed first, and
+        /// native GPU calls stay blocked until the driver has settled.
+        /// </summary>
+        private static async Task RestartGpuAsync()
+        {
+            Scripts.GPUs.NVIDIA.Nvml.Reset();
+            try
+            {
+                await _host.Services.GetRequiredService<IGpuTuningCapability>().RestartAdaptersAsync();
+            }
+            finally
+            {
+                Scripts.GPUs.NVIDIA.GpuInteropGuard.Reset();
+            }
+        }
 
         private static async Task ReportStartupProgressAsync(
             StartupProgressWindow startupWindow,
