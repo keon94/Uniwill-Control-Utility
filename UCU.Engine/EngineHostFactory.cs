@@ -99,6 +99,15 @@ namespace UCU.Engine
                 services.AddSingleton<UCU.Hardware.Gpu.IGpuTuningService>(
                     options.GpuTuningOverride ?? new UCU.Hardware.Gpu.NvApiGpuTuning());
 
+                // The laptop's GPU power budget (the driver's F7 value), and when it has
+                // settled after a power-mode change: an external tuner's profile waits for it.
+                services.AddSingleton<UCU.Hardware.Gpu.INvApiPowerBudget>(
+                    options.PowerBudgetOverride ?? new UCU.Hardware.Gpu.NvApiPowerBudget());
+                services.AddSingleton<UCU.Hardware.Devices.IFirmwareEvents>(
+                    options.FirmwareEventsOverride ?? new UCU.Hardware.Devices.AcpiFirmwareEvents());
+                services.AddSingleton<GpuPowerSettle>();
+                services.AddHostedService<FirmwareEventListener>();
+
                 // The GPU power-ceiling override: HKLM records on the display
                 // driver's key plus a display-adapter restart, then the runtime rail
                 // currents (a separate NVAPI call the records do not move), the laptop's
@@ -114,7 +123,7 @@ namespace UCU.Engine
                         new UCU.Hardware.Gpu.NvmlPowerCeilingProbe(),
                         new GatedEcGpuPower(sp.GetRequiredService<EcEngineGate>()),
                         new UCU.Hardware.Gpu.NvApiPowerRequest(),
-                        new UCU.Hardware.Gpu.NvApiPowerBudget(),
+                        sp.GetRequiredService<UCU.Hardware.Gpu.INvApiPowerBudget>(),
                         new UCU.Hardware.Gpu.NvApiRailControl(),
                         vbios: new UCU.Hardware.Gpu.NvApiVbiosPolicyProbe()));
 

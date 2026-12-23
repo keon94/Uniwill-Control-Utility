@@ -422,6 +422,12 @@ namespace UCU.Contracts.Capabilities
         /// consent prompt (see <c>EngineVerbs.Gpu.ApplyTunerProfile</c>).
         /// </summary>
         Task<TunerProfileResultDto> ApplyTunerProfileAsync(string tuner, string profileId, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Waits until the laptop's GPU power budget has settled after a power-mode change
+        /// (see <c>EngineVerbs.Gpu.WaitPowerSettled</c>).
+        /// </summary>
+        Task<PowerSettleDto> WaitPowerSettledAsync(CancellationToken cancellationToken = default);
     }
 
     /// <summary>Engine identity and health; the app uses this for its status display

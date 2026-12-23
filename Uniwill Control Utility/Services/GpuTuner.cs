@@ -1,5 +1,8 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
+using UCU.Contracts;
+using UCU.Contracts.Capabilities;
 using UCU.GpuTuners;
 using Uniwill_Control_Utility.Properties;
 using Uniwill_Control_Utility.Scripts.Misc;
@@ -18,6 +21,11 @@ namespace Uniwill_Control_Utility.Services
     {
         /// <summary>The tuner the earlier "Control GPU with mVolt+" switch stood for.</summary>
         private const string LegacyMVoltId = "mvolt";
+
+        private static readonly NewestJob PendingApply = new();
+
+        /// <summary>The engine, which knows when the laptop's power budget has settled. Set at startup.</summary>
+        internal static IGpuTuningCapability? Engine { get; set; }
 
         /// <summary>The external tuner chosen in Settings, installed or not; null for None.</summary>
         public static IExternalGpuTuner? ExternalChoice => ExternalGpuTuners.Find(ChosenId);
@@ -65,24 +73,74 @@ namespace Uniwill_Control_Utility.Services
         }
 
         /// <summary>
-        /// Applies the profile <paramref name="profileId"/> names through the external tuner.
-        /// A tuner with profiles given none leaves the GPU as it is; every outcome is logged.
+        /// Applies the profile <paramref name="profileId"/> names through the external tuner,
+        /// in the background, once the laptop's power budget has settled. It replaces an apply
+        /// still waiting. A tuner with profiles given none leaves the GPU as it is; every
+        /// outcome is logged.
         /// </summary>
-        public static async Task ApplyAsync(string? profileId, string presetName)
+        public static void QueueApply(string? profileId, string presetName)
         {
             if (External is not { } tuner)
                 return;
 
-            string tag = $"[{tuner.DisplayName}]";
             if (tuner.SupportsProfiles && string.IsNullOrEmpty(profileId))
             {
-                DiagnosticLogger.LogInfo($"{tag} {presetName} names no profile; the GPU is left as it is");
+                _ = PendingApply.WithdrawAsync();
+                DiagnosticLogger.LogInfo($"[{tuner.DisplayName}] {presetName} names no profile; the GPU is left as it is");
                 return;
             }
 
-            GpuTunerApplyResult result =
-                await tuner.ApplyAsync(tuner.SupportsProfiles ? profileId : null).ConfigureAwait(false);
+            PendingApply.Start(ct => ApplyWhenSettledAsync(tuner, tuner.SupportsProfiles ? profileId : null, presetName, ct));
+        }
 
+        /// <summary>
+        /// Drops an apply that still waits, and lets a running one finish. Call it before
+        /// writing the EC's power mode: that moves the budget the tuner is working on.
+        /// </summary>
+        public static Task WithdrawApplyAsync() => PendingApply.WithdrawAsync();
+
+        private static async Task ApplyWhenSettledAsync(IExternalGpuTuner tuner, string? profileId, string presetName, CancellationToken ct)
+        {
+            string? unsettled = await WhyUnsettledAsync(ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            if (External?.Id != tuner.Id)
+                return; // switched to App-based, or to another tool, meanwhile
+
+            // No token from here on: a tuner stopped halfway leaves the GPU half set.
+            GpuTunerApplyResult result = unsettled is null
+                ? await tuner.ApplyAsync(profileId).ConfigureAwait(false)
+                : new GpuTunerApplyResult(GpuTunerApplyStatus.Failed, unsettled);
+            Report(tuner, presetName, result);
+        }
+
+        /// <summary>
+        /// Waits for the power budget to settle; null when it did, else why the tuner must not
+        /// run. Without an engine nothing writes the power mode, so there is nothing to wait for.
+        /// </summary>
+        private static async Task<string?> WhyUnsettledAsync(CancellationToken ct)
+        {
+            if (Engine is not { } engine)
+                return null;
+
+            try
+            {
+                PowerSettleDto settle = await engine.WaitPowerSettledAsync(ct).ConfigureAwait(false);
+                return settle.Settled ? null : settle.Reason;
+            }
+            catch (EngineException ex) when (ex.Code is EngineErrorCode.HardwareUnavailable or EngineErrorCode.UnsupportedVerb)
+            {
+                DiagnosticLogger.LogInfo($"[GpuTuner] applying without a settle check: {ex.Message}");
+                return null;
+            }
+            catch (EngineException ex)
+            {
+                return ex.Message;
+            }
+        }
+
+        private static void Report(IExternalGpuTuner tuner, string presetName, GpuTunerApplyResult result)
+        {
+            string tag = $"[{tuner.DisplayName}]";
             if (result.Succeeded)
             {
                 DiagnosticLogger.LogInfo($"{tag} {presetName}: applied '{result.Detail}'");

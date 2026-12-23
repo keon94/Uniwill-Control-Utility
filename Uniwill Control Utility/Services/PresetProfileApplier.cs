@@ -318,7 +318,7 @@ namespace Uniwill_Control_Utility.Services
             }
             else if (GpuTuner.IsExternal)
             {
-                await GpuTuner.ApplyAsync(tunerProfileId, display).ConfigureAwait(false);
+                GpuTuner.QueueApply(tunerProfileId, display);
             }
             else if (preset.VfCurveOffsets.Count > 0)
             {
@@ -354,6 +354,7 @@ namespace Uniwill_Control_Utility.Services
             if (ec is null)
                 return;
 
+            await GpuTuner.WithdrawApplyAsync().ConfigureAwait(false);
             await ec.ApplyOemStockModeAsync(OemModeIndexFor(category)).ConfigureAwait(false);
 
             // The contract yields with the values (U-107): the firmware now owns the power
