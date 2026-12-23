@@ -159,14 +159,6 @@ namespace UCU.Contracts
             /// starting the tool itself.
             /// </summary>
             public const string ApplyTunerProfile = "gpu.apply_tuner_profile";
-
-            /// <summary>
-            /// Answers once the laptop's GPU power budget (the driver's F7 value) has held
-            /// still after the last power-mode write, or after
-            /// <see cref="PowerSettleDto.MaxWaitSeconds"/> with the reason it did not. A newer
-            /// wait ends an older one. Reads only.
-            /// </summary>
-            public const string WaitPowerSettled = "gpu.wait_power_settled";
         }
 
         public static class Keyboard

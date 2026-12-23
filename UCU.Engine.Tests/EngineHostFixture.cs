@@ -123,10 +123,6 @@ public sealed class EngineHostFixture : IAsyncDisposable
             // Hermetic default: the production verb runs the REAL mVolt+ with the
             // console user's linked token. Tests script the run through configure.
             GpuTunerRunOverride = _ => (false, null, ""),
-            // Hermetic defaults: the REAL driver's power budget and the REAL laptop's
-            // firmware events.
-            PowerBudgetOverride = new FakePowerBudget(),
-            FirmwareEventsOverride = new FakeFirmwareEvents(),
             // Hermetic default: the production takeover stops REAL services,
             // disables REAL tasks, rewrites REAL HKLM run keys and kills REAL
             // processes. Tests script the machine through configure.

@@ -29,13 +29,8 @@ namespace UCU.Engine
         private static readonly TimeSpan ApplyTimeout = TimeSpan.FromSeconds(25);
 
         /// <param name="runOverride">Test seam: replaces locating and running mVolt+ (gets the canonical profile id).</param>
-        public static void Register(
-            Action<string, VerbHandler> add,
-            Func<string, (bool Started, int? ExitCode, string Output)>? runOverride,
-            GpuPowerSettle settle)
+        public static void Register(Action<string, VerbHandler> add, Func<string, (bool Started, int? ExitCode, string Output)>? runOverride)
         {
-            add(EngineVerbs.Gpu.WaitPowerSettled, async (p, ct) => await settle.WaitAsync(ct).ConfigureAwait(false));
-
             add(EngineVerbs.Gpu.ApplyTunerProfile, (p, ct) =>
             {
                 TunerProfileRequestDto request = EngineSerializer.BindParams<TunerProfileRequestDto>(p);

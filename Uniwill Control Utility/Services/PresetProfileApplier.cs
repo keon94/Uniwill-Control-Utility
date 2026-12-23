@@ -302,11 +302,12 @@ namespace Uniwill_Control_Utility.Services
             else
                 await RyzenAdj_To_UCU.TranslateAsync(command);
 
-            // 3. GPU clocks: the external tuner's profile when tuning is External, otherwise the V-F
-            // curve (the command string carried the plain offsets). Skipped outright when the
+            // 3. GPU clocks: the V-F curve (the command string carried the plain offsets), or the
+            // external tuner's profile after step 4 when tuning is External. Skipped outright when the
             // startup apply is told to leave the GPU clocks alone: the curve carries the core
             // offsets and the memory offset, so writing it would defeat the option. The power
             // limit above already landed.
+            bool tunerApplies = false;
             if (!gpu)
             {
                 // The GPU part stays the running preset's.
@@ -318,7 +319,7 @@ namespace Uniwill_Control_Utility.Services
             }
             else if (GpuTuner.IsExternal)
             {
-                GpuTuner.QueueApply(tunerProfileId, display);
+                tunerApplies = true;
             }
             else if (preset.VfCurveOffsets.Count > 0)
             {
@@ -338,6 +339,11 @@ namespace Uniwill_Control_Utility.Services
             //    off, leave them to the firmware mode.
             if (plan is not null && preset.CpuPowerEnabled)
                 await ApplyEcCpuLimitsAsync(plan).ConfigureAwait(false);
+
+            // 5. The external tuner's profile, in the background. After the EC's power writes, so
+            // they do not land while the tuner sets its own power cap.
+            if (tunerApplies)
+                GpuTuner.QueueApply(tunerProfileId, display);
         }
 
         /// <summary>

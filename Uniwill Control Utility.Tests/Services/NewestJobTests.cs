@@ -8,22 +8,35 @@ public sealed class NewestJobTests
     private readonly NewestJob _jobs = new();
 
     [Fact]
-    public async Task ANewerJob_ReplacesOneThatStillWaits()
+    public async Task OfTheJobsQueuedBehindARunningOne_OnlyTheNewestRuns()
     {
-        var ran = new TaskCompletionSource<string>();
-        _jobs.Start(async ct =>
+        var finish = new TaskCompletionSource();
+        var started = new TaskCompletionSource();
+        var ran = new List<string>();
+        _jobs.Start(async () =>
         {
-            await Task.Delay(Timeout.Infinite, ct);
-            ran.TrySetResult("older");
+            started.SetResult();
+            await finish.Task;
+            ran.Add("running");
         });
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
-        _jobs.Start(_ =>
+        var newest = new TaskCompletionSource();
+        _jobs.Start(() =>
         {
-            ran.TrySetResult("newer");
+            ran.Add("older");
             return Task.CompletedTask;
         });
+        _jobs.Start(() =>
+        {
+            ran.Add("newest");
+            newest.SetResult();
+            return Task.CompletedTask;
+        });
+        finish.SetResult();
+        await newest.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
-        Assert.Equal("newer", await ran.Task.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.Equal(new[] { "running", "newest" }, ran);
     }
 
     [Fact]
@@ -31,7 +44,7 @@ public sealed class NewestJobTests
     {
         var started = new TaskCompletionSource();
         var finish = new TaskCompletionSource();
-        _jobs.Start(async _ =>
+        _jobs.Start(async () =>
         {
             started.SetResult();
             await finish.Task;
@@ -48,11 +61,11 @@ public sealed class NewestJobTests
     [Fact]
     public async Task AFailedJob_DoesNotBlockTheNext()
     {
-        _jobs.Start(_ => throw new InvalidOperationException("the tool broke"));
+        _jobs.Start(() => throw new InvalidOperationException("the tool broke"));
         await _jobs.WithdrawAsync().WaitAsync(TimeSpan.FromSeconds(10));
 
         var ran = new TaskCompletionSource();
-        _jobs.Start(_ =>
+        _jobs.Start(() =>
         {
             ran.SetResult();
             return Task.CompletedTask;

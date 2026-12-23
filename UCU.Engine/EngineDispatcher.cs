@@ -31,13 +31,13 @@ namespace UCU.Engine
             EngineMetricsSnapshotSource metrics, IPnpDeviceService devices, IFwNvramService nvram,
             IAmdSmuService smu, IIntelMsrService msr, IMiniLedService miniLed,
             IOemTakeoverService oemTakeover, UCU.Hardware.Gpu.IGpuTuningService gpuTuning,
-            UCU.Hardware.Gpu.IGpuRomOverrideService gpuRomOverrides, GpuPowerSettle powerSettle,
+            UCU.Hardware.Gpu.IGpuRomOverrideService gpuRomOverrides,
             EcRawWriteGuard rawWriteGuard, EngineRuntimeOptions options)
         {
             _gate = gate;
             _queues = queues;
             _appExit = appExit;
-            _handlers = BuildHandlers(gate, appExit, metrics, devices, nvram, smu, msr, miniLed, oemTakeover, gpuTuning, gpuRomOverrides, powerSettle, rawWriteGuard, options.RtssLaunchOverride, options.GpuTunerRunOverride);
+            _handlers = BuildHandlers(gate, appExit, metrics, devices, nvram, smu, msr, miniLed, oemTakeover, gpuTuning, gpuRomOverrides, rawWriteGuard, options.RtssLaunchOverride, options.GpuTunerRunOverride);
         }
 
         public IReadOnlyCollection<string> Verbs => _handlers.Keys;
@@ -108,7 +108,7 @@ namespace UCU.Engine
             EcEngineGate gate, AppExitSignal appExit, EngineMetricsSnapshotSource metrics,
             IPnpDeviceService devices, IFwNvramService nvram, IAmdSmuService smu, IIntelMsrService msr,
             IMiniLedService miniLed, IOemTakeoverService oem, UCU.Hardware.Gpu.IGpuTuningService gpuTuning,
-            UCU.Hardware.Gpu.IGpuRomOverrideService gpuRomOverrides, GpuPowerSettle powerSettle,
+            UCU.Hardware.Gpu.IGpuRomOverrideService gpuRomOverrides,
             EcRawWriteGuard rawWriteGuard, Func<string, bool>? rtssLaunch,
             Func<string, (bool Started, int? ExitCode, string Output)>? gpuTunerRun)
         {
@@ -117,7 +117,7 @@ namespace UCU.Engine
             void Add(string verb, VerbHandler handler) => handlers.Add(verb, handler);
 
             FanVerbs.Register(Add, gate, rawWriteGuard);
-            PowerVerbs.Register(Add, gate, gpuRomOverrides, powerSettle);
+            PowerVerbs.Register(Add, gate, gpuRomOverrides);
             MuxVerbs.Register(Add, gate);
             KeyboardVerbs.Register(Add, gate);
             BatteryVerbs.Register(Add, gate);
@@ -144,7 +144,7 @@ namespace UCU.Engine
 
             // Runs inline (EngineDomainQueues): a user-session process launch that waits
             // up to 25 s for the tuner must not park the telemetry queue.
-            GpuTunerVerbs.Register(Add, gpuTunerRun, powerSettle);
+            GpuTunerVerbs.Register(Add, gpuTunerRun);
 
             return handlers;
         }

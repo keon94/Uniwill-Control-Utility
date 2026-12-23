@@ -59,15 +59,8 @@ namespace UCU.Client
         public Task<T> InvokeAsync<T>(string verb, JsonElement parameters, CancellationToken cancellationToken = default) =>
             InvokeCoreAsync<T>(verb, parameters, cancellationToken);
 
-        /// <summary>For a verb that is meant to take longer than <see cref="DefaultResponseBudget"/>.</summary>
-        public Task<T> InvokeAsync<T>(string verb, TimeSpan responseBudget, CancellationToken cancellationToken = default) =>
-            InvokeCoreAsync<T>(verb, null, cancellationToken, responseBudget);
-
-        private async Task<T> InvokeCoreAsync<T>(
-            string verb, JsonElement? parameters, CancellationToken cancellationToken, TimeSpan? responseBudget = null)
+        private async Task<T> InvokeCoreAsync<T>(string verb, JsonElement? parameters, CancellationToken cancellationToken)
         {
-            TimeSpan budget = responseBudget ?? DefaultResponseBudget;
-
             // The gate runs before the connect, which is the whole point: a connect to
             // the missing pipe of a stopped service polls for the full connect timeout,
             // and this method is called from the startup path, page constructors, the
@@ -105,7 +98,7 @@ namespace UCU.Client
 
             using (var responseCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
             {
-                responseCts.CancelAfter(budget);
+                responseCts.CancelAfter(DefaultResponseBudget);
 
                 try
                 {
@@ -132,7 +125,7 @@ namespace UCU.Client
                     // OperationCanceledException the caller cannot tell from its own
                     // cancellation.
                     throw new EngineException(EngineErrorCode.Timeout,
-                        $"the engine did not answer '{verb}' within {budget.TotalSeconds:0} s");
+                        $"the engine did not answer '{verb}' within {DefaultResponseBudget.TotalSeconds:0} s");
                 }
             }
         }

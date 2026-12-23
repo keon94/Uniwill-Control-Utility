@@ -58,8 +58,8 @@ namespace Uniwill_Control_Utility.Services
         /// <summary>
         /// The EC's ULong payload for a physical Performance-button press. The same
         /// provider raises other codes that are echoes of something else (168 = mode
-        /// state written programmatically, which the engine listens for itself, 240 =
-        /// keyboard brightness) and they are ignored here.
+        /// state written programmatically, 240 = keyboard brightness) and they are
+        /// ignored.
         /// </summary>
         private const uint PressEchoCode = 176;
 

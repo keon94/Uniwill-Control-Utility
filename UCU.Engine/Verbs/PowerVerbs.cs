@@ -7,17 +7,8 @@ namespace UCU.Engine
     /// <summary>Power-domain verbs: CPU power limits, TCC offset, OEM performance modes.</summary>
     internal static class PowerVerbs
     {
-        public static void Register(Action<string, VerbHandler> add, EcEngineGate gate, IGpuRomOverrideService romOverrides, GpuPowerSettle settle)
+        public static void Register(Action<string, VerbHandler> add, EcEngineGate gate, IGpuRomOverrideService romOverrides)
         {
-            // The gate first: opening the EC can take seconds, and the settle clock starts at
-            // the write.
-            EcEngine AcquireForModeWrite(string what)
-            {
-                EcEngine ec = gate.Acquire();
-                settle.NoteModeWrite(what);
-                return ec;
-            }
-
             add(EngineVerbs.Power.GetLimits, (p, ct) =>
             {
                 var ec = gate.Acquire();
@@ -78,20 +69,20 @@ namespace UCU.Engine
             add(EngineVerbs.Power.SetPerformanceMode, (p, ct) =>
             {
                 PerformanceModeDto dto = EngineSerializer.BindParams<PerformanceModeDto>(p);
-                AcquireForModeWrite($"performance mode {dto.Mode}").SetPerformanceMode(dto.Mode);
+                gate.Acquire().SetPerformanceMode(dto.Mode);
                 return Task.FromResult<object?>(null);
             });
 
             add(EngineVerbs.Power.ApplyOemStockMode, (p, ct) =>
             {
                 StockModeDto dto = EngineSerializer.BindParams<StockModeDto>(p);
-                AcquireForModeWrite($"stock mode {dto.ModeCase}").ApplyOemStockMode(dto.ModeCase);
+                gate.Acquire().ApplyOemStockMode(dto.ModeCase);
                 return Task.FromResult<object?>(null);
             });
 
             add(EngineVerbs.Power.SetOverboostProfile, (p, ct) =>
             {
-                AcquireForModeWrite("overboost profile").SetOverboostProfile();
+                gate.Acquire().SetOverboostProfile();
                 return Task.FromResult<object?>(null);
             });
 

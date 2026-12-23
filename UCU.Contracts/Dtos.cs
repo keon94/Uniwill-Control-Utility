@@ -800,20 +800,6 @@ namespace UCU.Contracts
     }
 
     /// <summary>
-    /// The <c>gpu.wait_power_settled</c> answer: whether the laptop's GPU power budget held
-    /// still, or why it was not seen to.
-    /// </summary>
-    public sealed record PowerSettleDto
-    {
-        /// <summary>The longest the engine waits before it answers "not settled".</summary>
-        public const int MaxWaitSeconds = 60;
-
-        public bool Settled { get; init; }
-
-        public string Reason { get; init; } = "";
-    }
-
-    /// <summary>
     /// The <c>gpu.set_rom_override</c> parameters. <see cref="Value"/> keeps the historical
     /// <c>value</c> name the wire already carries; <see cref="TargetTgpMilliwatts"/> is the
     /// TGP the unlock aims at, in milliwatts, absent meaning the tier's tested 225 000.

@@ -687,7 +687,6 @@ namespace Uniwill_Control_Utility
                     // profile; the engine starts them with the user's full token, so a
                     // preset apply raises no consent prompt.
                     UCU.GpuTuners.ExternalGpuTuners.Host = new Services.EngineTunerHost(gpuTuningCapability);
-                    Services.GpuTuner.Engine = gpuTuningCapability;
                 }
 
                 // A tuner is a third-party tool; its failures are contained and only logged.

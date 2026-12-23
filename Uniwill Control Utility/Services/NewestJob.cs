@@ -6,9 +6,8 @@ using Serilog;
 namespace Uniwill_Control_Utility.Services
 {
     /// <summary>
-    /// Runs one background job at a time, and only the newest one asked for. A newer job
-    /// cancels the older one and starts when it has ended. The token only asks: a job past the
-    /// point where it may be abandoned finishes first.
+    /// Runs one background job at a time. A running job always finishes; of those asked for
+    /// meanwhile, only the newest runs.
     /// </summary>
     internal sealed class NewestJob
     {
@@ -16,8 +15,8 @@ namespace Uniwill_Control_Utility.Services
         private CancellationTokenSource _cancel = new();
         private Task _last = Task.CompletedTask;
 
-        /// <summary>Starts <paramref name="job"/> in place of whatever is pending.</summary>
-        public void Start(Func<CancellationToken, Task> job)
+        /// <summary>Runs <paramref name="job"/> next, in place of one that has not started.</summary>
+        public void Start(Func<Task> job)
         {
             lock (_lock)
             {
@@ -27,7 +26,7 @@ namespace Uniwill_Control_Utility.Services
             }
         }
 
-        /// <summary>Drops the pending job; completes once nothing is running.</summary>
+        /// <summary>Drops a job that has not started; completes once nothing is running.</summary>
         public Task WithdrawAsync()
         {
             lock (_lock)
@@ -38,12 +37,12 @@ namespace Uniwill_Control_Utility.Services
         }
 
         // Never faults: the next job and WithdrawAsync await it.
-        private static async Task RunAfterAsync(Task previous, Func<CancellationToken, Task> job, CancellationToken ct)
+        private static async Task RunAfterAsync(Task previous, Func<Task> job, CancellationToken ct)
         {
             await previous.ConfigureAwait(false);
             try
             {
-                await Task.Run(() => job(ct), ct).ConfigureAwait(false);
+                await Task.Run(job, ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
