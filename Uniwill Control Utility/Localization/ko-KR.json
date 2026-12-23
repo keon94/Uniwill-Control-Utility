@@ -331,6 +331,7 @@
   "On enter or exit": "진입/진출 모두",
   "One bundle for support: versions, hardware, engine and takeover state, logs and journals": "지원용 번들: 버전, 하드웨어, 엔진 및 인계 상태, 로그, 저널",
   "One offset per physical core": "물리 코어당 하나의 오프셋",
+  "Relative to the CPU's factory curve": "CPU 공장 출하 곡선 기준",
   "Open Settings": "설정 열기",
   "Partially paused": "부분적으로 일시 중지됨",
   "Pause OEM Control Center": "OEM Control Center 일시 중지",

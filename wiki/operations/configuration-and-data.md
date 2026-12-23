@@ -32,6 +32,7 @@ The config database holds all of the app's settings; the folders keep files that
 | `adaptive-removed-games` | `AdaptiveRemovedGames` | One per discovered game the user removed from Adaptive Mode (the name; no value). |
 | `documents` | `ConfigDocument` | One per device page's settings, keyed by name, holding the owner's own JSON (see below). Read and written whole; text that no longer reads is set aside as `<name>.unreadable`. |
 | `power-profiles` | `PowerProfileStore` | One per custom power profile, keyed by its id: its place in the list and the profile (category, name, `Air` and `Water` settings, each may name a fan curve in `FanCurveProfile`, `Water` also a pump curve in `CoolingCurveProfile`; the keyboard and light bar it sets, null when none). A save replaces the section in one transaction. The read-only Default profiles are not stored. |
+| `system-settings` | `SystemSettings` | What the machine runs without UCU, read once per boot: the boot it was read in, each setting's value, and what UCU last wrote to it (`.written`). See [Preset and adaptive pipelines](../architecture/preset-and-adaptive-pipelines.md). |
 
 | Document | Owner | Content |
 | --- | --- | --- |

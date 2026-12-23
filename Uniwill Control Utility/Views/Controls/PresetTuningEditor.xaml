@@ -222,8 +222,26 @@
                                      MinWidth="20"/>
                     </StackPanel>
                 </Grid>
-                <!-- Divider (hidden under System: no offset follows) -->
-                <Border x:Name="dividerCoMode" Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                <!-- Divider -->
+                <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                <!-- What System runs, read-only -->
+                <Grid x:Name="gridCoSystem" Margin="0,4,0,4" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <ui:TextBlock FontTypography="Body" Text="Offset" />
+                        <ui:TextBlock Margin="0,2,0,0"
+                                       FontTypography="Caption"
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                       Text="Relative to the CPU's factory curve" />
+                    </StackPanel>
+                    <TextBlock x:Name="lblCoSystem"
+                               Grid.Column="1"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                </Grid>
                 <!-- Unified voltage offset slider -->
                 <Grid x:Name="gridCustomCoUnifiedSlider">
                     <Grid.ColumnDefinitions>

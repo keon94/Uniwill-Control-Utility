@@ -850,7 +850,9 @@ namespace Uniwill_Control_Utility.Views.Controls
             bool perCore = rbCoPerCore.IsChecked == true;
             bool perCcd = !system && !unified && !perCore;
 
-            dividerCoMode.Visibility = system ? Visibility.Collapsed : Visibility.Visible;
+            gridCoSystem.Visibility = system ? Visibility.Visible : Visibility.Collapsed;
+            if (system)
+                lblCoSystem.Text = CoOffsetSummary();
             gridCustomCoUnifiedSlider.Visibility = unified ? Visibility.Visible : Visibility.Collapsed;
             gridCustomCoCcd0.Visibility = perCcd ? Visibility.Visible : Visibility.Collapsed;
             gridCustomCoCcd1.Visibility = perCcd ? Visibility.Visible : Visibility.Collapsed;
@@ -939,7 +941,7 @@ namespace Uniwill_Control_Utility.Views.Controls
         private string CoOffsetSummary()
         {
             if (rbCoSystem.IsChecked == true)
-                return LocalizationService.Get("System");
+                return SystemCurve.Describe(SystemCurve.Offsets(CoTopology), CoTopology);
 
             if (rbCoUnified.IsChecked == true)
                 return $"{(int)sdCoUnified.Value:+0;-0;0}";

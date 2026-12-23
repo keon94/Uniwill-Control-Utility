@@ -331,6 +331,7 @@
   "On enter or exit": "进入或离开时",
   "One bundle for support: versions, hardware, engine and takeover state, logs and journals": "用于支持的一个包：版本、硬件、引擎与接管状态、日志和日志文件",
   "One offset per physical core": "每个物理核心一个偏移",
+  "Relative to the CPU's factory curve": "相对于 CPU 出厂曲线",
   "Open Settings": "打开设置",
   "Partially paused": "部分暂停",
   "Pause OEM Control Center": "暂停 OEM Control Center",

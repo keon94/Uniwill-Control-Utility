@@ -331,6 +331,7 @@
   "On enter or exit": "Beim Aufrufen oder Verlassen",
   "One bundle for support: versions, hardware, engine and takeover state, logs and journals": "Ein Paket für den Support: Versionen, Hardware, Engine- und Übernahmestatus, Protokolle und Journale",
   "One offset per physical core": "Ein Offset pro physischem Kern",
+  "Relative to the CPU's factory curve": "Relativ zur Werkskurve der CPU",
   "Open Settings": "Einstellungen öffnen",
   "Partially paused": "Teilweise pausiert",
   "Pause OEM Control Center": "OEM Control Center pausieren",
