@@ -110,7 +110,7 @@ A workaround, off by default, set under External GPU Tuner in Settings. After Wi
 Once per Windows startup, when the setting is on and an external tuner is in use:
 
 1. The app starts headless: no splash, no window, no hardware monitoring. Open GPU handles crash the app when the GPU is reset. The background services do run.
-2. The startup restore applies the preset and its tuner profile as usual.
+2. The startup restore applies the preset and its tuner profile as usual. The cooler can connect after it, so the reset also waits for `PresetReapplier.StartupChecked`: the Air half may name no profile while the Water half that follows does.
 3. The engine restarts every running display adapter (`gpu.restart_adapters`, `pnputil /restart-device`). The screen goes black briefly, and WSL loses the GPU until it is restarted.
 4. The preset is applied again, with the usual wait for the power budget.
 5. Hardware monitoring and the window start.
