@@ -34,7 +34,7 @@ namespace Uniwill_Control_Utility.Services
     ///
     /// On a confirmed press the service advances to the next profile from
     /// <see cref="PresetProfileApplier.GetCycleProfileNames"/> (the built-ins plus the
-    /// saved Custom slots of the pool Power Boost Mode selects, wrapping), applies it
+    /// saved Custom slots, wrapping), applies it
     /// through the same code path the UI
     /// uses, and persists the selection in Settings so the Presets page and resume
     /// handlers pick it up. A toast notification matching the UI and tray apply

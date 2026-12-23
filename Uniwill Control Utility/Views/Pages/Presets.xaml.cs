@@ -106,18 +106,13 @@ namespace Uniwill_Control_Utility.Views.Pages
                     }, DispatcherPriority.Background);
                 }
 
-                // Refresh preset mode label and bottom bar stroke on every navigation
-                // (handles settings changes from the Settings page).
-                UpdatePresetModeLabel(Settings.Default.EnablePowerBoostMode);
-
                 RefreshGameNote();
 
                 OpenRequestedTuningSection();
 
                 // The GPU power-ceiling card reads the driver key through the engine,
-                // so its state is re-read on every navigation (the Settings page owns
-                // the Power boost mode toggle this card gates on). Not awaited: the
-                // page must not wait on the engine to finish painting.
+                // so its state is re-read on every navigation. Not awaited: the page
+                // must not wait on the engine to finish painting.
                 _ = RefreshRomOverrideAsync();
             }
             catch (Exception ex)
@@ -288,8 +283,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         }
 
         /// <summary>
-        /// The status card's GPU rows: the clock offsets only while UCU tunes the clocks
-        /// (App-based), Dynamic Boost only with Power boost mode off.
+        /// The status card's clock offsets: shown only while UCU tunes the clocks (App-based).
         /// </summary>
         private void applyStatusGpuRows()
         {
@@ -298,10 +292,6 @@ namespace Uniwill_Control_Utility.Views.Pages
             tbCoreClock.Visibility = gpuClockEnabled ? Visibility.Visible : Visibility.Collapsed;
             tbMemLabel.Visibility = gpuClockEnabled ? Visibility.Visible : Visibility.Collapsed;
             tbMemClock.Visibility = gpuClockEnabled ? Visibility.Visible : Visibility.Collapsed;
-
-            bool dbVisible = !Settings.Default.EnablePowerBoostMode;
-            tbDbLabel.Visibility = dbVisible ? Visibility.Visible : Visibility.Collapsed;
-            tbGpuDb.Visibility = dbVisible ? Visibility.Visible : Visibility.Collapsed;
         }
 
         /// <summary>
@@ -315,69 +305,24 @@ namespace Uniwill_Control_Utility.Views.Pages
             _ = RefreshRomOverrideAsync();
         });
 
-        /// <summary>
-        /// Updates the preset mode label in the bottom bar and the boost accent stroke.
-        /// Shows "Boost" when Power boost mode is ON, hides the label otherwise.
-        /// Also shows/hides the bottom bar accent stroke.
-        /// </summary>
-        private void UpdatePresetModeLabel(bool boostEnabled)
-        {
-            if (lblPresetMode != null)
-            {
-                lblPresetMode.Text = boostEnabled ? "Power Boost ON" : "";
-                lblPresetMode.Visibility = boostEnabled ? Visibility.Visible : Visibility.Collapsed;
-            }
-
-            // Show/hide bottom bar accent stroke
-            if (bottomBar != null)
-            {
-                if (boostEnabled)
-                {
-                    bottomBar.BorderBrush = (System.Windows.Media.Brush)FindResource("AccentFillColorDefaultBrush");
-                    bottomBar.BorderThickness = new Thickness(0, 0, 0, 2);
-                }
-                else
-                {
-                    bottomBar.BorderBrush = null;
-                    bottomBar.BorderThickness = new Thickness(0);
-                }
-            }
-        }
-
         private void setProfileTooltips()
         {
             bool hydro = tuningEditor.ShowsWaterCooling;
             string coolingLabel = hydro ? " (water)" : " (air)";
             var limits = tuningEditor.GetPowerLimits();
-            bool gpuBoostEnabled = Settings.Default.EnablePowerBoostMode;
 
             // Try to get SKU-specific profile data for tooltips
             Models.SkuProfileEntry? officeProfile = Services.SkuResolver.GetProfile("office");
             Models.SkuProfileEntry? gamingProfile = Services.SkuResolver.GetProfile("gaming");
             Models.SkuProfileEntry? turboProfile = Services.SkuResolver.GetProfile("turbo");
 
-            // Build GPU tooltip text — hide Dynamic Boost mention entirely when Power boost mode is ON
-            static string GpuTooltip(Models.SkuProfileEntry? profile, bool boostEnabled)
-            {
-                if (profile == null)
-                    return "TGP: 150W";
-
-                int tgp = profile.GpuTgp;
-                bool db = profile.DynamicBoost;
-                int dbOffset = profile.DynamicBoostOffset;
-
-                if (boostEnabled)
+            static string GpuTooltip(Models.SkuProfileEntry? profile) =>
+                profile switch
                 {
-                    // Merge TGP + DB into pure TGP, no DB mention
-                    if (db)
-                        tgp += dbOffset;
-                    return $"TGP: {tgp}W";
-                }
-
-                return db
-                    ? $"TGP: {tgp}W | Dynamic Boost: On (+{dbOffset}W)"
-                    : $"TGP: {tgp}W | Dynamic Boost: Off";
-            }
+                    null => "TGP: 150W",
+                    { DynamicBoost: true } => $"TGP: {profile.GpuTgp}W | Dynamic Boost: On (+{profile.DynamicBoostOffset}W)",
+                    _ => $"TGP: {profile.GpuTgp}W | Dynamic Boost: Off",
+                };
 
             if (Family.TYPE == Family.ProcessorType.Amd_Apu)
             {
@@ -386,14 +331,14 @@ namespace Uniwill_Control_Utility.Views.Pages
                 string officeCpu = officeProfile != null
                     ? $"Sustained: {officeProfile.CpuPl1}W | Boost: {officeProfile.CpuPl2}W"
                     : "Sustained: 45W | Boost: 45W";
-                string officeGpu = GpuTooltip(officeProfile, gpuBoostEnabled);
+                string officeGpu = GpuTooltip(officeProfile);
 
                 string gamingCpu = gamingProfile != null
                     ? $"Sustained: {gamingProfile.CpuPl1}W | Boost: {gamingProfile.CpuPl2}W"
                     : "Sustained: 75W | Boost: 85W";
-                string gamingGpu = GpuTooltip(gamingProfile, gpuBoostEnabled);
+                string gamingGpu = GpuTooltip(gamingProfile);
 
-                string turboGpu = GpuTooltip(turboProfile, gpuBoostEnabled);
+                string turboGpu = GpuTooltip(turboProfile);
 
                 btnOffice.ToolTip = CreateTooltip("Office", "CPU Power Limits", officeCpu, "GPU Power Limits", officeGpu);
                 btnGaming.ToolTip = CreateTooltip("Gaming", "CPU Power Limits", gamingCpu, "GPU Power Limits", gamingGpu);
@@ -406,17 +351,17 @@ namespace Uniwill_Control_Utility.Views.Pages
                 string officeCpu = officeProfile != null
                     ? $"PL1: {officeProfile.CpuPl1}W | PL2: {officeProfile.CpuPl2}W"
                     : "PL1: 25W | PL2: 35W";
-                string officeGpu = GpuTooltip(officeProfile, gpuBoostEnabled);
+                string officeGpu = GpuTooltip(officeProfile);
 
                 string gamingCpu = gamingProfile != null
                     ? $"PL1: {gamingProfile.CpuPl1}W | PL2: {gamingProfile.CpuPl2}W"
                     : "PL1: 45W | PL2: 60W";
-                string gamingGpu = GpuTooltip(gamingProfile, gpuBoostEnabled);
+                string gamingGpu = GpuTooltip(gamingProfile);
 
                 string turboCpu = turboProfile != null
                     ? $"PL1: {turboProfile.CpuPl1}W | PL2: {turboProfile.CpuPl2}W"
                     : "PL1: 160W | PL2: 200W";
-                string turboGpu = GpuTooltip(turboProfile, gpuBoostEnabled);
+                string turboGpu = GpuTooltip(turboProfile);
 
                 btnOffice.ToolTip = CreateTooltip("Office", "CPU Power Limits", officeCpu, "GPU Power Limits", officeGpu);
                 btnGaming.ToolTip = CreateTooltip("Gaming", "CPU Power Limits", gamingCpu, "GPU Power Limits", gamingGpu);
@@ -797,7 +742,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         private bool _reflectingRomConsent;
 
         // The platform gate (an NVIDIA driver key has no card without a card), set by the
-        // visibility pass and combined with Power boost mode on every render.
+        // visibility pass.
         private bool _hasNvidia;
 
         // The rail currents are a separate, live NVAPI write: their own read, their own
@@ -921,22 +866,12 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
 
             bool consent = chkRomConsent.IsChecked == true;
-            bool powerBoost = Settings.Default.EnablePowerBoostMode;
 
-            // The card belongs to Power boost mode. With it off the card is gone - except while
-            // an override is still live, where hiding it would hide the only way to remove a
-            // driver-level change: then it shows one line and Restore stock, and no sliders.
-            bool appliedWhileOff = !powerBoost && state?.Enabled == true;
-            cardRomOverride.Visibility =
-                _hasNvidia && (powerBoost || appliedWhileOff) ? Visibility.Visible : Visibility.Collapsed;
-            tbRomPbmOffLine.Visibility = appliedWhileOff ? Visibility.Visible : Visibility.Collapsed;
-            btnRomUnlock.Visibility = appliedWhileOff ? Visibility.Collapsed : Visibility.Visible;
-            brRailDivider.Visibility = appliedWhileOff ? Visibility.Collapsed : Visibility.Visible;
-            spRailSection.Visibility = appliedWhileOff ? Visibility.Collapsed : Visibility.Visible;
+            cardRomOverride.Visibility = _hasNvidia ? Visibility.Visible : Visibility.Collapsed;
 
             // While an external tuner owns the GPU, UCU raises no ceiling of its own; removing one stays possible.
-            bool unlockEnabled = !busy && canUnlock && powerBoost && consent && !GpuTuner.IsExternal;
-            bool restoreEnabled = !busy && (unlocked || uncertain || appliedWhileOff);
+            bool unlockEnabled = !busy && canUnlock && consent && !GpuTuner.IsExternal;
+            bool restoreEnabled = !busy && (unlocked || uncertain);
 
             btnRomUnlock.IsEnabled = unlockEnabled;
             btnRomUnlock.Opacity = unlockEnabled ? 1.0 : 0.5;
@@ -944,10 +879,8 @@ namespace Uniwill_Control_Utility.Views.Pages
             btnRomRestore.Opacity = restoreEnabled ? 1.0 : 0.5;
 
             // The statement is what gates the actions beside it, so it is one row: the checkbox
-            // on the left, the unlock pair on the right. The "still applied, feature off" state
-            // has nothing to state, so the checkbox goes and Restore stock stands alone in that
-            // row.
-            bool statement = (canUnlock || unlocked || uncertain) && !appliedWhileOff;
+            // on the left, the unlock pair on the right.
+            bool statement = canUnlock || unlocked || uncertain;
             chkRomConsent.Visibility = statement ? Visibility.Visible : Visibility.Collapsed;
             chkRomConsent.IsEnabled = !busy;
 
@@ -963,8 +896,8 @@ namespace Uniwill_Control_Utility.Views.Pages
             // One line, and only where there is something to explain: a refusal, a partial
             // apply, a failed read, or the reason an action is dimmed. A clean unlock needs no
             // sentence — the values row on the status card is the state, and the buttons moved
-            // when it changed. The "still applied with the feature off" state has its own line.
-            string? line = busy || appliedWhileOff
+            // when it changed.
+            string? line = busy
                 ? null
                 : _romOverrideError != null
                     ? WithReason(LocalizationService.Get("The state could not be read back"), _romOverrideError)
@@ -979,11 +912,9 @@ namespace Uniwill_Control_Utility.Views.Pages
                                 ? (mendingBudget
                                     ? null
                                     : WithReason(LocalizationService.Get("Partly applied: the change could not be verified."), state.Reason))
-                                : canUnlock && !powerBoost
-                                    ? LocalizationService.Get("Turn on Power boost mode in Settings first.")
-                                    : canUnlock && !consent
-                                        ? LocalizationService.Get("Tick the statement above first.")
-                                        : null;
+                                : canUnlock && !consent
+                                    ? LocalizationService.Get("Tick the statement above first.")
+                                    : null;
 
             // The card must never claim a number it does not enforce. The driver answers
             // min(request, budget) and the EC's cTGP caps that again, so a request the
@@ -1047,18 +978,6 @@ namespace Uniwill_Control_Utility.Views.Pages
             spRomStatusRow.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
             if (!enabled)
                 return;
-
-            // The numbers are the unlock's own report, and they belong to the feature that owns
-            // it: with Power boost mode off the row says why they are gone and what removes the
-            // override, instead of measuring a feature the owner has switched off.
-            bool powerBoost = Settings.Default.EnablePowerBoostMode;
-            spRomStatusValues.Visibility = powerBoost ? Visibility.Visible : Visibility.Collapsed;
-            tbRomStatusPbmOff.Visibility = powerBoost ? Visibility.Collapsed : Visibility.Visible;
-            if (!powerBoost)
-            {
-                tbRomStatEnvelope.Visibility = Visibility.Collapsed;
-                return;
-            }
 
             tbRomStatRequest.Text = Watts(state!.RequestedLimitMilliwatts);
             tbRomStatBudget.Text = Watts(state.BudgetMilliwatts);
@@ -1166,7 +1085,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             // fire an act the card was showing as unavailable.
             if (restore
                 ? !(unlocked || uncertain || _romOverride.Enabled)
-                : !(Settings.Default.EnablePowerBoostMode && chkRomConsent.IsChecked == true))
+                : chkRomConsent.IsChecked != true)
             {
                 return;
             }

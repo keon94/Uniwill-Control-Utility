@@ -449,23 +449,12 @@ namespace Uniwill_Control_Utility.Services
             NvTuning.SetPowerLimit(totalWatts, dbOffset);
         }
 
-        /// <summary>
-        /// The GPU power a preset asks for, as the total and its Dynamic Boost share.
-        /// Power Boost mode has no Dynamic Boost, so there the share folds into the TGP:
-        /// a profile keeps one TGP and one boost offset for both modes. The fold stops at
-        /// <paramref name="maxWatts"/>, the most the driver accepts in that mode.
-        /// </summary>
-        internal static (int TotalWatts, int DbOffset) GpuPowerFor(CustomPreset preset, bool powerBoostMode, int maxWatts)
+        /// <summary>The GPU power a preset asks for: the total, and Dynamic Boost's share of it.</summary>
+        private static (int TotalWatts, int DbOffset) GpuPowerFor(CustomPreset preset)
         {
             int dbOffset = preset.GpuDynamicBoost ? (int)preset.GpuDbOffset : 0;
-            int totalWatts = (int)preset.GpuTgp + dbOffset;
-            return powerBoostMode
-                ? (Math.Max((int)preset.GpuTgp, Math.Min(totalWatts, maxWatts)), 0)
-                : (totalWatts, dbOffset);
+            return ((int)preset.GpuTgp + dbOffset, dbOffset);
         }
-
-        private static (int TotalWatts, int DbOffset) GpuPowerFor(CustomPreset preset) =>
-            GpuPowerFor(preset, Settings.Default.EnablePowerBoostMode, NvTuning.MaxPowerLimitWatts);
 
         /// <summary>
         /// Builds RyzenAdj command parts from a CustomPreset object.

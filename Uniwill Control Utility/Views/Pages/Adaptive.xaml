@@ -946,16 +946,6 @@
                     </ui:Button>
                 </StackPanel>
 
-                <!-- Center: Boost mode label (hidden by default) -->
-                <ui:TextBlock x:Name="lblAdpPresetMode"
-                               Grid.Column="1"
-                               VerticalAlignment="Center"
-                               HorizontalAlignment="Center"
-                               FontSize="13"
-                               FontWeight="Bold"
-                               Foreground="{DynamicResource AccentFillColorDefaultBrush}"
-                               Visibility="Collapsed" />
-
                 <!-- Right: Controls -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <TextBlock Text="Polling Rate" VerticalAlignment="Center" FontSize="13" Margin="0,0,8,0" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Visibility="Collapsed"/>

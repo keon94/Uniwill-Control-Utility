@@ -20,7 +20,7 @@ public sealed class PresetsUnlockCardTests
         // The statement the actions need stays on the card while the unlock is applied - and it
         // shares its row with the unlock pair, so with nothing to state the row keeps Restore.
         Assert.Contains(
-            "bool statement = (canUnlock || unlocked || uncertain) && !appliedWhileOff;",
+            "bool statement = canUnlock || unlocked || uncertain;",
             body, StringComparison.Ordinal);
         Assert.Contains(
             "chkRomConsent.Visibility = statement ? Visibility.Visible : Visibility.Collapsed;",

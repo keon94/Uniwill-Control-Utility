@@ -682,7 +682,7 @@
                     </ui:CardExpander>
 
                     <!-- Advanced features -->
-                    <ui:CardExpander x:Name="PowerBoostCard"
+                    <ui:CardExpander x:Name="AdvancedFeaturesCard"
                                      Margin="0,0,0,8"
                                      IsExpanded="False">
                         <ui:CardExpander.Icon>
@@ -699,32 +699,6 @@
                             </StackPanel>
                         </ui:CardExpander.Header>
                         <StackPanel>
-                            <!-- Row: Power boost mode -->
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0">
-                                    <ui:TextBlock FontTypography="Body" Text="Power boost mode" />
-                                    <ui:TextBlock Margin="0,2,0,2"
-                                                   FontTypography="Caption"
-                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                   Text="Raises the CPU and GPU limits beyond stock and unlocks Extra GPU power on the Presets page"
-                                                   TextWrapping="Wrap" />
-                                </StackPanel>
-                                <ui:ToggleSwitch x:Name="cbPowerBoostMode"
-                                                 Grid.Column="1"
-                                                 LabelPosition="Left"
-                                                 OnContent="On"
-                                                 OffContent="Off"
-                                                 Checked="cbPowerBoostMode_Checked"
-                                                 Unchecked="cbPowerBoostMode_Unchecked" />
-                            </Grid>
-                            <!-- Divider -->
-                            <Border Height="1" Margin="-58,12,-46,12"
-                                    Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
-
                             <!-- Row: Q-Key button preset switching -->
                             <Grid>
                                 <Grid.ColumnDefinitions>

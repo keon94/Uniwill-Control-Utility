@@ -61,7 +61,7 @@ Major setting groups include:
 - Adaptive state: running flag, automatic start/switch, per-domain enable flags.
 - Application: language, update checks, prerequisite dialog, logging level.
 - Lighting/battery: light-bar values and battery mode.
-- Feature gates: Flydigi, GPU power boost, GPU clocks, local dimming.
+- Feature gates: Flydigi, GPU clocks, local dimming.
 
 
 ## `%LOCALAPPDATA%/UCU`

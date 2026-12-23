@@ -469,33 +469,6 @@ namespace Uniwill_Control_Utility.Views.Pages
 #pragma warning restore CS0649
 #pragma warning restore CS0169
 
-        /// <summary>
-        /// Updates the preset mode label in the bottom bar and the boost accent stroke.
-        /// </summary>
-        private void UpdateAdpPresetModeLabel(bool boostEnabled)
-        {
-            if (lblAdpPresetMode != null)
-            {
-                lblAdpPresetMode.Text = boostEnabled ? "Power Boost ON" : "";
-                lblAdpPresetMode.Visibility = boostEnabled ? Visibility.Visible : Visibility.Collapsed;
-            }
-
-            // Show/hide bottom bar accent stroke
-            if (AdpBottomBar != null)
-            {
-                if (boostEnabled)
-                {
-                    AdpBottomBar.BorderBrush = (System.Windows.Media.Brush)FindResource("AccentFillColorDefaultBrush");
-                    AdpBottomBar.BorderThickness = new Thickness(0, 0, 0, 2);
-                }
-                else
-                {
-                    AdpBottomBar.BorderBrush = null;
-                    AdpBottomBar.BorderThickness = new Thickness(0);
-                }
-            }
-        }
-
         private void adaptive_Tick(object? sender, EventArgs e) => update();
 
         private void cbxPowerPreset_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1254,15 +1227,10 @@ namespace Uniwill_Control_Utility.Views.Pages
             // Re-apply feature visibility gates so cards hide when Settings toggle is OFF
             ApplyFeatureVisibilityGates();
 
-            UpdateAdpPresetModeLabel(Settings.Default.EnablePowerBoostMode);
-
             // Re-read the EC manual-control gate on navigation — a preset may have been
             // applied while this page was hidden, and the event only fires on change.
             _deviceApplier?.SyncManualControlLock();
             ApplyManualControlLockGates();
-
-            // Update bottom bar boost mode label
-            UpdateAdpPresetModeLabel(Settings.Default.EnablePowerBoostMode);
 
             // Defer preset loading to after the first frame renders so the page
             // appears immediately and control updates happen in a second pass.

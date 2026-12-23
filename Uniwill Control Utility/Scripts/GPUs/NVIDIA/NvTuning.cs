@@ -75,23 +75,14 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
 
         // Power limit range (watts)
         private const int MinPowerLimitWatts = 5;
-        private const int MaxPowerLimitWattsDefault = 175;
-
-        // The raised ceiling is 250 W, so the slider offers the full 250 W the driver permit
-        // allows. Note what the EC will do with it: its cTGP offset is target - DefaultTGP
-        // (155 at 250 W here) and the EC answered a 155 offset with its 150 W fallback in
-        // measurement, which is why the shipped unlock asks for 225 W (offset 130). Raising
-        // the slider widens what a user may ask for; it does not make the EC deliver it.
-        private const int MaxPowerLimitWattsBoost = 250;
 
         /// <summary>
-        /// Returns the effective maximum power limit based on the user's power boost setting.
-        /// With boost enabled: 250W (the raised ceiling). Otherwise: 175W.
+        /// The most UCU asks for: the driver's raised ceiling. The EC may deliver less. Its cTGP
+        /// offset is target - DefaultTGP (155 at 250 W here), and it answered a 155 offset with
+        /// its 150 W fallback in measurement, which is why the shipped unlock asks for 225 W
+        /// (offset 130).
         /// </summary>
-        public static int MaxPowerLimitWatts =>
-            Properties.Settings.Default.EnablePowerBoostMode
-                ? MaxPowerLimitWattsBoost
-                : MaxPowerLimitWattsDefault;
+        public const int MaxPowerLimitWatts = 250;
 
         // Undervolt curve range limits
         private const int MinUndervoltVoltageMv = 600;

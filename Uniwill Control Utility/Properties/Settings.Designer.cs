@@ -705,14 +705,6 @@ namespace Uniwill_Control_Utility.Properties {
             }
         }
 
-        [global::System.Configuration.UserScopedSettingAttribute()]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("False")]
-        public bool EnablePowerBoostMode {
-            get { return ((bool)(this["EnablePowerBoostMode"])); }
-            set { this["EnablePowerBoostMode"] = value; }
-        }
-
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]

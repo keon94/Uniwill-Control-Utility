@@ -242,7 +242,6 @@ namespace Uniwill_Control_Utility.Views.Controls
                 if (ShowCurves)
                     cardCurves.Load(values, _shown);
                 updateAllLabels();
-                clampSlidersToLimits();
             });
             // The V-F curve is edited in its own window, straight into the half.
             if (EditsGpu && ShownHalf is { } half)
@@ -290,7 +289,7 @@ namespace Uniwill_Control_Utility.Views.Controls
             Quietly(() =>
             {
                 applyPowerLimits();
-                clampSlidersToLimits();
+                updateAllLabels();
             });
         }
 
@@ -436,11 +435,6 @@ namespace Uniwill_Control_Utility.Views.Controls
                     cardCurves.Load(ShownHalf, _shown);
 
                 updateAllLabels();
-
-                // Clamp slider values to current limits after profile values are set.
-                // Handles Power Boost mode changes: if boost is ON and a profile value
-                // equals the non-boost max, bump to the boost max.
-                clampSlidersToLimits();
             });
         }
 
@@ -454,25 +448,12 @@ namespace Uniwill_Control_Utility.Views.Controls
             int cpuMax = limits?.CpuPl1Sustained ?? 135;
             var skuProfile = SkuResolver.GetProfile(category.ToString().ToLowerInvariant());
 
-            // When Power boost mode is ON, merge TGP + DB offset into a single TGP value
-            // and disable Dynamic Boost (the DB UI controls are hidden in boost mode).
-            bool gpuBoostEnabled = Settings.Default.EnablePowerBoostMode;
-
             if (category == PresetCategory.Office)
             {
                 if (skuProfile != null)
                 {
-                    int tgp = skuProfile.GpuTgp;
-                    bool db = skuProfile.DynamicBoost;
-                    int dbOffset = skuProfile.DynamicBoostOffset;
-                    if (gpuBoostEnabled && db)
-                    {
-                        tgp += dbOffset;
-                        db = false;
-                        dbOffset = 0;
-                    }
                     setProfileValues(skuProfile.CpuPl1, skuProfile.CpuPl2, 95,
-                        tgp, db, dbOffset);
+                        skuProfile.GpuTgp, skuProfile.DynamicBoost, skuProfile.DynamicBoostOffset);
                 }
                 else
                 {
@@ -489,17 +470,8 @@ namespace Uniwill_Control_Utility.Views.Controls
             {
                 if (skuProfile != null)
                 {
-                    int tgp = skuProfile.GpuTgp;
-                    bool db = skuProfile.DynamicBoost;
-                    int dbOffset = skuProfile.DynamicBoostOffset;
-                    if (gpuBoostEnabled && db)
-                    {
-                        tgp += dbOffset;
-                        db = false;
-                        dbOffset = 0;
-                    }
                     setProfileValues(skuProfile.CpuPl1, skuProfile.CpuPl2, 95,
-                        tgp, db, dbOffset);
+                        skuProfile.GpuTgp, skuProfile.DynamicBoost, skuProfile.DynamicBoostOffset);
                 }
                 else
                 {
@@ -517,12 +489,6 @@ namespace Uniwill_Control_Utility.Views.Controls
                 int gpuTgp = skuProfile?.GpuTgp ?? 150;
                 bool db = skuProfile?.DynamicBoost ?? true;
                 int dbOffset = skuProfile?.DynamicBoostOffset ?? 25;
-                if (gpuBoostEnabled && db)
-                {
-                    gpuTgp += dbOffset;
-                    db = false;
-                    dbOffset = 0;
-                }
 
                 if (Family.TYPE != Family.ProcessorType.Amd_Apu)
                 {
@@ -785,6 +751,7 @@ namespace Uniwill_Control_Utility.Views.Controls
             // If the user manually changes the slider, the curve is ignored for Apply.
             lblNvCore.Text = (VfCurveActive && !_userTouchedCoreSlider) ? "Curve" : $"{sdNvCore.Value:F0} MHz";
             lblNvMem.Text = $"{sdNvMem.Value:F0} MHz";
+            MarkLimitsAboveStock();
         }
 
         #endregion
@@ -1142,131 +1109,42 @@ namespace Uniwill_Control_Utility.Views.Controls
         }
 
         /// <summary>
-        /// Updates a slider Maximum and adjusts the value if the range changed.
-        /// If the max shrinks and the value exceeds it, clamps down.
-        /// If the max grows and the value was at the old max, bumps to the new max.
+        /// The GPU sliders' range. The CPU sliders' range is fixed in the XAML: up to what liquid
+        /// cooling allows, whatever the cooling. A value above stock is marked, not refused.
         /// </summary>
-        private static void applySliderMaxChange(Slider slider, double newMax)
-        {
-            double oldMax = slider.Maximum;
-            double value = slider.Value;
-
-            slider.Maximum = newMax;
-
-            if (value > newMax)
-            {
-                slider.Value = newMax;
-            }
-            else if (newMax > oldMax && value >= oldMax)
-            {
-                slider.Value = newMax;
-            }
-        }
-
         private void applyPowerLimits()
         {
-            var limits = GetPowerLimits();
-            if (limits == null)
+            if (GetPowerLimits() is not { } limits)
                 return;
 
-            var pl = limits;
-            bool powerBoostMode = Settings.Default.EnablePowerBoostMode;
-
-            // When Power boost mode is ON, raise the slider cap to the water-cooling limits
-            // (same limits that Hydro UI connection would unlock), instead of the EC maximum.
-            // AMD: 160W/160W, Intel: 255W/255W.
-            int boostPl1 = Family.TYPE == Family.ProcessorType.Amd_Apu ? 160 : 255;
-            int boostPl2 = Family.TYPE == Family.ProcessorType.Amd_Apu ? 160 : 255;
-
-            if (Family.TYPE == Family.ProcessorType.Amd_Apu)
+            string gpuName = (NvTuning.GetGpuName() ?? string.Empty).ToLowerInvariant();
+            (sdNvPower.Minimum, sdNvPower.Maximum) = gpuName switch
             {
-                applySliderMaxChange(sdSustained, powerBoostMode ? boostPl1 : pl.CpuPl1Sustained);
-                applySliderMaxChange(sdBoost, powerBoostMode ? boostPl2 : pl.CpuPl2Boost);
-            }
-            else if (Family.TYPE == Family.ProcessorType.Intel)
-            {
-                applySliderMaxChange(sdIntelPl1, powerBoostMode ? boostPl1 : pl.CpuPl1Sustained);
-                applySliderMaxChange(sdIntelPl2, powerBoostMode ? boostPl2 : pl.CpuPl2Boost);
-            }
-
-            SetGpuSliderLimits(pl.GpuTgpBaseline);
-
-            // Dynamic Boost offset — max is the DB max from SKU config
-            sdNvDbOffset.Maximum = pl.DynamicBoostMax;
-        }
-
-        /// <summary>
-        /// Clamps slider values to current limits after profile loading.
-        /// If the slider max grew (Power Boost enabled) and the value was at the old max,
-        /// bumps it to the new max so the label and thumb stay in sync.
-        /// </summary>
-        private void clampSlidersToLimits()
-        {
-            var limits = GetPowerLimits();
-            if (limits == null)
-                return;
-
-            var pl = limits;
-            bool powerBoostMode = Settings.Default.EnablePowerBoostMode;
-
-            // CPU sliders
-            int boostPl1 = Family.TYPE == Family.ProcessorType.Amd_Apu ? 160 : 255;
-            int boostPl2 = Family.TYPE == Family.ProcessorType.Amd_Apu ? 160 : 255;
-
-            if (Family.TYPE == Family.ProcessorType.Amd_Apu)
-            {
-                int effectiveMax = powerBoostMode ? boostPl1 : pl.CpuPl1Sustained;
-                if (sdSustained.Value > effectiveMax) sdSustained.Value = effectiveMax;
-                if (powerBoostMode && sdSustained.Value == pl.CpuPl1Sustained) sdSustained.Value = boostPl1;
-
-                effectiveMax = powerBoostMode ? boostPl2 : pl.CpuPl2Boost;
-                if (sdBoost.Value > effectiveMax) sdBoost.Value = effectiveMax;
-                if (powerBoostMode && sdBoost.Value == pl.CpuPl2Boost) sdBoost.Value = boostPl2;
-            }
-            else if (Family.TYPE == Family.ProcessorType.Intel)
-            {
-                int effectiveMax = powerBoostMode ? boostPl1 : pl.CpuPl1Sustained;
-                if (sdIntelPl1.Value > effectiveMax) sdIntelPl1.Value = effectiveMax;
-                if (powerBoostMode && sdIntelPl1.Value == pl.CpuPl1Sustained) sdIntelPl1.Value = boostPl1;
-
-                effectiveMax = powerBoostMode ? boostPl2 : pl.CpuPl2Boost;
-                if (sdIntelPl2.Value > effectiveMax) sdIntelPl2.Value = effectiveMax;
-                if (powerBoostMode && sdIntelPl2.Value == pl.CpuPl2Boost) sdIntelPl2.Value = boostPl2;
-            }
-
-            // GPU TGP slider — clamp to current max.
-            if (sdNvPower.Value > sdNvPower.Maximum)
-            {
-                sdNvPower.Value = sdNvPower.Maximum;
-            }
-        }
-
-        private void SetGpuSliderLimits(int fallbackMax)
-        {
-            string gpuName = NvTuning.GetGpuName() ?? string.Empty;
-            bool boostEnabled = Settings.Default.EnablePowerBoostMode;
-            (int min, int max) = gpuName.ToLowerInvariant() switch
-            {
-                var n when n.Contains("rtx 5090") => (95, boostEnabled ? 250 : 150),
-                var n when n.Contains("rtx 5080") => (80, boostEnabled ? 250 : 150),
-                var n when n.Contains("rtx 5070") => (60, boostEnabled ? 250 : 115),
-                _ => (50, fallbackMax)
+                var n when n.Contains("rtx 5090") => (95, NvTuning.MaxPowerLimitWatts),
+                var n when n.Contains("rtx 5080") => (80, NvTuning.MaxPowerLimitWatts),
+                var n when n.Contains("rtx 5070") => (60, NvTuning.MaxPowerLimitWatts),
+                _ => (50, limits.GpuTgpBaseline)
             };
+            sdNvDbOffset.Maximum = limits.DynamicBoostMax;
+        }
 
-            // The ceiling the boost path writes is 225 W (250 W minus Dynamic Boost's 25 W):
-            // a slider that offers more writes an offset the EC ignores.
-            sdNvPower.Minimum = min;
-            sdNvPower.Maximum = Math.Min(max, NvTuning.MaxPowerLimitWatts);
-            max = (int)sdNvPower.Maximum;
+        /// <summary>Marks each power limit set above what this laptop ships with for the shown cooling.</summary>
+        private void MarkLimitsAboveStock()
+        {
+            SkuPowerLimitsCooling? stock = GetPowerLimits();
+            Mark(noteSustained, sdSustained, stock?.CpuPl1Sustained);
+            Mark(noteBoost, sdBoost, stock?.CpuPl2Boost);
+            Mark(noteIntelPl1, sdIntelPl1, stock?.CpuPl1Sustained);
+            Mark(noteIntelPl2, sdIntelPl2, stock?.CpuPl2Boost);
+            Mark(noteNvPower, sdNvPower, stock?.GpuTgpBaseline);
 
-            // Clamp current value to new range if above max.
-            // The upward bump (max grows, value was at old max) is handled
-            // separately in clampSlidersToLimits() which runs after profile loading.
-            if (sdNvPower.Value > max) sdNvPower.Value = max;
-            if (sdNvPower.Value < min) sdNvPower.Value = min;
-
-            // Hide Dynamic Boost controls when Power boost mode is ON
-            DynamicBoostPanel.Visibility = boostEnabled ? Visibility.Collapsed : Visibility.Visible;
+            static void Mark(TextBlock note, Slider limit, int? stockWatts)
+            {
+                bool above = limit.Value > stockWatts;
+                note.Visibility = above ? Visibility.Visible : Visibility.Collapsed;
+                if (above)
+                    note.Text = LocalizationService.Format("Above the stock limit of {0} W", stockWatts!);
+            }
         }
 
         #endregion
