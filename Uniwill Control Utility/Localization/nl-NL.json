@@ -1185,8 +1185,5 @@
   "Per-game cooling curve and RGB for the LCT watercooler": "Koelcurve en RGB per game voor de LCT-waterkoeler",
   "The keyboard backlight this preset sets, on Air and Water alike": "De toetsenbordverlichting van deze voorinstelling, gelijk voor Lucht en Water",
   "The front light bar this preset sets, on Air and Water alike": "De lichtbalk aan de voorkant van deze voorinstelling, gelijk voor Lucht en Water",
-  "Above the stock limit of {0} W": "Boven de standaardlimiet van {0} W",
-  "Reset GPU on startup": "GPU resetten bij opstarten",
-  "Once per Windows startup: apply the tuner's profile, reset the GPU, then apply the profile again.": "Eén keer per Windows-start: het profiel van de tuner toepassen, de GPU resetten en het profiel opnieuw toepassen.",
-  "A workaround for a problem whose cause is not known: after Windows starts, the GPU can stay slower than it should be until it is reset once. UCU runs without its window until the second apply is done. The screen goes black briefly, and WSL loses the GPU until WSL is restarted. Takes effect the next time Windows starts.": "Een tijdelijke oplossing voor een probleem waarvan de oorzaak niet bekend is: nadat Windows is gestart, kan de GPU trager blijven dan zou moeten totdat deze één keer is gereset. UCU draait zonder venster totdat de tweede toepassing klaar is. Het scherm wordt kort zwart en WSL verliest de GPU totdat WSL opnieuw is gestart. Gaat in wanneer Windows de volgende keer start."
+  "Above the stock limit of {0} W": "Boven de standaardlimiet van {0} W"
 }

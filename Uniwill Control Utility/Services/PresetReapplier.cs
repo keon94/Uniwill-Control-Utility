@@ -45,14 +45,7 @@ namespace Uniwill_Control_Utility.Services
         private readonly TimeSpan _coolerSettle;
         private readonly ITimer _coolerSettled;
         private readonly ITimer _gpuSettled;
-        private readonly TaskCompletionSource _startupChecked = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private EventLogWatcher? _gpuResets;
-
-        /// <summary>
-        /// Completes when the first comparison after the start is over, with its re-apply if there
-        /// was one: from then on the preset runs the half that fits the cooler found at startup.
-        /// </summary>
-        public Task StartupChecked => _startupChecked.Task;
 
         public PresetReapplier(IEnumerable<ILiquidCooler> coolers, PresetArbiter arbiter)
             : this(coolers, source => ReapplySelection(arbiter, source),
@@ -114,19 +107,7 @@ namespace Uniwill_Control_Utility.Services
         private void OnCoolerAttachedChanged(object? sender, EventArgs e) =>
             _coolerSettled.Change(_coolerSettle, Timeout.InfiniteTimeSpan);
 
-        private async Task OnCoolerSettledAsync()
-        {
-            try
-            {
-                await ReapplyIfCoolingChangedAsync().ConfigureAwait(false);
-            }
-            finally
-            {
-                _startupChecked.TrySetResult();
-            }
-        }
-
-        private Task ReapplyIfCoolingChangedAsync()
+        private Task OnCoolerSettledAsync()
         {
             CoolingVariant now = LiquidCoolers.VariantFor(_coolers);
 
@@ -179,8 +160,7 @@ namespace Uniwill_Control_Utility.Services
             }
         }
 
-        /// <summary>Applies the running preset again.</summary>
-        internal static Task ReapplySelection(PresetArbiter arbiter, PresetIntentSource source)
+        private static Task ReapplySelection(PresetArbiter arbiter, PresetIntentSource source)
         {
             string profile = PresetProfiles.RunningKey;
             return string.IsNullOrEmpty(profile)

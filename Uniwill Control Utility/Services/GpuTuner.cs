@@ -23,7 +23,6 @@ namespace Uniwill_Control_Utility.Services
         private const string LegacyMVoltId = "mvolt";
 
         private static readonly NewestJob PendingApply = new();
-        private static volatile bool _applied;
 
         /// <summary>The engine, which knows when the laptop's power budget has settled. Set at startup.</summary>
         internal static IGpuTuningCapability? Engine { get; set; }
@@ -84,7 +83,6 @@ namespace Uniwill_Control_Utility.Services
             if (External is not { } tuner)
                 return;
 
-            _applied = false;
             if (tuner.SupportsProfiles && string.IsNullOrEmpty(profileId))
             {
                 _ = PendingApply.WithdrawAsync();
@@ -100,13 +98,6 @@ namespace Uniwill_Control_Utility.Services
         /// writing the EC's power mode: that moves the budget the tuner is working on.
         /// </summary>
         public static Task WithdrawApplyAsync() => PendingApply.WithdrawAsync();
-
-        /// <summary>Completes once no apply waits or runs: whether the last one succeeded.</summary>
-        internal static async Task<bool> WhenAppliedAsync()
-        {
-            await PendingApply.WhenIdleAsync().ConfigureAwait(false);
-            return _applied;
-        }
 
         private static async Task ApplyWhenSettledAsync(IExternalGpuTuner tuner, string? profileId, string presetName, CancellationToken ct)
         {
@@ -150,7 +141,6 @@ namespace Uniwill_Control_Utility.Services
         private static void Report(IExternalGpuTuner tuner, string presetName, GpuTunerApplyResult result)
         {
             string tag = $"[{tuner.DisplayName}]";
-            _applied = result.Succeeded;
             if (result.Succeeded)
             {
                 DiagnosticLogger.LogInfo($"{tag} {presetName}: applied '{result.Detail}'");

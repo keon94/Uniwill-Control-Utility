@@ -1185,8 +1185,5 @@
   "Per-game cooling curve and RGB for the LCT watercooler": "Krzywa chłodzenia i RGB dla każdej gry dla chłodzenia wodnego LCT",
   "The keyboard backlight this preset sets, on Air and Water alike": "Podświetlenie klawiatury ustawiane przez ten profil, takie samo dla Powietrza i Wody",
   "The front light bar this preset sets, on Air and Water alike": "Przedni pasek świetlny ustawiany przez ten profil, taki sam dla Powietrza i Wody",
-  "Above the stock limit of {0} W": "Powyżej fabrycznego limitu {0} W",
-  "Reset GPU on startup": "Resetuj GPU przy uruchamianiu",
-  "Once per Windows startup: apply the tuner's profile, reset the GPU, then apply the profile again.": "Raz przy każdym uruchomieniu systemu Windows: zastosuj profil narzędzia, zresetuj GPU, a następnie zastosuj profil ponownie.",
-  "A workaround for a problem whose cause is not known: after Windows starts, the GPU can stay slower than it should be until it is reset once. UCU runs without its window until the second apply is done. The screen goes black briefly, and WSL loses the GPU until WSL is restarted. Takes effect the next time Windows starts.": "Obejście problemu, którego przyczyna nie jest znana: po uruchomieniu systemu Windows GPU może działać wolniej, niż powinien, dopóki nie zostanie raz zresetowany. UCU działa bez okna do zakończenia drugiego zastosowania. Ekran na chwilę robi się czarny, a WSL traci dostęp do GPU do czasu ponownego uruchomienia WSL. Zacznie obowiązywać przy następnym uruchomieniu systemu Windows."
+  "Above the stock limit of {0} W": "Powyżej fabrycznego limitu {0} W"
 }

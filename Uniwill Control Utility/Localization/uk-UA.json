@@ -1185,8 +1185,5 @@
   "Per-game cooling curve and RGB for the LCT watercooler": "Крива охолодження та RGB для кожної гри для водяного охолодження LCT",
   "The keyboard backlight this preset sets, on Air and Water alike": "Підсвітка клавіатури, яку задає цей пресет, однакова для Повітря і Води",
   "The front light bar this preset sets, on Air and Water alike": "Передня світлова смуга, яку задає цей пресет, однакова для Повітря і Води",
-  "Above the stock limit of {0} W": "Вище заводської межі {0} Вт",
-  "Reset GPU on startup": "Скидати GPU під час запуску",
-  "Once per Windows startup: apply the tuner's profile, reset the GPU, then apply the profile again.": "Один раз під час кожного запуску Windows: застосувати профіль утиліти, скинути GPU, а потім знову застосувати профіль.",
-  "A workaround for a problem whose cause is not known: after Windows starts, the GPU can stay slower than it should be until it is reset once. UCU runs without its window until the second apply is done. The screen goes black briefly, and WSL loses the GPU until WSL is restarted. Takes effect the next time Windows starts.": "Обхідне рішення для проблеми, причина якої невідома: після запуску Windows GPU може працювати повільніше, ніж має, доки його один раз не скинуть. UCU працює без вікна, доки не завершиться друге застосування. Екран ненадовго гасне, а WSL втрачає доступ до GPU до перезапуску WSL. Набуде чинності під час наступного запуску Windows."
+  "Above the stock limit of {0} W": "Вище заводської межі {0} Вт"
 }

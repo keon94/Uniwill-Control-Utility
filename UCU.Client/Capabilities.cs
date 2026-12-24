@@ -483,12 +483,6 @@ namespace UCU.Client
                 EngineVerbs.Gpu.WaitPowerSettled,
                 TimeSpan.FromSeconds(PowerSettleDto.MaxWaitSeconds + 15), // the engine answers first
                 cancellationToken);
-
-        public Task<bool> RestartAdaptersAsync(CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync<bool>(
-                EngineVerbs.Gpu.RestartAdapters,
-                TimeSpan.FromSeconds(150), // two adapters, each restart bounded at 60 s
-                cancellationToken);
     }
 
     /// <summary>Engine identity proxies.</summary>

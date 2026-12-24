@@ -37,12 +37,6 @@ public sealed class FakePnpDeviceService : IPnpDeviceService
         });
     }
 
-    public Task<IReadOnlyList<string>> GetRunningAsync(PnpDeviceFilter filter, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<string>>(
-            _devices.TryGetValue(filter.DeviceClass, out FakeDevice? device) && device is { Present: true, Running: true }
-                ? new[] { device.InstanceId }
-                : Array.Empty<string>());
-
     public Task<bool> SetEnabledAsync(PnpDeviceFilter filter, bool enabled, CancellationToken cancellationToken = default)
     {
         Mutations.Add((filter.DeviceClass, enabled));

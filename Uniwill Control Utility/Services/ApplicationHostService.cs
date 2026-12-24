@@ -25,8 +25,7 @@ namespace Uniwill_Control_Utility.Services
         public async Task StartAsync(CancellationToken cancellationToken)
         {
             await _startupProgressReporter.ReportAsync(StartupStage.StartingServices);
-            if (!App.Headless)
-                await OpenMainWindowAsync();
+            await HandleActivationAsync();
         }
 
         public async Task StopAsync(CancellationToken cancellationToken)
@@ -34,8 +33,7 @@ namespace Uniwill_Control_Utility.Services
             await Task.CompletedTask;
         }
 
-        /// <summary>Creates and shows the main window, unless there is one.</summary>
-        internal async Task OpenMainWindowAsync()
+        private async Task HandleActivationAsync()
         {
             if (!Application.Current.Windows.OfType<Views.Windows.MainWindow>().Any())
             {
