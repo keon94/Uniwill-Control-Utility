@@ -114,7 +114,6 @@
   "Balanced": "Seimbang",
   "Balanced = equal, Cooling = favors heat prevention, Quiet = favors staying quiet": "Seimbang = merata, Pendinginan = mengutamakan pencegahan panas, Senyap = mengutamakan ketenangan",
   "Base power limit of the GPU": "Batas daya dasar dari GPU",
-  "Base Preset": "Preset Dasar",
   "Baseboard Product": "Produk Baseboard",
   "Baseboard product identifier from WMI": "Pengidentifikasi produk baseboard dari WMI",
   "Battery": "Baterai",
@@ -1195,5 +1194,9 @@
   "CPU VRM temperature": "Suhu VRM CPU",
   "CPU current, average and peak": "Arus CPU, rata-rata dan puncak",
   "GPU input current": "Arus masukan GPU",
-  "GPU hotspot temperature": "Suhu hotspot GPU"
+  "GPU hotspot temperature": "Suhu hotspot GPU",
+  "Base": "Dasar",
+  "Parent Mode": "Mode Induk",
+  "Sections without Override run as the parent does.": "Bagian tanpa Timpa berjalan seperti induknya.",
+  "To use this, add a folder that holds this game or app.": "Untuk memakainya, tambahkan folder yang memuat game atau aplikasi ini."
 }

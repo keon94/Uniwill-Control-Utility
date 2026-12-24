@@ -22,6 +22,7 @@ The [0.10.0 release notes](docs/release-notes/v0.10.0.md) have the full list, in
 **On `master`, not released yet:**
 
 - **Base preset and overrides per game.** A game runs over a preset you choose. Each section has an **Override** switch: off, it shows the preset's values; on, the game has its own.
+- **Parent Mode.** Instead of a preset, a game can run over the settings of a folder entry that holds it: with "Games" set up for `C:\Games`, every game in it can inherit from "Games" and override only what differs.
 - **CPU affinity per game**, by logical processor and CCD.
 - **An overlay per game.** A game or app can have its own overlay and metrics, or none, while every other app keeps the Overlay page's.
 - **More overlay metrics**: the active preset, what limits the GPU (PerfCap reason), GPU memory temperature, and, while HWiNFO64 runs, the CPU VRM and GPU hotspot temperatures, CPU current and GPU input current.

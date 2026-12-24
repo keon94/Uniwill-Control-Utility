@@ -114,7 +114,6 @@
   "Balanced": "Zrównoważony",
   "Balanced = equal, Cooling = favors heat prevention, Quiet = favors staying quiet": "Zrównoważony = równo, Chłodzenie = zapobieganie przegrzewaniu, Cichy = zachowanie ciszy",
   "Base power limit of the GPU": "Bazowy limit mocy GPU",
-  "Base Preset": "Preset bazowy",
   "Baseboard Product": "Produkt płyty bazowej",
   "Baseboard product identifier from WMI": "Identyfikator produktu płyty bazowej z WMI",
   "Battery": "Bateria",
@@ -1195,5 +1194,9 @@
   "CPU VRM temperature": "Temperatura VRM procesora",
   "CPU current, average and peak": "Prąd CPU, średni i szczytowy",
   "GPU input current": "Prąd wejściowy GPU",
-  "GPU hotspot temperature": "Temperatura hotspotu GPU"
+  "GPU hotspot temperature": "Temperatura hotspotu GPU",
+  "Base": "Baza",
+  "Parent Mode": "Tryb nadrzędny",
+  "Sections without Override run as the parent does.": "Sekcje bez opcji Zastąp działają jak w trybie nadrzędnym.",
+  "To use this, add a folder that holds this game or app.": "Aby tego użyć, dodaj folder zawierający tę grę lub aplikację."
 }

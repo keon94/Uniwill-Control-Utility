@@ -25,15 +25,15 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private static CpuTopology Topology => CoreAffinityPicker.Topology;
 
-        /// <summary>The running game's cores as a mask, or null when its override is off.</summary>
+        /// <summary>The running game's cores as a mask, its own or its parent's; null when neither sets them.</summary>
         private ulong? GameAffinity()
         {
             if (AdaptiveGame.Current is not { } game || !corePicker.IsAvailable)
                 return null;
 
             List<int>? threads = Live
-                ? (cbxAffinityEnabled.IsChecked == true ? corePicker.Threads : null)
-                : adaptivePresetManager.GetPreset(game) is { AffinityEnabled: true } saved ? saved.AffinityThreads : null;
+                ? (ShownAsRun().AffinityEnabled ? corePicker.Threads : null)
+                : SavedAsRun(game) is { AffinityEnabled: true } saved ? saved.AffinityThreads : null;
 
             return threads is null ? null : Topology.MaskOf(threads) is var mask && mask != 0 ? mask : null;
         }

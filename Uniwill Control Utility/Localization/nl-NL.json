@@ -114,7 +114,6 @@
   "Balanced": "Gebalanceerd",
   "Balanced = equal, Cooling = favors heat prevention, Quiet = favors staying quiet": "Gebalanceerd = gelijk, Koeling = geeft de voorkeur aan hittepreventie, Stil = geeft de voorkeur aan stil blijven",
   "Base power limit of the GPU": "Basis stroomlimiet van de GPU",
-  "Base Preset": "Basispreset",
   "Baseboard Product": "Moederbordproduct",
   "Baseboard product identifier from WMI": "Moederbordproductidentificatie uit WMI",
   "Battery": "Batterij",
@@ -1195,5 +1194,9 @@
   "CPU VRM temperature": "VRM-temperatuur van de CPU",
   "CPU current, average and peak": "CPU-stroom, gemiddeld en piek",
   "GPU input current": "GPU-ingangsstroom",
-  "GPU hotspot temperature": "Hotspottemperatuur van de GPU"
+  "GPU hotspot temperature": "Hotspottemperatuur van de GPU",
+  "Base": "Basis",
+  "Parent Mode": "Bovenliggende modus",
+  "Sections without Override run as the parent does.": "Secties zonder Overschrijven werken zoals in de bovenliggende modus.",
+  "To use this, add a folder that holds this game or app.": "Voeg hiervoor een map toe die deze game of app bevat."
 }

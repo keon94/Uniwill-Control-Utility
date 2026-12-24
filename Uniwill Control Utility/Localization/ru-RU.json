@@ -114,7 +114,6 @@
   "Balanced": "Сбалансированный",
   "Balanced = equal, Cooling = favors heat prevention, Quiet = favors staying quiet": "Сбалансированный = баланс, Охлаждение = упор на отвод тепла, Тихий = упор на бесшумную работу",
   "Base power limit of the GPU": "Базовый лимит мощности GPU",
-  "Base Preset": "Базовый пресет",
   "Baseboard Product": "Модель системной платы",
   "Baseboard product identifier from WMI": "Идентификатор модели системной платы из WMI",
   "Battery": "Аккумулятор",
@@ -1195,5 +1194,9 @@
   "CPU VRM temperature": "Температура VRM процессора",
   "CPU current, average and peak": "Ток CPU, средний и пиковый",
   "GPU input current": "Входной ток GPU",
-  "GPU hotspot temperature": "Температура горячей точки GPU"
+  "GPU hotspot temperature": "Температура горячей точки GPU",
+  "Base": "Основа",
+  "Parent Mode": "Родительский режим",
+  "Sections without Override run as the parent does.": "Разделы без «Переопределить» работают как в родительском режиме.",
+  "To use this, add a folder that holds this game or app.": "Чтобы использовать это, добавьте папку, в которой находится эта игра или приложение."
 }

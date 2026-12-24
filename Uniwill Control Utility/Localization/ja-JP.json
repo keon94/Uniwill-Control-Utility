@@ -114,7 +114,6 @@
   "Balanced": "バランス",
   "Balanced = equal, Cooling = favors heat prevention, Quiet = favors staying quiet": "バランス = 均等、冷却 = 発熱抑制優先、静音 = 静音性優先",
   "Base power limit of the GPU": "GPU のベース電力制限",
-  "Base Preset": "ベースプリセット",
   "Baseboard Product": "ベースボード製品",
   "Baseboard product identifier from WMI": "WMI によるベースボード製品識別子",
   "Battery": "バッテリー",
@@ -1195,5 +1194,9 @@
   "CPU VRM temperature": "CPU VRM 温度",
   "CPU current, average and peak": "CPU 電流 (平均とピーク)",
   "GPU input current": "GPU 入力電流",
-  "GPU hotspot temperature": "GPU ホットスポット温度"
+  "GPU hotspot temperature": "GPU ホットスポット温度",
+  "Base": "ベース",
+  "Parent Mode": "親モード",
+  "Sections without Override run as the parent does.": "「上書き」がオフのセクションは親と同じ設定で動作します。",
+  "To use this, add a folder that holds this game or app.": "使うには、このゲームまたはアプリを含むフォルダーを追加してください。"
 }

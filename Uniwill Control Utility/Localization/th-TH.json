@@ -114,7 +114,6 @@
   "Balanced": "สมดุล",
   "Balanced = equal, Cooling = favors heat prevention, Quiet = favors staying quiet": "สมดุล = เท่ากัน, ระบายความร้อน = เน้นป้องกันความร้อน, เงียบ = เน้นความเงียบ",
   "Base power limit of the GPU": "ขีดจำกัดกำลังไฟพื้นฐานของ GPU",
-  "Base Preset": "พรีเซ็ตพื้นฐาน",
   "Baseboard Product": "ผลิตภัณฑ์เบสบอร์ด",
   "Baseboard product identifier from WMI": "ตัวระบุผลิตภัณฑ์เบสบอร์ดจาก WMI",
   "Battery": "แบตเตอรี่",
@@ -1195,5 +1194,9 @@
   "CPU VRM temperature": "อุณหภูมิ VRM ของ CPU",
   "CPU current, average and peak": "กระแสไฟ CPU ค่าเฉลี่ยและค่าสูงสุด",
   "GPU input current": "กระแสไฟขาเข้าของ GPU",
-  "GPU hotspot temperature": "อุณหภูมิจุดร้อนของ GPU"
+  "GPU hotspot temperature": "อุณหภูมิจุดร้อนของ GPU",
+  "Base": "ฐาน",
+  "Parent Mode": "โหมดหลัก",
+  "Sections without Override run as the parent does.": "ส่วนที่ไม่ได้เปิด \"แทนที่\" จะทำงานตามโหมดหลัก",
+  "To use this, add a folder that holds this game or app.": "หากต้องการใช้ ให้เพิ่มโฟลเดอร์ที่มีเกมหรือแอปนี้"
 }

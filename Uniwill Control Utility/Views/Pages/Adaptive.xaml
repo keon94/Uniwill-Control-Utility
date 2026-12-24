@@ -98,29 +98,63 @@
                         <StackPanel x:Name="mainCon" Grid.Row="1" Margin="12,16,16,18">
 
 
-                    <!-- The base preset this game runs, and the cooling half the cards below show -->
+                    <!-- What this game runs over, a preset or a parent, and the cooling half the cards below show -->
                     <ui:Card Margin="0,0,0,8">
                         <StackPanel>
-                            <Grid>
+                            <ui:TextBlock FontTypography="Body" Text="Base" />
+                            <Grid Margin="0,4,0,0">
                                 <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center">
-                                    <ui:TextBlock FontTypography="Body" Text="Base Preset" />
-                                    <ui:TextBlock Margin="0,2,0,0"
-                                                  FontTypography="Caption"
-                                                  Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                  Text="Current keeps the preset that runs. Your own preset returns when the game ends."
-                                                  TextWrapping="Wrap" />
-                                </StackPanel>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <RadioButton x:Name="rbBasePreset"
+                                             MinWidth="0"
+                                             VerticalAlignment="Center"
+                                             Checked="rbBase_Checked"
+                                             Content="Preset"
+                                             GroupName="AdaptiveBase" />
+                                <ui:TextBlock Grid.Column="1"
+                                              Margin="16,0,0,0"
+                                              VerticalAlignment="Center"
+                                              FontTypography="Caption"
+                                              Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                              Text="Current keeps the preset that runs. Your own preset returns when the game ends."
+                                              TextWrapping="Wrap" />
                                 <ComboBox x:Name="cbxGamePreset"
-                                          Grid.Column="1"
-                                          MinWidth="240"
+                                          Grid.Column="2"
+                                          Width="260"
                                           Margin="8,0,0,0"
                                           VerticalAlignment="Center"
                                           DisplayMemberPath="DisplayName"
-                                          SelectionChanged="cbxGamePreset_SelectionChanged" />
+                                          SelectionChanged="cbxBase_SelectionChanged" />
+                                <RadioButton x:Name="rbBaseParent"
+                                             Grid.Row="1"
+                                             MinWidth="0"
+                                             Margin="0,8,0,0"
+                                             VerticalAlignment="Center"
+                                             Checked="rbBase_Checked"
+                                             Content="Parent Mode"
+                                             GroupName="AdaptiveBase" />
+                                <ui:TextBlock x:Name="tbBaseParentHint"
+                                              Grid.Row="1"
+                                              Grid.Column="1"
+                                              Margin="16,8,0,0"
+                                              VerticalAlignment="Center"
+                                              FontTypography="Caption"
+                                              Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                              TextWrapping="Wrap" />
+                                <ComboBox x:Name="cbxGameParent"
+                                          Grid.Row="1"
+                                          Grid.Column="2"
+                                          Width="260"
+                                          Margin="8,8,0,0"
+                                          VerticalAlignment="Center"
+                                          SelectionChanged="cbxBase_SelectionChanged" />
                             </Grid>
                             <!-- Air | Water: the half the CPU and GPU cards below show; Affinity is the game's -->
                             <Grid Margin="0,12,0,0">

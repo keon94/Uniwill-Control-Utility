@@ -114,7 +114,6 @@
   "Balanced": "平衡",
   "Balanced = equal, Cooling = favors heat prevention, Quiet = favors staying quiet": "平衡 = 均等，散热 = 偏向防止发热，静音 = 偏向保持安静",
   "Base power limit of the GPU": "GPU 的基础功耗限制",
-  "Base Preset": "基础预设",
   "Baseboard Product": "基础板产品",
   "Baseboard product identifier from WMI": "来自 WMI 的基础板产品标识符",
   "Battery": "电池",
@@ -1195,5 +1194,9 @@
   "CPU VRM temperature": "CPU VRM 温度",
   "CPU current, average and peak": "CPU 电流（平均和峰值）",
   "GPU input current": "GPU 输入电流",
-  "GPU hotspot temperature": "GPU 热点温度"
+  "GPU hotspot temperature": "GPU 热点温度",
+  "Base": "基础",
+  "Parent Mode": "父级模式",
+  "Sections without Override run as the parent does.": "未开启“覆盖”的部分按父级运行。",
+  "To use this, add a folder that holds this game or app.": "要使用此项，请添加包含此游戏或应用的文件夹。"
 }

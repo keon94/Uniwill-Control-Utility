@@ -114,7 +114,6 @@
   "Balanced": "Dengeli",
   "Balanced = equal, Cooling = favors heat prevention, Quiet = favors staying quiet": "Dengeli = eşit, Soğutma = ısınmayı önlemeye öncelik verir, Sessiz = sessiz çalışmaya öncelik verir",
   "Base power limit of the GPU": "GPU temel güç sınırı",
-  "Base Preset": "Temel Ön Ayar",
   "Baseboard Product": "Anakart Ürünü",
   "Baseboard product identifier from WMI": "WMI'dan anakart ürün tanımlayıcısı",
   "Battery": "Pil",
@@ -1195,5 +1194,9 @@
   "CPU VRM temperature": "CPU VRM sıcaklığı",
   "CPU current, average and peak": "CPU akımı, ortalama ve tepe",
   "GPU input current": "GPU giriş akımı",
-  "GPU hotspot temperature": "GPU sıcak nokta sıcaklığı"
+  "GPU hotspot temperature": "GPU sıcak nokta sıcaklığı",
+  "Base": "Temel",
+  "Parent Mode": "Üst Mod",
+  "Sections without Override run as the parent does.": "Geçersiz kıl kapalı olan bölümler üst moddaki gibi çalışır.",
+  "To use this, add a folder that holds this game or app.": "Bunu kullanmak için bu oyunu veya uygulamayı içeren bir klasör ekleyin."
 }

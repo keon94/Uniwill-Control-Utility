@@ -27,7 +27,7 @@ The config database holds all of the app's settings; the folders keep files that
 | Section | Owner | Rows |
 | --- | --- | --- |
 | `settings` | `StoreSettingsProvider` | One per app setting (see below). |
-| `adaptive-games` | `AdaptivePresetManager` | One per game: its name, and Adaptive Mode's settings for it (base preset, overrides and their values) as JSON. Saving or deleting a game writes only its row. |
+| `adaptive-games` | `AdaptivePresetManager` | One per game: its name, and Adaptive Mode's settings for it (base preset or parent, overrides and their values) as JSON. Saving or deleting a game writes only its row. |
 | `adaptive-custom-apps` | `AdaptiveCustomApps` | One per game or app added with Browse: its name, and its path and whether that is a folder. |
 | `adaptive-removed-games` | `AdaptiveRemovedGames` | One per discovered game the user removed from Adaptive Mode (the name; no value). |
 | `documents` | `ConfigDocument` | One per device page's settings, keyed by name, holding the owner's own JSON (see below). Read and written whole; text that no longer reads is set aside as `<name>.unreadable`. |
