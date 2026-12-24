@@ -11,6 +11,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using Uniwill_Control_Utility.Scripts.Misc;
 using static NvAPIWrapper.Native.GPU.Structures.PerformanceStates20InfoV1;
+using Uniwill_Control_Utility.Models;
 
 namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
 {
@@ -1469,6 +1470,22 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
             return true;
         }
 
+        /// <summary>What limits the GPU's clocks now; null when the driver does not say.</summary>
+        public static GpuLimits? ReadLimits()
+        {
+            try
+            {
+                return TryGetNvmlGpu(out IntPtr gpu) &&
+                       Nvml.nvmlDeviceGetCurrentClocksThrottleReasons(gpu, out ulong reasons) == Nvml.NVML_SUCCESS
+                    ? GpuLimitsExtensions.FromNvml(reasons)
+                    : null;
+            }
+            catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+            {
+                return null;
+            }
+        }
+
         private static bool TryGetNvmlGpu(out IntPtr gpu)
         {
             gpu = IntPtr.Zero;
@@ -1546,6 +1563,7 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
         public static extern int nvmlDeviceGetName(IntPtr device, StringBuilder name, uint length);
 
         [DllImport(Dll)] public static extern int nvmlDeviceGetPerformanceState(IntPtr device, out uint pState);
+        [DllImport(Dll)] public static extern int nvmlDeviceGetCurrentClocksThrottleReasons(IntPtr device, out ulong reasons);
         [DllImport(Dll)] public static extern int nvmlDeviceGetClockInfo(IntPtr device, NvmlClockType type, out uint clockMHz);
         [DllImport(Dll)] public static extern int nvmlDeviceGetMaxClockInfo(IntPtr device, NvmlClockType type, out uint clockMHz);
         [DllImport(Dll)] public static extern int nvmlDeviceGetDefaultApplicationsClock(IntPtr device, NvmlClockType type, out uint clockMHz);

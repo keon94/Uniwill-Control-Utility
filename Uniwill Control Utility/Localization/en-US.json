@@ -1187,5 +1187,13 @@
   "The front light bar this preset sets, on Air and Water alike": "The front light bar this preset sets, on Air and Water alike",
   "Above the stock limit of {0} W": "Above the stock limit of {0} W",
   "This game's own overlay, in place of the one on the Overlay page": "This game's own overlay, in place of the one on the Overlay page",
-  "Show the overlay while this game is in front": "Show the overlay while this game is in front"
+  "Show the overlay while this game is in front": "Show the overlay while this game is in front",
+  "Active preset": "Active preset",
+  "GPU limit reason (PerfCap)": "GPU limit reason (PerfCap)",
+  "HWiNFO64 metrics": "HWiNFO64 metrics",
+  "Shown only while HWiNFO64 runs with Shared Memory Support on": "Shown only while HWiNFO64 runs with Shared Memory Support on",
+  "CPU VRM temperature": "CPU VRM temperature",
+  "CPU current, average and peak": "CPU current, average and peak",
+  "GPU input current": "GPU input current",
+  "GPU hotspot temperature": "GPU hotspot temperature"
 }

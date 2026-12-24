@@ -1187,5 +1187,13 @@
   "The front light bar this preset sets, on Air and Water alike": "شريط الإضاءة الأمامي الذي يضبطه هذا الإعداد المسبق، نفسه مع الهواء والماء",
   "Above the stock limit of {0} W": "أعلى من الحد الأصلي البالغ {0} واط",
   "This game's own overlay, in place of the one on the Overlay page": "تراكب خاص بهذه اللعبة بدلاً من التراكب في صفحة التراكب",
-  "Show the overlay while this game is in front": "إظهار التراكب عندما تكون هذه اللعبة في المقدمة"
+  "Show the overlay while this game is in front": "إظهار التراكب عندما تكون هذه اللعبة في المقدمة",
+  "Active preset": "الإعداد المسبق النشط",
+  "GPU limit reason (PerfCap)": "سبب تقييد GPU (PerfCap)",
+  "HWiNFO64 metrics": "مقاييس HWiNFO64",
+  "Shown only while HWiNFO64 runs with Shared Memory Support on": "تظهر فقط أثناء تشغيل HWiNFO64 مع تفعيل Shared Memory Support",
+  "CPU VRM temperature": "درجة حرارة VRM للمعالج",
+  "CPU current, average and peak": "تيار المعالج، المتوسط والذروة",
+  "GPU input current": "تيار دخل GPU",
+  "GPU hotspot temperature": "درجة حرارة النقطة الساخنة في GPU"
 }

@@ -3,13 +3,21 @@ namespace Uniwill_Control_Utility.Models
     /// <summary>What the overlay shows: each switch is a whole row or value.</summary>
     public record OverlayMetrics
     {
+        public bool ShowPreset { get; init; }
         public bool ShowCpuRow { get; init; } = true;
         public bool ShowRamRow { get; init; } = true;
         public bool ShowGpuRow { get; init; } = true;
+        public bool ShowGpuLimit { get; init; }
         public bool ShowVramRow { get; init; } = true;
         public bool ShowFpsCurrent { get; init; } = true;
         public bool ShowFpsOnePercentLow { get; init; } = true;
         public bool ShowFpsPointOnePercentLow { get; init; } = true;
+
+        // From HWiNFO64, and only while it shares them
+        public bool ShowCpuVrm { get; init; }
+        public bool ShowCpuCurrent { get; init; }
+        public bool ShowGpuHotSpot { get; init; }
+        public bool ShowGpuCurrent { get; init; }
 
         // Peripheral rows
         public bool ShowHydroUi { get; init; } = true;

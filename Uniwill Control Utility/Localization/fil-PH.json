@@ -1187,5 +1187,13 @@
   "The front light bar this preset sets, on Air and Water alike": "Ang front light bar na itinatakda ng preset na ito, pareho sa Hangin at Tubig",
   "Above the stock limit of {0} W": "Lampas sa stock na limitasyong {0} W",
   "This game's own overlay, in place of the one on the Overlay page": "Sariling overlay ng larong ito, kapalit ng nasa pahina ng Overlay",
-  "Show the overlay while this game is in front": "Ipakita ang overlay habang nasa harap ang larong ito"
+  "Show the overlay while this game is in front": "Ipakita ang overlay habang nasa harap ang larong ito",
+  "Active preset": "Aktibong preset",
+  "GPU limit reason (PerfCap)": "Dahilan ng limitasyon ng GPU (PerfCap)",
+  "HWiNFO64 metrics": "Mga sukatan ng HWiNFO64",
+  "Shown only while HWiNFO64 runs with Shared Memory Support on": "Ipinapakita lang habang tumatakbo ang HWiNFO64 na naka-on ang Shared Memory Support",
+  "CPU VRM temperature": "Temperatura ng CPU VRM",
+  "CPU current, average and peak": "Kuryente ng CPU, average at peak",
+  "GPU input current": "Input na kuryente ng GPU",
+  "GPU hotspot temperature": "Temperatura ng hotspot ng GPU"
 }

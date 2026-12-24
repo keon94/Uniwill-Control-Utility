@@ -1187,5 +1187,13 @@
   "The front light bar this preset sets, on Air and Water alike": "Передня світлова смуга, яку задає цей пресет, однакова для Повітря і Води",
   "Above the stock limit of {0} W": "Вище заводської межі {0} Вт",
   "This game's own overlay, in place of the one on the Overlay page": "Власний оверлей цієї гри замість оверлея зі сторінки «Оверлей»",
-  "Show the overlay while this game is in front": "Показувати оверлей, поки ця гра на передньому плані"
+  "Show the overlay while this game is in front": "Показувати оверлей, поки ця гра на передньому плані",
+  "Active preset": "Активний пресет",
+  "GPU limit reason (PerfCap)": "Причина обмеження GPU (PerfCap)",
+  "HWiNFO64 metrics": "Показники HWiNFO64",
+  "Shown only while HWiNFO64 runs with Shared Memory Support on": "Показуються, лише поки HWiNFO64 працює з увімкненою функцією Shared Memory Support",
+  "CPU VRM temperature": "Температура VRM процесора",
+  "CPU current, average and peak": "Струм CPU, середній і піковий",
+  "GPU input current": "Вхідний струм GPU",
+  "GPU hotspot temperature": "Температура гарячої точки GPU"
 }

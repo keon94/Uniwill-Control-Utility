@@ -1187,5 +1187,13 @@
   "The front light bar this preset sets, on Air and Water alike": "यह प्रीसेट जो सामने का लाइट बार सेट करता है, वायु और जल दोनों पर एक समान",
   "Above the stock limit of {0} W": "{0} W की मूल सीमा से ऊपर",
   "This game's own overlay, in place of the one on the Overlay page": "इस गेम का अपना ओवरले, ओवरले पेज वाले की जगह",
-  "Show the overlay while this game is in front": "जब यह गेम सामने हो तब ओवरले दिखाएँ"
+  "Show the overlay while this game is in front": "जब यह गेम सामने हो तब ओवरले दिखाएँ",
+  "Active preset": "सक्रिय प्रीसेट",
+  "GPU limit reason (PerfCap)": "GPU सीमा का कारण (PerfCap)",
+  "HWiNFO64 metrics": "HWiNFO64 मेट्रिक्स",
+  "Shown only while HWiNFO64 runs with Shared Memory Support on": "केवल तब दिखता है जब HWiNFO64 Shared Memory Support चालू रखकर चल रहा हो",
+  "CPU VRM temperature": "CPU VRM तापमान",
+  "CPU current, average and peak": "CPU करंट, औसत और शिखर",
+  "GPU input current": "GPU इनपुट करंट",
+  "GPU hotspot temperature": "GPU हॉटस्पॉट तापमान"
 }

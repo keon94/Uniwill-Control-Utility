@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using Uniwill_Control_Utility.Models;
 
@@ -50,7 +51,8 @@ namespace Uniwill_Control_Utility.Services.Performance
 
         /// <summary>
         /// Build the complete OSD string from current metrics and options.
-        /// Row order: CPU → RAM → GPU → VRAM → FPS (with API label).
+        /// Row order: preset → CPU → RAM → GPU → VRAM → FPS (with API label), with the extra CPU and
+        /// GPU rows below their own. A reading that is not available has no row or cell.
         /// Returns null if no metrics should be shown.
         /// </summary>
         internal static string? Build(
@@ -58,10 +60,29 @@ namespace Uniwill_Control_Utility.Services.Performance
             FpsMetricsSnapshot fps,
             OverlayMetrics options,
             OverlayManagerService.HydroUiSnapshot? hydroUi = null,
-            OverlayManagerService.FlydigiSnapshot? flydigi = null)
+            OverlayManagerService.FlydigiSnapshot? flydigi = null,
+            HwInfoMetrics? hwInfo = null,
+            OverlayManagerService.PresetSnapshot? preset = null)
         {
             var sb = new StringBuilder(1024);
             bool hasContent = false;
+
+            void AddRow(string color, string label, params Cell?[] cells)
+            {
+                List<Cell> available = cells.OfType<Cell>().ToList();
+                if (available.Count == 0)
+                    return;
+
+                sb.Append(BuildRow(color, label, available));
+                hasContent = true;
+            }
+
+            static Cell? Reading(string color, double value, string unit, string format = "F0") =>
+                value > 0 ? ValueCell(color, value.ToString(format), unit) : null;
+
+            // Named by the user, and RTSS reads <...> as a tag.
+            if (options.ShowPreset && preset is { } running)
+                AddRow(ColorWhite, "MODE", ValueCell(ColorWhite, running.Name.Replace('<', ' ').Replace('>', ' '), running.Cooling?.ToString() ?? string.Empty));
 
             // --- CPU row ---
             if (options.ShowCpuRow)
@@ -88,6 +109,12 @@ namespace Uniwill_Control_Utility.Services.Performance
                     hasContent = true;
                 }
             }
+
+            if (options.ShowCpuVrm)
+                AddRow(ColorCpu, "VRM", Reading(ColorCpu, hwInfo?.CpuVrmTemperature ?? 0, "°C"));
+
+            if (options.ShowCpuCurrent)
+                AddRow(ColorCpu, "AMP", Reading(ColorCpu, hwInfo?.CpuCurrent ?? 0, "A"), Reading(ColorCpu, hwInfo?.CpuPeakCurrent ?? 0, "A pk"));
 
             // --- RAM row ---
             if (options.ShowRamRow)
@@ -139,12 +166,24 @@ namespace Uniwill_Control_Utility.Services.Performance
                 }
             }
 
+            if (options.ShowGpuHotSpot)
+                AddRow(ColorGpu, "HOT", Reading(ColorGpu, hwInfo?.GpuHotSpotTemperature ?? 0, "°C"));
+
+            if (options.ShowGpuCurrent)
+                AddRow(ColorGpu, "AMP", Reading(ColorGpu, hwInfo?.GpuInputCurrent ?? 0, "A", "F1"));
+
+            if (options.ShowGpuLimit && hardware.GpuLimits is { } limits)
+                AddRow(ColorGpu, "LIM", ValueCell(ColorGpu, limits.ToShortText(), string.Empty));
+
             // --- VRAM row ---
             if (options.ShowVramRow && hardware.GpuMemoryTotalGb > 0)
             {
                 var cells = new List<Cell>();
                 int usedMb = (int)(hardware.GpuMemoryUsedGb * 1024);
                 cells.Add(ValueCell(ColorVram, usedMb.ToString(), "MB"));
+
+                if (hardware.GpuMemoryTemperature > 0)
+                    cells.Add(ValueCellShifted(ColorVram, hardware.GpuMemoryTemperature.ToString(), "°C"));
 
                 sb.Append(BuildRow(ColorVram, "VRAM", cells));
                 hasContent = true;

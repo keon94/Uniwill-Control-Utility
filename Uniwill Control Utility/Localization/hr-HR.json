@@ -1187,5 +1187,13 @@
   "The front light bar this preset sets, on Air and Water alike": "Prednja LED traka koju postavlja ova postavka, ista za Zrak i Vodu",
   "Above the stock limit of {0} W": "Iznad tvorničkog ograničenja od {0} W",
   "This game's own overlay, in place of the one on the Overlay page": "Vlastiti overlay ove igre, umjesto onoga na stranici Overlay",
-  "Show the overlay while this game is in front": "Prikaži overlay dok je ova igra u prvom planu"
+  "Show the overlay while this game is in front": "Prikaži overlay dok je ova igra u prvom planu",
+  "Active preset": "Aktivna postavka",
+  "GPU limit reason (PerfCap)": "Razlog ograničenja GPU-a (PerfCap)",
+  "HWiNFO64 metrics": "Metrike HWiNFO64",
+  "Shown only while HWiNFO64 runs with Shared Memory Support on": "Prikazuje se samo dok HWiNFO64 radi s uključenim Shared Memory Support",
+  "CPU VRM temperature": "Temperatura VRM-a CPU-a",
+  "CPU current, average and peak": "Struja CPU-a, prosječna i vršna",
+  "GPU input current": "Ulazna struja GPU-a",
+  "GPU hotspot temperature": "Temperatura najtoplije točke GPU-a"
 }
