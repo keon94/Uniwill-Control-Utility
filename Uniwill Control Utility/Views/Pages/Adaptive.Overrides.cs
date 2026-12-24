@@ -10,8 +10,10 @@ using Uniwill_Control_Utility.Views.Controls;
 namespace Uniwill_Control_Utility.Views.Pages
 {
     /// <summary>
-    /// Every section's Override switch (<see cref="OverridePart"/>), and what the base preset runs
-    /// in its place: the preset's own values, or for a device it leaves alone, that device page's.
+    /// Every section's Override switch (<see cref="OverridePart"/>), and what the base runs in its
+    /// place: the parent's values where it has any, else the preset's own, or for a device the
+    /// preset leaves alone, that device page's. While the game runs, a section without Override
+    /// runs what its controls show, if the parent has it on.
     /// </summary>
     public partial class Adaptive
     {
@@ -67,8 +69,43 @@ namespace Uniwill_Control_Utility.Views.Pages
                 part.FollowSwitch();
         }
 
-        /// <summary>Sections that are off follow the base preset; the page reads it again when it opens.</summary>
-        private void ShowBasePresetChange()
+        /// <summary>
+        /// The shown game's switches and halves as they run: its own, over its parent's. The other
+        /// sections' values are the controls', which show whichever of the two runs.
+        /// </summary>
+        private AdaptivePreset ShownAsRun()
+        {
+            var shown = new AdaptivePreset { TuningAir = _halves.Air, TuningWater = _halves.Water };
+            WriteSwitchesTo(shown);
+            return _parent is { } parent ? shown.Over(parent) : shown;
+        }
+
+        private void WriteSwitchesTo(AdaptivePreset game)
+        {
+            game.CpuTuningEnabled = cbxCpuPowerEnabled.IsChecked == true;
+            game.GpuTuningEnabled = cbxGpuTuningEnabled.IsChecked == true;
+            game.FrequencyEnabled = cbxFrequencyEnabled.IsChecked == true;
+            game.AffinityEnabled = corePicker.IsAvailable && cbxAffinityEnabled.IsChecked == true;
+            game.WcEnabled = cbxWcEnabled.IsChecked == true;
+            game.EcFanEnabled = sdEcFan.Visibility == Visibility.Visible && cbxEcFanEnabled.IsChecked == true;
+            game.Bs2ProEnabled = cbxBs2ProEnabled.IsChecked == true;
+            game.KbEnabled = cbxKbEnabled.IsChecked == true;
+            game.LbEnabled = sdLightBar.Visibility == Visibility.Visible && cbxLbEnabled.IsChecked == true;
+            game.OverlayEnabled = cbxOverlayEnabled.IsChecked == true;
+        }
+
+        // The devices a game can take over: on, itself or in its parent, and there to be taken.
+        private bool RunsHydro => Settings.Default.EnableHydroUiNavigation && _hydroConnected && ShownAsRun().WcEnabled;
+
+        private bool RunsFlydigi => Settings.Default.EnableFlydigi && ShownAsRun().Bs2ProEnabled;
+
+        private bool RunsFans => sdEcFan.Visibility == Visibility.Visible && ShownAsRun().EcFanEnabled;
+
+        private bool RunsLightBar => Settings.Default.EnableLightBarNavigation
+            && sdLightBar.Visibility == Visibility.Visible && ShownAsRun().LbEnabled;
+
+        /// <summary>Sections that are off follow the base; the page reads it again when it opens.</summary>
+        private void ShowBaseChange()
         {
             if (!IsLoaded)
                 return;
@@ -77,20 +114,28 @@ namespace Uniwill_Control_Utility.Views.Pages
                 part.BaseChanged();
         }
 
-        /// <summary>The preset the shown game runs over: its own base preset, else the user's.</summary>
+        /// <summary>The preset the shown game runs over: its own or its parent's, else the user's.</summary>
         private PresetSelection GameBase =>
             PresetProfiles.Resolve(GamePresetKey ?? Settings.Default.presetProfile) ?? new PresetSelection(PresetCategory.Gaming, null);
 
         private BaseHalves BaseTuning()
         {
             PresetSelection preset = GameBase;
-            return new BaseHalves(
-                PresetProfileApplier.AsApplied(preset, CoolingVariant.Air),
-                PresetProfileApplier.AsApplied(preset, CoolingVariant.Water),
-                preset.Category);
+            AdaptivePreset halves = WithParent(new AdaptivePreset
+            {
+                CpuTuningEnabled = true,
+                GpuTuningEnabled = true,
+                FrequencyEnabled = true,
+                TuningAir = PresetProfileApplier.AsApplied(preset, CoolingVariant.Air),
+                TuningWater = PresetProfileApplier.AsApplied(preset, CoolingVariant.Water),
+            });
+            return new BaseHalves(halves.TuningAir, halves.TuningWater, preset.Category);
         }
 
-        /// <summary>The devices as the base preset leaves them, in the shape of a game's settings.</summary>
+        /// <summary>What the preset runs, under the parent's own sections if there is a parent.</summary>
+        private AdaptivePreset WithParent(AdaptivePreset preset) => _parent?.Over(preset) ?? preset;
+
+        /// <summary>The devices as the base leaves them, in the shape of a game's settings.</summary>
         private AdaptivePreset BaseDevices()
         {
             PowerProfile? profile = GameBase.Profile;
@@ -110,7 +155,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 ShowFlydigiPage(applier.UserFlydigiSettings, devices);
             }
 
-            return devices;
+            return WithParent(devices);
         }
 
         /// <summary>The Flydigi page's settings as a game's; a BS1 has its own fan settings, and no RGB.</summary>

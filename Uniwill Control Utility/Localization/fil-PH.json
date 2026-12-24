@@ -114,7 +114,6 @@
   "Balanced": "Balanse",
   "Balanced = equal, Cooling = favors heat prevention, Quiet = favors staying quiet": "Balanse = pantay, Pagpapalamig = inuuna ang pagpigil sa init, Tahimik = inuuna ang pagiging tahimik",
   "Base power limit of the GPU": "Limitasyon sa base power ng GPU",
-  "Base Preset": "Base na Preset",
   "Baseboard Product": "Produkto ng Baseboard",
   "Baseboard product identifier from WMI": "Identifier ng produkto ng baseboard mula sa WMI",
   "Battery": "Baterya",
@@ -1195,5 +1194,9 @@
   "CPU VRM temperature": "Temperatura ng CPU VRM",
   "CPU current, average and peak": "Kuryente ng CPU, average at peak",
   "GPU input current": "Input na kuryente ng GPU",
-  "GPU hotspot temperature": "Temperatura ng hotspot ng GPU"
+  "GPU hotspot temperature": "Temperatura ng hotspot ng GPU",
+  "Base": "Base",
+  "Parent Mode": "Parent Mode",
+  "Sections without Override run as the parent does.": "Tumatakbo gaya ng sa parent ang mga seksyong walang I-override.",
+  "To use this, add a folder that holds this game or app.": "Para magamit ito, magdagdag ng folder na naglalaman ng laro o app na ito."
 }

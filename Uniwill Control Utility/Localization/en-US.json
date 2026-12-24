@@ -114,7 +114,6 @@
   "Balanced": "Balanced",
   "Balanced = equal, Cooling = favors heat prevention, Quiet = favors staying quiet": "Balanced = equal, Cooling = favors heat prevention, Quiet = favors staying quiet",
   "Base power limit of the GPU": "Base power limit of the GPU",
-  "Base Preset": "Base Preset",
   "Baseboard Product": "Baseboard Product",
   "Baseboard product identifier from WMI": "Baseboard product identifier from WMI",
   "Battery": "Battery",
@@ -1195,5 +1194,9 @@
   "CPU VRM temperature": "CPU VRM temperature",
   "CPU current, average and peak": "CPU current, average and peak",
   "GPU input current": "GPU input current",
-  "GPU hotspot temperature": "GPU hotspot temperature"
+  "GPU hotspot temperature": "GPU hotspot temperature",
+  "Base": "Base",
+  "Parent Mode": "Parent Mode",
+  "Sections without Override run as the parent does.": "Sections without Override run as the parent does.",
+  "To use this, add a folder that holds this game or app.": "To use this, add a folder that holds this game or app."
 }

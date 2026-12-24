@@ -114,7 +114,6 @@
   "Balanced": "Збалансований",
   "Balanced = equal, Cooling = favors heat prevention, Quiet = favors staying quiet": "Збалансований = рівно, Охолодження = пріоритет відведення тепла, Тихо = пріоритет тиші",
   "Base power limit of the GPU": "Базовий ліміт потужності GPU",
-  "Base Preset": "Базовий пресет",
   "Baseboard Product": "Модель базової плати",
   "Baseboard product identifier from WMI": "Ідентифікатор виробу базової плати з WMI",
   "Battery": "Акумулятор",
@@ -1195,5 +1194,9 @@
   "CPU VRM temperature": "Температура VRM процесора",
   "CPU current, average and peak": "Струм CPU, середній і піковий",
   "GPU input current": "Вхідний струм GPU",
-  "GPU hotspot temperature": "Температура гарячої точки GPU"
+  "GPU hotspot temperature": "Температура гарячої точки GPU",
+  "Base": "Основа",
+  "Parent Mode": "Батьківський режим",
+  "Sections without Override run as the parent does.": "Розділи без «Перевизначити» працюють як у батьківському режимі.",
+  "To use this, add a folder that holds this game or app.": "Щоб скористатися цим, додайте папку, у якій міститься ця гра чи застосунок."
 }

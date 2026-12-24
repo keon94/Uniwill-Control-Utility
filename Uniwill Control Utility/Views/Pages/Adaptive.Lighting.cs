@@ -34,7 +34,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             if (!Live)
                 return;
 
-            if (cbxKbEnabled.IsChecked == true)
+            if (ShownAsRun().KbEnabled)
             {
                 _deviceApplier?.EnableKeyboardOverride();
                 _lastKeyboard = null;
@@ -57,7 +57,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             if (!Live)
                 return;
 
-            if (cbxLbEnabled.IsChecked == true)
+            if (RunsLightBar)
             {
                 _deviceApplier?.EnableLightBarOverride();
                 _lastLightBar = null;
@@ -80,7 +80,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void ApplyKeyboardIfNeeded()
         {
-            if (cbxKbEnabled.IsChecked != true || _deviceApplier is null)
+            if (!ShownAsRun().KbEnabled || _deviceApplier is null)
                 return;
 
             KeyboardLighting keyboard = keyboardEditor.Read();
@@ -94,10 +94,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void ApplyLightBarIfNeeded()
         {
-            if (!Settings.Default.EnableLightBarNavigation
-                || cbxLbEnabled.IsChecked != true
-                || sdLightBar.Visibility != Visibility.Visible
-                || _hidService is null)
+            if (!RunsLightBar || _hidService is null)
                 return;
 
             LightBarLighting lightBar = lightBarEditor.Read();

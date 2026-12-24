@@ -114,7 +114,6 @@
   "Balanced": "संतुलित (Balanced)",
   "Balanced = equal, Cooling = favors heat prevention, Quiet = favors staying quiet": "संतुलित = समान, कूलिंग = गर्मी की रोकथाम, शांत = शांत रहना",
   "Base power limit of the GPU": "GPU की बेस पावर लिमिट",
-  "Base Preset": "बेस प्रीसेट",
   "Baseboard Product": "बेसबोर्ड प्रोडक्ट",
   "Baseboard product identifier from WMI": "WMI से बेसबोर्ड प्रोडक्ट पहचानकर्ता",
   "Battery": "बैटरी",
@@ -1195,5 +1194,9 @@
   "CPU VRM temperature": "CPU VRM तापमान",
   "CPU current, average and peak": "CPU करंट, औसत और शिखर",
   "GPU input current": "GPU इनपुट करंट",
-  "GPU hotspot temperature": "GPU हॉटस्पॉट तापमान"
+  "GPU hotspot temperature": "GPU हॉटस्पॉट तापमान",
+  "Base": "आधार",
+  "Parent Mode": "पैरेंट मोड",
+  "Sections without Override run as the parent does.": "जिन अनुभागों में ओवरराइड बंद है, वे पैरेंट की तरह चलते हैं।",
+  "To use this, add a folder that holds this game or app.": "इसका उपयोग करने के लिए, इस गेम या ऐप वाला फ़ोल्डर जोड़ें।"
 }

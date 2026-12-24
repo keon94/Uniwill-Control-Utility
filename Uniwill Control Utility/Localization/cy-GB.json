@@ -114,7 +114,6 @@
   "Balanced": "Cytbwys",
   "Balanced = equal, Cooling = favors heat prevention, Quiet = favors staying quiet": "Cytbwys = cyfartal, Oeri = ffafrio atal gwres, Tawel = ffafrio aros yn dawel",
   "Base power limit of the GPU": "Terfyn pŵer sylfaen y GPU",
-  "Base Preset": "Rhagosodiad Sylfaenol",
   "Baseboard Product": "Cynnyrch y Fwrdd Sail",
   "Baseboard product identifier from WMI": "Adnabyddyn cynnyrch y fwrdd sail o WMI",
   "Battery": "Batri",
@@ -1195,5 +1194,9 @@
   "CPU VRM temperature": "Tymheredd VRM y CPU",
   "CPU current, average and peak": "Cerrynt CPU, cyfartaledd a brig",
   "GPU input current": "Cerrynt mewnbwn GPU",
-  "GPU hotspot temperature": "Tymheredd man poeth y GPU"
+  "GPU hotspot temperature": "Tymheredd man poeth y GPU",
+  "Base": "Sylfaen",
+  "Parent Mode": "Modd Rhiant",
+  "Sections without Override run as the parent does.": "Mae adrannau heb Gwrthwneud yn rhedeg fel y rhiant.",
+  "To use this, add a folder that holds this game or app.": "I ddefnyddio hwn, ychwanegwch ffolder sy'n cynnwys y gêm neu'r ap hwn."
 }

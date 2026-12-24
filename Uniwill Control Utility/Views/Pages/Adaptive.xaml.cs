@@ -394,16 +394,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             if (game is not null)
                 ShowRunningGame(game);
 
-            // After an apply in flight: it stops at its next step once its game is not live.
-            await _updateSemaphore.WaitAsync();
-            try
-            {
-                await SyncOverridesAsync();
-            }
-            finally
-            {
-                _updateSemaphore.Release();
-            }
+            await SyncDevicesAsync();
 
             if (AdaptiveGame.Current is null)
             {
@@ -427,32 +418,48 @@ namespace Uniwill_Control_Utility.Views.Pages
                 cbxPowerPreset.SelectedItem = game;
         }
 
-        /// <summary>Takes over the devices whose card is on for the live game, and gives back the others.</summary>
+        /// <summary>Syncs the devices after an apply in flight: it stops at its next step once its game is not live.</summary>
+        private async Task SyncDevicesAsync()
+        {
+            await _updateSemaphore.WaitAsync();
+            try
+            {
+                await SyncOverridesAsync();
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.LogError(ex, "Failed to hand devices to or back from Adaptive Mode");
+            }
+            finally
+            {
+                _updateSemaphore.Release();
+            }
+        }
+
+        /// <summary>Takes over the devices the live game runs, on its own or its parent's card, and gives back the others.</summary>
         private async Task SyncOverridesAsync()
         {
             if (_deviceApplier is not { } devices || (AdaptiveGame.Current is not null && !Live))
                 return;
 
-            bool On(System.Windows.Controls.Primitives.ToggleButton card) => Live && card.IsChecked == true;
-
-            if (On(cbxBs2ProEnabled)) devices.EnableFlydigiOverride();
+            if (Live && RunsFlydigi) devices.EnableFlydigiOverride();
             else await devices.DisableFlydigiOverrideAsync();
 
-            if (On(cbxWcEnabled)) devices.EnableWatercoolerOverride();
+            if (Live && RunsHydro) devices.EnableWatercoolerOverride();
             else await devices.DisableWatercoolerOverrideAsync();
 
-            if (On(cbxEcFanEnabled)) devices.EnableEcFanOverride();
+            if (Live && RunsFans) devices.EnableEcFanOverride();
             else await devices.DisableEcFanOverrideAsync();
 
-            if (On(cbxKbEnabled)) devices.EnableKeyboardOverride();
+            if (Live && ShownAsRun().KbEnabled) devices.EnableKeyboardOverride();
             else devices.DisableKeyboardOverride();
 
-            if (On(cbxLbEnabled)) devices.EnableLightBarOverride();
+            if (Live && RunsLightBar) devices.EnableLightBarOverride();
             else devices.DisableLightBarOverride();
 
             // Last: ending the base preset or the CPU overrides applies the user's preset again.
             bool ownPreset = AdaptiveGame.Preset is not null && !(Live && GamePresetKey is not null);
-            bool ownTuning = AdaptiveGame.TunesCpuGpu && !On(cbxCpuPowerEnabled) && !On(cbxGpuTuningEnabled) && !On(cbxFrequencyEnabled);
+            bool ownTuning = AdaptiveGame.TunesCpuGpu && !(Live && ShownAsRun().TuningOn != 0);
             if (ownTuning)
             {
                 _tuningApplied = default;
@@ -567,7 +574,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         /// <summary>
         /// Shows the game's Air and Water halves in its cards, the half for the cooling now first;
-        /// a section whose Override is off shows the base preset's. The cards edit the game in
+        /// a section whose Override is off shows the base's. The cards edit the game in
         /// place, each its own part; Save stores it.
         /// </summary>
         private void LoadTuningToUI(AdaptivePreset preset)
@@ -653,12 +660,16 @@ namespace Uniwill_Control_Utility.Views.Pages
 
                 cbExcludeFromSwitching.IsChecked = !_game.isAutoSwitch;
 
-                // An unsaved base preset or switch outlives leaving the page.
+                // An unsaved base or switch outlives leaving the page.
                 if (resetTracking)
                 {
-                    LoadGamePresetToUI(_game);
+                    LoadBaseToUI(_game);
                     LoadSwitchesToUI(_game);
                     ResetDiffTracking();
+                }
+                else
+                {
+                    ReadParent();
                 }
 
                 foreach (OverridePart part in _overrides)
@@ -685,27 +696,23 @@ namespace Uniwill_Control_Utility.Views.Pages
             {
                 _loadingGame = false;
             }
+
+            // The running game is shown again, and its parent may have been edited meanwhile.
+            if (resetTracking && Live)
+                _ = SyncDevicesAsync();
         }
 
         private void savePreset(string presetName)
         {
             try
             {
-                // Only the sections with Override on: the others show the base preset's values.
+                // Only the sections with Override on: the others show the base's values.
                 foreach (OverridePart part in _overrides)
                     part.Write();
 
-                _game.PresetKey = GamePresetKey;
-                _game.CpuTuningEnabled = cbxCpuPowerEnabled.IsChecked == true;
-                _game.GpuTuningEnabled = cbxGpuTuningEnabled.IsChecked == true;
-                _game.FrequencyEnabled = cbxFrequencyEnabled.IsChecked == true;
-                _game.AffinityEnabled = corePicker.IsAvailable && cbxAffinityEnabled.IsChecked == true;
-                _game.WcEnabled = cbxWcEnabled.IsChecked == true;
-                _game.EcFanEnabled = sdEcFan.Visibility == Visibility.Visible && cbxEcFanEnabled.IsChecked == true;
-                _game.Bs2ProEnabled = cbxBs2ProEnabled.IsChecked == true;
-                _game.KbEnabled = cbxKbEnabled.IsChecked == true;
-                _game.LbEnabled = sdLightBar.Visibility == Visibility.Visible && cbxLbEnabled.IsChecked == true;
-                _game.OverlayEnabled = cbxOverlayEnabled.IsChecked == true;
+                _game.PresetKey = BasePresetKey;
+                _game.ParentMode = ParentName;
+                WriteSwitchesTo(_game);
                 _game.isAutoSwitch = cbExcludeFromSwitching.IsChecked != true;
 
                 adaptivePresetManager.SavePreset(presetName, _game);
@@ -859,12 +866,11 @@ namespace Uniwill_Control_Utility.Views.Pages
                 return;
             }
 
-            bool enabled = cbxBs2ProEnabled.IsChecked ?? false;
             // Only the running game's cards take a device over
             if (!Live) return;
 
             // Route through DeviceApplier so subscribed pages get the event notification
-            if (enabled)
+            if (RunsFlydigi)
             {
                 _deviceApplier?.EnableFlydigiOverride();
                 // Reset tracking so the next update() tick force-applies the profile to the device.
@@ -891,32 +897,31 @@ namespace Uniwill_Control_Utility.Views.Pages
                 return;
             }
 
-            bool enabled = cbxWcEnabled.IsChecked ?? false;
-
             // Only the running game's cards take a device over
             if (!Live) return;
 
             // Route through DeviceApplier so subscribed pages get the event notification
-            if (enabled)
-            {
-                _deviceApplier?.EnableWatercoolerOverride();
-                // Reset tracking so the next update() tick force-applies the profile to the device.
-                _lastWcCurve = CurveUnknown;
-                lastWcRgbMode = RgbState.Off;
-                lastWcRgbColor = RgbColor.Red;
-            }
+            if (RunsHydro)
+                TakeWatercooler();
             else
                 _ = _deviceApplier!.DisableWatercoolerOverrideAsync();
         }
 
+        /// <summary>The next tick runs the game's curve and RGB on it, whatever ran before.</summary>
+        private void TakeWatercooler()
+        {
+            _deviceApplier?.EnableWatercoolerOverride();
+            _lastWcCurve = CurveUnknown;
+            lastWcRgbMode = RgbState.Off;
+            lastWcRgbColor = RgbColor.Red;
+        }
+
         private async void cbxEcFanEnabled_Toggled(object sender, RoutedEventArgs e)
         {
-            bool enabled = cbxEcFanEnabled.IsChecked ?? false;
-
             // Only the running game's cards take a device over
             if (!Live) return;
 
-            if (enabled)
+            if (RunsFans)
             {
                 _deviceApplier?.EnableEcFanOverride();
                 // Reset tracking so the next update() tick force-applies
@@ -985,7 +990,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         /// <summary>Water's cooling curve in Smart Mode, then the game's RGB, each once per change.</summary>
         private async Task ApplyWatercoolerIfNeeded()
         {
-            if (!Settings.Default.EnableHydroUiNavigation || !_hydroConnected || !(cbxWcEnabled.IsChecked ?? false) || _deviceApplier is not { } devices)
+            if (!RunsHydro || _deviceApplier is not { } devices)
                 return;
 
             RunWcCurveIfChanged();
@@ -1004,7 +1009,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private async Task ApplyBs2ProIfNeeded()
         {
-            if (!Settings.Default.EnableFlydigi || !(cbxBs2ProEnabled.IsChecked ?? false))
+            if (!RunsFlydigi)
                 return;
 
             string bs2Mode = GetBs2ProFanModeFromIndex(cbxBs2ProFanMode.SelectedIndex);
@@ -1157,21 +1162,23 @@ namespace Uniwill_Control_Utility.Views.Pages
         /// Applies the shown game's half for the cooling now over the running preset, only on a
         /// change: an edit, a switch, a cooler switch, the GPU tuner switching. Its CPU part and
         /// its GPU part each run while their switch is on and the part was edited; its frequency
-        /// window runs while its switch is on. Something that stops running applies the preset
-        /// again first; what is still on follows (<see cref="OnPresetApplied"/>).
+        /// window runs while its switch is on; its parent's run in place of those that don't.
+        /// Something that stops running applies the preset again first; what is still on follows
+        /// (<see cref="OnPresetApplied"/>).
         /// </summary>
         private async Task ApplyTuningIfNeededAsync()
         {
-            Models.TuningParts wanted = (cbxCpuPowerEnabled.IsChecked == true ? Models.TuningParts.Cpu : 0)
-                | (cbxGpuTuningEnabled.IsChecked == true ? Models.TuningParts.Gpu : 0);
-            bool frequency = FrequencyOverrideOn;
-            if (wanted == 0 && !frequency)
+            AdaptivePreset running = ShownAsRun();
+            Models.TuningParts wanted = running.TuningOn;
+            if (!frequencyWindow.IsAvailable)
+                wanted &= ~Models.TuningParts.Frequency;
+            if (wanted == 0)
                 return; // the switches gave back what they turned off
 
             Models.CoolingVariant variant = PresetProfiles.CurrentVariant;
-            Models.CustomPreset half = _halves.For(variant);
+            Models.CustomPreset half = running.TuningFor(variant);
             // A window never moved is still the game's: no floor, no cap.
-            Models.TuningParts parts = (wanted & half.ChangedParts) | (frequency ? Models.TuningParts.Frequency : 0);
+            Models.TuningParts parts = wanted & (half.ChangedParts | Models.TuningParts.Frequency);
             string key = $"{variant}|{GpuTuner.IsExternal}|{parts}|{(parts != 0 ? System.Text.Json.JsonSerializer.Serialize(half) : "")}";
             if (key == _lastTuningKey)
                 return;
@@ -1196,8 +1203,6 @@ namespace Uniwill_Control_Utility.Views.Pages
             await PresetProfileApplier.ApplyTuningAsync(half, $"Adaptive Mode ({AdaptiveGame.Current})", parts).ConfigureAwait(true);
             _tuningApplied = parts;
         }
-
-        private bool FrequencyOverrideOn => cbxFrequencyEnabled.IsChecked == true && frequencyWindow.IsAvailable;
 
         #endregion
 
@@ -1383,6 +1388,8 @@ namespace Uniwill_Control_Utility.Views.Pages
                     // Its switch stays off without a cooler; a game that wants it gets it now.
                     if (Live && adaptivePresetManager.GetPreset(ShownGame!)?.WcEnabled == true)
                         cbxWcEnabled.IsChecked = true;
+                    if (Live && RunsHydro)
+                        TakeWatercooler();
                 }
                 else if (!_hydroConnected && wasConnected)
                 {
@@ -1799,7 +1806,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         /// <summary>
         /// The CPU Power, Frequency and GPU switches. The next tick applies what is on; with
-        /// all off, the running preset is applied again, whole.
+        /// all off, in the parent too, the running preset is applied again, whole.
         /// </summary>
         private void TuningOverride_Toggled(object sender, RoutedEventArgs e)
         {
@@ -1807,8 +1814,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 return;
 
             _lastTuningKey = null;
-            bool anyOn = cbxCpuPowerEnabled.IsChecked == true || cbxGpuTuningEnabled.IsChecked == true || cbxFrequencyEnabled.IsChecked == true;
-            if (!anyOn && AdaptiveGame.TunesCpuGpu)
+            if (ShownAsRun().TuningOn == 0 && AdaptiveGame.TunesCpuGpu)
             {
                 _tuningApplied = default;
                 AdaptiveGame.SetTunesCpuGpu(false);

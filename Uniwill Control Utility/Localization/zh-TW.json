@@ -114,7 +114,6 @@
   "Balanced": "平衡",
   "Balanced = equal, Cooling = favors heat prevention, Quiet = favors staying quiet": "平衡 = 均等，散熱 = 偏向防止發熱，靜音 = 偏向保持安靜",
   "Base power limit of the GPU": "GPU 的基礎功耗限制",
-  "Base Preset": "基礎預設",
   "Baseboard Product": "基礎板產品",
   "Baseboard product identifier from WMI": "來自 WMI 的基礎板產品標識符",
   "Battery": "電池",
@@ -1195,5 +1194,9 @@
   "CPU VRM temperature": "CPU VRM 溫度",
   "CPU current, average and peak": "CPU 電流（平均與峰值）",
   "GPU input current": "GPU 輸入電流",
-  "GPU hotspot temperature": "GPU 熱點溫度"
+  "GPU hotspot temperature": "GPU 熱點溫度",
+  "Base": "基礎",
+  "Parent Mode": "上層模式",
+  "Sections without Override run as the parent does.": "未開啟「覆寫」的部分會依上層執行。",
+  "To use this, add a folder that holds this game or app.": "若要使用，請新增包含此遊戲或應用程式的資料夾。"
 }

@@ -114,7 +114,6 @@
   "Balanced": "균형",
   "Balanced = equal, Cooling = favors heat prevention, Quiet = favors staying quiet": "균형 = 동등, 냉각 = 발열 방지 우선, 조용 = 저소음 우선",
   "Base power limit of the GPU": "GPU의 기본 전원 제한",
-  "Base Preset": "기본 프리셋",
   "Baseboard Product": "베이스보드 제품",
   "Baseboard product identifier from WMI": "WMI의 베이스보드 제품 식별자",
   "Battery": "배터리",
@@ -1195,5 +1194,9 @@
   "CPU VRM temperature": "CPU VRM 온도",
   "CPU current, average and peak": "CPU 전류, 평균 및 최대",
   "GPU input current": "GPU 입력 전류",
-  "GPU hotspot temperature": "GPU 핫스팟 온도"
+  "GPU hotspot temperature": "GPU 핫스팟 온도",
+  "Base": "기준",
+  "Parent Mode": "상위 모드",
+  "Sections without Override run as the parent does.": "재정의가 꺼진 섹션은 상위 모드와 같이 실행됩니다.",
+  "To use this, add a folder that holds this game or app.": "사용하려면 이 게임이나 앱이 들어 있는 폴더를 추가하세요."
 }

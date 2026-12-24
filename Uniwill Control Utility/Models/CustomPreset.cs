@@ -185,6 +185,28 @@ namespace Uniwill_Control_Utility.Models
             return map;
         }
 
+        /// <summary>Copies the tuning in <paramref name="parts"/>, and nothing else, from another half.</summary>
+        public void CopyTuning(CustomPreset from, TuningParts parts)
+        {
+            if (parts.HasFlag(TuningParts.Cpu))
+            {
+                (CpuPowerEnabled, CpuSustained, CpuBoost, CpuTjMax) = (from.CpuPowerEnabled, from.CpuSustained, from.CpuBoost, from.CpuTjMax);
+                (CpuCoMode, CpuCoUnifiedValue, CpuCoCcd0, CpuCoCcd1) = (from.CpuCoMode, from.CpuCoUnifiedValue, from.CpuCoCcd0, from.CpuCoCcd1);
+                CpuCoPerCore = (int[])from.CpuCoPerCore.Clone();
+                (IntelPl1, IntelPl2, IntelVolt) = (from.IntelPl1, from.IntelPl2, from.IntelVolt);
+            }
+
+            if (parts.HasFlag(TuningParts.Gpu))
+            {
+                (GpuTgp, GpuDynamicBoost, GpuDbOffset) = (from.GpuTgp, from.GpuDynamicBoost, from.GpuDbOffset);
+                (GpuCoreOffset, GpuMemOffset, GpuTunerProfileId) = (from.GpuCoreOffset, from.GpuMemOffset, from.GpuTunerProfileId);
+                VfCurveOffsets = new Dictionary<int, int>(from.VfCurveOffsets);
+            }
+
+            if (parts.HasFlag(TuningParts.Frequency))
+                (CpuFrequencyEnabled, CpuMinFrequencyMhz, CpuMaxFrequencyMhz) = (from.CpuFrequencyEnabled, from.CpuMinFrequencyMhz, from.CpuMaxFrequencyMhz);
+        }
+
         /// <summary>True when any CPU/GPU/V-F tuning control differs from its default.</summary>
         [System.Text.Json.Serialization.JsonIgnore]
         public bool HasTuningChanges => ChangedParts != TuningParts.None;

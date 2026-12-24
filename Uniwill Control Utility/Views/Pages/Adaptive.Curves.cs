@@ -56,12 +56,13 @@ namespace Uniwill_Control_Utility.Views.Pages
         /// <summary>The half's fan curve on the fans, once per change of curve or of its values.</summary>
         private async Task ApplyEcFanIfNeededAsync()
         {
-            if (cbxEcFanEnabled.IsChecked != true || _deviceApplier is not { } devices)
+            AdaptivePreset running = ShownAsRun();
+            if (!running.EcFanEnabled || _deviceApplier is not { } devices)
                 return;
 
             CoolingVariant cooling = PresetProfiles.CurrentVariant;
             FanControlSettings fans = FanControlSettingsService.Load(cooling);
-            string name = _halves.For(cooling).FanCurveProfile is { } own && fans.HasCurve(own) ? own : fans.UnifiedPreset;
+            string name = running.TuningFor(cooling).FanCurveProfile is { } own && fans.HasCurve(own) ? own : fans.UnifiedPreset;
             EcFanCurve curve = fans.CurveOf(name);
             int[] temps = fans.UnifiedTempThresholds ?? EcFanCurve.CpuTemperatures;
             string key = $"{cooling}|{name}|{string.Join(',', curve.Duties)}|{string.Join(',', temps)}";
@@ -79,7 +80,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         /// </summary>
         private void RunWcCurveIfChanged()
         {
-            string? curve = _halves.Water.CoolingCurveProfile;
+            string? curve = ShownAsRun().TuningWater.CoolingCurveProfile;
             if (curve == _lastWcCurve || _hydroUIService is not { } cooler || _deviceApplier is not { } devices)
                 return;
 
@@ -128,6 +129,8 @@ namespace Uniwill_Control_Utility.Views.Pages
 
                 if (namesIt(_halves.For(cooling)))
                     rename(_halves.For(cooling));
+                ReadParent();
+                ShowBaseChange();
             });
     }
 }

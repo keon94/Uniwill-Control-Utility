@@ -17,6 +17,10 @@ namespace Uniwill_Control_Utility.Services
         // the frequency window, Hydro UI, EC fans) go on top of whichever preset runs.
         public string? PresetKey { get; set; }
 
+        // Parent Mode, in place of a base preset: the name of the entry (its folder holds this
+        // one's) whose settings run where this game overrides nothing. Null while the base is a preset.
+        public string? ParentMode { get; set; }
+
         // The CPU frequency window over the base preset: the halves' window, as a preset's.
         public bool FrequencyEnabled { get; set; } = false;
         // The logical processors the game's processes may run on, as Windows numbers them; the
@@ -57,8 +61,6 @@ namespace Uniwill_Control_Utility.Services
         public bool KbEnabled { get; set; } = false;
         public bool KbPerKeyMode { get; set; } = false;
         public int KbBrightness { get; set; } = 5;
-        public bool KbIdleTimerEnabled { get; set; } = false;
-        public int KbIdleTimerMinutes { get; set; } = 10;
         public string KbEffectMode { get; set; } = "Static";
         public byte KbEffectSpeed { get; set; } = 5;
         public string KbDirection { get; set; } = "LeftRight";
@@ -116,6 +118,79 @@ namespace Uniwill_Control_Utility.Services
 
         public Models.CustomPreset TuningFor(Models.CoolingVariant variant) =>
             variant == Models.CoolingVariant.Water ? TuningWater : TuningAir;
+
+        /// <summary>
+        /// These settings laid over <paramref name="parent"/>'s, as a new record: a section is on when
+        /// either has it on, with this game's values where its own Override is, else the parent's.
+        /// The preset underneath is the parent's.
+        /// </summary>
+        public AdaptivePreset Over(AdaptivePreset parent)
+        {
+            AdaptivePreset From(bool own) => own ? this : parent;
+            AdaptivePreset cooler = From(WcEnabled), flydigi = From(Bs2ProEnabled);
+
+            return new AdaptivePreset
+            {
+                isAutoSwitch = isAutoSwitch,
+                PresetKey = parent.PresetKey,
+
+                CpuTuningEnabled = CpuTuningEnabled || parent.CpuTuningEnabled,
+                GpuTuningEnabled = GpuTuningEnabled || parent.GpuTuningEnabled,
+                FrequencyEnabled = FrequencyEnabled || parent.FrequencyEnabled,
+                EcFanEnabled = EcFanEnabled || parent.EcFanEnabled,
+                TuningAir = HalfOver(parent, Models.CoolingVariant.Air),
+                TuningWater = HalfOver(parent, Models.CoolingVariant.Water),
+
+                AffinityEnabled = AffinityEnabled || parent.AffinityEnabled,
+                AffinityThreads = From(AffinityEnabled).AffinityThreads,
+                OverlayEnabled = OverlayEnabled || parent.OverlayEnabled,
+                Overlay = From(OverlayEnabled).Overlay,
+                KbEnabled = KbEnabled || parent.KbEnabled,
+                Keyboard = From(KbEnabled).Keyboard,
+                LbEnabled = LbEnabled || parent.LbEnabled,
+                LightBar = From(LbEnabled).LightBar,
+
+                WcEnabled = WcEnabled || parent.WcEnabled,
+                WcRgbMode = cooler.WcRgbMode,
+                WcRgbColor = cooler.WcRgbColor,
+
+                Bs2ProEnabled = Bs2ProEnabled || parent.Bs2ProEnabled,
+                Bs2ProFanMode = flydigi.Bs2ProFanMode,
+                Bs2ProGear = flydigi.Bs2ProGear,
+                Bs2ProRpm = flydigi.Bs2ProRpm,
+                Bs2ProCurveProfileId = flydigi.Bs2ProCurveProfileId,
+                Bs2ProCurvePointsJson = flydigi.Bs2ProCurvePointsJson,
+                Bs2ProRgbMode = flydigi.Bs2ProRgbMode,
+                Bs2ProRgbR = flydigi.Bs2ProRgbR,
+                Bs2ProRgbG = flydigi.Bs2ProRgbG,
+                Bs2ProRgbB = flydigi.Bs2ProRgbB,
+                Bs2ProBrightness = flydigi.Bs2ProBrightness,
+                Bs2ProRgbSpeed = flydigi.Bs2ProRgbSpeed,
+            };
+        }
+
+        private Models.CustomPreset HalfOver(AdaptivePreset parent, Models.CoolingVariant cooling)
+        {
+            Models.CustomPreset own = TuningFor(cooling), inherited = parent.TuningFor(cooling);
+
+            // A CPU or GPU part switched on but never edited sets nothing: the parent's runs.
+            Models.TuningParts mine = TuningOn & (own.ChangedParts | Models.TuningParts.Frequency);
+            var half = new Models.CustomPreset
+            {
+                FanCurveProfile = (EcFanEnabled ? own : inherited).FanCurveProfile,
+                CoolingCurveProfile = (WcEnabled ? own : inherited).CoolingCurveProfile,
+            };
+            half.CopyTuning(inherited, parent.TuningOn & ~mine);
+            half.CopyTuning(own, mine);
+            return half;
+        }
+
+        /// <summary>The parts of the tuning halves switched on.</summary>
+        [JsonIgnore]
+        public Models.TuningParts TuningOn =>
+            (CpuTuningEnabled ? Models.TuningParts.Cpu : 0)
+            | (GpuTuningEnabled ? Models.TuningParts.Gpu : 0)
+            | (FrequencyEnabled ? Models.TuningParts.Frequency : 0);
 
         /// <summary>Gives a stored game both halves and clamps their values (see <see cref="Models.CustomPreset.Normalize"/>).</summary>
         public void Normalize()

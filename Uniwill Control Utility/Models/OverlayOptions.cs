@@ -27,6 +27,10 @@ namespace Uniwill_Control_Utility.Models
     /// <summary>A game's own overlay (Adaptive Mode). The refresh interval and shortcuts stay the user's.</summary>
     public sealed record GameOverlay : OverlayMetrics
     {
+        public GameOverlay() { }
+
+        public GameOverlay(OverlayMetrics metrics) : base(metrics) { }
+
         public bool Show { get; init; } = true;
     }
 

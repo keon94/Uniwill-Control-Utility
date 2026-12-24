@@ -114,7 +114,6 @@
   "Balanced": "Uravnoteženo",
   "Balanced = equal, Cooling = favors heat prevention, Quiet = favors staying quiet": "Uravnoteženo = jednako, Hlađenje = preferira sprječavanje topline, Tiho = preferira tišinu",
   "Base power limit of the GPU": "Osnovno ograničenje snage GPU-a",
-  "Base Preset": "Osnovni predložak",
   "Baseboard Product": "Proizvod matične ploče",
   "Baseboard product identifier from WMI": "Identifikator proizvoda matične ploče iz WMI-ja",
   "Battery": "Baterija",
@@ -1195,5 +1194,9 @@
   "CPU VRM temperature": "Temperatura VRM-a CPU-a",
   "CPU current, average and peak": "Struja CPU-a, prosječna i vršna",
   "GPU input current": "Ulazna struja GPU-a",
-  "GPU hotspot temperature": "Temperatura najtoplije točke GPU-a"
+  "GPU hotspot temperature": "Temperatura najtoplije točke GPU-a",
+  "Base": "Osnova",
+  "Parent Mode": "Nadređeni način",
+  "Sections without Override run as the parent does.": "Odjeljci bez opcije Nadjačaj rade kao u nadređenom načinu.",
+  "To use this, add a folder that holds this game or app.": "Za ovo dodajte mapu koja sadrži ovu igru ili aplikaciju."
 }

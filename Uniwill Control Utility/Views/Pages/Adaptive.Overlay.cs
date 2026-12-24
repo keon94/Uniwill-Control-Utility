@@ -16,16 +16,16 @@ namespace Uniwill_Control_Utility.Views.Pages
     {
         private HashSet<int> _overlayProcesses = new();
 
-        /// <summary>The running game's own overlay, or null when its override is off.</summary>
+        /// <summary>The running game's overlay, its own or its parent's; null when neither has one.</summary>
         private GameOverlay? RunningOverlay()
         {
             if (AdaptiveGame.Current is not { } game || !Settings.Default.EnableOverlayNavigation)
                 return null;
 
             if (Live)
-                return cbxOverlayEnabled.IsChecked == true ? ReadOverlay() : null;
+                return ShownAsRun().OverlayEnabled ? ReadOverlay() : null;
 
-            return adaptivePresetManager.GetPreset(game) is { OverlayEnabled: true } saved ? saved.Overlay : null;
+            return SavedAsRun(game) is { OverlayEnabled: true } saved ? saved.Overlay : null;
         }
 
         private void ApplyOverlay(List<AdaptedProcess> adapted)
@@ -55,19 +55,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         private static GameOverlay PageOverlay()
         {
             OverlayOptions page = App.GetService<OverlayManagerService>()?.CurrentOptions ?? new OverlayOptions();
-            return new GameOverlay
-            {
-                Show = page.Enabled,
-                ShowCpuRow = page.ShowCpuRow,
-                ShowRamRow = page.ShowRamRow,
-                ShowGpuRow = page.ShowGpuRow,
-                ShowVramRow = page.ShowVramRow,
-                ShowFpsCurrent = page.ShowFpsCurrent,
-                ShowFpsOnePercentLow = page.ShowFpsOnePercentLow,
-                ShowFpsPointOnePercentLow = page.ShowFpsPointOnePercentLow,
-                ShowHydroUi = page.ShowHydroUi,
-                ShowFlydigi = page.ShowFlydigi,
-            };
+            return new GameOverlay(page) { Show = page.Enabled };
         }
     }
 }

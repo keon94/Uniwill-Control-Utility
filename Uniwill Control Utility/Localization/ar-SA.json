@@ -114,7 +114,6 @@
   "Balanced": "متوازن",
   "Balanced = equal, Cooling = favors heat prevention, Quiet = favors staying quiet": "متوازن = متساوٍ، تبريد = يفضل منع الحرارة، هادئ = يفضل البقاء هادئًا",
   "Base power limit of the GPU": "الحد الأساسي للطاقة لـ GPU",
-  "Base Preset": "الإعداد المسبق الأساسي",
   "Baseboard Product": "منتج اللوحة الأم",
   "Baseboard product identifier from WMI": "معرّف منتج اللوحة الأم من WMI",
   "Battery": "البطارية",
@@ -1195,5 +1194,9 @@
   "CPU VRM temperature": "درجة حرارة VRM للمعالج",
   "CPU current, average and peak": "تيار المعالج، المتوسط والذروة",
   "GPU input current": "تيار دخل GPU",
-  "GPU hotspot temperature": "درجة حرارة النقطة الساخنة في GPU"
+  "GPU hotspot temperature": "درجة حرارة النقطة الساخنة في GPU",
+  "Base": "الأساس",
+  "Parent Mode": "وضع الأصل",
+  "Sections without Override run as the parent does.": "الأقسام التي لم يُفعَّل فيها «تجاوز» تعمل كما في الأصل.",
+  "To use this, add a folder that holds this game or app.": "لاستخدام هذا، أضف مجلدًا يحتوي على هذه اللعبة أو التطبيق."
 }
