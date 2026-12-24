@@ -56,7 +56,7 @@ namespace Uniwill_Control_Utility.Services.Performance
         internal static string? Build(
             HardwareMetricsSnapshot hardware,
             FpsMetricsSnapshot fps,
-            OverlayOptions options,
+            OverlayMetrics options,
             OverlayManagerService.HydroUiSnapshot? hydroUi = null,
             OverlayManagerService.FlydigiSnapshot? flydigi = null)
         {

@@ -55,6 +55,22 @@ public sealed class AdaptiveTuningTests
     }
 
     [Fact]
+    public void AGamesOverlay_SurvivesASave_AndAsksForRtssOnlyWhileItShows()
+    {
+        var manager = new AdaptivePresetManager(_store);
+        var overlay = new GameOverlay { ShowGpuRow = false, ShowFpsCurrent = false };
+        manager.SavePreset("Doom", new AdaptivePreset { OverlayEnabled = false, Overlay = overlay });
+        Assert.False(manager.AnyGameShowsOverlay());
+
+        manager.SavePreset("Hades", new AdaptivePreset { OverlayEnabled = true, Overlay = overlay });
+        Assert.Equal(overlay, manager.GetPreset("Hades")!.Overlay);
+        Assert.True(manager.AnyGameShowsOverlay());
+
+        manager.SavePreset("Hades", new AdaptivePreset { OverlayEnabled = true, Overlay = overlay with { Show = false } });
+        Assert.False(manager.AnyGameShowsOverlay());
+    }
+
+    [Fact]
     public void TheHalves_SurviveASave_WithoutTheirComputedProperties()
     {
         var saved = SavedRow("Hades", new AdaptivePreset

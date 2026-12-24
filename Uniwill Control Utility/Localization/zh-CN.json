@@ -1185,5 +1185,7 @@
   "Per-game cooling curve and RGB for the LCT watercooler": "LCT 水冷散热器的每游戏冷却曲线和 RGB",
   "The keyboard backlight this preset sets, on Air and Water alike": "此预设设置的键盘背光，风冷与水冷相同",
   "The front light bar this preset sets, on Air and Water alike": "此预设设置的前灯条，风冷与水冷相同",
-  "Above the stock limit of {0} W": "超过 {0} W 的出厂限制"
+  "Above the stock limit of {0} W": "超过 {0} W 的出厂限制",
+  "This game's own overlay, in place of the one on the Overlay page": "此游戏专用的叠加层，取代“叠加层”页面中的叠加层",
+  "Show the overlay while this game is in front": "此游戏位于前台时显示叠加层"
 }

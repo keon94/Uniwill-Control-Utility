@@ -274,6 +274,8 @@ namespace Uniwill_Control_Utility.Views.Pages
                 sdLightBar.Visibility = Visibility.Collapsed;
                 cbxLbEnabled.IsChecked = false;
             }
+
+            sdOverlay.Visibility = Settings.Default.EnableOverlayNavigation ? Visibility.Visible : Visibility.Collapsed;
         }
 
         /// <summary>
@@ -605,6 +607,8 @@ namespace Uniwill_Control_Utility.Views.Pages
                 cbxAffinityEnabled.IsChecked = preset.AffinityEnabled;
             if (cbxLbEnabled.IsChecked != preset.LbEnabled)
                 cbxLbEnabled.IsChecked = preset.LbEnabled;
+            if (cbxOverlayEnabled.IsChecked != preset.OverlayEnabled)
+                cbxOverlayEnabled.IsChecked = preset.OverlayEnabled;
             if (sdEcFan.Visibility == Visibility.Visible)
                 cbxEcFanEnabled.IsChecked = preset.EcFanEnabled;
         }
@@ -701,6 +705,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 _game.Bs2ProEnabled = cbxBs2ProEnabled.IsChecked == true;
                 _game.KbEnabled = cbxKbEnabled.IsChecked == true;
                 _game.LbEnabled = sdLightBar.Visibility == Visibility.Visible && cbxLbEnabled.IsChecked == true;
+                _game.OverlayEnabled = cbxOverlayEnabled.IsChecked == true;
                 _game.isAutoSwitch = cbExcludeFromSwitching.IsChecked != true;
 
                 adaptivePresetManager.SavePreset(presetName, _game);
@@ -963,6 +968,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 if (Live) ApplyKeyboardIfNeeded();
                 if (Live) await ApplyTuningIfNeededAsync().ConfigureAwait(true);
                 if (Live) ApplyLightBarIfNeeded();
+                if (Live) ApplyOverlay();
             }
             catch (Exception ex)
             {

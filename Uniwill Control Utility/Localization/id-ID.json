@@ -1185,5 +1185,7 @@
   "Per-game cooling curve and RGB for the LCT watercooler": "Kurva pendinginan dan RGB per game untuk pendingin air LCT",
   "The keyboard backlight this preset sets, on Air and Water alike": "Lampu latar keyboard yang diatur preset ini, sama untuk Udara dan Air",
   "The front light bar this preset sets, on Air and Water alike": "Bilah cahaya depan yang diatur preset ini, sama untuk Udara dan Air",
-  "Above the stock limit of {0} W": "Di atas batas bawaan {0} W"
+  "Above the stock limit of {0} W": "Di atas batas bawaan {0} W",
+  "This game's own overlay, in place of the one on the Overlay page": "Overlay khusus game ini, menggantikan yang ada di halaman Overlay",
+  "Show the overlay while this game is in front": "Tampilkan overlay saat game ini berada di depan"
 }

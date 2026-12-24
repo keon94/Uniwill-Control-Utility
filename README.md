@@ -23,6 +23,7 @@ The [0.10.0 release notes](docs/release-notes/v0.10.0.md) have the full list, in
 
 - **Base preset and overrides per game.** A game runs over a preset you choose. Each section has an **Override** switch: off, it shows the preset's values; on, the game has its own.
 - **CPU affinity per game**, by logical processor and CCD.
+- **An overlay per game.** A game or app can have its own overlay and metrics, or none, while every other app keeps the Overlay page's.
 - **A CPU frequency window** per preset or game: lowest and highest clock.
 - **Keyboard and light bar per preset.**
 - **Section switches in presets**, to leave power limits, frequency or Curve Optimizer at the system's defaults.

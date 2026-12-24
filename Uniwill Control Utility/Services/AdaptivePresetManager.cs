@@ -24,6 +24,10 @@ namespace Uniwill_Control_Utility.Services
         public bool AffinityEnabled { get; set; }
         public List<int>? AffinityThreads { get; set; }
 
+        // The game's own overlay, in place of the Overlay page's.
+        public bool OverlayEnabled { get; set; }
+        public Models.GameOverlay Overlay { get; set; } = new();
+
         // Hydro UI: the Water half's cooling curve (CustomPreset.CoolingCurveProfile) and the
         // game's own RGB.
         public bool WcEnabled { get; set; } = false;
@@ -277,6 +281,10 @@ namespace Uniwill_Control_Utility.Services
 
         public AdaptivePreset? GetPreset(string presetName) =>
             _store.Read(Section).TryGetValue(presetName, out string? json) ? Deserialize(presetName, json) : null;
+
+        /// <summary>Whether a game's own overlay needs RTSS running before the game starts.</summary>
+        public bool AnyGameShowsOverlay() =>
+            GetPresetNames().Any(name => GetPreset(name) is { OverlayEnabled: true, Overlay.Show: true });
 
         public void SavePreset(string name, AdaptivePreset preset) => SavePresets(new Dictionary<string, AdaptivePreset> { [name] = preset });
 

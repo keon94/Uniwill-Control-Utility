@@ -1,12 +1,10 @@
 using System;
-using System.Collections.Generic;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using Uniwill_Control_Utility.Models;
-using Uniwill_Control_Utility.Properties;
 using Uniwill_Control_Utility.Services;
 
 namespace Uniwill_Control_Utility.Views.Pages
@@ -14,23 +12,12 @@ namespace Uniwill_Control_Utility.Views.Pages
     public partial class OverlaySettingsPage : Page
     {
         private readonly OverlayManagerService _overlay;
-        private readonly HydroUIService? _hydroUi;
-        private readonly FlydigiCoolerHidService? _flydigi;
         private readonly DispatcherTimer _rtssTimer;
         private bool _saveInProgress;
 
-        // References to peripheral checkboxes so they can be shown/hidden reactively.
-        private CheckBox? _hydroUiCheckBox;
-        private CheckBox? _flydigiCheckBox;
-
-        public OverlaySettingsPage(
-            OverlayManagerService overlay,
-            HydroUIService? hydroUi = null,
-            FlydigiCoolerHidService? flydigi = null)
+        public OverlaySettingsPage(OverlayManagerService overlay)
         {
             _overlay = overlay ?? throw new ArgumentNullException(nameof(overlay));
-            _hydroUi = hydroUi;
-            _flydigi = flydigi;
 
             InitializeComponent();
 
@@ -59,21 +46,8 @@ namespace Uniwill_Control_Utility.Views.Pages
             _rtssTimer.Start();
             UpdateRtssStatus();
 
-            Loaded += (_, __) =>
-            {
-                _rtssTimer.Start();
-                WirePeripheralConnectionEvents();
-
-                // Feature settings may have changed while this page was in the
-                // background (e.g. user toggled Hydro UI or Flydigi in Settings).
-                // Rebuild the metrics list so newly-enabled checkboxes appear.
-                RefreshPeripheralCheckboxes();
-            };
-            Unloaded += (_, __) =>
-            {
-                _rtssTimer.Stop();
-                UnwirePeripheralConnectionEvents();
-            };
+            Loaded += (_, __) => _rtssTimer.Start();
+            Unloaded += (_, __) => _rtssTimer.Stop();
         }
 
         private void UpdateRtssStatus()
@@ -151,8 +125,10 @@ namespace Uniwill_Control_Utility.Views.Pages
                 ? options.RefreshIntervalMs
                 : 500;
 
-            BuildMetricsList(options);
+            metricsEditor.Load(options);
         }
+
+        private void metricsEditor_Edited(object? sender, EventArgs e) => SaveOptions();
 
         private OverlayOptions ReadOptions()
         {
@@ -164,30 +140,14 @@ namespace Uniwill_Control_Utility.Views.Pages
             if (refreshInterval <= 0)
                 refreshInterval = 250;
 
-            // Read tree state into per-row toggles.
-            var toggles = ReadTreeToggles();
-
-            return current with
+            return metricsEditor.WriteTo(current with
             {
                 Enabled = EnabledCheckBox.IsChecked == true,
                 ShowOnStartup = StartupCheckBox.IsChecked == true,
                 ToggleOverlayHotkey = ToggleOverlayHotkeyTextBox.Text.Trim(),
                 ToggleContentsHotkey = ToggleContentsHotkeyTextBox.Text.Trim(),
-                RefreshIntervalMs = refreshInterval,
-
-                // Row toggles
-                ShowCpuRow = toggles["ShowCpuRow"],
-                ShowRamRow = toggles["ShowRamRow"],
-                ShowGpuRow = toggles["ShowGpuRow"],
-                ShowVramRow = toggles["ShowVramRow"],
-                ShowFpsCurrent = toggles["ShowFpsCurrent"],
-                ShowFpsOnePercentLow = toggles["ShowFpsOnePercentLow"],
-                ShowFpsPointOnePercentLow = toggles["ShowFpsPointOnePercentLow"],
-
-                // Peripherals
-                ShowHydroUi = toggles["ShowHydroUi"],
-                ShowFlydigi = toggles["ShowFlydigi"]
-            };
+                RefreshIntervalMs = refreshInterval
+            });
         }
 
         private bool SaveOptions()
@@ -328,157 +288,6 @@ namespace Uniwill_Control_Utility.Views.Pages
             textBox.CaretIndex = textBox.Text.Length;
 
             SaveOptions();
-        }
-
-        #endregion
-
-        #region Metrics CheckBox List
-
-        private void BuildMetricsList(OverlayOptions options)
-        {
-            MetricsCheckPanel.Children.Clear();
-            _hydroUiCheckBox = null;
-            _flydigiCheckBox = null;
-
-            AddMetricCheckBox("CPU row", "ShowCpuRow", options.ShowCpuRow);
-            AddMetricCheckBox("RAM row", "ShowRamRow", options.ShowRamRow);
-            AddMetricCheckBox("GPU row", "ShowGpuRow", options.ShowGpuRow);
-            AddMetricCheckBox("VRAM row", "ShowVramRow", options.ShowVramRow);
-            AddMetricCheckBox("Current FPS", "ShowFpsCurrent", options.ShowFpsCurrent);
-            AddMetricCheckBox("1% Low FPS", "ShowFpsOnePercentLow", options.ShowFpsOnePercentLow);
-            AddMetricCheckBox("0.1% Low FPS", "ShowFpsPointOnePercentLow", options.ShowFpsPointOnePercentLow);
-
-            // Hydro UI checkbox — hidden if feature disabled in Settings or device not connected.
-            bool hydroUiFeatureEnabled = Settings.Default.EnableHydroUiNavigation;
-            if (hydroUiFeatureEnabled)
-            {
-                _hydroUiCheckBox = AddMetricCheckBox("Hydro UI pump & fan", "ShowHydroUi", options.ShowHydroUi);
-                UpdateHydroUiCheckBoxVisibility();
-            }
-
-            // Flydigi checkbox — hidden if feature disabled in Settings or device not connected.
-            bool flydigiFeatureEnabled = Settings.Default.EnableFlydigi;
-            if (flydigiFeatureEnabled)
-            {
-                _flydigiCheckBox = AddMetricCheckBox("Flydigi cooler RPM", "ShowFlydigi", options.ShowFlydigi);
-                UpdateFlydigiCheckBoxVisibility();
-            }
-        }
-
-        private CheckBox AddMetricCheckBox(string label, string optionKey, bool isChecked)
-        {
-            var cb = new CheckBox
-            {
-                IsChecked = isChecked,
-                Content = label,
-                Margin = new Thickness(0, 4, 0, 4),
-                VerticalAlignment = VerticalAlignment.Center,
-                Tag = optionKey
-            };
-            cb.Checked += (_, __) => SaveOptions();
-            cb.Unchecked += (_, __) => SaveOptions();
-            MetricsCheckPanel.Children.Add(cb);
-            return cb;
-        }
-
-        private Dictionary<string, bool> ReadTreeToggles()
-        {
-            var result = new Dictionary<string, bool>();
-
-            foreach (var child in MetricsCheckPanel.Children)
-            {
-                if (child is CheckBox cb && cb.Tag is string key)
-                {
-                    result[key] = cb.IsChecked == true;
-                }
-            }
-
-            return result;
-        }
-
-        #endregion
-
-        #region Peripheral Connection Events
-
-        private void WirePeripheralConnectionEvents()
-        {
-            if (_hydroUi is not null)
-                _hydroUi.ConnectionStateChanged += HydroUi_ConnectionStateChanged;
-
-            if (_flydigi is not null)
-                _flydigi.ConnectionStateChanged += Flydigi_ConnectionStateChanged;
-        }
-
-        private void UnwirePeripheralConnectionEvents()
-        {
-            if (_hydroUi is not null)
-                _hydroUi.ConnectionStateChanged -= HydroUi_ConnectionStateChanged;
-
-            if (_flydigi is not null)
-                _flydigi.ConnectionStateChanged -= Flydigi_ConnectionStateChanged;
-        }
-
-        private void HydroUi_ConnectionStateChanged(object? sender, HydroUIService.WatercoolerConnectionState e)
-        {
-            // Dispatcher.Invoke not needed — ConnectionStateChanged fires on the UI thread.
-            UpdateHydroUiCheckBoxVisibility();
-        }
-
-        private void Flydigi_ConnectionStateChanged(object? sender, bool e)
-        {
-            UpdateFlydigiCheckBoxVisibility();
-        }
-
-        private void UpdateHydroUiCheckBoxVisibility()
-        {
-            if (_hydroUiCheckBox is null)
-                return;
-
-            bool connected = _hydroUi?.IsConnected == true;
-            _hydroUiCheckBox.Visibility = connected ? Visibility.Visible : Visibility.Collapsed;
-        }
-
-        private void UpdateFlydigiCheckBoxVisibility()
-        {
-            if (_flydigiCheckBox is null)
-                return;
-
-            bool connected = _flydigi?.IsConnected == true;
-            _flydigiCheckBox.Visibility = connected ? Visibility.Visible : Visibility.Collapsed;
-        }
-
-        /// <summary>
-        /// Ensures peripheral checkboxes exist when their feature is enabled in
-        /// Settings, and hides them when the device is disconnected. Called on
-        /// every Loaded so that toggles made in Settings while this page was in
-        /// the background take effect without restarting the app.
-        /// </summary>
-        private void RefreshPeripheralCheckboxes()
-        {
-            OverlayOptions options = _overlay.CurrentOptions;
-
-            // Hydro UI — create checkbox if feature enabled but checkbox missing.
-            if (Settings.Default.EnableHydroUiNavigation && _hydroUiCheckBox is null)
-            {
-                _saveInProgress = true;
-                try { BuildMetricsList(options); }
-                finally { _saveInProgress = false; }
-                return; // BuildMetricsList creates both, no need to check Flydigi separately.
-            }
-
-            // Flydigi — same logic.
-            if (Settings.Default.EnableFlydigi && _flydigiCheckBox is null)
-            {
-                _saveInProgress = true;
-                try { BuildMetricsList(options); }
-                finally { _saveInProgress = false; }
-                return;
-            }
-
-            // Both checkboxes already exist (or both features disabled) — just
-            // update visibility based on connection state.
-            UpdateHydroUiCheckBoxVisibility();
-            UpdateFlydigiCheckBoxVisibility();
         }
 
         #endregion

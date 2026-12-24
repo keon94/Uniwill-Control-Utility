@@ -14,7 +14,7 @@ namespace Uniwill_Control_Utility.Views.Pages
     /// The "Running adapted apps" list: the processes of the game Adaptive Mode is tuning for,
     /// whatever its cards do. It is read again when a game window opens or closes, when a
     /// listed process exits, and when the list is opened; each read also gives those
-    /// processes the game's cores (<see cref="ApplyAffinity"/>).
+    /// processes the game's cores and overlay (<see cref="ApplyAffinity"/>, <see cref="ApplyOverlay()"/>).
     ///
     /// A listed process exiting also looks for the running game again: a game hides its window
     /// before its process ends, and Windows reports no window event when the process does.
@@ -41,6 +41,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             WatchExits(adapted);
             ApplyAffinity(adapted);
+            ApplyOverlay(adapted);
             ShowRunningApps(adapted);
         }
 

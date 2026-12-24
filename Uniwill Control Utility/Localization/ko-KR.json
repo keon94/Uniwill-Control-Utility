@@ -1185,5 +1185,7 @@
   "Per-game cooling curve and RGB for the LCT watercooler": "LCT 수랭 쿨러의 게임별 냉각 곡선 및 RGB",
   "The keyboard backlight this preset sets, on Air and Water alike": "이 프리셋이 설정하는 키보드 백라이트(공랭과 수랭 공통)",
   "The front light bar this preset sets, on Air and Water alike": "이 프리셋이 설정하는 전면 라이트 바(공랭과 수랭 공통)",
-  "Above the stock limit of {0} W": "기본 한도 {0} W를 초과함"
+  "Above the stock limit of {0} W": "기본 한도 {0} W를 초과함",
+  "This game's own overlay, in place of the one on the Overlay page": "오버레이 페이지의 설정 대신 사용하는 이 게임 전용 오버레이",
+  "Show the overlay while this game is in front": "이 게임이 맨 앞에 있는 동안 오버레이 표시"
 }

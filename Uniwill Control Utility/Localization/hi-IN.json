@@ -1185,5 +1185,7 @@
   "Per-game cooling curve and RGB for the LCT watercooler": "LCT वॉटरकूलर के लिए प्रति-गेम कूलिंग कर्व और RGB",
   "The keyboard backlight this preset sets, on Air and Water alike": "यह प्रीसेट जो कीबोर्ड बैकलाइट सेट करता है, वायु और जल दोनों पर एक समान",
   "The front light bar this preset sets, on Air and Water alike": "यह प्रीसेट जो सामने का लाइट बार सेट करता है, वायु और जल दोनों पर एक समान",
-  "Above the stock limit of {0} W": "{0} W की मूल सीमा से ऊपर"
+  "Above the stock limit of {0} W": "{0} W की मूल सीमा से ऊपर",
+  "This game's own overlay, in place of the one on the Overlay page": "इस गेम का अपना ओवरले, ओवरले पेज वाले की जगह",
+  "Show the overlay while this game is in front": "जब यह गेम सामने हो तब ओवरले दिखाएँ"
 }

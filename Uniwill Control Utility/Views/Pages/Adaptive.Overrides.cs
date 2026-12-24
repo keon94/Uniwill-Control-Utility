@@ -46,6 +46,8 @@ namespace Uniwill_Control_Utility.Views.Pages
                     LoadKeyboardToUI, game => game.Keyboard = keyboardEditor.Read(), BaseDevices),
                 new GameOverridePart(cbxLbEnabled, lightBarEditor, game => game.LbEnabled,
                     game => lightBarEditor.Load(game.LightBar), game => game.LightBar = lightBarEditor.Read(), BaseDevices),
+                new GameOverridePart(cbxOverlayEnabled, spOverlay, game => game.OverlayEnabled,
+                    LoadOverlayToUI, game => game.Overlay = ReadOverlay(), BaseDevices),
             };
 
             // After the switch's own handler, which may refuse and put it back.
@@ -96,6 +98,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             {
                 Keyboard = profile?.Keyboard ?? KeyboardLighting.From(DeviceApplier.UserKeyboardSettings),
                 LightBar = profile?.LightBar ?? LightingApplier.PageLightBar(),
+                Overlay = PageOverlay(),
                 AffinityThreads = CpuAffinityUtility.CpuAffinityManager.CurrentMask is { } mask
                     ? Topology.Threads.Where(thread => (mask >> thread & 1) != 0).ToList()
                     : null,

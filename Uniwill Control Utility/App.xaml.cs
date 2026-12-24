@@ -439,11 +439,7 @@ namespace Uniwill_Control_Utility
                         services.AddScoped<Views.Pages.Display>();
                         services.AddScoped<Views.Pages.SettingsPage>();
                         services.AddScoped<ViewModels.SettingsViewModel>();
-                        services.AddScoped<Views.Pages.OverlaySettingsPage>(provider =>
-                            new Views.Pages.OverlaySettingsPage(
-                                provider.GetRequiredService<OverlayManagerService>(),
-                                provider.GetService<HydroUIService>(),
-                                provider.GetService<FlydigiCoolerHidService>()));
+                        services.AddScoped<Views.Pages.OverlaySettingsPage>();
                         services.AddScoped<Views.Pages.AboutPage>();
                         services.AddScoped<Views.Pages.LogsPage>();
 
@@ -1380,8 +1376,9 @@ namespace Uniwill_Control_Utility
             // the complete route; this hive is the user's own, so no elevation.
             SelfHealControlPanelUninstall();
 
-            // RTSS auto-start for the overlay (boot-start contract, or the
-            // Overlay page's "Enable overlay" + "Show on startup" pair): the
+            // RTSS auto-start for the overlay (boot-start contract, the
+            // Overlay page's "Enable overlay" + "Show on startup" pair, or a
+            // game's own overlay): the
             // overlay's frame source is expected live at startup - RTSS
             // installed but not running means the overlay silently runs
             // without RTSS data, and games launched while RTSS is absent are
@@ -1408,7 +1405,8 @@ namespace Uniwill_Control_Utility
         /// overlay silently runs without RTSS data), or (b) the Overlay
         /// page's "Enable overlay" and "Show on startup" are both ON (the
         /// user wants the overlay every session - and the OSD needs RTSS
-        /// running before games launch, because RTSS hooks at game start).
+        /// running before games launch, because RTSS hooks at game start), or
+        /// (c) a game in Adaptive Mode has its own overlay on.
         /// Silent no-op otherwise (no RTSS, RTSS running, neither contract).
         /// The APP is the starter, not the engine: RTSS is a user-session
         /// overlay (tray icon, game injection) and a SYSTEM session-0 launch
@@ -1426,7 +1424,8 @@ namespace Uniwill_Control_Utility
 
                 OverlayOptions overlay = _host?.Services.GetService<OverlaySettingsStore>()?.Current
                     ?? new OverlayOptions();
-                bool overlayDemandsRtss = overlay.Enabled && overlay.ShowOnStartup;
+                bool overlayDemandsRtss = (overlay.Enabled && overlay.ShowOnStartup)
+                    || (Settings.Default.EnableAdaptiveNavigation && AdaptivePresetManager.Default.AnyGameShowsOverlay());
 
                 if (!bootStarted && !overlayDemandsRtss)
                     return; // Neither the boot-start contract nor the overlay toggles ask for RTSS.

@@ -1,14 +1,8 @@
 namespace Uniwill_Control_Utility.Models
 {
-    public sealed record OverlayOptions
+    /// <summary>What the overlay shows: each switch is a whole row or value.</summary>
+    public record OverlayMetrics
     {
-        public bool Enabled { get; init; }
-        public bool ShowOnStartup { get; init; }
-        public string ToggleOverlayHotkey { get; init; } = "Ctrl+Shift+O";
-        public string ToggleContentsHotkey { get; init; } = "Ctrl+Shift+I";
-        public int RefreshIntervalMs { get; init; } = 250;
-
-        // Row toggles — each checkbox controls an entire row in the OSD.
         public bool ShowCpuRow { get; init; } = true;
         public bool ShowRamRow { get; init; } = true;
         public bool ShowGpuRow { get; init; } = true;
@@ -20,5 +14,21 @@ namespace Uniwill_Control_Utility.Models
         // Peripheral rows
         public bool ShowHydroUi { get; init; } = true;
         public bool ShowFlydigi { get; init; } = true;
+    }
+
+    /// <summary>A game's own overlay (Adaptive Mode). The refresh interval and shortcuts stay the user's.</summary>
+    public sealed record GameOverlay : OverlayMetrics
+    {
+        public bool Show { get; init; } = true;
+    }
+
+    /// <summary>The user's overlay: the Overlay page's settings.</summary>
+    public sealed record OverlayOptions : OverlayMetrics
+    {
+        public bool Enabled { get; init; }
+        public bool ShowOnStartup { get; init; }
+        public string ToggleOverlayHotkey { get; init; } = "Ctrl+Shift+O";
+        public string ToggleContentsHotkey { get; init; } = "Ctrl+Shift+I";
+        public int RefreshIntervalMs { get; init; } = 250;
     }
 }
