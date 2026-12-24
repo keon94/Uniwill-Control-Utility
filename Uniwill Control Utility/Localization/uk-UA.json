@@ -1185,5 +1185,7 @@
   "Per-game cooling curve and RGB for the LCT watercooler": "Крива охолодження та RGB для кожної гри для водяного охолодження LCT",
   "The keyboard backlight this preset sets, on Air and Water alike": "Підсвітка клавіатури, яку задає цей пресет, однакова для Повітря і Води",
   "The front light bar this preset sets, on Air and Water alike": "Передня світлова смуга, яку задає цей пресет, однакова для Повітря і Води",
-  "Above the stock limit of {0} W": "Вище заводської межі {0} Вт"
+  "Above the stock limit of {0} W": "Вище заводської межі {0} Вт",
+  "This game's own overlay, in place of the one on the Overlay page": "Власний оверлей цієї гри замість оверлея зі сторінки «Оверлей»",
+  "Show the overlay while this game is in front": "Показувати оверлей, поки ця гра на передньому плані"
 }

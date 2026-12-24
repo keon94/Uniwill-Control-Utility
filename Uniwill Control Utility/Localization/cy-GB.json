@@ -1185,5 +1185,7 @@
   "Per-game cooling curve and RGB for the LCT watercooler": "Cromlin oeri a RGB fesul gêm ar gyfer oerydd dŵr LCT",
   "The keyboard backlight this preset sets, on Air and Water alike": "Golau cefn y bysellfwrdd y mae'r rhagosodiad hwn yn ei osod, yr un fath ar Aer a Dŵr",
   "The front light bar this preset sets, on Air and Water alike": "Y bar golau blaen y mae'r rhagosodiad hwn yn ei osod, yr un fath ar Aer a Dŵr",
-  "Above the stock limit of {0} W": "Uwchlaw'r terfyn gwreiddiol o {0} W"
+  "Above the stock limit of {0} W": "Uwchlaw'r terfyn gwreiddiol o {0} W",
+  "This game's own overlay, in place of the one on the Overlay page": "Troshaen y gêm hon ei hun, yn lle'r un ar y dudalen Troshaen",
+  "Show the overlay while this game is in front": "Dangos y droshaen tra bo'r gêm hon ar y blaen"
 }

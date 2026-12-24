@@ -1185,5 +1185,7 @@
   "Per-game cooling curve and RGB for the LCT watercooler": "Cooling curve at RGB bawat laro para sa LCT watercooler",
   "The keyboard backlight this preset sets, on Air and Water alike": "Ang backlight ng keyboard na itinatakda ng preset na ito, pareho sa Hangin at Tubig",
   "The front light bar this preset sets, on Air and Water alike": "Ang front light bar na itinatakda ng preset na ito, pareho sa Hangin at Tubig",
-  "Above the stock limit of {0} W": "Lampas sa stock na limitasyong {0} W"
+  "Above the stock limit of {0} W": "Lampas sa stock na limitasyong {0} W",
+  "This game's own overlay, in place of the one on the Overlay page": "Sariling overlay ng larong ito, kapalit ng nasa pahina ng Overlay",
+  "Show the overlay while this game is in front": "Ipakita ang overlay habang nasa harap ang larong ito"
 }

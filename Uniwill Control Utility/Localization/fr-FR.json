@@ -1185,5 +1185,7 @@
   "Per-game cooling curve and RGB for the LCT watercooler": "Courbe de refroidissement et RGB par jeu pour le watercooling LCT",
   "The keyboard backlight this preset sets, on Air and Water alike": "Le rétroéclairage du clavier défini par ce préréglage, identique en Air et Eau",
   "The front light bar this preset sets, on Air and Water alike": "La barre lumineuse avant définie par ce préréglage, identique en Air et Eau",
-  "Above the stock limit of {0} W": "Au-dessus de la limite d'origine de {0} W"
+  "Above the stock limit of {0} W": "Au-dessus de la limite d'origine de {0} W",
+  "This game's own overlay, in place of the one on the Overlay page": "Superposition propre à ce jeu, à la place de celle de la page Superposition",
+  "Show the overlay while this game is in front": "Afficher la superposition tant que ce jeu est au premier plan"
 }

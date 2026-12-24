@@ -5,6 +5,7 @@
       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
       xmlns:local="clr-namespace:Uniwill_Control_Utility.Views.Pages"
       xmlns:helpers="clr-namespace:Uniwill_Control_Utility.Helpers"
+      xmlns:controls="clr-namespace:Uniwill_Control_Utility.Views.Controls"
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
       mc:Ignorable="d"
       d:DataContext="{d:DesignInstance local:OverlaySettingsPage, IsDesignTimeCreatable=False}"
@@ -176,7 +177,7 @@
                         </StackPanel>
                     </ui:CardExpander>
 
-                    <!-- OSD Metrics - single card with scrollable CheckBox list -->
+                    <!-- OSD Metrics -->
                     <ui:Card Margin="0,0,0,8" Padding="0" SnapsToDevicePixels="True">
                         <StackPanel>
                             <!-- Header row -->
@@ -203,10 +204,7 @@
                             <!-- Divider -->
                             <Border Height="1" Margin="0,12,0,0" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
 
-                            <!--  CheckBox list -->
-                            <StackPanel x:Name="MetricsCheckPanel" Margin="48,12,0,12">
-                                <!-- populated from code-behind -->
-                            </StackPanel>
+                            <controls:OverlayMetricsEditor x:Name="metricsEditor" Margin="48,12,0,12" Edited="metricsEditor_Edited" />
                         </StackPanel>
                     </ui:Card>
 

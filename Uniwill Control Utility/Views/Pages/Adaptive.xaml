@@ -912,6 +912,71 @@
                         <controls:LightBarEditor x:Name="lightBarEditor" Edited="lightBarEditor_Edited" />
                     </ui:CardExpander>
 
+                    <!-- Overlay: this game's own, in place of the Overlay page's -->
+                    <ui:CardExpander x:Name="sdOverlay" IsExpanded="False" Margin="0,0,0,8">
+                        <ui:CardExpander.Icon>
+                            <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE81E;" FontSize="20" Margin="6,0,6,0" />
+                        </ui:CardExpander.Icon>
+                        <ui:CardExpander.Header>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <ui:TextBlock FontTypography="Body" Text="Overlay" />
+                                    <ui:TextBlock Margin="0,2,0,0"
+                                                   FontTypography="Caption"
+                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                   Text="This game's own overlay, in place of the one on the Overlay page"
+                                                   TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ui:ToggleSwitch x:Name="cbxOverlayEnabled"
+                                                 Grid.Column="1"
+                                                 VerticalAlignment="Center"
+                                                 Margin="0,0,9,0"
+                                                 LabelPosition="Left"
+                                                 OnContent="Override"
+                                                 OffContent="Override"
+                                                 Checked="Overlay_Changed"
+                                                 Unchecked="Overlay_Changed" />
+                            </Grid>
+                        </ui:CardExpander.Header>
+                        <StackPanel x:Name="spOverlay">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <ui:TextBlock FontTypography="Body" Text="Enable overlay" />
+                                    <ui:TextBlock Margin="0,2,0,0"
+                                                   FontTypography="Caption"
+                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                   Text="Show the overlay while this game is in front"
+                                                   TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ui:ToggleSwitch x:Name="cbxOverlayShow"
+                                                 Grid.Column="1"
+                                                 VerticalAlignment="Center"
+                                                 LabelPosition="Left"
+                                                 OnContent="On"
+                                                 OffContent="Off"
+                                                 Checked="Overlay_Changed"
+                                                 Unchecked="Overlay_Changed" />
+                            </Grid>
+                            <Border Height="1" Margin="-58,12,-46,12"
+                                    Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                            <ui:TextBlock FontTypography="Body" Text="OSD Metrics" />
+                            <ui:TextBlock Margin="0,2,0,8"
+                                           FontTypography="Caption"
+                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                           Text="Select which metrics appear in the in-game overlay"
+                                           TextWrapping="Wrap" />
+                            <controls:OverlayMetricsEditor x:Name="overlayMetrics" Edited="Overlay_Changed" />
+                        </StackPanel>
+                    </ui:CardExpander>
+
                     <TextBlock Name="tbLog" Margin="0,9,0,0"></TextBlock>
                         </StackPanel>
                     </Grid>

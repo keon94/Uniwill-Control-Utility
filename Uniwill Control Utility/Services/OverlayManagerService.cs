@@ -1,6 +1,7 @@
 using Gma.System.MouseKeyHook;
 using Microsoft.Extensions.Hosting;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
@@ -24,6 +25,11 @@ namespace Uniwill_Control_Utility.Services
         private readonly FlydigiCoolerHidService? _flydigi;
 
         private readonly object _settingsSaveLock = new();
+
+        // Changed from the UI and hook threads under the lock; the tick reads it as one value.
+        private readonly object _stateLock = new();
+        private volatile OverlayState _state = new();
+
         // The user shortcut map (U-204): same hook, same debounce, one
         // dispatcher for both consumers.
         private readonly ShortcutService? _shortcuts;
@@ -144,20 +150,23 @@ namespace Uniwill_Control_Utility.Services
             {
                 // Adding/removing the last shortcut must add/remove the hook
                 // itself: the map lives on the overlay's hook, not beside it.
-                _shortcuts.Changed += () => PostToHookThread(() =>
-                {
-                    if (NeedsHook(_settingsStore.Current))
-                        EnsureHook();
-                    else
-                        RemoveHook();
-                });
+                _shortcuts.Changed += SyncHook;
             }
         }
 
-        /// <summary>The hook serves the overlay toggles AND the user shortcut
-        /// map, so it is needed when either consumer exists.</summary>
-        private bool NeedsHook(OverlayOptions options) =>
-            options.Enabled || (_shortcuts?.Bindings.Count ?? 0) > 0;
+        /// <summary>The hook serves the overlay toggles (the user's and a running
+        /// game's) AND the user shortcut map, so it is needed when any of them exists.</summary>
+        private bool NeedsHook() =>
+            _settingsStore.Current.Enabled || _state.Game?.Show == true || (_shortcuts?.Bindings.Count ?? 0) > 0;
+
+        /// <summary>Installs or removes the hook, on its own thread.</summary>
+        private void SyncHook() => PostToHookThread(() =>
+        {
+            if (NeedsHook())
+                EnsureHook();
+            else
+                RemoveHook();
+        });
 
         public Task StartAsync(
             CancellationToken cancellationToken)
@@ -166,9 +175,7 @@ namespace Uniwill_Control_Utility.Services
 
             cancellationToken.ThrowIfCancellationRequested();
 
-            OverlayOptions options = _settingsStore.Current;
-
-            if (NeedsHook(options))
+            if (NeedsHook())
             {
                 /*
                  * The global hook goes to its dedicated pumped thread (field-
@@ -189,14 +196,7 @@ namespace Uniwill_Control_Utility.Services
                 PostToHookThread(EnsureHook);
             }
 
-            if (options.Enabled)
-            {
-                // Start RTSS OSD timer.
-                StartRtssOsd(options);
-            }
-
-            if (options.Enabled && options.ShowOnStartup)
-                ShowOverlay();
+            ShowOverlay();
 
             return Task.CompletedTask;
         }
@@ -206,7 +206,7 @@ namespace Uniwill_Control_Utility.Services
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            StopRtssOsd();
+            SetState(_ => new OverlayState());
 
             // Uninstall on the hook thread (the callbacks' delivering thread), then
             // end its pump. BeginInvoke ordering: the removal runs before shutdown.
@@ -230,44 +230,34 @@ namespace Uniwill_Control_Utility.Services
 
             SaveOptionsIfChanged(normalisedOptions);
 
-            // Hook enable/disable belongs to the hook thread; the RTSS timer keeps
-            // the dispatcher it has always run on.
-            PostToHookThread(() =>
-            {
-                if (NeedsHook(normalisedOptions))
-                    EnsureHook();
-                else
-                    RemoveHook();
-            });
-
-            RunOnUiThread(() =>
-            {
-                // Manage RTSS OSD timer based on enabled state.
-                if (normalisedOptions.Enabled)
-                    StartRtssOsd(normalisedOptions);
-                else
-                    StopRtssOsd();
-            });
+            SyncHook();
+            SetState(state => state with { UserShown = normalisedOptions.Enabled });
         }
 
         /// <summary>
-        /// Show the RTSS in-game OSD. Starts the shared-memory timer if not
+        /// The running game's own overlay, for its processes only; null when it has none, and
+        /// it gets the user's like any other app.
+        /// </summary>
+        public void SetGameOverlay(GameOverlay? overlay, IReadOnlySet<int> processes)
+        {
+            if (!_disposed && SetState(state => state.WithGame(overlay, processes)))
+                SyncHook();
+        }
+
+        /// <summary>
+        /// Show the user's RTSS in-game OSD. Starts the shared-memory timer if not
         /// already running. RTSS handles all rendering inside the game.
         /// </summary>
         public void ShowOverlay()
         {
             ThrowIfDisposed();
 
-            OverlayOptions options = _settingsStore.Current;
-
-            if (!options.Enabled)
-                return;
-
-            StartRtssOsd(options);
+            if (_settingsStore.Current.Enabled)
+                SetState(state => state with { UserShown = true });
         }
 
         /// <summary>
-        /// Hide the RTSS in-game OSD. Releases the OSD slot so RTSS stops
+        /// Hide the user's RTSS in-game OSD. Releases the OSD slot so RTSS stops
         /// rendering UCU metrics.
         /// </summary>
         public void HideOverlay()
@@ -275,20 +265,37 @@ namespace Uniwill_Control_Utility.Services
             if (_disposed)
                 return;
 
-            StopRtssOsd();
+            SetState(state => state with { UserShown = false });
         }
 
         /// <summary>
-        /// Toggle the RTSS in-game OSD on/off.
+        /// Toggle the RTSS in-game OSD on/off: the running game's own while that game is in
+        /// front, else the user's.
         /// </summary>
         public void ToggleOverlay()
         {
             ThrowIfDisposed();
 
-            if (_rtssOsdTimer is not null)
-                HideOverlay();
-            else
-                ShowOverlay();
+            int foregroundPid = GetForegroundProcessId();
+            SetState(state => state.Toggle(foregroundPid, _settingsStore.Current.Enabled));
+        }
+
+        /// <summary>Changes which overlays are shown, and runs the OSD while any is. False when nothing changed.</summary>
+        private bool SetState(Func<OverlayState, OverlayState> change)
+        {
+            lock (_stateLock)
+            {
+                OverlayState before = _state;
+                _state = change(before);
+                if (ReferenceEquals(before, _state))
+                    return false;
+
+                if (_state.AnyShown)
+                    StartRtssOsd();
+                else
+                    StopRtssOsd();
+                return true;
+            }
         }
 
         /// <summary>
@@ -462,37 +469,6 @@ namespace Uniwill_Control_Utility.Services
                    !double.IsInfinity(value);
         }
 
-        private static void RunOnUiThread(
-            Action action)
-        {
-            System.Windows.Application? application =
-                System.Windows.Application.Current;
-
-            if (application?.Dispatcher is null ||
-                application.Dispatcher.CheckAccess())
-            {
-                action();
-                return;
-            }
-
-            application.Dispatcher.Invoke(action);
-        }
-
-        private static T RunOnUiThread<T>(
-            Func<T> action)
-        {
-            System.Windows.Application? application =
-                System.Windows.Application.Current;
-
-            if (application?.Dispatcher is null ||
-                application.Dispatcher.CheckAccess())
-            {
-                return action();
-            }
-
-            return application.Dispatcher.Invoke(action);
-        }
-
         private void ThrowIfDisposed()
         {
             ObjectDisposedException.ThrowIf(_disposed, nameof(OverlayManagerService));
@@ -531,8 +507,34 @@ namespace Uniwill_Control_Utility.Services
 
         #region RTSS OSD
 
-        private void StartRtssOsd(OverlayOptions options)
+        /// <summary>The monitoring an overlay's rows need.</summary>
+        private static HardwareMonitoringCategory CategoriesOf(OverlayMetrics? metrics)
         {
+            var categories = HardwareMonitoringCategory.None;
+
+            if (metrics?.ShowCpuRow == true)
+                categories |= HardwareMonitoringCategory.Cpu;
+
+            if (metrics?.ShowRamRow == true)
+                categories |= HardwareMonitoringCategory.Memory;
+
+            if (metrics is { ShowGpuRow: true } or { ShowVramRow: true })
+                categories |= HardwareMonitoringCategory.Gpu;
+
+            return categories;
+        }
+
+        /// <summary>Runs the OSD for the overlays shown now; again when they or their settings change.</summary>
+        private void StartRtssOsd()
+        {
+            OverlayOptions options = _settingsStore.Current;
+
+            // The new lease before the old one goes, so what both need keeps running.
+            IDisposable? previousLease = _rtssOsdHardwareLease;
+            _rtssOsdHardwareLease = _hardware.Acquire(
+                CategoriesOf(_state.UserShown ? options : null) | CategoriesOf(_state.GameShown ? _state.Game : null));
+            previousLease?.Dispose();
+
             if (_rtssOsdTimer is not null)
             {
                 // Already running — just update the interval if it changed.
@@ -540,21 +542,6 @@ namespace Uniwill_Control_Utility.Services
                     _rtssOsdTimer.Interval = options.RefreshIntervalMs;
                 return;
             }
-
-            // Acquire hardware monitoring categories needed.
-            HardwareMonitoringCategory categories = HardwareMonitoringCategory.None;
-
-            if (options.ShowCpuRow)
-                categories |= HardwareMonitoringCategory.Cpu;
-
-            if (options.ShowRamRow)
-                categories |= HardwareMonitoringCategory.Memory;
-
-            if (options.ShowGpuRow || options.ShowVramRow)
-                categories |= HardwareMonitoringCategory.Gpu;
-
-            if (categories != HardwareMonitoringCategory.None)
-                _rtssOsdHardwareLease = _hardware.Acquire(categories);
 
             // Always acquire FPS monitoring — we need fps.IsAvailable and
             // fps.ProcessId for game focus detection even when no FPS rows
@@ -594,6 +581,10 @@ namespace Uniwill_Control_Utility.Services
         {
             lock (_rtssOsdLock)
             {
+                // A tick already waiting here when the OSD stopped must not write it back.
+                if (!ReferenceEquals(sender, _rtssOsdTimer))
+                    return;
+
                 Stopwatch sw = Stopwatch.StartNew();
                 long tSettings = -1, tFocus = -1, tEnrich = -1, tWrite = -1;
                 try
@@ -616,12 +607,14 @@ namespace Uniwill_Control_Utility.Services
 
                 tFocus = sw.ElapsedMilliseconds;
 
-                // If the game is not in focus, write a single-space OSD to hide
-                // the metrics while keeping the slot claimed. RTSS renders this
+                OverlayMetrics? metrics = gameInFocus ? _state.For(foregroundPid, options) : null;
+
+                // If the game is not in focus, or its overlay is hidden, write a
+                // single-space OSD to hide the metrics while keeping the slot claimed. RTSS renders this
                 // as a blank line, effectively hiding the overlay. The slot stays
                 // claimed so the next Update() can overwrite without re-claiming.
                 // After hiding, also call Release() to fully clear the slot.
-                if (!gameInFocus)
+                if (metrics is null)
                 {
                     if (_rtssOsdWasShowing)
                     {
@@ -662,7 +655,7 @@ namespace Uniwill_Control_Utility.Services
 
                 // Gather Hydro UI data (null when not connected or disabled in options).
                 HydroUiSnapshot? hydroUi = null;
-                if (options.ShowHydroUi && _hydroUi?.IsConnected == true)
+                if (metrics.ShowHydroUi && _hydroUi?.IsConnected == true)
                 {
                     Models.PumpVoltage pump = _hydroUi.IsSmartModeActive
                         ? _hydroUi.SmartModeCurrentPump
@@ -675,7 +668,7 @@ namespace Uniwill_Control_Utility.Services
 
                 // Gather Flydigi data (null when not connected or disabled in options).
                 FlydigiSnapshot? flydigi = null;
-                if (options.ShowFlydigi && _flydigi?.IsConnected == true && _flydigi.FanRpmData is { } fanData)
+                if (metrics.ShowFlydigi && _flydigi?.IsConnected == true && _flydigi.FanRpmData is { } fanData)
                 {
                     string model = _flydigi.ConnectedDeviceInfo?.ModelName ?? "FLY";
                     flydigi = new FlydigiSnapshot(fanData.CurrentRpm, model);
@@ -683,11 +676,14 @@ namespace Uniwill_Control_Utility.Services
 
                 tEnrich = sw.ElapsedMilliseconds;
 
-                string? osdText = RtssOsdFormatter.Build(hardware, fps, options, hydroUi, flydigi);
+                string? osdText = RtssOsdFormatter.Build(hardware, fps, metrics, hydroUi, flydigi);
                 if (osdText is null)
                 {
                     if (_rtssOsdWasShowing)
+                    {
                         LogOsd("formatter produced no text (no rows enabled)");
+                        RtssOsdWriter.Release();
+                    }
                     tWrite = tEnrich;
                     _rtssOsdWasShowing = false;
                     return;
