@@ -1187,5 +1187,13 @@
   "The front light bar this preset sets, on Air and Water alike": "La barra luminosa frontale impostata da questo preset, uguale per Aria e Acqua",
   "Above the stock limit of {0} W": "Oltre il limite di fabbrica di {0} W",
   "This game's own overlay, in place of the one on the Overlay page": "Overlay proprio di questo gioco, al posto di quello della pagina Overlay",
-  "Show the overlay while this game is in front": "Mostra l'overlay mentre questo gioco è in primo piano"
+  "Show the overlay while this game is in front": "Mostra l'overlay mentre questo gioco è in primo piano",
+  "Active preset": "Preset attivo",
+  "GPU hotspot and memory temperature": "Temperatura hotspot e memoria della GPU",
+  "GPU limit reason (PerfCap)": "Motivo del limite della GPU (PerfCap)",
+  "HWiNFO64 metrics": "Metriche HWiNFO64",
+  "Shown only while HWiNFO64 runs with Shared Memory Support on": "Visibili solo mentre HWiNFO64 è in esecuzione con Shared Memory Support attivo",
+  "CPU VRM temperature": "Temperatura VRM della CPU",
+  "CPU current, average and peak": "Corrente della CPU, media e di picco",
+  "GPU input current": "Corrente di ingresso della GPU"
 }

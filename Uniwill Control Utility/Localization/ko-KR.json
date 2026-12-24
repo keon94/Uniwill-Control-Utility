@@ -1187,5 +1187,13 @@
   "The front light bar this preset sets, on Air and Water alike": "이 프리셋이 설정하는 전면 라이트 바(공랭과 수랭 공통)",
   "Above the stock limit of {0} W": "기본 한도 {0} W를 초과함",
   "This game's own overlay, in place of the one on the Overlay page": "오버레이 페이지의 설정 대신 사용하는 이 게임 전용 오버레이",
-  "Show the overlay while this game is in front": "이 게임이 맨 앞에 있는 동안 오버레이 표시"
+  "Show the overlay while this game is in front": "이 게임이 맨 앞에 있는 동안 오버레이 표시",
+  "Active preset": "활성 프리셋",
+  "GPU hotspot and memory temperature": "GPU 핫스팟 및 메모리 온도",
+  "GPU limit reason (PerfCap)": "GPU 제한 원인(PerfCap)",
+  "HWiNFO64 metrics": "HWiNFO64 측정값",
+  "Shown only while HWiNFO64 runs with Shared Memory Support on": "HWiNFO64가 Shared Memory Support 옵션을 켠 상태로 실행 중일 때만 표시됩니다",
+  "CPU VRM temperature": "CPU VRM 온도",
+  "CPU current, average and peak": "CPU 전류, 평균 및 최대",
+  "GPU input current": "GPU 입력 전류"
 }

@@ -518,7 +518,7 @@ namespace Uniwill_Control_Utility.Services
             if (metrics?.ShowRamRow == true)
                 categories |= HardwareMonitoringCategory.Memory;
 
-            if (metrics is { ShowGpuRow: true } or { ShowVramRow: true })
+            if (metrics is { ShowGpuRow: true } or { ShowVramRow: true } or { ShowGpuHotSpot: true } or { ShowGpuLimit: true })
                 categories |= HardwareMonitoringCategory.Gpu;
 
             return categories;
@@ -674,9 +674,17 @@ namespace Uniwill_Control_Utility.Services
                     flydigi = new FlydigiSnapshot(fanData.CurrentRpm, model);
                 }
 
+                PresetSnapshot? preset = metrics.ShowPreset
+                    ? new PresetSnapshot(PresetProfileApplier.DisplayName(PresetProfiles.RunningKey), PresetProfileApplier.LastAppliedVariant)
+                    : null;
+
+                HwInfoMetrics? hwInfo = metrics is { ShowCpuVrm: true } or { ShowCpuCurrent: true } or { ShowGpuCurrent: true }
+                    ? HwInfoReader.Latest
+                    : null;
+
                 tEnrich = sw.ElapsedMilliseconds;
 
-                string? osdText = RtssOsdFormatter.Build(hardware, fps, metrics, hydroUi, flydigi);
+                string? osdText = RtssOsdFormatter.Build(hardware, fps, metrics, hydroUi, flydigi, hwInfo, preset);
                 if (osdText is null)
                 {
                     if (_rtssOsdWasShowing)
@@ -763,6 +771,9 @@ namespace Uniwill_Control_Utility.Services
         private static partial uint GetWindowThreadProcessId(IntPtr window, out uint processId);
 
         #endregion
+
+        /// <summary>The running preset and the cooling half it was applied with.</summary>
+        internal readonly record struct PresetSnapshot(string Name, Models.CoolingVariant? Cooling);
 
         /// <summary>Snapshot of Hydro UI pump and fan state for the RTSS OSD formatter.</summary>
         internal readonly record struct HydroUiSnapshot(

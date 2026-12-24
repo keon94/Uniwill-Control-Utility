@@ -1187,5 +1187,13 @@
   "The front light bar this preset sets, on Air and Water alike": "De lichtbalk aan de voorkant van deze voorinstelling, gelijk voor Lucht en Water",
   "Above the stock limit of {0} W": "Boven de standaardlimiet van {0} W",
   "This game's own overlay, in place of the one on the Overlay page": "Eigen overlay voor dit spel, in plaats van die op de Overlay-pagina",
-  "Show the overlay while this game is in front": "Toon de overlay zolang dit spel op de voorgrond staat"
+  "Show the overlay while this game is in front": "Toon de overlay zolang dit spel op de voorgrond staat",
+  "Active preset": "Actieve voorinstelling",
+  "GPU hotspot and memory temperature": "Hotspot- en geheugentemperatuur van de GPU",
+  "GPU limit reason (PerfCap)": "Reden van GPU-limiet (PerfCap)",
+  "HWiNFO64 metrics": "HWiNFO64-metingen",
+  "Shown only while HWiNFO64 runs with Shared Memory Support on": "Alleen zichtbaar zolang HWiNFO64 draait met Shared Memory Support ingeschakeld",
+  "CPU VRM temperature": "VRM-temperatuur van de CPU",
+  "CPU current, average and peak": "CPU-stroom, gemiddeld en piek",
+  "GPU input current": "GPU-ingangsstroom"
 }

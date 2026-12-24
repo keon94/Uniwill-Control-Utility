@@ -39,30 +39,42 @@ public partial class OverlayMetricsEditor : UserControl
 
     public void Load(OverlayMetrics metrics)
     {
+        cbPreset.IsChecked = metrics.ShowPreset;
         cbCpu.IsChecked = metrics.ShowCpuRow;
         cbRam.IsChecked = metrics.ShowRamRow;
         cbGpu.IsChecked = metrics.ShowGpuRow;
+        cbGpuHotSpot.IsChecked = metrics.ShowGpuHotSpot;
+        cbGpuLimit.IsChecked = metrics.ShowGpuLimit;
         cbVram.IsChecked = metrics.ShowVramRow;
         cbFps.IsChecked = metrics.ShowFpsCurrent;
         cbFpsLow1.IsChecked = metrics.ShowFpsOnePercentLow;
         cbFpsLow01.IsChecked = metrics.ShowFpsPointOnePercentLow;
         cbHydroUi.IsChecked = metrics.ShowHydroUi;
         cbFlydigi.IsChecked = metrics.ShowFlydigi;
+        cbCpuVrm.IsChecked = metrics.ShowCpuVrm;
+        cbCpuCurrent.IsChecked = metrics.ShowCpuCurrent;
+        cbGpuCurrent.IsChecked = metrics.ShowGpuCurrent;
     }
 
     /// <summary>The same settings with the metrics switched on here.</summary>
     public T WriteTo<T>(T settings) where T : OverlayMetrics =>
         (T)((OverlayMetrics)settings with
         {
+            ShowPreset = cbPreset.IsChecked == true,
             ShowCpuRow = cbCpu.IsChecked == true,
             ShowRamRow = cbRam.IsChecked == true,
             ShowGpuRow = cbGpu.IsChecked == true,
+            ShowGpuHotSpot = cbGpuHotSpot.IsChecked == true,
+            ShowGpuLimit = cbGpuLimit.IsChecked == true,
             ShowVramRow = cbVram.IsChecked == true,
             ShowFpsCurrent = cbFps.IsChecked == true,
             ShowFpsOnePercentLow = cbFpsLow1.IsChecked == true,
             ShowFpsPointOnePercentLow = cbFpsLow01.IsChecked == true,
             ShowHydroUi = cbHydroUi.IsChecked == true,
             ShowFlydigi = cbFlydigi.IsChecked == true,
+            ShowCpuVrm = cbCpuVrm.IsChecked == true,
+            ShowCpuCurrent = cbCpuCurrent.IsChecked == true,
+            ShowGpuCurrent = cbGpuCurrent.IsChecked == true,
         });
 
     private void Metric_Changed(object sender, RoutedEventArgs e) => Edited?.Invoke(this, EventArgs.Empty);

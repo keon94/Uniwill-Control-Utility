@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Uniwill_Control_Utility.Models;
+using Uniwill_Control_Utility.Scripts.GPUs.NVIDIA;
 
 namespace Uniwill_Control_Utility.Services
 {
@@ -91,6 +92,11 @@ namespace Uniwill_Control_Utility.Services
         public int GpuPowerWatts { get; init; }
         public int GpuClockMhz { get; init; }
         public int GpuFanSpeed { get; init; }
+        public int GpuHotSpotTemperature { get; init; }
+        public int GpuMemoryTemperature { get; init; }
+
+        /// <summary>What limits the GPU's clocks; null when the driver does not say.</summary>
+        public GpuLimits? GpuLimits { get; init; }
         public double GpuMemoryUsedGb { get; init; }
         public double GpuMemoryTotalGb { get; init; }
         /// <summary>Which GPU type is currently providing sensor data.</summary>
@@ -725,6 +731,9 @@ namespace Uniwill_Control_Utility.Services
                 GpuPowerWatts = PlausibleGpuPowerWatts(
                     ReadFirstValue(gpu, SensorType.Power, "GPU Package", "GPU Power", "Core"), gpuType, gpu),
                 GpuClockMhz = Round(ReadFirstValue(gpu, SensorType.Clock, "GPU Core", "Core")),
+                GpuHotSpotTemperature = Round(ReadHighest(gpu, SensorType.Temperature, "Hot Spot")),
+                GpuMemoryTemperature = Round(ReadFirstValue(gpu, SensorType.Temperature, "GPU Memory Junction")),
+                GpuLimits = gpuType == ActiveGpuType.Nvidia ? NvTuning.ReadLimits() : null,
                 GpuMemoryUsedGb = gpuMemoryUsedMb / 1024d,
                 GpuMemoryTotalGb = gpuMemoryTotalMb / 1024d,
                 ActiveGpuType = gpuType,
@@ -901,6 +910,9 @@ namespace Uniwill_Control_Utility.Services
                 GpuUsage = 0,
                 GpuPowerWatts = 0,
                 GpuClockMhz = 0,
+                GpuHotSpotTemperature = 0,
+                GpuMemoryTemperature = 0,
+                GpuLimits = null,
                 GpuMemoryUsedGb = 0,
                 GpuMemoryTotalGb = 0,
                 BatteryPowerWatts = 0,
@@ -1455,6 +1467,13 @@ namespace Uniwill_Control_Utility.Services
 
             return 0;
         }
+
+        private static double ReadHighest(IHardware? hardware, SensorType type, string name) =>
+            hardware is null
+                ? 0
+                : EnumerateSensors(hardware)
+                    .Where(sensor => sensor.SensorType == type && sensor.Name.Contains(name, StringComparison.OrdinalIgnoreCase))
+                    .Max(sensor => (double?)sensor.Value) ?? 0;
 
         private static double ReadValue(IHardware? hardware, SensorType type, string name)
         {
