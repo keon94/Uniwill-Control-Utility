@@ -9,6 +9,7 @@ namespace Uniwill_Control_Utility.Services.Performance
     internal sealed record HwInfoMetrics
     {
         public double CpuVrmTemperature { get; init; }
+        public double CpuVoltage { get; init; }
         public double CpuCurrent { get; init; }
         public double CpuPeakCurrent { get; init; }
         public double GpuHotSpotTemperature { get; init; }
@@ -25,6 +26,7 @@ namespace Uniwill_Control_Utility.Services.Performance
         private const uint ValidSignature = 0x53695748; // 'HWiS'; 'DEAD' once the support is off
 
         private const uint TemperatureType = 1;
+        private const uint VoltageType = 2;
         private const uint CurrentType = 4;
         private const int LabelLength = 128;
         private const int ReadingBytes = 292; // through the value, all this reader needs
@@ -82,7 +84,7 @@ namespace Uniwill_Control_Utility.Services.Performance
             if (size < ReadingBytes || count > MaxReadings)
                 return null;
 
-            double vrm = 0, current = 0, peak = 0, hotSpot = 0, gpuWatts = 0, gpuVolts = 0;
+            double vrm = 0, voltage = 0, current = 0, peak = 0, hotSpot = 0, gpuWatts = 0, gpuVolts = 0;
             for (uint i = 0; i < count; i++)
             {
                 long at = offset + (long)i * size;
@@ -97,6 +99,8 @@ namespace Uniwill_Control_Utility.Services.Performance
 
                 if (type == TemperatureType && label.Contains("VRM") && !label.StartsWith("GPU"))
                     vrm = Math.Max(vrm, value);
+                else if (type == VoltageType && (label.StartsWith("CPU VDDCR_VDD Voltage") || label.StartsWith("CPU Core Voltage")))
+                    voltage = value;
                 else if (type == CurrentType && label.StartsWith("CPU Core Current"))
                     current = value;
                 else if (type == CurrentType && label == "CPU EDC")
@@ -112,6 +116,7 @@ namespace Uniwill_Control_Utility.Services.Performance
             return new HwInfoMetrics
             {
                 CpuVrmTemperature = vrm,
+                CpuVoltage = voltage,
                 CpuCurrent = current,
                 CpuPeakCurrent = peak,
                 GpuHotSpotTemperature = hotSpot,

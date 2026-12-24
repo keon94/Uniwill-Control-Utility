@@ -1198,5 +1198,7 @@
   "Base": "ベース",
   "Parent Mode": "親モード",
   "Sections without Override run as the parent does.": "「上書き」がオフのセクションは親と同じ設定で動作します。",
-  "To use this, add a folder that holds this game or app.": "使うには、このゲームまたはアプリを含むフォルダーを追加してください。"
+  "To use this, add a folder that holds this game or app.": "使うには、このゲームまたはアプリを含むフォルダーを追加してください。",
+  "CPU voltage (Vcore)": "CPU 電圧 (Vcore)",
+  "GPU voltage (Vcore)": "GPU 電圧 (Vcore)"
 }

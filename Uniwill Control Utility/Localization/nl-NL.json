@@ -1198,5 +1198,7 @@
   "Base": "Basis",
   "Parent Mode": "Bovenliggende modus",
   "Sections without Override run as the parent does.": "Secties zonder Overschrijven werken zoals in de bovenliggende modus.",
-  "To use this, add a folder that holds this game or app.": "Voeg hiervoor een map toe die deze game of app bevat."
+  "To use this, add a folder that holds this game or app.": "Voeg hiervoor een map toe die deze game of app bevat.",
+  "CPU voltage (Vcore)": "CPU-spanning (Vcore)",
+  "GPU voltage (Vcore)": "GPU-spanning (Vcore)"
 }

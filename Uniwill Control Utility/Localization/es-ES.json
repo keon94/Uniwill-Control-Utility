@@ -1198,5 +1198,7 @@
   "Base": "Base",
   "Parent Mode": "Modo principal",
   "Sections without Override run as the parent does.": "Las secciones sin Anular funcionan como en el modo principal.",
-  "To use this, add a folder that holds this game or app.": "Para usarlo, añade una carpeta que contenga este juego o aplicación."
+  "To use this, add a folder that holds this game or app.": "Para usarlo, añade una carpeta que contenga este juego o aplicación.",
+  "CPU voltage (Vcore)": "Voltaje de la CPU (Vcore)",
+  "GPU voltage (Vcore)": "Voltaje de la GPU (Vcore)"
 }

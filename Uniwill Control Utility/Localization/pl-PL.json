@@ -1198,5 +1198,7 @@
   "Base": "Baza",
   "Parent Mode": "Tryb nadrzędny",
   "Sections without Override run as the parent does.": "Sekcje bez opcji Zastąp działają jak w trybie nadrzędnym.",
-  "To use this, add a folder that holds this game or app.": "Aby tego użyć, dodaj folder zawierający tę grę lub aplikację."
+  "To use this, add a folder that holds this game or app.": "Aby tego użyć, dodaj folder zawierający tę grę lub aplikację.",
+  "CPU voltage (Vcore)": "Napięcie CPU (Vcore)",
+  "GPU voltage (Vcore)": "Napięcie GPU (Vcore)"
 }

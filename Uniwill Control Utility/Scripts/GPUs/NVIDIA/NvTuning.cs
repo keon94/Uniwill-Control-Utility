@@ -1486,6 +1486,23 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
             }
         }
 
+        /// <summary>The GPU's core voltage now, in volts; 0 when the driver does not say.</summary>
+        public static double ReadCoreVoltage()
+        {
+            if (GpuInteropGuard.IsBlocked) return 0;
+
+            try
+            {
+                PhysicalGPU? gpu = PhysicalGPU.GetPhysicalGPUs().FirstOrDefault();
+                return gpu is null ? 0 : GPUApi.GetCurrentVoltage(gpu.Handle).ValueInMicroVolt / 1_000_000d;
+            }
+            catch
+            {
+                // Read twice a second: a driver that cannot say must not fill the log.
+                return 0;
+            }
+        }
+
         private static bool TryGetNvmlGpu(out IntPtr gpu)
         {
             gpu = IntPtr.Zero;

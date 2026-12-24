@@ -1198,5 +1198,7 @@
   "Base": "Base",
   "Parent Mode": "Modo pai",
   "Sections without Override run as the parent does.": "As seções sem Substituir funcionam como no modo pai.",
-  "To use this, add a folder that holds this game or app.": "Para usar, adicione uma pasta que contenha este jogo ou app."
+  "To use this, add a folder that holds this game or app.": "Para usar, adicione uma pasta que contenha este jogo ou app.",
+  "CPU voltage (Vcore)": "Tensão da CPU (Vcore)",
+  "GPU voltage (Vcore)": "Tensão da GPU (Vcore)"
 }

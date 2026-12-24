@@ -1198,5 +1198,7 @@
   "Base": "आधार",
   "Parent Mode": "पैरेंट मोड",
   "Sections without Override run as the parent does.": "जिन अनुभागों में ओवरराइड बंद है, वे पैरेंट की तरह चलते हैं।",
-  "To use this, add a folder that holds this game or app.": "इसका उपयोग करने के लिए, इस गेम या ऐप वाला फ़ोल्डर जोड़ें।"
+  "To use this, add a folder that holds this game or app.": "इसका उपयोग करने के लिए, इस गेम या ऐप वाला फ़ोल्डर जोड़ें।",
+  "CPU voltage (Vcore)": "CPU वोल्टेज (Vcore)",
+  "GPU voltage (Vcore)": "GPU वोल्टेज (Vcore)"
 }

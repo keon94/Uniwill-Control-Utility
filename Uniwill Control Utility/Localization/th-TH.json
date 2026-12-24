@@ -1198,5 +1198,7 @@
   "Base": "ฐาน",
   "Parent Mode": "โหมดหลัก",
   "Sections without Override run as the parent does.": "ส่วนที่ไม่ได้เปิด \"แทนที่\" จะทำงานตามโหมดหลัก",
-  "To use this, add a folder that holds this game or app.": "หากต้องการใช้ ให้เพิ่มโฟลเดอร์ที่มีเกมหรือแอปนี้"
+  "To use this, add a folder that holds this game or app.": "หากต้องการใช้ ให้เพิ่มโฟลเดอร์ที่มีเกมหรือแอปนี้",
+  "CPU voltage (Vcore)": "แรงดันไฟ CPU (Vcore)",
+  "GPU voltage (Vcore)": "แรงดันไฟ GPU (Vcore)"
 }

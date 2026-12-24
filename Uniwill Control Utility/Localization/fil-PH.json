@@ -1198,5 +1198,7 @@
   "Base": "Base",
   "Parent Mode": "Parent Mode",
   "Sections without Override run as the parent does.": "Tumatakbo gaya ng sa parent ang mga seksyong walang I-override.",
-  "To use this, add a folder that holds this game or app.": "Para magamit ito, magdagdag ng folder na naglalaman ng laro o app na ito."
+  "To use this, add a folder that holds this game or app.": "Para magamit ito, magdagdag ng folder na naglalaman ng laro o app na ito.",
+  "CPU voltage (Vcore)": "Boltahe ng CPU (Vcore)",
+  "GPU voltage (Vcore)": "Boltahe ng GPU (Vcore)"
 }

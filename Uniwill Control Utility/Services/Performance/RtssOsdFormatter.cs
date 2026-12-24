@@ -113,6 +113,9 @@ namespace Uniwill_Control_Utility.Services.Performance
             if (options.ShowCpuVrm)
                 AddRow(ColorCpu, "VRM", Reading(ColorCpu, hwInfo?.CpuVrmTemperature ?? 0, "°C"));
 
+            if (options.ShowCpuVoltage)
+                AddRow(ColorCpu, "VOLT", Reading(ColorCpu, hwInfo?.CpuVoltage ?? 0, "V", "F3"));
+
             if (options.ShowCpuCurrent)
                 AddRow(ColorCpu, "AMP", Reading(ColorCpu, hwInfo?.CpuCurrent ?? 0, "A"), Reading(ColorCpu, hwInfo?.CpuPeakCurrent ?? 0, "A pk"));
 
@@ -168,6 +171,9 @@ namespace Uniwill_Control_Utility.Services.Performance
 
             if (options.ShowGpuHotSpot)
                 AddRow(ColorGpu, "HOT", Reading(ColorGpu, hwInfo?.GpuHotSpotTemperature ?? 0, "°C"));
+
+            if (options.ShowGpuVoltage)
+                AddRow(ColorGpu, "VOLT", Reading(ColorGpu, hardware.GpuVoltage, "V", "F3"));
 
             if (options.ShowGpuCurrent)
                 AddRow(ColorGpu, "AMP", Reading(ColorGpu, hwInfo?.GpuInputCurrent ?? 0, "A", "F1"));

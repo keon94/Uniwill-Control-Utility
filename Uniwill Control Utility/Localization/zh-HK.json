@@ -1198,5 +1198,7 @@
   "Base": "基礎",
   "Parent Mode": "上層模式",
   "Sections without Override run as the parent does.": "未開啟「覆寫」的部分會依上層執行。",
-  "To use this, add a folder that holds this game or app.": "若要使用，請新增包含此遊戲或應用程式的資料夾。"
+  "To use this, add a folder that holds this game or app.": "若要使用，請新增包含此遊戲或應用程式的資料夾。",
+  "CPU voltage (Vcore)": "CPU 電壓 (Vcore)",
+  "GPU voltage (Vcore)": "GPU 電壓 (Vcore)"
 }

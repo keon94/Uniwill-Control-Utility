@@ -94,6 +94,9 @@ namespace Uniwill_Control_Utility.Services
         public int GpuFanSpeed { get; init; }
         public int GpuMemoryTemperature { get; init; }
 
+        /// <summary>The GPU's core voltage in volts, NVIDIA only.</summary>
+        public double GpuVoltage { get; init; }
+
         /// <summary>What limits the GPU's clocks; null when the driver does not say.</summary>
         public GpuLimits? GpuLimits { get; init; }
         public double GpuMemoryUsedGb { get; init; }
@@ -731,6 +734,7 @@ namespace Uniwill_Control_Utility.Services
                     ReadFirstValue(gpu, SensorType.Power, "GPU Package", "GPU Power", "Core"), gpuType, gpu),
                 GpuClockMhz = Round(ReadFirstValue(gpu, SensorType.Clock, "GPU Core", "Core")),
                 GpuMemoryTemperature = Round(ReadFirstValue(gpu, SensorType.Temperature, "GPU Memory Junction")),
+                GpuVoltage = gpuType == ActiveGpuType.Nvidia ? NvTuning.ReadCoreVoltage() : 0,
                 GpuLimits = gpuType == ActiveGpuType.Nvidia ? NvTuning.ReadLimits() : null,
                 GpuMemoryUsedGb = gpuMemoryUsedMb / 1024d,
                 GpuMemoryTotalGb = gpuMemoryTotalMb / 1024d,
@@ -909,6 +913,7 @@ namespace Uniwill_Control_Utility.Services
                 GpuPowerWatts = 0,
                 GpuClockMhz = 0,
                 GpuMemoryTemperature = 0,
+                GpuVoltage = 0,
                 GpuLimits = null,
                 GpuMemoryUsedGb = 0,
                 GpuMemoryTotalGb = 0,
