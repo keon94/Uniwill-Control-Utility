@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using System.Threading;
 using UCU.Storage;
 using Uniwill_Control_Utility.Scripts.Misc;
@@ -38,7 +39,7 @@ internal sealed class SystemSettings
     }
 
     /// <summary>This machine's.</summary>
-    public static SystemSettings Current { get; } = new(ConfigDatabase.Store, WindowsBoot.Id, new Dictionary<string, Func<string?>>
+    public static SystemSettings Current { get; } = new(ConfigDatabase.Store, CurrentBoot, new Dictionary<string, Func<string?>>
     {
         [SystemCurve.Setting] = SystemCurve.Read,
         [Scripts.WindowsProcessorPower.MaxFrequencySetting] = Scripts.WindowsProcessorPower.ReadMaxFrequency,
@@ -106,4 +107,8 @@ internal sealed class SystemSettings
             DiagnosticLogger.LogInfo($"[System settings] {setting}: {values.GetValueOrDefault(setting) ?? "not known yet, using defaults"}");
         return values;
     }
+
+    /// <summary>KUSER_SHARED_DATA.BootId: Windows maps it into every process and counts it up on each boot.</summary>
+    private static string CurrentBoot() =>
+        Marshal.ReadInt32(new IntPtr(0x7FFE02C4)).ToString(System.Globalization.CultureInfo.InvariantCulture);
 }

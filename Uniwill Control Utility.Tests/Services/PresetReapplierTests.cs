@@ -53,25 +53,10 @@ public sealed class PresetReapplierTests
         var cooler = new FakeCooler { IsAttached = true };
         var requests = new List<PresetIntentSource>();
         using var reapplier = Start(cooler, requests, lastApplied: CoolingVariant.Air);
-        Assert.False(reapplier.StartupChecked.IsCompleted);
 
         _clock.Advance(Settle);
 
         Assert.Equal(new[] { PresetIntentSource.CoolerChanged }, requests);
-        Assert.True(reapplier.StartupChecked.IsCompleted);
-    }
-
-    /// <summary>The GPU startup reset waits for the check, so it must end without a re-apply too.</summary>
-    [Fact]
-    public void WithNothingToReapply_TheStartupCheckStillCompletes()
-    {
-        var requests = new List<PresetIntentSource>();
-        using var reapplier = Start(new FakeCooler(), requests, lastApplied: CoolingVariant.Air);
-
-        _clock.Advance(Settle);
-
-        Assert.Empty(requests);
-        Assert.True(reapplier.StartupChecked.IsCompleted);
     }
 
     private PresetReapplier Start(FakeCooler cooler, List<PresetIntentSource> requests, CoolingVariant lastApplied)

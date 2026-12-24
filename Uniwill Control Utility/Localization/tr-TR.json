@@ -1185,8 +1185,5 @@
   "Per-game cooling curve and RGB for the LCT watercooler": "LCT su soğutucu için oyun başına soğutma eğrisi ve RGB",
   "The keyboard backlight this preset sets, on Air and Water alike": "Bu ön ayarın belirlediği klavye arka ışığı, Hava ve Su için aynı",
   "The front light bar this preset sets, on Air and Water alike": "Bu ön ayarın belirlediği ön ışık çubuğu, Hava ve Su için aynı",
-  "Above the stock limit of {0} W": "{0} W olan fabrika sınırının üzerinde",
-  "Reset GPU on startup": "Başlangıçta GPU'yu sıfırla",
-  "Once per Windows startup: apply the tuner's profile, reset the GPU, then apply the profile again.": "Her Windows başlangıcında bir kez: ayarlama aracının profilini uygula, GPU'yu sıfırla, ardından profili yeniden uygula.",
-  "A workaround for a problem whose cause is not known: after Windows starts, the GPU can stay slower than it should be until it is reset once. UCU runs without its window until the second apply is done. The screen goes black briefly, and WSL loses the GPU until WSL is restarted. Takes effect the next time Windows starts.": "Nedeni bilinmeyen bir sorun için geçici çözüm: Windows başladıktan sonra GPU, bir kez sıfırlanana kadar olması gerekenden yavaş kalabilir. UCU, ikinci uygulama bitene kadar penceresiz çalışır. Ekran kısa süreliğine kararır ve WSL yeniden başlatılana kadar GPU'yu kullanamaz. Windows bir sonraki başlatılışında geçerli olur."
+  "Above the stock limit of {0} W": "{0} W olan fabrika sınırının üzerinde"
 }

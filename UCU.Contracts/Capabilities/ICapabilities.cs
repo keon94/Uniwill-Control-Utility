@@ -428,12 +428,6 @@ namespace UCU.Contracts.Capabilities
         /// (see <c>EngineVerbs.Gpu.WaitPowerSettled</c>).
         /// </summary>
         Task<PowerSettleDto> WaitPowerSettledAsync(CancellationToken cancellationToken = default);
-
-        /// <summary>
-        /// Restarts every running display adapter (see <c>EngineVerbs.Gpu.RestartAdapters</c>).
-        /// Hardware monitoring must be parked meanwhile.
-        /// </summary>
-        Task<bool> RestartAdaptersAsync(CancellationToken cancellationToken = default);
     }
 
     /// <summary>Engine identity and health; the app uses this for its status display

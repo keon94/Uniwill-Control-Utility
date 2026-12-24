@@ -1185,8 +1185,5 @@
   "Per-game cooling curve and RGB for the LCT watercooler": "LCT वॉटरकूलर के लिए प्रति-गेम कूलिंग कर्व और RGB",
   "The keyboard backlight this preset sets, on Air and Water alike": "यह प्रीसेट जो कीबोर्ड बैकलाइट सेट करता है, वायु और जल दोनों पर एक समान",
   "The front light bar this preset sets, on Air and Water alike": "यह प्रीसेट जो सामने का लाइट बार सेट करता है, वायु और जल दोनों पर एक समान",
-  "Above the stock limit of {0} W": "{0} W की मूल सीमा से ऊपर",
-  "Reset GPU on startup": "स्टार्टअप पर GPU रीसेट करें",
-  "Once per Windows startup: apply the tuner's profile, reset the GPU, then apply the profile again.": "हर Windows स्टार्टअप पर एक बार: ट्यूनर की प्रोफ़ाइल लागू करें, GPU रीसेट करें, फिर प्रोफ़ाइल दोबारा लागू करें।",
-  "A workaround for a problem whose cause is not known: after Windows starts, the GPU can stay slower than it should be until it is reset once. UCU runs without its window until the second apply is done. The screen goes black briefly, and WSL loses the GPU until WSL is restarted. Takes effect the next time Windows starts.": "ऐसी समस्या का अस्थायी उपाय जिसका कारण ज्ञात नहीं है: Windows शुरू होने के बाद GPU तब तक सामान्य से धीमा रह सकता है जब तक उसे एक बार रीसेट न किया जाए। दूसरी बार लागू होने तक UCU बिना विंडो के चलता है। स्क्रीन थोड़ी देर के लिए काली हो जाती है, और WSL को दोबारा शुरू करने तक उसे GPU नहीं मिलता। यह अगली बार Windows शुरू होने पर प्रभावी होगा।"
+  "Above the stock limit of {0} W": "{0} W की मूल सीमा से ऊपर"
 }

@@ -1185,8 +1185,5 @@
   "Per-game cooling curve and RGB for the LCT watercooler": "Lengkung penyejukan dan RGB setiap permainan untuk penyejuk air LCT",
   "The keyboard backlight this preset sets, on Air and Water alike": "Lampu latar papan kekunci yang ditetapkan oleh pratetap ini, sama untuk Udara dan Air",
   "The front light bar this preset sets, on Air and Water alike": "Bar lampu hadapan yang ditetapkan oleh pratetap ini, sama untuk Udara dan Air",
-  "Above the stock limit of {0} W": "Melebihi had asal {0} W",
-  "Reset GPU on startup": "Tetapkan semula GPU semasa permulaan",
-  "Once per Windows startup: apply the tuner's profile, reset the GPU, then apply the profile again.": "Sekali bagi setiap permulaan Windows: gunakan profil penala, tetapkan semula GPU, kemudian gunakan profil sekali lagi.",
-  "A workaround for a problem whose cause is not known: after Windows starts, the GPU can stay slower than it should be until it is reset once. UCU runs without its window until the second apply is done. The screen goes black briefly, and WSL loses the GPU until WSL is restarted. Takes effect the next time Windows starts.": "Penyelesaian sementara bagi masalah yang puncanya tidak diketahui: selepas Windows bermula, GPU boleh kekal lebih perlahan daripada sepatutnya sehingga ditetapkan semula sekali. UCU berjalan tanpa tetingkap sehingga penggunaan kedua selesai. Skrin menjadi hitam seketika, dan WSL kehilangan GPU sehingga WSL dimulakan semula. Berkuat kuasa pada kali berikutnya Windows bermula."
+  "Above the stock limit of {0} W": "Melebihi had asal {0} W"
 }

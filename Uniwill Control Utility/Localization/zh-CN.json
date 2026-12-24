@@ -1185,8 +1185,5 @@
   "Per-game cooling curve and RGB for the LCT watercooler": "LCT 水冷散热器的每游戏冷却曲线和 RGB",
   "The keyboard backlight this preset sets, on Air and Water alike": "此预设设置的键盘背光，风冷与水冷相同",
   "The front light bar this preset sets, on Air and Water alike": "此预设设置的前灯条，风冷与水冷相同",
-  "Above the stock limit of {0} W": "超过 {0} W 的出厂限制",
-  "Reset GPU on startup": "启动时重置 GPU",
-  "Once per Windows startup: apply the tuner's profile, reset the GPU, then apply the profile again.": "每次 Windows 启动时执行一次：应用调校工具的配置文件，重置 GPU，然后再次应用该配置文件。",
-  "A workaround for a problem whose cause is not known: after Windows starts, the GPU can stay slower than it should be until it is reset once. UCU runs without its window until the second apply is done. The screen goes black briefly, and WSL loses the GPU until WSL is restarted. Takes effect the next time Windows starts.": "针对一个原因不明的问题的临时解决办法：Windows 启动后，GPU 可能一直比应有的速度慢，直到重置一次。在第二次应用完成之前，UCU 不显示窗口运行。屏幕会短暂黑屏，并且在重启 WSL 之前，WSL 无法使用 GPU。下次启动 Windows 时生效。"
+  "Above the stock limit of {0} W": "超过 {0} W 的出厂限制"
 }

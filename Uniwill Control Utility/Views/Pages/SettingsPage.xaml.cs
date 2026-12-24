@@ -1097,33 +1097,12 @@ namespace Uniwill_Control_Utility.Views.Pages
             {
                 _showingExternalGpuTuner = false;
             }
-
-            ResetGpuRow.ToolTip = new System.Windows.Controls.TextBlock
-            {
-                MaxWidth = 380,
-                TextWrapping = TextWrapping.Wrap,
-                Text = LocalizationService.Get("A workaround for a problem whose cause is not known: after Windows starts, the GPU can stay slower than it should be until it is reset once. UCU runs without its window until the second apply is done. The screen goes black briefly, and WSL loses the GPU until WSL is restarted. Takes effect the next time Windows starts."),
-            };
-            reflectResetGpuOnStartup();
         }
-
-        /// <summary>The reset wraps the external tuner's apply, so it needs one chosen.</summary>
-        private void reflectResetGpuOnStartup()
-        {
-            cbResetGpuOnStartup.IsChecked = Settings.Default.ResetGpuOnStartup;
-            cbResetGpuOnStartup.IsEnabled = Services.GpuTuner.ExternalChoice is not null;
-        }
-
-        private void cbResetGpuOnStartup_Click(object sender, RoutedEventArgs e) =>
-            Services.GpuStartupReset.Enable(cbResetGpuOnStartup.IsChecked == true);
 
         private void cbxExternalGpuTuner_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
         {
             if (!_showingExternalGpuTuner && cbxExternalGpuTuner.SelectedItem is System.Windows.Controls.ComboBoxItem item)
-            {
                 Services.GpuTuner.ChooseExternal(item.Tag as UCU.GpuTuners.IExternalGpuTuner);
-                reflectResetGpuOnStartup();
-            }
         }
 
         private void cbShowAdaptiveNavigation_Checked(object sender, RoutedEventArgs e) =>
