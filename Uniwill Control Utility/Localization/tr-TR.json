@@ -1198,5 +1198,7 @@
   "Base": "Temel",
   "Parent Mode": "Üst Mod",
   "Sections without Override run as the parent does.": "Geçersiz kıl kapalı olan bölümler üst moddaki gibi çalışır.",
-  "To use this, add a folder that holds this game or app.": "Bunu kullanmak için bu oyunu veya uygulamayı içeren bir klasör ekleyin."
+  "To use this, add a folder that holds this game or app.": "Bunu kullanmak için bu oyunu veya uygulamayı içeren bir klasör ekleyin.",
+  "CPU voltage (Vcore)": "CPU voltajı (Vcore)",
+  "GPU voltage (Vcore)": "GPU voltajı (Vcore)"
 }

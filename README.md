@@ -25,7 +25,7 @@ The [0.10.0 release notes](docs/release-notes/v0.10.0.md) have the full list, in
 - **Parent Mode.** Instead of a preset, a game can run over the settings of a folder entry that holds it: with "Games" set up for `C:\Games`, every game in it can inherit from "Games" and override only what differs.
 - **CPU affinity per game**, by logical processor and CCD.
 - **An overlay per game.** A game or app can have its own overlay and metrics, or none, while every other app keeps the Overlay page's.
-- **More overlay metrics**: the active preset, what limits the GPU (PerfCap reason), GPU memory temperature, and, while HWiNFO64 runs, the CPU VRM and GPU hotspot temperatures, CPU current and GPU input current.
+- **More overlay metrics**: the active preset, what limits the GPU (PerfCap reason), GPU voltage and memory temperature, and, while HWiNFO64 runs, the CPU VRM and GPU hotspot temperatures, CPU voltage and current, and GPU input current.
 - **A CPU frequency window** per preset or game: lowest and highest clock.
 - **Keyboard and light bar per preset.**
 - **Section switches in presets**, to leave power limits, frequency or Curve Optimizer at the system's defaults.

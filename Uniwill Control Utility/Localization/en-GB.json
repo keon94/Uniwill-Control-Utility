@@ -1198,5 +1198,7 @@
   "Base": "Base",
   "Parent Mode": "Parent Mode",
   "Sections without Override run as the parent does.": "Sections without Override run as the parent does.",
-  "To use this, add a folder that holds this game or app.": "To use this, add a folder that holds this game or app."
+  "To use this, add a folder that holds this game or app.": "To use this, add a folder that holds this game or app.",
+  "CPU voltage (Vcore)": "CPU voltage (Vcore)",
+  "GPU voltage (Vcore)": "GPU voltage (Vcore)"
 }

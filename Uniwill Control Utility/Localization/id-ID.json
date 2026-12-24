@@ -1198,5 +1198,7 @@
   "Base": "Dasar",
   "Parent Mode": "Mode Induk",
   "Sections without Override run as the parent does.": "Bagian tanpa Timpa berjalan seperti induknya.",
-  "To use this, add a folder that holds this game or app.": "Untuk memakainya, tambahkan folder yang memuat game atau aplikasi ini."
+  "To use this, add a folder that holds this game or app.": "Untuk memakainya, tambahkan folder yang memuat game atau aplikasi ini.",
+  "CPU voltage (Vcore)": "Tegangan CPU (Vcore)",
+  "GPU voltage (Vcore)": "Tegangan GPU (Vcore)"
 }

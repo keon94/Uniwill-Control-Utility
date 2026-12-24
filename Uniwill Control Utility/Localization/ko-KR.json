@@ -1198,5 +1198,7 @@
   "Base": "기준",
   "Parent Mode": "상위 모드",
   "Sections without Override run as the parent does.": "재정의가 꺼진 섹션은 상위 모드와 같이 실행됩니다.",
-  "To use this, add a folder that holds this game or app.": "사용하려면 이 게임이나 앱이 들어 있는 폴더를 추가하세요."
+  "To use this, add a folder that holds this game or app.": "사용하려면 이 게임이나 앱이 들어 있는 폴더를 추가하세요.",
+  "CPU voltage (Vcore)": "CPU 전압(Vcore)",
+  "GPU voltage (Vcore)": "GPU 전압(Vcore)"
 }

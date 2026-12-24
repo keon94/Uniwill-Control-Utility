@@ -44,6 +44,7 @@ public partial class OverlayMetricsEditor : UserControl
         cbRam.IsChecked = metrics.ShowRamRow;
         cbGpu.IsChecked = metrics.ShowGpuRow;
         cbGpuHotSpot.IsChecked = metrics.ShowGpuHotSpot;
+        cbGpuVoltage.IsChecked = metrics.ShowGpuVoltage;
         cbGpuLimit.IsChecked = metrics.ShowGpuLimit;
         cbVram.IsChecked = metrics.ShowVramRow;
         cbFps.IsChecked = metrics.ShowFpsCurrent;
@@ -52,6 +53,7 @@ public partial class OverlayMetricsEditor : UserControl
         cbHydroUi.IsChecked = metrics.ShowHydroUi;
         cbFlydigi.IsChecked = metrics.ShowFlydigi;
         cbCpuVrm.IsChecked = metrics.ShowCpuVrm;
+        cbCpuVoltage.IsChecked = metrics.ShowCpuVoltage;
         cbCpuCurrent.IsChecked = metrics.ShowCpuCurrent;
         cbGpuCurrent.IsChecked = metrics.ShowGpuCurrent;
     }
@@ -65,6 +67,7 @@ public partial class OverlayMetricsEditor : UserControl
             ShowRamRow = cbRam.IsChecked == true,
             ShowGpuRow = cbGpu.IsChecked == true,
             ShowGpuHotSpot = cbGpuHotSpot.IsChecked == true,
+            ShowGpuVoltage = cbGpuVoltage.IsChecked == true,
             ShowGpuLimit = cbGpuLimit.IsChecked == true,
             ShowVramRow = cbVram.IsChecked == true,
             ShowFpsCurrent = cbFps.IsChecked == true,
@@ -73,6 +76,7 @@ public partial class OverlayMetricsEditor : UserControl
             ShowHydroUi = cbHydroUi.IsChecked == true,
             ShowFlydigi = cbFlydigi.IsChecked == true,
             ShowCpuVrm = cbCpuVrm.IsChecked == true,
+            ShowCpuVoltage = cbCpuVoltage.IsChecked == true,
             ShowCpuCurrent = cbCpuCurrent.IsChecked == true,
             ShowGpuCurrent = cbGpuCurrent.IsChecked == true,
         });

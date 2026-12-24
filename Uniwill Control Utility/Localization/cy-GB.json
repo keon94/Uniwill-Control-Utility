@@ -1198,5 +1198,7 @@
   "Base": "Sylfaen",
   "Parent Mode": "Modd Rhiant",
   "Sections without Override run as the parent does.": "Mae adrannau heb Gwrthwneud yn rhedeg fel y rhiant.",
-  "To use this, add a folder that holds this game or app.": "I ddefnyddio hwn, ychwanegwch ffolder sy'n cynnwys y gêm neu'r ap hwn."
+  "To use this, add a folder that holds this game or app.": "I ddefnyddio hwn, ychwanegwch ffolder sy'n cynnwys y gêm neu'r ap hwn.",
+  "CPU voltage (Vcore)": "Foltedd CPU (Vcore)",
+  "GPU voltage (Vcore)": "Foltedd GPU (Vcore)"
 }

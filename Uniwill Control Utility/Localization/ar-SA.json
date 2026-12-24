@@ -1198,5 +1198,7 @@
   "Base": "الأساس",
   "Parent Mode": "وضع الأصل",
   "Sections without Override run as the parent does.": "الأقسام التي لم يُفعَّل فيها «تجاوز» تعمل كما في الأصل.",
-  "To use this, add a folder that holds this game or app.": "لاستخدام هذا، أضف مجلدًا يحتوي على هذه اللعبة أو التطبيق."
+  "To use this, add a folder that holds this game or app.": "لاستخدام هذا، أضف مجلدًا يحتوي على هذه اللعبة أو التطبيق.",
+  "CPU voltage (Vcore)": "جهد المعالج (Vcore)",
+  "GPU voltage (Vcore)": "جهد GPU (Vcore)"
 }

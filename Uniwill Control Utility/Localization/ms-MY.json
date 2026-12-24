@@ -1198,5 +1198,7 @@
   "Base": "Asas",
   "Parent Mode": "Mod Induk",
   "Sections without Override run as the parent does.": "Bahagian tanpa Ganti berjalan seperti induknya.",
-  "To use this, add a folder that holds this game or app.": "Untuk menggunakannya, tambah folder yang mengandungi permainan atau apl ini."
+  "To use this, add a folder that holds this game or app.": "Untuk menggunakannya, tambah folder yang mengandungi permainan atau apl ini.",
+  "CPU voltage (Vcore)": "Voltan CPU (Vcore)",
+  "GPU voltage (Vcore)": "Voltan GPU (Vcore)"
 }

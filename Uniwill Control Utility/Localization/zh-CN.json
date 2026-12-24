@@ -1198,5 +1198,7 @@
   "Base": "基础",
   "Parent Mode": "父级模式",
   "Sections without Override run as the parent does.": "未开启“覆盖”的部分按父级运行。",
-  "To use this, add a folder that holds this game or app.": "要使用此项，请添加包含此游戏或应用的文件夹。"
+  "To use this, add a folder that holds this game or app.": "要使用此项，请添加包含此游戏或应用的文件夹。",
+  "CPU voltage (Vcore)": "CPU 电压 (Vcore)",
+  "GPU voltage (Vcore)": "GPU 电压 (Vcore)"
 }

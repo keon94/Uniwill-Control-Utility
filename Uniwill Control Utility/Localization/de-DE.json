@@ -1198,5 +1198,7 @@
   "Base": "Basis",
   "Parent Mode": "Übergeordneter Modus",
   "Sections without Override run as the parent does.": "Abschnitte ohne „Überschreiben“ laufen wie im übergeordneten Modus.",
-  "To use this, add a folder that holds this game or app.": "Fügen Sie dafür einen Ordner hinzu, der dieses Spiel oder diese App enthält."
+  "To use this, add a folder that holds this game or app.": "Fügen Sie dafür einen Ordner hinzu, der dieses Spiel oder diese App enthält.",
+  "CPU voltage (Vcore)": "CPU-Spannung (Vcore)",
+  "GPU voltage (Vcore)": "GPU-Spannung (Vcore)"
 }

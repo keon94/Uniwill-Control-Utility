@@ -1198,5 +1198,7 @@
   "Base": "Основа",
   "Parent Mode": "Родительский режим",
   "Sections without Override run as the parent does.": "Разделы без «Переопределить» работают как в родительском режиме.",
-  "To use this, add a folder that holds this game or app.": "Чтобы использовать это, добавьте папку, в которой находится эта игра или приложение."
+  "To use this, add a folder that holds this game or app.": "Чтобы использовать это, добавьте папку, в которой находится эта игра или приложение.",
+  "CPU voltage (Vcore)": "Напряжение CPU (Vcore)",
+  "GPU voltage (Vcore)": "Напряжение GPU (Vcore)"
 }
