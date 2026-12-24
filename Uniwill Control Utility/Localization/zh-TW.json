@@ -1189,11 +1189,11 @@
   "This game's own overlay, in place of the one on the Overlay page": "此遊戲專用的疊加層，取代「疊加層」頁面中的疊加層",
   "Show the overlay while this game is in front": "此遊戲位於前景時顯示疊加層",
   "Active preset": "使用中的預設",
-  "GPU hotspot and memory temperature": "GPU 熱點與記憶體溫度",
   "GPU limit reason (PerfCap)": "GPU 限制原因 (PerfCap)",
   "HWiNFO64 metrics": "HWiNFO64 指標",
   "Shown only while HWiNFO64 runs with Shared Memory Support on": "僅在 HWiNFO64 執行並啟用 Shared Memory Support 時顯示",
   "CPU VRM temperature": "CPU VRM 溫度",
   "CPU current, average and peak": "CPU 電流（平均與峰值）",
-  "GPU input current": "GPU 輸入電流"
+  "GPU input current": "GPU 輸入電流",
+  "GPU hotspot temperature": "GPU 熱點溫度"
 }

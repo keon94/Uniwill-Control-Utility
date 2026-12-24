@@ -1189,11 +1189,11 @@
   "This game's own overlay, in place of the one on the Overlay page": "Eigenes Overlay für dieses Spiel anstelle des Overlays von der Overlay-Seite",
   "Show the overlay while this game is in front": "Overlay anzeigen, solange dieses Spiel im Vordergrund ist",
   "Active preset": "Aktive Voreinstellung",
-  "GPU hotspot and memory temperature": "GPU-Hotspot- und Speichertemperatur",
   "GPU limit reason (PerfCap)": "GPU-Limitgrund (PerfCap)",
   "HWiNFO64 metrics": "HWiNFO64-Messwerte",
   "Shown only while HWiNFO64 runs with Shared Memory Support on": "Nur sichtbar, solange HWiNFO64 mit aktiviertem Shared Memory Support läuft",
   "CPU VRM temperature": "CPU-VRM-Temperatur",
   "CPU current, average and peak": "CPU-Strom, Durchschnitt und Spitze",
-  "GPU input current": "GPU-Eingangsstrom"
+  "GPU input current": "GPU-Eingangsstrom",
+  "GPU hotspot temperature": "GPU-Hotspot-Temperatur"
 }

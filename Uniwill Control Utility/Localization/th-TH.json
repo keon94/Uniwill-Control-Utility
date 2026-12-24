@@ -1189,11 +1189,11 @@
   "This game's own overlay, in place of the one on the Overlay page": "โอเวอร์เลย์ของเกมนี้โดยเฉพาะ แทนโอเวอร์เลย์ในหน้าโอเวอร์เลย์",
   "Show the overlay while this game is in front": "แสดงโอเวอร์เลย์ขณะที่เกมนี้อยู่ด้านหน้า",
   "Active preset": "พรีเซ็ตที่ใช้งานอยู่",
-  "GPU hotspot and memory temperature": "อุณหภูมิจุดร้อนและหน่วยความจำของ GPU",
   "GPU limit reason (PerfCap)": "สาเหตุที่ GPU ถูกจำกัด (PerfCap)",
   "HWiNFO64 metrics": "ค่าจาก HWiNFO64",
   "Shown only while HWiNFO64 runs with Shared Memory Support on": "แสดงเฉพาะเมื่อ HWiNFO64 ทำงานโดยเปิด Shared Memory Support",
   "CPU VRM temperature": "อุณหภูมิ VRM ของ CPU",
   "CPU current, average and peak": "กระแสไฟ CPU ค่าเฉลี่ยและค่าสูงสุด",
-  "GPU input current": "กระแสไฟขาเข้าของ GPU"
+  "GPU input current": "กระแสไฟขาเข้าของ GPU",
+  "GPU hotspot temperature": "อุณหภูมิจุดร้อนของ GPU"
 }

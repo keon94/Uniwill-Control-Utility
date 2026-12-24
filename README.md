@@ -24,7 +24,7 @@ The [0.10.0 release notes](docs/release-notes/v0.10.0.md) have the full list, in
 - **Base preset and overrides per game.** A game runs over a preset you choose. Each section has an **Override** switch: off, it shows the preset's values; on, the game has its own.
 - **CPU affinity per game**, by logical processor and CCD.
 - **An overlay per game.** A game or app can have its own overlay and metrics, or none, while every other app keeps the Overlay page's.
-- **More overlay metrics**: the active preset, what limits the GPU (PerfCap reason), GPU hotspot and memory temperature, and, while HWiNFO64 runs, CPU VRM temperature, CPU current and GPU input current.
+- **More overlay metrics**: the active preset, what limits the GPU (PerfCap reason), GPU memory temperature, and, while HWiNFO64 runs, the CPU VRM and GPU hotspot temperatures, CPU current and GPU input current.
 - **A CPU frequency window** per preset or game: lowest and highest clock.
 - **Keyboard and light bar per preset.**
 - **Section switches in presets**, to leave power limits, frequency or Curve Optimizer at the system's defaults.

@@ -16,7 +16,6 @@
         <CheckBox x:Name="cbCpu" Content="CPU row" />
         <CheckBox x:Name="cbRam" Content="RAM row" />
         <CheckBox x:Name="cbGpu" Content="GPU row" />
-        <CheckBox x:Name="cbGpuHotSpot" Content="GPU hotspot and memory temperature" />
         <CheckBox x:Name="cbGpuLimit" Content="GPU limit reason (PerfCap)" />
         <CheckBox x:Name="cbVram" Content="VRAM row" />
         <CheckBox x:Name="cbFps" Content="Current FPS" />
@@ -33,6 +32,7 @@
                       TextWrapping="Wrap" />
         <CheckBox x:Name="cbCpuVrm" Content="CPU VRM temperature" />
         <CheckBox x:Name="cbCpuCurrent" Content="CPU current, average and peak" />
+        <CheckBox x:Name="cbGpuHotSpot" Content="GPU hotspot temperature" />
         <CheckBox x:Name="cbGpuCurrent" Content="GPU input current" />
     </StackPanel>
 </UserControl>

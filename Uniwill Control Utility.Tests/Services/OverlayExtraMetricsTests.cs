@@ -33,9 +33,9 @@ public sealed class OverlayExtraMetricsTests
     {
         Assert.Null(RtssOsdFormatter.Build(new HardwareMetricsSnapshot(), FpsMetricsSnapshot.Empty, ExtrasOnly));
 
-        var hardware = new HardwareMetricsSnapshot { GpuHotSpotTemperature = 61, GpuLimits = GpuLimits.Power };
+        var hardware = new HardwareMetricsSnapshot { GpuLimits = GpuLimits.Power };
         string withoutHwInfo = RtssOsdFormatter.Build(hardware, FpsMetricsSnapshot.Empty, ExtrasOnly)!;
-        Assert.Contains("HOT", withoutHwInfo);
+        Assert.DoesNotContain("HOT", withoutHwInfo);
         Assert.Contains("Pwr", withoutHwInfo);
         Assert.DoesNotContain("VRM", withoutHwInfo);
         Assert.DoesNotContain("AMP", withoutHwInfo);
@@ -55,13 +55,14 @@ public sealed class OverlayExtraMetricsTests
     }
 
     [Fact]
-    public void HwInfo_GivesTheHottestCpuVrm_AndTheGpusInputCurrent()
+    public void HwInfo_GivesTheHottestCpuVrm_AndTheGpusInputCurrentFromPowerAndVoltage()
     {
         HwInfoMetrics metrics = Parse(0x53695748, Now)!;
 
         Assert.Equal(66, metrics.CpuVrmTemperature);
         Assert.Equal(15, metrics.CpuCurrent);
         Assert.Equal(50, metrics.CpuPeakCurrent);
+        Assert.Equal(61, metrics.GpuHotSpotTemperature);
         Assert.Equal(12, metrics.GpuInputCurrent, 3);
     }
 
@@ -79,6 +80,7 @@ public sealed class OverlayExtraMetricsTests
             (1, "CPU VDDCR_SOC VRM (SVI3 TFN)", 65),
             (1, "CPU VDDCR_VDD VRM (SVI3 TFN)", 66),
             (1, "GPU VRM Temperature", 90),
+            (1, "GPU Hot Spot Temperature", 61),
             (4, "CPU Core Current (SVI3 TFN)", 15),
             (4, "CPU EDC", 50),
             (2, "GPU 12VHPWR Voltage", 20),

@@ -1189,11 +1189,11 @@
   "This game's own overlay, in place of the one on the Overlay page": "Katman sayfasındakinin yerine bu oyuna özel katman",
   "Show the overlay while this game is in front": "Bu oyun öndeyken katmanı göster",
   "Active preset": "Etkin ön ayar",
-  "GPU hotspot and memory temperature": "GPU sıcak nokta ve bellek sıcaklığı",
   "GPU limit reason (PerfCap)": "GPU sınırlama nedeni (PerfCap)",
   "HWiNFO64 metrics": "HWiNFO64 ölçümleri",
   "Shown only while HWiNFO64 runs with Shared Memory Support on": "Yalnızca HWiNFO64, Shared Memory Support açıkken çalıştığında gösterilir",
   "CPU VRM temperature": "CPU VRM sıcaklığı",
   "CPU current, average and peak": "CPU akımı, ortalama ve tepe",
-  "GPU input current": "GPU giriş akımı"
+  "GPU input current": "GPU giriş akımı",
+  "GPU hotspot temperature": "GPU sıcak nokta sıcaklığı"
 }

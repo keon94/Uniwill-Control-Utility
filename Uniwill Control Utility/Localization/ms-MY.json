@@ -1189,11 +1189,11 @@
   "This game's own overlay, in place of the one on the Overlay page": "Tindanan permainan ini sendiri, menggantikan yang di halaman Tindanan",
   "Show the overlay while this game is in front": "Tunjuk tindanan semasa permainan ini berada di hadapan",
   "Active preset": "Pratetap aktif",
-  "GPU hotspot and memory temperature": "Suhu titik panas dan memori GPU",
   "GPU limit reason (PerfCap)": "Sebab had GPU (PerfCap)",
   "HWiNFO64 metrics": "Metrik HWiNFO64",
   "Shown only while HWiNFO64 runs with Shared Memory Support on": "Ditunjukkan hanya semasa HWiNFO64 berjalan dengan Shared Memory Support dihidupkan",
   "CPU VRM temperature": "Suhu VRM CPU",
   "CPU current, average and peak": "Arus CPU, purata dan puncak",
-  "GPU input current": "Arus masukan GPU"
+  "GPU input current": "Arus masukan GPU",
+  "GPU hotspot temperature": "Suhu titik panas GPU"
 }

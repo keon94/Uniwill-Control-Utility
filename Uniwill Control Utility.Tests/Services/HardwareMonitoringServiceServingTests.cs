@@ -59,7 +59,6 @@ public sealed class HardwareMonitoringServiceServingTests
             GpuUsage = 63,
             GpuPowerWatts = 210,
             GpuClockMhz = 1800,
-            GpuHotSpotTemperature = 66,
             GpuMemoryTemperature = 70,
             GpuLimits = GpuLimits.Power,
             GpuMemoryUsedGb = 4.2,
@@ -81,7 +80,6 @@ public sealed class HardwareMonitoringServiceServingTests
         Assert.Equal(0, cleared.GpuUsage);
         Assert.Equal(0, cleared.GpuPowerWatts);
         Assert.Equal(0, cleared.GpuClockMhz);
-        Assert.Equal(0, cleared.GpuHotSpotTemperature);
         Assert.Equal(0, cleared.GpuMemoryTemperature);
         Assert.Null(cleared.GpuLimits);
         Assert.Equal(0, cleared.GpuMemoryUsedGb);

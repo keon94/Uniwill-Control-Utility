@@ -5,12 +5,13 @@ using System.Text;
 
 namespace Uniwill_Control_Utility.Services.Performance
 {
-    /// <summary>The readings only HWiNFO64 has. 0 = it does not have that one here.</summary>
+    /// <summary>The readings UCU, which does not run as administrator, only gets from HWiNFO64. 0 = it does not have that one here.</summary>
     internal sealed record HwInfoMetrics
     {
         public double CpuVrmTemperature { get; init; }
         public double CpuCurrent { get; init; }
         public double CpuPeakCurrent { get; init; }
+        public double GpuHotSpotTemperature { get; init; }
         public double GpuInputCurrent { get; init; }
     }
 
@@ -81,7 +82,7 @@ namespace Uniwill_Control_Utility.Services.Performance
             if (size < ReadingBytes || count > MaxReadings)
                 return null;
 
-            double vrm = 0, current = 0, peak = 0, gpuWatts = 0, gpuVolts = 0;
+            double vrm = 0, current = 0, peak = 0, hotSpot = 0, gpuWatts = 0, gpuVolts = 0;
             for (uint i = 0; i < count; i++)
             {
                 long at = offset + (long)i * size;
@@ -100,6 +101,8 @@ namespace Uniwill_Control_Utility.Services.Performance
                     current = value;
                 else if (type == CurrentType && label == "CPU EDC")
                     peak = value;
+                else if (label == "GPU Hot Spot Temperature")
+                    hotSpot = value;
                 else if (label == "GPU 12VHPWR Power")
                     gpuWatts = value;
                 else if (label == "GPU 12VHPWR Voltage")
@@ -111,6 +114,7 @@ namespace Uniwill_Control_Utility.Services.Performance
                 CpuVrmTemperature = vrm,
                 CpuCurrent = current,
                 CpuPeakCurrent = peak,
+                GpuHotSpotTemperature = hotSpot,
                 GpuInputCurrent = gpuVolts > 1 ? gpuWatts / gpuVolts : 0,
             };
         }

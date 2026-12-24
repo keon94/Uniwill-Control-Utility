@@ -1189,11 +1189,11 @@
   "This game's own overlay, in place of the one on the Overlay page": "オーバーレイページの設定の代わりに使う、このゲーム専用のオーバーレイ",
   "Show the overlay while this game is in front": "このゲームが最前面にある間、オーバーレイを表示します",
   "Active preset": "使用中のプリセット",
-  "GPU hotspot and memory temperature": "GPU ホットスポットとメモリの温度",
   "GPU limit reason (PerfCap)": "GPU の制限理由 (PerfCap)",
   "HWiNFO64 metrics": "HWiNFO64 の測定値",
   "Shown only while HWiNFO64 runs with Shared Memory Support on": "HWiNFO64 が Shared Memory Support を有効にして動作している間のみ表示されます",
   "CPU VRM temperature": "CPU VRM 温度",
   "CPU current, average and peak": "CPU 電流 (平均とピーク)",
-  "GPU input current": "GPU 入力電流"
+  "GPU input current": "GPU 入力電流",
+  "GPU hotspot temperature": "GPU ホットスポット温度"
 }

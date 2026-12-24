@@ -167,7 +167,7 @@ namespace Uniwill_Control_Utility.Services.Performance
             }
 
             if (options.ShowGpuHotSpot)
-                AddRow(ColorGpu, "HOT", Reading(ColorGpu, hardware.GpuHotSpotTemperature, "°C"), Reading(ColorVram, hardware.GpuMemoryTemperature, "°C"));
+                AddRow(ColorGpu, "HOT", Reading(ColorGpu, hwInfo?.GpuHotSpotTemperature ?? 0, "°C"));
 
             if (options.ShowGpuCurrent)
                 AddRow(ColorGpu, "AMP", Reading(ColorGpu, hwInfo?.GpuInputCurrent ?? 0, "A", "F1"));
@@ -181,6 +181,9 @@ namespace Uniwill_Control_Utility.Services.Performance
                 var cells = new List<Cell>();
                 int usedMb = (int)(hardware.GpuMemoryUsedGb * 1024);
                 cells.Add(ValueCell(ColorVram, usedMb.ToString(), "MB"));
+
+                if (hardware.GpuMemoryTemperature > 0)
+                    cells.Add(ValueCellShifted(ColorVram, hardware.GpuMemoryTemperature.ToString(), "°C"));
 
                 sb.Append(BuildRow(ColorVram, "VRAM", cells));
                 hasContent = true;

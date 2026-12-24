@@ -1189,11 +1189,11 @@
   "This game's own overlay, in place of the one on the Overlay page": "Troshaen y gêm hon ei hun, yn lle'r un ar y dudalen Troshaen",
   "Show the overlay while this game is in front": "Dangos y droshaen tra bo'r gêm hon ar y blaen",
   "Active preset": "Rhagosodiad gweithredol",
-  "GPU hotspot and memory temperature": "Tymheredd man poeth a chof y GPU",
   "GPU limit reason (PerfCap)": "Rheswm cyfyngu GPU (PerfCap)",
   "HWiNFO64 metrics": "Metrigau HWiNFO64",
   "Shown only while HWiNFO64 runs with Shared Memory Support on": "Dim ond yn ymddangos tra bo HWiNFO64 yn rhedeg gyda Shared Memory Support ymlaen",
   "CPU VRM temperature": "Tymheredd VRM y CPU",
   "CPU current, average and peak": "Cerrynt CPU, cyfartaledd a brig",
-  "GPU input current": "Cerrynt mewnbwn GPU"
+  "GPU input current": "Cerrynt mewnbwn GPU",
+  "GPU hotspot temperature": "Tymheredd man poeth y GPU"
 }

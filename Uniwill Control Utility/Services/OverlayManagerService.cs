@@ -518,7 +518,7 @@ namespace Uniwill_Control_Utility.Services
             if (metrics?.ShowRamRow == true)
                 categories |= HardwareMonitoringCategory.Memory;
 
-            if (metrics is { ShowGpuRow: true } or { ShowVramRow: true } or { ShowGpuHotSpot: true } or { ShowGpuLimit: true })
+            if (metrics is { ShowGpuRow: true } or { ShowVramRow: true } or { ShowGpuLimit: true })
                 categories |= HardwareMonitoringCategory.Gpu;
 
             return categories;
@@ -678,7 +678,7 @@ namespace Uniwill_Control_Utility.Services
                     ? new PresetSnapshot(PresetProfileApplier.DisplayName(PresetProfiles.RunningKey), PresetProfileApplier.LastAppliedVariant)
                     : null;
 
-                HwInfoMetrics? hwInfo = metrics is { ShowCpuVrm: true } or { ShowCpuCurrent: true } or { ShowGpuCurrent: true }
+                HwInfoMetrics? hwInfo = metrics is { ShowCpuVrm: true } or { ShowCpuCurrent: true } or { ShowGpuHotSpot: true } or { ShowGpuCurrent: true }
                     ? HwInfoReader.Latest
                     : null;
 
