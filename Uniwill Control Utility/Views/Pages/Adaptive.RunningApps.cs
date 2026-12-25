@@ -1,5 +1,5 @@
+using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
@@ -22,7 +22,7 @@ namespace Uniwill_Control_Utility.Views.Pages
     public partial class Adaptive
     {
         // Each listed process, watched for its exit.
-        private readonly Dictionary<int, Process> _adaptedProcesses = new();
+        private readonly Dictionary<int, ProcessExitWatch> _adaptedProcesses = new();
 
         // A newer read supersedes one still running.
         private int _runningAppsRead;
@@ -43,6 +43,11 @@ namespace Uniwill_Control_Utility.Views.Pages
             ApplyAffinity(adapted);
             ApplyOverlay(adapted);
             ShowRunningApps(adapted);
+
+            // The last process can exit between detection seeing it and this read. With no exit or
+            // window left to report the game's end, look once more instead of tuning for it forever.
+            if (game is not null && _adaptedProcesses.Count == 0 && !_gameWatcher.WillRaise)
+                _gameWatcher.CheckAgainIn(GameExitGrace);
         }
 
         private void ShowRunningApps(List<AdaptedProcess> adapted)
@@ -68,36 +73,20 @@ namespace Uniwill_Control_Utility.Views.Pages
             var listed = adapted.Select(p => p.Id).ToHashSet();
             foreach (int id in _adaptedProcesses.Keys.Where(id => !listed.Contains(id)).ToList())
             {
-                _adaptedProcesses[id].Exited -= OnAdaptedProcessExited;
                 _adaptedProcesses[id].Dispose();
                 _adaptedProcesses.Remove(id);
             }
 
             foreach (int id in listed.Where(id => !_adaptedProcesses.ContainsKey(id)))
             {
-                Process? process = null;
-                try
-                {
-                    process = Process.GetProcessById(id);
-                    process.Exited += OnAdaptedProcessExited;
-                    process.EnableRaisingEvents = true;
-                    _adaptedProcesses[id] = process;
-                }
-                catch (System.Exception)
-                {
-                    // Gone already, or not ours to watch (elevated): its window closing still tells.
-                    if (process is not null)
-                    {
-                        process.Exited -= OnAdaptedProcessExited;
-                        process.Dispose();
-                    }
-                }
+                if (ProcessExitWatch.Start(id, OnAdaptedProcessExited) is { } watch)
+                    _adaptedProcesses[id] = watch;
             }
         }
 
         // Detection ends by reading the list again.
-        private void OnAdaptedProcessExited(object? sender, System.EventArgs e) =>
-            Dispatcher.BeginInvoke(() => OnGameWindowsChanged(this, System.EventArgs.Empty));
+        private void OnAdaptedProcessExited() =>
+            Dispatcher.BeginInvoke(() => OnGameWindowsChanged(this, EventArgs.Empty));
 
         private void menuRunningApps_Opened(object sender, RoutedEventArgs e) => _ = RefreshRunningAppsAsync();
     }
