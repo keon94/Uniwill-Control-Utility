@@ -47,6 +47,9 @@ namespace Uniwill_Control_Utility.Services
 
         public bool IsRunning => _hooks.Count > 0;
 
+        /// <summary>Whether <see cref="Changed"/> is still to come: a check is due, or an open game window will close.</summary>
+        public bool WillRaise => _settle.IsEnabled || _recheck.IsEnabled || _gameWindows.Count > 0;
+
         public void Start()
         {
             if (IsRunning)
