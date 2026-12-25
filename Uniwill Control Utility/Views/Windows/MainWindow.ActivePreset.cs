@@ -1,9 +1,8 @@
 using System;
 using System.ComponentModel;
-using System.Windows;
 using System.Windows.Threading;
-using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Services;
+using Uniwill_Control_Utility.ViewModels;
 using Settings = Uniwill_Control_Utility.Properties.Settings;
 
 namespace Uniwill_Control_Utility.Views.Windows
@@ -15,17 +14,13 @@ namespace Uniwill_Control_Utility.Views.Windows
     /// </summary>
     public partial class MainWindow
     {
-        // The Presets page's Air and Water glyphs.
-        private const string AirGlyph = "";
-        private const string WaterGlyph = "";
-
         private void SetupActivePresetBox()
         {
             PresetProfileApplier.Applied += OnActivePresetInputChanged;
             PresetProfiles.Changed += OnActivePresetInputChanged;
             AdaptiveGame.Changed += OnActivePresetInputChanged;
             Settings.Default.PropertyChanged += OnSettingChanged;
-            UpdateActivePresetBox();
+            RunningPreset.Current.Refresh();
         }
 
         private void TearDownActivePresetBox()
@@ -44,18 +39,6 @@ namespace Uniwill_Control_Utility.Views.Windows
 
         // Any thread may raise these; queued so a burst (apply, then the selection save) draws once.
         private void OnActivePresetInputChanged(object? sender, EventArgs e) =>
-            Dispatcher.BeginInvoke(UpdateActivePresetBox, DispatcherPriority.Background);
-
-        private void UpdateActivePresetBox()
-        {
-            string preset = PresetProfileApplier.DisplayName(PresetProfiles.RunningKey);
-            ActivePresetText.Text = AdaptiveGame.Current is { } game && AdaptiveGame.ReplacesPreset
-                ? LocalizationService.Format("{0} for {1}", preset, game)
-                : preset;
-
-            CoolingVariant? variant = PresetProfileApplier.LastAppliedVariant;
-            ActivePresetVariantIcon.Visibility = variant is null ? Visibility.Collapsed : Visibility.Visible;
-            ActivePresetVariantIcon.Glyph = variant == CoolingVariant.Water ? WaterGlyph : AirGlyph;
-        }
+            Dispatcher.BeginInvoke(RunningPreset.Current.Refresh, DispatcherPriority.Background);
     }
 }
