@@ -1204,5 +1204,6 @@
   "System GPU profile": "System GPU profile",
   "Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings.": "Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings.",
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.",
-  "The firmware runs the fans. A curve applied here runs until the next preset.": "The firmware runs the fans. A curve applied here runs until the next preset."
+  "The firmware runs the fans. A curve applied here runs until the next preset.": "The firmware runs the fans. A curve applied here runs until the next preset.",
+  "VRAM": "VRAM"
 }

@@ -1204,5 +1204,6 @@
   "System GPU profile": "GPU-profiel van het systeem",
   "Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings.": "Wordt toegepast door elke voorinstelling die geen profiel noemt en door de standaardvoorinstellingen. Kies het profiel met de fabrieksinstellingen van de GPU.",
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "Curven die deze voorinstelling bij elke toepassing gebruikt. Uit: de firmware regelt de ventilatoren en de pomp keert terug naar uw eigen instelling.",
-  "The firmware runs the fans. A curve applied here runs until the next preset.": "De firmware regelt de ventilatoren. Een hier toegepaste curve werkt tot de volgende voorinstelling."
+  "The firmware runs the fans. A curve applied here runs until the next preset.": "De firmware regelt de ventilatoren. Een hier toegepaste curve werkt tot de volgende voorinstelling.",
+  "VRAM": "VRAM"
 }

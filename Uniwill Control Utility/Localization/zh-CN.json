@@ -1204,5 +1204,6 @@
   "System GPU profile": "系统 GPU 配置文件",
   "Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings.": "所有未指定配置文件的预设以及默认预设都会应用它。请选择包含 GPU 出厂设置的配置文件。",
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "此预设每次应用时运行的曲线。关闭时，风扇由固件控制，水泵恢复为您自己的设置。",
-  "The firmware runs the fans. A curve applied here runs until the next preset.": "风扇由固件控制。在此应用的曲线会运行到下一个预设。"
+  "The firmware runs the fans. A curve applied here runs until the next preset.": "风扇由固件控制。在此应用的曲线会运行到下一个预设。",
+  "VRAM": "VRAM"
 }
