@@ -53,9 +53,9 @@ public sealed class StartupPlatformIdentityTests
         int wait = body.IndexOf("await App.PlatformIdentityDetected;", StringComparison.Ordinal);
         Assert.True(wait >= 0, "ApplyOnStartCore must await App.PlatformIdentityDetected.");
 
-        // Both restore paths (the saved preset and the legacy command string) come after it.
-        int bootRestore = body.IndexOf("PresetIntentSource.BootRestore, savedPreset.Key", StringComparison.Ordinal);
-        int directApply = body.IndexOf("PresetProfileApplier.ApplyProfileAsync(savedPreset.Key", StringComparison.Ordinal);
+        // Both restore paths (the preset and the legacy command string) come after it.
+        int bootRestore = body.IndexOf("PresetIntentSource.BootRestore, startupPreset.Key", StringComparison.Ordinal);
+        int directApply = body.IndexOf("PresetProfileApplier.ApplyProfileAsync(startupPreset.Key", StringComparison.Ordinal);
         int legacy = body.IndexOf("RyzenAdj_To_UCU.TranslateAsync(", StringComparison.Ordinal);
         Assert.True(bootRestore > wait, "The BootRestore request must come after the identity wait.");
         Assert.True(directApply > wait, "The arbiter-less apply must come after the identity wait.");

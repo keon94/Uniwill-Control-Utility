@@ -74,7 +74,7 @@ Detailed stages:
 
 ### Safe start after a crash
 
-If Windows went down uncleanly before this boot, the startup restore does not re-apply the saved preset. An unclean shutdown is a bugcheck, a hang reset or a power cut, and this boot logs Kernel-Power event 41 for it. `CrashRecovery` reads that event, and `MainWindow.FallBackToSafePresetAfterCrash` then:
+If Windows went down uncleanly before this boot, the startup restore applies neither the saved preset nor the power source's from the Automations page. An unclean shutdown is a bugcheck, a hang reset or a power cut, and this boot logs Kernel-Power event 41 for it. `CrashRecovery` reads that event, and `MainWindow.FallBackToSafePresetAfterCrash` then:
 
 - makes **Office (Default)** the saved preset, so it is what the restore applies. That is the firmware's Office mode with the stock CPU curve: Curve Optimizer goes back to 0.
 - clears the power contract, so the guardian does not heal custom limits back.
@@ -129,7 +129,7 @@ stateDiagram-v2
 
 ## Power-source automation
 
-`MainWindow` subscribes to `PowerSourceMonitor.Changed` (Windows' `StatusChange`; see the operations runbook). On a change, and only when Adaptive Mode is not running, it resolves the source's choices (`PowerStateSettings.For`: battery or plugged in, where any charger, USB-C included, counts as plugged in), builds the command string, persists it, and applies the preset through the shared translation pipeline (CPU/GPU backends in-process, EC fields via the engine), then the GPU preference and panel rate. A toast fires only when the effective source changes. Watcher rules gate on the line (`OnAc`).
+`MainWindow` subscribes to `PowerSourceMonitor.Changed` (Windows' `StatusChange`; see the operations runbook). On a change, and only when Adaptive Mode is not running, it resolves the source's choices (`PowerStateSettings.For`: battery or plugged in, where any charger, USB-C included, counts as plugged in), builds the command string, persists it, and applies the preset through the shared translation pipeline (CPU/GPU backends in-process, EC fields via the engine), then the GPU preference and panel rate. A toast fires only when the effective source changes. A start does the same for the source the machine is on (`MainWindow.StartupPreset`): its preset replaces the saved one. Watcher rules gate on the line (`OnAc`).
 
 ## Resume sequence
 
