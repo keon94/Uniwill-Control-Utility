@@ -1015,7 +1015,9 @@ namespace Uniwill_Control_Utility.Views.Controls
                 return;
 
             tbTunerProfileLabel.Text = LocalizationService.Format("{0} profile", tuner.DisplayName);
-            Quietly(() => GpuTunerProfilePicker.Fill(cbTunerProfile, tuner, profileId, "None"));
+            // In a game, a half that names none keeps the running preset's.
+            string none = ShowSectionSwitches ? GpuTunerProfilePicker.SystemLabel(tuner) : LocalizationService.Get("None");
+            Quietly(() => GpuTunerProfilePicker.Fill(cbTunerProfile, tuner, profileId, none));
         }
 
         private string? SelectedGpuTunerProfileId() => GpuTunerProfilePicker.SelectedId(cbTunerProfile);

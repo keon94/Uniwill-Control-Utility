@@ -19,8 +19,8 @@ public enum CurveKind
 
 /// <summary>
 /// One named curve as a preset or a game picks it, from the lists its page keeps (read again
-/// on each show, as the page may have changed them). With the switch, off names none and the
-/// page's own choice runs; without it, a name gone shows the curve the page runs.
+/// on each show, as the page may have changed them). With the switch, off names none (the
+/// system's own runs); without it, a name gone shows the curve chosen on the page.
 /// </summary>
 public partial class CurveRow : UserControl
 {

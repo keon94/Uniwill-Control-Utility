@@ -9,7 +9,8 @@ namespace Uniwill_Control_Utility.Services
     /// <summary>
     /// Puts the curves a preset names back on the Fan Control and Hydro UI pages. Every preset
     /// apply does this, so a curve picked on those pages runs until the next one. A half that
-    /// names none, or one deleted since, leaves the page as it is.
+    /// names no cooling curve, or one deleted since, gives the pump back the settings it had before
+    /// presets set it; without a fan curve the firmware runs the fans (<see cref="PresetFans"/>).
     /// </summary>
     public static class PresetCurves
     {
@@ -17,6 +18,11 @@ namespace Uniwill_Control_Utility.Services
         private sealed record PageCurves(FanControlSettings Air, FanControlSettings Water, bool SmartMode, string? PumpCurve);
 
         private static PageCurves? _userPages;
+
+        /// <summary>The pump's Smart Mode and its curve.</summary>
+        private sealed record PumpMode(bool SmartMode, string Curve);
+
+        private static readonly BeforePreset<PumpMode> OwnPump = new("pump-before-preset");
 
         /// <summary>A fan curve of one cooling was renamed (cooling, old name, new name).</summary>
         public static event Action<CoolingVariant, string, string>? FanCurveRenamed;
@@ -27,16 +33,17 @@ namespace Uniwill_Control_Utility.Services
         /// <summary>Selects the curves of the half <paramref name="presetKey"/> applies now.</summary>
         public static void Select(string? presetKey)
         {
-            if (PresetProfiles.Resolve(presetKey) is { } selection && PresetProfiles.SettingsFor(selection) is { } half)
-                Select(half);
+            if (PresetProfiles.Resolve(presetKey) is { } selection)
+                Select(PresetProfiles.SettingsFor(selection));
         }
 
-        public static void Select(CustomPreset half)
+        /// <summary>The same for a half; null for a Default, which names none.</summary>
+        public static void Select(CustomPreset? half)
         {
-            if (half.FanCurveProfile is { } fanCurve)
+            if (half?.FanCurveProfile is { } fanCurve)
                 SelectFanCurve(fanCurve);
-            if (half.CoolingCurveProfile is { } coolingCurve)
-                SelectCoolingCurve(coolingCurve);
+            if (PresetProfiles.CurrentVariant == CoolingVariant.Water)
+                SelectCooling(half?.CoolingCurveProfile);
         }
 
         /// <summary>Carries a rename on the Fan Control page over to everything that names the curve.</summary>
@@ -54,6 +61,8 @@ namespace Uniwill_Control_Utility.Services
         {
             if (_userPages is { } user && user.PumpCurve == from)
                 _userPages = user with { PumpCurve = to };
+            if (OwnPump.Read() is { } own && own.Curve == from)
+                OwnPump.Replace(own with { Curve = to });
 
             CoolingCurveRenamed?.Invoke(from, to);
             UpdateHalves(CoolingVariant.Water, half => half.CoolingCurveProfile == from, half => half.CoolingCurveProfile = to);
@@ -162,7 +171,7 @@ namespace Uniwill_Control_Utility.Services
         {
             if (!settings.HasCurve(name))
             {
-                DiagnosticLogger.LogInfo($"[Presets] fan curve '{name}' no longer exists; the Fan Control page keeps its own");
+                DiagnosticLogger.LogInfo($"[Presets] fan curve '{name}' no longer exists; the firmware runs the fans");
                 return false;
             }
 
@@ -174,42 +183,43 @@ namespace Uniwill_Control_Utility.Services
             return true;
         }
 
-        private static void SelectCoolingCurve(string name)
+        private static void SelectCooling(string? name)
         {
-            if (App.GetService<HydroUIService>() is not { } cooler)
+            // A game's own pump: it gives the pump back when it ends, then this runs.
+            if (App.GetService<HydroUIService>() is not { } cooler || App.GetService<DeviceApplier>()?.IsWatercoolerOverridden == true)
                 return;
 
-            // The curve only runs in Smart Mode, unless a game holds the pump at a fixed speed.
-            bool runIt = App.GetService<DeviceApplier>()?.IsWatercoolerOverridden != true;
             WaterCoolerSettings settings = cooler.GetSettings();
-            if (SelectCoolingCurve(settings, name, runIt))
+            if (name is null || !settings.HasSmartModeCurve(name))
+            {
+                if (name is not null)
+                    DiagnosticLogger.LogInfo($"[Presets] cooling curve '{name}' no longer exists");
+                if (OwnPump.Take() is { } own)
+                    _ = RestoreCoolingCurveAsync(cooler, own.Curve, own.SmartMode);
+                return;
+            }
+
+            OwnPump.Keep(() => new PumpMode(settings.SmartModeEnabled, settings.SmartModeCurveProfile));
+            if (SelectCoolingCurve(settings, name))
             {
                 cooler.SaveSettings();
                 DiagnosticLogger.LogInfo($"[Presets] cooling curve selected: {name}");
             }
 
-            if (settings.SmartModeEnabled && cooler.IsConnected)
+            if (cooler.IsConnected)
                 cooler.StartSmartMode();
         }
-
         /// <summary>
-        /// Selects the pump's curve and, with <paramref name="turnSmartModeOn"/>, the mode it runs
-        /// in. False when that changes nothing or the curve is gone.
+        /// Selects the pump's curve and Smart Mode, which runs it. False when that changes nothing
+        /// or the curve is gone.
         /// </summary>
-        internal static bool SelectCoolingCurve(WaterCoolerSettings settings, string name, bool turnSmartModeOn)
+        internal static bool SelectCoolingCurve(WaterCoolerSettings settings, string name)
         {
-            if (!settings.HasSmartModeCurve(name))
-            {
-                DiagnosticLogger.LogInfo($"[Presets] cooling curve '{name}' no longer exists; the Hydro UI page keeps its own");
-                return false;
-            }
-
-            bool smartMode = settings.SmartModeEnabled || turnSmartModeOn;
-            if (settings.SmartModeCurveProfile == name && settings.SmartModeEnabled == smartMode)
+            if (!settings.HasSmartModeCurve(name) || (settings.SmartModeCurveProfile == name && settings.SmartModeEnabled))
                 return false;
 
             settings.SelectSmartModeCurve(name);
-            settings.SmartModeEnabled = smartMode;
+            settings.SmartModeEnabled = true;
             return true;
         }
     }

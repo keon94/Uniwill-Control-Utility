@@ -1172,7 +1172,6 @@
   "Search logs": "Chwilio logiau",
   "No release has been published yet.": "Nid oes rhyddhad wedi'i gyhoeddi eto.",
   "Fan and Cooling Curves": "Cromliniau Gwyntyll ac Oeri",
-  "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "Y cromliniau y mae'r rhagosodiad hwn yn dychwelyd atynt bob tro y caiff ei ddefnyddio. Mae diffodd yn gadael dewis y dudalen fel y mae.",
   "Fan Curve": "Cromlin Gwyntyll",
   "Runs on both the CPU and GPU fan": "Yn rhedeg ar wyntyll y CPU a'r GPU",
   "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Yn rhedeg ar bwmp a gwyntyll yr oerydd dŵr, ac yn troi Modd Clyfar ymlaen",
@@ -1200,5 +1199,10 @@
   "Sections without Override run as the parent does.": "Mae adrannau heb Gwrthwneud yn rhedeg fel y rhiant.",
   "To use this, add a folder that holds this game or app.": "I ddefnyddio hwn, ychwanegwch ffolder sy'n cynnwys y gêm neu'r ap hwn.",
   "CPU voltage (Vcore)": "Foltedd CPU (Vcore)",
-  "GPU voltage (Vcore)": "Foltedd GPU (Vcore)"
+  "GPU voltage (Vcore)": "Foltedd GPU (Vcore)",
+  "System ({0})": "System ({0})",
+  "System GPU profile": "Proffil GPU y system",
+  "Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings.": "Fe'i cymhwysir gan bob rhagosodiad nad yw'n enwi proffil, a chan y rhagosodiadau diofyn. Dewiswch yr un â gosodiadau gwreiddiol y GPU.",
+  "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "Y cromliniau mae'r rhagosodiad hwn yn eu rhedeg bob tro y'i cymhwysir. Pan fydd i ffwrdd, y cadarnwedd sy'n rhedeg y gwyntyllau ac mae'r pwmp yn dychwelyd i'ch gosodiad eich hun.",
+  "The firmware runs the fans. A curve applied here runs until the next preset.": "Y cadarnwedd sy'n rhedeg y gwyntyllau. Mae cromlin a gymhwysir yma yn rhedeg tan y rhagosodiad nesaf."
 }

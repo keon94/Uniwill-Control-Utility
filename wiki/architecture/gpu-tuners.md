@@ -22,9 +22,10 @@ Profiles are optional. A tool without them has one setup: UCU calls `ApplyAsync(
 
 ## Choosing (`Services/GpuTuner`)
 
-Two settings, both changed only through `GpuTuner`, which raises `Changed` so the pages follow:
+Three settings, all changed only through `GpuTuner`, which raises `Changed` so the pages follow:
 
 - `ExternalGpuTuner`: which tool External means, or empty for None. It is set in Settings → Feature control → **External GPU Tuner**, which lists None and every supported tool; a tool that is not installed is listed but cannot be picked. Choosing None also switches tuning back to App-based.
+- `ExternalGpuTunerSystemProfile`: the tool's profile that stands for the GPU's stock settings, chosen under the tool as **System GPU profile**. Every Default, and every half that names no profile, applies it, because UCU can't write stock values itself while the tool owns the GPU. The Presets page shows it as "System (Stock)". Choosing another tool clears it.
 - `UseExternalGpuTuner`: App-based or External. It is switched at the top of the Presets page's GPU card. The switch shows only when a tool is chosen, and External is disabled while that tool is not installed.
 
 On the Presets page, App-based shows all of UCU's own GPU controls: TGP, Dynamic Boost, the curve editor and the clock offsets, and UCU writes them all (`GpuTuner.OwnsClocks`). The separate "GPU clock control" switch in Settings is gone: External is the one way to keep UCU off the GPU, so a preset no longer shows clock sliders that never apply. External collapses them to one "{tool} profile" picker per cooling half. A tool without profiles shows a single disabled "Default".
@@ -34,7 +35,7 @@ On the Presets page, App-based shows all of UCU's own GPU controls: TGP, Dynamic
 While `GpuTuner.External` is set:
 
 - Every GPU writer in `NvTuning` (clocks, maximum clock, power limit, V-F curve writes and resets, undervolt curve) returns without writing and logs `skipped, <tool> tunes the GPU`. That covers the Presets page, Adaptive Mode, automations and the startup restore. `ExternalGpuTunerOwnershipTests` keeps every writer gated.
-- A preset's command string carries no GPU token. After the CPU part, `GpuTuner.QueueApply` applies, in the background, the profile the cooling half names (`CustomPreset.GpuTunerProfileId`). A half with no profile, or one the tool no longer has, leaves the GPU as it is and logs it.
+- A preset's command string carries no GPU token. After the CPU part, `GpuTuner.QueueApply` applies, in the background, the profile the cooling half names (`CustomPreset.GpuTunerProfileId`). A half with no profile, and a Default, apply the system's (`GpuTuner.SystemProfileId`). With none chosen in Settings, or a profile the tool no longer has, the GPU stays as it is and the log says so.
 - The firmware mode a category selects still sets the EC's own GPU table.
 - The thermal failsafe's emergency GPU power reset talks to the EC directly and is not gated: it is a safety path.
 

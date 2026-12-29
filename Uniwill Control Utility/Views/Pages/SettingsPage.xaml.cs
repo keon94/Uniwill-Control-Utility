@@ -1092,6 +1092,11 @@ namespace Uniwill_Control_Utility.Views.Pages
 
                 cbxExternalGpuTuner.SelectedItem = cbxExternalGpuTuner.Items.OfType<System.Windows.Controls.ComboBoxItem>()
                     .FirstOrDefault(i => i.Tag == Services.GpuTuner.ExternalChoice) ?? cbxExternalGpuTuner.Items[0];
+
+                UCU.GpuTuners.IExternalGpuTuner? chosen = Services.GpuTuner.ExternalAvailable ? Services.GpuTuner.ExternalChoice : null;
+                rowSystemGpuProfile.Visibility = chosen is { SupportsProfiles: true } ? Visibility.Visible : Visibility.Collapsed;
+                if (chosen is { SupportsProfiles: true })
+                    Controls.GpuTunerProfilePicker.Fill(cbxSystemGpuProfile, chosen, Services.GpuTuner.SystemProfileId, LocalizationService.Get("None"));
             }
             finally
             {
@@ -1101,8 +1106,17 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void cbxExternalGpuTuner_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
         {
-            if (!_showingExternalGpuTuner && cbxExternalGpuTuner.SelectedItem is System.Windows.Controls.ComboBoxItem item)
-                Services.GpuTuner.ChooseExternal(item.Tag as UCU.GpuTuners.IExternalGpuTuner);
+            if (_showingExternalGpuTuner || cbxExternalGpuTuner.SelectedItem is not System.Windows.Controls.ComboBoxItem item)
+                return;
+
+            Services.GpuTuner.ChooseExternal(item.Tag as UCU.GpuTuners.IExternalGpuTuner);
+            reflectExternalGpuTuner();
+        }
+
+        private void cbxSystemGpuProfile_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+        {
+            if (!_showingExternalGpuTuner)
+                Services.GpuTuner.ChooseSystemProfile(Controls.GpuTunerProfilePicker.SelectedId(cbxSystemGpuProfile));
         }
 
         private void cbShowAdaptiveNavigation_Checked(object sender, RoutedEventArgs e) =>

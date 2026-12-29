@@ -1172,7 +1172,6 @@
   "Search logs": "Pesquisar nos registos",
   "No release has been published yet.": "Ainda não foi publicada nenhuma versão.",
   "Fan and Cooling Curves": "Curvas de ventoinha e arrefecimento",
-  "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "Curvas a que esta predefinição regressa sempre que é aplicada. Desativado, a escolha da página mantém-se.",
   "Fan Curve": "Curva da ventoinha",
   "Runs on both the CPU and GPU fan": "Funciona nas ventoinhas da CPU e da GPU",
   "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Funciona na bomba e na ventoinha do refrigerador a água e ativa o Modo Inteligente",
@@ -1200,5 +1199,10 @@
   "Sections without Override run as the parent does.": "As secções sem Substituir funcionam como no modo principal.",
   "To use this, add a folder that holds this game or app.": "Para usar, adicione uma pasta que contenha este jogo ou aplicação.",
   "CPU voltage (Vcore)": "Tensão da CPU (Vcore)",
-  "GPU voltage (Vcore)": "Tensão da GPU (Vcore)"
+  "GPU voltage (Vcore)": "Tensão da GPU (Vcore)",
+  "System ({0})": "Sistema ({0})",
+  "System GPU profile": "Perfil de GPU do sistema",
+  "Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings.": "Aplicado por todas as predefinições que não indicam um perfil e pelas predefinições padrão. Escolha o que tem as definições de fábrica da GPU.",
+  "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "Curvas que esta predefinição executa sempre que é aplicada. Desativado, o firmware controla as ventoinhas e a bomba volta à sua própria definição.",
+  "The firmware runs the fans. A curve applied here runs until the next preset.": "O firmware controla as ventoinhas. Uma curva aplicada aqui funciona até à próxima predefinição."
 }

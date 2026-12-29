@@ -10,7 +10,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 {
     /// <summary>
     /// The keyboard backlight and light bar a profile sets: one each for the profile, not per
-    /// cooling half, each with its own switch (off leaves the device to its page). They are
+    /// cooling half, each with its own switch (off gives the device back what its page had before). They are
     /// shown, saved and undone with the profile, and written on each apply.
     /// </summary>
     public partial class Presets

@@ -94,7 +94,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 return;
             }
 
-            if (PresetCurves.SelectCoolingCurve(settings, curve, turnSmartModeOn: true))
+            if (PresetCurves.SelectCoolingCurve(settings, curve))
                 cooler.SaveSettings();
             if (cooler.IsConnected)
                 cooler.StartSmartMode();

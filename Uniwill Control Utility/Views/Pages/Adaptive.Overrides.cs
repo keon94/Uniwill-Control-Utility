@@ -142,7 +142,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             var devices = new AdaptivePreset
             {
                 Keyboard = profile?.Keyboard ?? KeyboardLighting.From(DeviceApplier.UserKeyboardSettings),
-                LightBar = profile?.LightBar ?? LightingApplier.PageLightBar(),
+                LightBar = profile?.LightBar ?? DeviceApplier.UserLightBar,
                 Overlay = PageOverlay(),
                 AffinityThreads = CpuAffinityUtility.CpuAffinityManager.CurrentMask is { } mask
                     ? Topology.Threads.Where(thread => (mask >> thread & 1) != 0).ToList()

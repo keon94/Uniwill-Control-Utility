@@ -56,6 +56,7 @@ namespace Uniwill_Control_Utility.Services
                 return;
 
             Settings.Default.ExternalGpuTuner = id;
+            Settings.Default.ExternalGpuTunerSystemProfile = ""; // the other tool's
             if (tuner is null)
                 Settings.Default.UseExternalGpuTuner = false; // nothing left to be External
             Save($"external GPU tuner: {tuner?.DisplayName ?? "None"}");
@@ -73,20 +74,47 @@ namespace Uniwill_Control_Utility.Services
         }
 
         /// <summary>
-        /// Applies the profile <paramref name="profileId"/> names through the external tuner,
-        /// in the background, once the laptop's power budget has settled. It replaces an apply
-        /// still waiting. A tuner with profiles given none leaves the GPU as it is; every
-        /// outcome is logged.
+        /// The chosen tuner's profile that stands for the system's own GPU settings: a preset that
+        /// names none, and every Default, applies it. Null while none is chosen in Settings. UCU
+        /// can't write the GPU's stock values itself: while External, the tool owns the GPU.
+        /// </summary>
+        public static string? SystemProfileId =>
+            Settings.Default.ExternalGpuTunerSystemProfile is { Length: > 0 } id ? id : null;
+
+        public static void ChooseSystemProfile(string? profileId)
+        {
+            if (SystemProfileId == profileId)
+                return;
+
+            Settings.Default.ExternalGpuTunerSystemProfile = profileId ?? "";
+            Save($"system GPU profile: {profileId ?? "None"}");
+        }
+
+        /// <summary>Applies the system's profile for a Default. A tuner without profiles has none.</summary>
+        public static void QueueSystemProfile(string presetName)
+        {
+            if (External is { SupportsProfiles: true })
+                QueueApply(null, presetName);
+        }
+
+        /// <summary>
+        /// Applies the profile <paramref name="profileId"/> names through the external tuner, else
+        /// <see cref="SystemProfileId"/>, in the background, once the laptop's power budget has
+        /// settled. It replaces an apply still waiting. A tuner with profiles given neither leaves
+        /// the GPU as it is; every outcome is logged.
         /// </summary>
         public static void QueueApply(string? profileId, string presetName)
         {
             if (External is not { } tuner)
                 return;
 
-            if (tuner.SupportsProfiles && string.IsNullOrEmpty(profileId))
+            if (string.IsNullOrEmpty(profileId))
+                profileId = SystemProfileId;
+
+            if (tuner.SupportsProfiles && profileId is null)
             {
                 _ = PendingApply.WithdrawAsync();
-                DiagnosticLogger.LogInfo($"[{tuner.DisplayName}] {presetName} names no profile; the GPU is left as it is");
+                DiagnosticLogger.LogInfo($"[{tuner.DisplayName}] {presetName} names no profile, and Settings has none for the system's; the GPU is left as it is");
                 return;
             }
 

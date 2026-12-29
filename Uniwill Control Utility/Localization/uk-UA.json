@@ -1172,7 +1172,6 @@
   "Search logs": "Пошук у журналах",
   "No release has been published yet.": "Ще не опубліковано жодного випуску.",
   "Fan and Cooling Curves": "Криві вентиляторів та охолодження",
-  "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "Криві, до яких цей пресет повертається під час кожного застосування. Якщо вимкнено, вибір на сторінці не змінюється.",
   "Fan Curve": "Крива вентиляторів",
   "Runs on both the CPU and GPU fan": "Працює на вентиляторах CPU і GPU",
   "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Працює на помпі та вентиляторі водяного охолоджувача й вмикає розумний режим",
@@ -1200,5 +1199,10 @@
   "Sections without Override run as the parent does.": "Розділи без «Перевизначити» працюють як у батьківському режимі.",
   "To use this, add a folder that holds this game or app.": "Щоб скористатися цим, додайте папку, у якій міститься ця гра чи застосунок.",
   "CPU voltage (Vcore)": "Напруга CPU (Vcore)",
-  "GPU voltage (Vcore)": "Напруга GPU (Vcore)"
+  "GPU voltage (Vcore)": "Напруга GPU (Vcore)",
+  "System ({0})": "Система ({0})",
+  "System GPU profile": "Системний профіль GPU",
+  "Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings.": "Застосовується кожним пресетом, у якому не вказано профіль, і стандартними пресетами. Виберіть профіль із заводськими налаштуваннями GPU.",
+  "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "Криві, які цей пресет запускає під час кожного застосування. Якщо вимкнено, вентиляторами керує прошивка, а помпа повертається до вашого налаштування.",
+  "The firmware runs the fans. A curve applied here runs until the next preset.": "Вентиляторами керує прошивка. Крива, застосована тут, діє до наступного пресета."
 }

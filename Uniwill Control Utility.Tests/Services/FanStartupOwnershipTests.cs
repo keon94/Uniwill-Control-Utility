@@ -5,12 +5,11 @@ using System.Linq;
 namespace Uniwill_Control_Utility.Tests.Services;
 
 /// <summary>
-/// Who drives the fans. A stock preset (a Default) hands them to the EC firmware,
-/// and no writer of the Fan Control page's settings may fight that (field,
-/// 2026-11-02: "Office applied" with the fans blasting the page's Full Speed
-/// curve). Every profile runs the page's settings and at most names one of its
-/// curves: a silent copy of the page in the profile once reset it to Balanced on
-/// every apply (2026-12-14).
+/// Who drives the fans. A Default, and a profile that names no fan curve, hand them to
+/// the EC firmware, and no writer of the Fan Control page's settings may fight that
+/// (field, 2026-11-02: "Office applied" with the fans blasting the page's Full Speed
+/// curve). A profile at most names one of the page's curves: a silent copy of the page
+/// in the profile once reset it to Balanced on every apply (2026-12-14).
 /// </summary>
 public sealed class FanStartupOwnershipTests
 {
@@ -20,7 +19,7 @@ public sealed class FanStartupOwnershipTests
         string source = ReadAppFile("Views", "Windows", "MainWindow.xaml.cs");
 
         Assert.Contains(
-            "bool fansOwnedByPreset = PresetProfileApplier.ActiveProfileOwnsFans();",
+            "bool fansOwnedByPreset = PresetFans.FirmwareRunsUnder(PresetProfiles.RunningKey);",
             source,
             StringComparison.Ordinal);
 
@@ -35,10 +34,10 @@ public sealed class FanStartupOwnershipTests
     }
 
     [Fact]
-    public void PageSavedSettings_DoNotOverrideAStockPreset_OutsideTheStartupApply()
+    public void PageSavedSettings_DoNotOverrideThePreset_OutsideTheStartupApply()
     {
         // The startup apply is not the only writer of the Fan Control page's saved
-        // settings: the Adaptive override lift re-applies them, and the page's own
+        // settings: the Adaptive override lift gives the fans back, and the page's own
         // Load restarts Smart Fan Mode. Both run long after boot and both used to
         // write the page's curve over a stock preset - the EC then ran Full Speed
         // while the UI claimed Office/Gaming/Turbo was driving the fans.
@@ -48,37 +47,32 @@ public sealed class FanStartupOwnershipTests
         int end = applier.IndexOf("\n        }", start, StringComparison.Ordinal);
         string liftBody = applier.Substring(start, end - start);
 
-        int gate = liftBody.IndexOf("PresetProfileApplier.IsBuiltInProfile(PresetProfiles.RunningKey)", StringComparison.Ordinal);
-        int write = liftBody.IndexOf("PresetProfileApplier.ApplyFanPageSettingsAsync(_fan)", StringComparison.Ordinal);
-        Assert.True(gate >= 0, "The override lift must ask whether a stock preset owns the fans.");
-        Assert.True(write >= 0, "The override lift still restores the settings for a Custom preset.");
-        Assert.True(gate < write, "The stock-preset gate must come BEFORE the EC write.");
+        Assert.Contains("PresetFans.ApplyAsync(PresetProfiles.RunningHalf, _fan)", liftBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("ApplyFanPageSettingsAsync", liftBody, StringComparison.Ordinal);
 
         string page = ReadAppFile("Views", "Pages", "FanControl.xaml.cs");
         Assert.Contains(
-            "if (settings.EcSmartFanMode && _fan is not null && !_deviceApplier.IsManualControlLocked)",
+            "if (settings.EcSmartFanMode && _fan is not null && !_deviceApplier.IsManualControlLocked && !PresetFans.OnFirmware)",
             page,
             StringComparison.Ordinal);
     }
 
     [Fact]
-    public void ProfileApply_SelectsTheHalfsCurves_ThenRunsTheFanPageSettings()
+    public void EveryPresetApply_SelectsTheHalfsCurves_ThenSettlesTheFansAndTheLights()
     {
-        // A profile's firmware mode hands the fans to the category's table, so the
-        // apply ends by writing the Fan Control page's curve back. The preset only names
-        // a curve of that page, selected first - never a copy it took when it was saved
+        // Defaults included: whatever the preset before it set must not stay. The preset only
+        // names a curve of the page, selected first - never a copy it took when it was saved
         // (that copy reset the page to Balanced on every startup, 2026-12-14).
         string source = ReadAppFile("Services", "PresetProfileApplier.cs");
         string body = MethodBody(source, "private static async Task ApplySelectionAsync");
 
         int select = body.IndexOf("PresetCurves.Select(preset);", StringComparison.Ordinal);
         Assert.True(select > 0, "the half's curves are not selected");
-        Assert.True(body.IndexOf("await ApplyFanPageSettingsAsync()", StringComparison.Ordinal) > select);
+        Assert.True(body.IndexOf("await PresetFans.ApplyAsync(preset)", StringComparison.Ordinal) > select);
+        Assert.Contains("ApplyPresetLighting(selection.Profile)", body, StringComparison.Ordinal);
+        Assert.Contains("GpuTuner.QueueSystemProfile(", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("return;", body, StringComparison.Ordinal);
         Assert.DoesNotContain("HasFanChanges", source, StringComparison.Ordinal);
-        Assert.Contains(
-            "public static bool ActiveProfileOwnsFans() => IsBuiltInProfile(PresetProfiles.RunningKey);",
-            source,
-            StringComparison.Ordinal);
         Assert.DoesNotContain("FanUnifiedPreset", ReadAppFile("Models", "CustomPreset.cs"), StringComparison.Ordinal);
     }
     // From the signature to the method's closing brace at class-member indentation.

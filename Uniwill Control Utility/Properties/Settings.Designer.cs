@@ -724,6 +724,14 @@ namespace Uniwill_Control_Utility.Properties {
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string ExternalGpuTunerSystemProfile {
+            get { return ((string)(this["ExternalGpuTunerSystemProfile"])); }
+            set { this["ExternalGpuTunerSystemProfile"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("False")]
         public bool UseExternalGpuTuner {
             get { return ((bool)(this["UseExternalGpuTuner"])); }

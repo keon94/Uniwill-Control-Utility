@@ -14,7 +14,7 @@
                 <ui:TextBlock Margin="0,2,0,0"
                               FontTypography="Caption"
                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                              Text="Curves this preset returns to every time it applies. Off leaves the page's choice alone."
+                              Text="Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting."
                               TextWrapping="Wrap" />
             </StackPanel>
         </ui:CardExpander.Header>

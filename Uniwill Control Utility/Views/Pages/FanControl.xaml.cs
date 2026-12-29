@@ -114,6 +114,11 @@ namespace Uniwill_Control_Utility.Views.Pages
             // Subscribe to settings changes from external callers (e.g., tray menu)
             // so the page UI stays in sync when the user changes settings from niTray.
             FanControlSettingsService.SettingsChanged += OnFanSettingsChanged;
+            PresetFans.OnFirmwareChanged += (_, _) => Dispatcher.InvokeAsync(() =>
+            {
+                UpdateBanner();
+                ShowPending();
+            });
 
             foreach (CurveSlot slot in new[] { _unifiedSlot, _cpuSlot, _gpuSlot })
             {
@@ -432,6 +437,12 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             switch (bannerState)
             {
+                case BannerState.Firmware:
+                    newSeverity = Wpf.Ui.Controls.InfoBarSeverity.Informational;
+                    newMessage = LocalizationService.Get(
+                        "The firmware runs the fans. A curve applied here runs until the next preset.");
+                    break;
+
                 case BannerState.FanOff:
                     newSeverity = Wpf.Ui.Controls.InfoBarSeverity.Error;
                     newMessage =
@@ -475,13 +486,20 @@ namespace Uniwill_Control_Utility.Views.Pages
         private enum BannerState
         {
             Info,
+            Firmware,
             FanOff,
             ZeroApplied,
             LowCurve
         }
 
+        /// <summary>The live settings shown are not on the fans: the firmware runs them.</summary>
+        private bool ShownIsIdle => PresetFans.OnFirmware && ShownIsLive && !_deviceApplier.IsManualControlLocked;
+
         private BannerState GetBannerState()
         {
+            if (ShownIsIdle)
+                return BannerState.Firmware;
+
             EcFanCurve[] running = { _running.Cpu, _running.Gpu };
             if (running.Any(curve => curve.Name == "Off"))
                 return BannerState.FanOff;
@@ -546,7 +564,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         {
             bool changed = !_draft.HasSameValues(_applied);
             btnUndo.IsEnabled = changed;
-            btnApply.IsEnabled = changed || _applyFailed; // a failed apply can be repeated
+            btnApply.IsEnabled = changed || _applyFailed || ShownIsIdle; // not on the fans yet, though saved
             if (changed)
                 SetStatusText(LocalizationService.Get("Ready")); // no longer "applied"
         }
@@ -821,6 +839,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             if (!ShownIsLive)
                 return;
 
+            PresetFans.NoteCurveRuns();
             if (!_applied.EcSmartFanMode)
             {
                 StopSmartFan();
@@ -924,7 +943,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 }
                 try
                 {
-                    await _fan!.RestoreAutoControlAsync().ConfigureAwait(false);
+                    await PresetFans.HandToFirmwareAsync(_fan).ConfigureAwait(false);
                 }
                 finally
                 {
@@ -1209,6 +1228,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 try
                 {
                     await _fan!.ResetStateAsync().ConfigureAwait(false);
+                    PresetFans.NoteCurveRuns();
                 }
                 finally
                 {
@@ -1356,11 +1376,11 @@ namespace Uniwill_Control_Utility.Views.Pages
                 });
             }
 
-            // Restart Smart Fan Mode if it was active before navigation away - unless a
-            // stock preset owns the fans. It hands them to the firmware and locks this
-            // page; restarting the poller anyway wrote the page's curve over the preset
-            // (field, 2026-11-10: a stock/office boot ran the page's Full Speed curve).
-            if (settings.EcSmartFanMode && _fan is not null && !_deviceApplier.IsManualControlLocked)
+            // Restart Smart Fan Mode if it was active before navigation away - unless the
+            // preset handed the fans to the firmware: restarting the poller anyway wrote the
+            // page's curve over the preset (field, 2026-11-10: a stock/office boot ran the
+            // page's Full Speed curve).
+            if (settings.EcSmartFanMode && _fan is not null && !_deviceApplier.IsManualControlLocked && !PresetFans.OnFirmware)
             {
                 StartSmartFan();
             }

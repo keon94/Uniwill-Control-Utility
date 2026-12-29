@@ -1172,7 +1172,6 @@
   "Search logs": "Buscar en los registros",
   "No release has been published yet.": "Aún no se ha publicado ninguna versión.",
   "Fan and Cooling Curves": "Curvas de ventilador y refrigeración",
-  "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "Curvas a las que vuelve este preajuste cada vez que se aplica. Desactivado, no cambia lo elegido en la página.",
   "Fan Curve": "Curva de ventilador",
   "Runs on both the CPU and GPU fan": "Se aplica a los ventiladores de la CPU y la GPU",
   "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Se aplica a la bomba y al ventilador del refrigerador de agua, y activa el modo inteligente",
@@ -1200,5 +1199,10 @@
   "Sections without Override run as the parent does.": "Las secciones sin Anular funcionan como en el modo principal.",
   "To use this, add a folder that holds this game or app.": "Para usarlo, añade una carpeta que contenga este juego o aplicación.",
   "CPU voltage (Vcore)": "Voltaje de la CPU (Vcore)",
-  "GPU voltage (Vcore)": "Voltaje de la GPU (Vcore)"
+  "GPU voltage (Vcore)": "Voltaje de la GPU (Vcore)",
+  "System ({0})": "Sistema ({0})",
+  "System GPU profile": "Perfil de GPU del sistema",
+  "Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings.": "Lo aplican todos los preajustes que no indican un perfil y los preajustes predeterminados. Elija el que tenga los ajustes de fábrica de la GPU.",
+  "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "Curvas que este preajuste ejecuta cada vez que se aplica. Si está desactivado, el firmware controla los ventiladores y la bomba vuelve a su propio ajuste.",
+  "The firmware runs the fans. A curve applied here runs until the next preset.": "El firmware controla los ventiladores. Una curva aplicada aquí funciona hasta el siguiente preajuste."
 }

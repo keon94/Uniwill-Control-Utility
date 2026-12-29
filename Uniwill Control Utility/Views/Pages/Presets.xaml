@@ -515,7 +515,7 @@
 
 
                         <!-- Keyboard RGB and the light bar: the profile's own while their switch is
-                             on, the same on Air and Water; off leaves them to their pages. -->
+                             on, the same on Air and Water; off gives them back what their pages had before. -->
                         <ui:CardExpander x:Name="cardKeyboard" Margin="0,0,0,8" IsExpanded="False">
                             <ui:CardExpander.Icon>
                                 <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE92E;" FontSize="20" Margin="4,0,6,0" />

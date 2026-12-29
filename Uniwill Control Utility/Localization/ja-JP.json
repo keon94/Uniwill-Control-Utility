@@ -1172,7 +1172,6 @@
   "Search logs": "ログを検索",
   "No release has been published yet.": "まだリリースは公開されていません。",
   "Fan and Cooling Curves": "ファンと冷却のカーブ",
-  "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "このプリセットが適用されるたびに戻るカーブです。オフの場合、ページの選択は変更されません。",
   "Fan Curve": "ファンカーブ",
   "Runs on both the CPU and GPU fan": "CPU ファンと GPU ファンの両方で動作します",
   "Runs on the water cooler's pump and fan, and turns Smart Mode on": "水冷クーラーのポンプとファンで動作し、スマートモードをオンにします",
@@ -1200,5 +1199,10 @@
   "Sections without Override run as the parent does.": "「上書き」がオフのセクションは親と同じ設定で動作します。",
   "To use this, add a folder that holds this game or app.": "使うには、このゲームまたはアプリを含むフォルダーを追加してください。",
   "CPU voltage (Vcore)": "CPU 電圧 (Vcore)",
-  "GPU voltage (Vcore)": "GPU 電圧 (Vcore)"
+  "GPU voltage (Vcore)": "GPU 電圧 (Vcore)",
+  "System ({0})": "システム ({0})",
+  "System GPU profile": "システムの GPU プロファイル",
+  "Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings.": "プロファイルを指定していないプリセットと既定のプリセットで適用されます。GPU の標準設定のプロファイルを選んでください。",
+  "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "このプリセットを適用するたびに実行されるカーブ。オフの場合、ファンはファームウェアが制御し、ポンプはご自身の設定に戻ります。",
+  "The firmware runs the fans. A curve applied here runs until the next preset.": "ファンはファームウェアが制御しています。ここで適用したカーブは次のプリセットまで有効です。"
 }

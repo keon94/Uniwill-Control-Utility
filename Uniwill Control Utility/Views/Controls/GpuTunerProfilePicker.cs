@@ -29,7 +29,7 @@ namespace Uniwill_Control_Utility.Views.Controls
                 return;
             }
 
-            picker.Items.Add(new ComboBoxItem { Content = LocalizationService.Get(emptyLabel), Tag = null });
+            picker.Items.Add(new ComboBoxItem { Content = emptyLabel, Tag = null });
             foreach (GpuTunerProfile profile in tuner.Profiles())
                 picker.Items.Add(new ComboBoxItem { Content = profile.Name, Tag = profile.Id });
 
@@ -43,6 +43,11 @@ namespace Uniwill_Control_Utility.Views.Controls
 
             picker.SelectedItem = match;
         }
+
+        /// <summary>What "no profile" means for a preset: the system's profile, by name, or none.</summary>
+        public static string SystemLabel(IExternalGpuTuner tuner) =>
+            GpuTuner.SystemProfileId is not { } id ? LocalizationService.Get("None")
+            : LocalizationService.Format("System ({0})", tuner.Profiles().FirstOrDefault(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase))?.Name ?? id);
 
         /// <summary>The selected profile's id; null for the first item.</summary>
         public static string? SelectedId(ComboBox picker) => (picker.SelectedItem as ComboBoxItem)?.Tag as string;

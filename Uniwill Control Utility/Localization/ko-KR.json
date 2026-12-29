@@ -1172,7 +1172,6 @@
   "Search logs": "로그 검색",
   "No release has been published yet.": "아직 게시된 릴리스가 없습니다.",
   "Fan and Cooling Curves": "팬 및 냉각 곡선",
-  "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "이 프리셋이 적용될 때마다 되돌아가는 곡선입니다. 끄면 해당 페이지의 선택을 그대로 둡니다.",
   "Fan Curve": "팬 곡선",
   "Runs on both the CPU and GPU fan": "CPU 팬과 GPU 팬 모두에서 실행됩니다",
   "Runs on the water cooler's pump and fan, and turns Smart Mode on": "수랭 쿨러의 펌프와 팬에서 실행되며 스마트 모드를 켭니다",
@@ -1200,5 +1199,10 @@
   "Sections without Override run as the parent does.": "재정의가 꺼진 섹션은 상위 모드와 같이 실행됩니다.",
   "To use this, add a folder that holds this game or app.": "사용하려면 이 게임이나 앱이 들어 있는 폴더를 추가하세요.",
   "CPU voltage (Vcore)": "CPU 전압(Vcore)",
-  "GPU voltage (Vcore)": "GPU 전압(Vcore)"
+  "GPU voltage (Vcore)": "GPU 전압(Vcore)",
+  "System ({0})": "시스템 ({0})",
+  "System GPU profile": "시스템 GPU 프로필",
+  "Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings.": "프로필을 지정하지 않은 모든 프리셋과 기본 프리셋에 적용됩니다. GPU의 순정 설정이 담긴 프로필을 선택하세요.",
+  "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "이 프리셋을 적용할 때마다 실행되는 곡선입니다. 끄면 펌웨어가 팬을 제어하고 펌프는 사용자 설정으로 돌아갑니다.",
+  "The firmware runs the fans. A curve applied here runs until the next preset.": "펌웨어가 팬을 제어합니다. 여기서 적용한 곡선은 다음 프리셋까지 유지됩니다."
 }

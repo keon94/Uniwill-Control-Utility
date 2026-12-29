@@ -1172,7 +1172,6 @@
   "Search logs": "Cari log",
   "No release has been published yet.": "Belum ada keluaran yang diterbitkan.",
   "Fan and Cooling Curves": "Lengkung Kipas dan Penyejukan",
-  "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "Lengkung yang dipulihkan oleh pratetap ini setiap kali ia digunakan. Jika dimatikan, pilihan halaman tidak diubah.",
   "Fan Curve": "Lengkung Kipas",
   "Runs on both the CPU and GPU fan": "Berjalan pada kipas CPU dan GPU",
   "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Berjalan pada pam dan kipas penyejuk air, serta menghidupkan Mod Pintar",
@@ -1200,5 +1199,10 @@
   "Sections without Override run as the parent does.": "Bahagian tanpa Ganti berjalan seperti induknya.",
   "To use this, add a folder that holds this game or app.": "Untuk menggunakannya, tambah folder yang mengandungi permainan atau apl ini.",
   "CPU voltage (Vcore)": "Voltan CPU (Vcore)",
-  "GPU voltage (Vcore)": "Voltan GPU (Vcore)"
+  "GPU voltage (Vcore)": "Voltan GPU (Vcore)",
+  "System ({0})": "Sistem ({0})",
+  "System GPU profile": "Profil GPU sistem",
+  "Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings.": "Digunakan oleh setiap pratetap yang tidak menamakan profil, dan oleh pratetap Lalai. Pilih profil dengan tetapan asal GPU.",
+  "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "Lengkung yang dijalankan pratetap ini setiap kali digunakan. Jika dimatikan, perisian tegar mengawal kipas dan pam kembali kepada tetapan anda sendiri.",
+  "The firmware runs the fans. A curve applied here runs until the next preset.": "Perisian tegar mengawal kipas. Lengkung yang digunakan di sini berjalan sehingga pratetap seterusnya."
 }

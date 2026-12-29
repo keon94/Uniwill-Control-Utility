@@ -300,9 +300,11 @@ To undo custom fan curves and return the EC to OEM automatic mode:
 
 1. Clear `ENABLE_UNIVERSAL_FAN_CTRL` bit on `0x07C6`
 2. Clear `SPLIT_TABLES` bit on `0x07C5`
-3. Clear `FAN_MODE_USER`, `FAN_MODE_BOOST`, `FAN_MODE_TURBO`, `FAN_MODE_HIGH` bits on `0x0751`
+3. Clear the `FAN_MODE_BOOST` bit on `0x0751`; its other bits are the performance mode and stay
 
-This returns the EC to its built-in thermal management profile.
+This returns the EC to its built-in table for that performance mode. Selecting a performance mode does not do it: the custom tables keep running until step 1.
+
+The engine repeats the handshake after a resume, and the handshake leaves its own default tables running. `EcEngine` therefore remembers what ran the fans, a curve or the firmware, and puts it back at the end.
 
 ---
 
