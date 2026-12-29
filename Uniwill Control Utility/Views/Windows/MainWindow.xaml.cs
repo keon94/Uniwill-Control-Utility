@@ -1106,14 +1106,11 @@ namespace Uniwill_Control_Utility.Views.Windows
                 return;
 
             // Auto-apply the saved fan curve on startup - unless the active preset
-            // owns the fans. A stock preset hands them to the firmware's per-mode
-            // table (ApplyOemStockMode) and the fan page locks, so this write must
-            // not fight it (field, 2026-11-02). Under a profile the Fan Control
-            // page is global: this writes its curve, and the profile's own apply
-            // writes it again after its firmware mode switch.
-            bool fansOwnedByPreset = PresetProfileApplier.ActiveProfileOwnsFans();
+            // hands the fans to the firmware: this write must not fight it (field,
+            // 2026-11-02). The preset's own apply follows and settles the fans either way.
+            bool fansOwnedByPreset = PresetFans.FirmwareRunsUnder(PresetProfiles.RunningKey);
             DiagnosticLogger.LogInfo(
-                $"[Fan] startup fan owner: {(fansOwnedByPreset ? "firmware (stock preset)" : "Fan Control page")} (profile '{Properties.Settings.Default.presetProfile}')");
+                $"[Fan] startup fan owner: {(fansOwnedByPreset ? "firmware" : "Fan Control page")} (profile '{Properties.Settings.Default.presetProfile}')");
 
             // Auto-apply the saved fan curve on startup.
             try
@@ -1583,13 +1580,12 @@ namespace Uniwill_Control_Utility.Views.Windows
                             await ApplyGpuPowerSavingNowAsync(resumeChoices.GpuPowerSaving, "[Resume]");
                             await ApplyRefreshRateNowAsync(resumeChoices.RefreshRateHz, "[Resume]");
 
-                            // Re-apply Fan Control EC duties or restart Smart Fan Mode.
-                            // Stock presets own their fans in firmware, so re-writing a
-                            // custom EC curve after resume would undo the OEM mode engine.
+                            // Re-apply Fan Control EC duties or restart Smart Fan Mode, unless
+                            // the firmware runs the fans: the engine keeps them there.
                             try
                             {
                                 var fan = App.GetService<IFanCapability>();
-                                if (fan != null && !IsFanCustomizationAllowed())
+                                if (fan != null && (PresetFans.OnFirmware || !IsFanCustomizationAllowed()))
                                 {
                                     Debug.WriteLine("[Resume] Stock preset active â€” EC fan duties not re-applied");
                                 }

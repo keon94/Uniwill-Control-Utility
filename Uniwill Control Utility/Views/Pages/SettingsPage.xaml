@@ -446,6 +446,26 @@
                                           VerticalAlignment="Center"
                                           SelectionChanged="cbxExternalGpuTuner_SelectionChanged" />
                             </Grid>
+                            <Grid x:Name="rowSystemGpuProfile" Margin="0,12,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                    <ui:TextBlock FontTypography="Body" Text="System GPU profile" />
+                                    <ui:TextBlock Margin="0,2,0,0"
+                                                   FontTypography="Caption"
+                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                   Text="Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings."
+                                                   TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ComboBox x:Name="cbxSystemGpuProfile"
+                                          Grid.Column="1"
+                                          Width="220"
+                                          HorizontalAlignment="Right"
+                                          VerticalAlignment="Center"
+                                          SelectionChanged="cbxSystemGpuProfile_SelectionChanged" />
+                            </Grid>
 
                             <!-- Divider -->
                             <Border Height="1" Margin="-58,12,-46,12"

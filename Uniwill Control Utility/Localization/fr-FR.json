@@ -1172,7 +1172,6 @@
   "Search logs": "Rechercher dans les journaux",
   "No release has been published yet.": "Aucune version n'a encore été publiée.",
   "Fan and Cooling Curves": "Courbes de ventilation et de refroidissement",
-  "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "Courbes auxquelles ce préréglage revient à chaque application. Désactivé, le choix de la page reste inchangé.",
   "Fan Curve": "Courbe de ventilation",
   "Runs on both the CPU and GPU fan": "S'applique aux ventilateurs du CPU et du GPU",
   "Runs on the water cooler's pump and fan, and turns Smart Mode on": "S'applique à la pompe et au ventilateur du refroidisseur à eau, et active le mode intelligent",
@@ -1200,5 +1199,10 @@
   "Sections without Override run as the parent does.": "Les sections sans Remplacer fonctionnent comme le parent.",
   "To use this, add a folder that holds this game or app.": "Pour l’utiliser, ajoutez un dossier qui contient ce jeu ou cette application.",
   "CPU voltage (Vcore)": "Tension du CPU (Vcore)",
-  "GPU voltage (Vcore)": "Tension du GPU (Vcore)"
+  "GPU voltage (Vcore)": "Tension du GPU (Vcore)",
+  "System ({0})": "Système ({0})",
+  "System GPU profile": "Profil GPU du système",
+  "Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings.": "Appliqué par chaque préréglage qui n'indique aucun profil et par les préréglages par défaut. Choisissez celui qui contient les réglages d'origine du GPU.",
+  "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "Courbes que ce préréglage exécute à chaque application. Désactivé, le micrologiciel gère les ventilateurs et la pompe revient à votre propre réglage.",
+  "The firmware runs the fans. A curve applied here runs until the next preset.": "Le micrologiciel gère les ventilateurs. Une courbe appliquée ici reste active jusqu'au prochain préréglage."
 }

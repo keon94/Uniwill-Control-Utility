@@ -38,13 +38,6 @@ namespace Uniwill_Control_Utility.Services
         public static bool IsBuiltInProfile(string? profileName) =>
             PowerProfileKey.TryParseDefault(profileName, out _);
 
-        /// <summary>
-        /// True when the active preset owns the fans, so the Fan Control page's saved
-        /// settings must NOT be written to the EC: a Default hands them to the firmware's
-        /// per-mode table (field 2026-11-10: the page's Full Speed curve ran under a Default).
-        /// A profile never owns them; it runs the page's global settings.
-        /// </summary>
-        public static bool ActiveProfileOwnsFans() => IsBuiltInProfile(PresetProfiles.RunningKey);
 
         /// <summary>
         /// Maps a category to OpenRevo's mode-apply case selector (0=Office, 1=Balance,
@@ -176,20 +169,21 @@ namespace Uniwill_Control_Utility.Services
 
         /// <summary>
         /// What applying <paramref name="selection"/> would write now: its key, the cooling half
-        /// that applies, and that half's values and the profile's lighting. Equal stamps write the same
+        /// that applies, that half's values, the tuner's system profile and the profile's lighting. Equal stamps write the same
         /// settings, so a preset whose stamp is <see cref="LastAppliedStamp"/> has nothing left to apply.
         /// </summary>
         public static string StampOf(PresetSelection selection)
         {
             string values = PresetProfiles.SettingsFor(selection) is { } half ? JsonSerializer.Serialize(half) : "default";
             string lighting = selection.Profile is { } p ? $"{JsonSerializer.Serialize(p.Keyboard)}|{JsonSerializer.Serialize(p.LightBar)}" : "";
-            return $"{selection.Key}|{PresetProfiles.CurrentVariant}|{values}|{lighting}";
+            return $"{selection.Key}|{PresetProfiles.CurrentVariant}|{values}|{GpuTuner.SystemProfileId}|{lighting}";
         }
 
         /// <summary>
-        /// Fully applies a preset: the category's firmware mode, then (for a profile) the
-        /// RyzenAdj commands, V-F curve or external GPU tuner profile, EC CPU power limits (AMD APU) and fans of the
-        /// current cooling half, then the profile's keyboard and light bar if it sets them. Every preset apply ends here: the Presets page, the tray,
+        /// Fully applies a preset: the category's firmware mode, the CPU and GPU tuning of the
+        /// current cooling half, then its fans, pump, keyboard and light bar. Whatever the preset
+        /// does not set, and all of a Default, goes back to the system's own value, so nothing of
+        /// the preset before it stays. Every preset apply ends here: the Presets page, the tray,
         /// the Performance button, automations and the startup restore, via the arbiter.
         /// </summary>
         public static async Task ApplyProfileAsync(string profileName, string? displayName)
@@ -229,23 +223,22 @@ namespace Uniwill_Control_Utility.Services
 
             if (preset is null)
             {
-                // 2. A Default's SKU limits and stock curve.
-                await RyzenAdj_To_UCU.TranslateAsync(BuildCommandString(selection.Key), appliedName: display, localizeAppliedName: false);
-                return;
+                // 2-4. A Default's SKU limits, stock curve and GPU clocks.
+                await RyzenAdj_To_UCU.TranslateAsync(BuildCommandString(selection.Key), appliedName: display, localizeAppliedName: false).ConfigureAwait(false);
+                GpuTuner.QueueSystemProfile(display);
+            }
+            else
+            {
+                // 2-4. The profile half's CPU and GPU tuning.
+                await ApplyTuningCoreAsync(preset, display, preset.GpuTunerProfileId, announce: true).ConfigureAwait(false);
             }
 
-            // 2-4. The profile half's CPU and GPU tuning.
-            await ApplyTuningCoreAsync(preset, display, preset.GpuTunerProfileId, announce: true).ConfigureAwait(false);
-
-            // 5. The Fan Control page's curve: the firmware mode above handed the fans to the
-            //    category's table, and a profile runs the page's settings instead. The curves
-            //    this half names go back on the pages first.
+            // 5. The fans and the pump: the curves this half names, else the system's.
             PresetCurves.Select(preset);
-            await ApplyFanPageSettingsAsync().ConfigureAwait(false);
+            await PresetFans.ApplyAsync(preset).ConfigureAwait(false);
 
-            // 6. The keyboard backlight and light bar the profile sets, the same on both halves.
-            if (selection.Profile is { } profile)
-                App.GetService<DeviceApplier>()?.ApplyPresetLighting(profile);
+            // 6. The keyboard backlight and light bar, the same on both halves.
+            App.GetService<DeviceApplier>()?.ApplyPresetLighting(selection.Profile);
             // The Extra GPU power unlock is not part of a preset: its target and its rail
             // currents are its own, written by Unlock and the quick-apply buttons. A preset
             // apply leaves both alone, so the preset's TGP and the unlock's target may differ
@@ -473,6 +466,10 @@ namespace Uniwill_Control_Utility.Services
 
         private static void BuildSkuProfileCommand(PresetCategory category, List<string> parts)
         {
+            // A profile's cap and floor must not outlive it, whatever the processor.
+            parts.Add(CpuFrequencyCap(0));
+            parts.Add(CpuFrequencyFloor(0));
+
             (int cpuPl1, int cpuPl2) = StockCpuLimits(category);
             if (Family.TYPE == Family.ProcessorType.Amd_Apu)
             {
@@ -483,9 +480,6 @@ namespace Uniwill_Control_Utility.Services
                 parts.Add($"--fast-limit={fastLimit}");
                 parts.Add($"--tctl-temp={StockTjMax}");
                 parts.Add($"--cHTC-temp={StockTjMax}");
-                parts.Add(CpuFrequencyCap(0)); // a profile's cap and floor must not outlive it, like its curve
-                parts.Add(CpuFrequencyFloor(0));
-
                 AppendSystemCurve(parts, CpuTopologyReader.Read());
             }
             else if (Family.TYPE == Family.ProcessorType.Intel)
@@ -636,9 +630,8 @@ namespace Uniwill_Control_Utility.Services
 
         /// <summary>
         /// Puts the Fan Control page's fan profile for the cooling attached now (Air or Water)
-        /// on the fans. A preset only names a curve of that page, so a profile apply does this after its
-        /// firmware mode took the fans over, and a cooler change re-applies the preset and
-        /// with it the other fan profile. A profile with Smart Fan Mode on runs its control
+        /// on the fans. A preset only names a curve of that page (<see cref="PresetFans"/>), and a
+        /// cooler change re-applies the preset and with it the other fan profile. A profile with Smart Fan Mode on runs its control
         /// loop instead of a fixed curve; one with it off stops a loop the other left running.
         /// </summary>
         public static async Task ApplyFanPageSettingsAsync(IFanCapability? fan = null)
@@ -646,6 +639,7 @@ namespace Uniwill_Control_Utility.Services
             if ((fan ?? RyzenAdj_To_UCU.FanService) is not { } ec)
                 return;
 
+            PresetFans.NoteCurveRuns();
             FanControlSettings settings = FanControlSettingsService.Load();
             (EcFanCurve cpuCurve, EcFanCurve gpuCurve, int[] cpuTemps, int[] gpuTemps) = settings.ActiveCurves();
 

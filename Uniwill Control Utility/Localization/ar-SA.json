@@ -1172,7 +1172,6 @@
   "Search logs": "البحث في السجلات",
   "No release has been published yet.": "لم يُنشر أي إصدار بعد.",
   "Fan and Cooling Curves": "منحنيات المراوح والتبريد",
-  "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "المنحنيات التي يعود إليها هذا الإعداد المسبق في كل مرة يُطبَّق فيها. عند الإيقاف يبقى اختيار الصفحة كما هو.",
   "Fan Curve": "منحنى المروحة",
   "Runs on both the CPU and GPU fan": "يعمل على مروحتي المعالج وبطاقة الرسومات معًا",
   "Runs on the water cooler's pump and fan, and turns Smart Mode on": "يعمل على مضخة المبرد المائي ومروحته ويشغّل الوضع الذكي",
@@ -1200,5 +1199,10 @@
   "Sections without Override run as the parent does.": "الأقسام التي لم يُفعَّل فيها «تجاوز» تعمل كما في الأصل.",
   "To use this, add a folder that holds this game or app.": "لاستخدام هذا، أضف مجلدًا يحتوي على هذه اللعبة أو التطبيق.",
   "CPU voltage (Vcore)": "جهد المعالج (Vcore)",
-  "GPU voltage (Vcore)": "جهد GPU (Vcore)"
+  "GPU voltage (Vcore)": "جهد GPU (Vcore)",
+  "System ({0})": "النظام ({0})",
+  "System GPU profile": "ملف تعريف GPU للنظام",
+  "Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings.": "يُطبَّق مع كل إعداد مسبق لا يحدد ملف تعريف، ومع الإعدادات المسبقة الافتراضية. اختر الملف الذي يحوي إعدادات GPU الأصلية.",
+  "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "المنحنيات التي يشغّلها هذا الإعداد المسبق في كل مرة يُطبَّق فيها. عند الإيقاف، يتحكم البرنامج الثابت في المراوح وتعود المضخة إلى إعدادك.",
+  "The firmware runs the fans. A curve applied here runs until the next preset.": "البرنامج الثابت يتحكم في المراوح. المنحنى المطبق هنا يعمل حتى الإعداد المسبق التالي."
 }

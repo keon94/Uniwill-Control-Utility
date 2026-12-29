@@ -155,7 +155,11 @@ namespace Uniwill_Control_Utility.Services
         public WaterCoolerSettings UserWatercoolerSettings => _savedWatercoolerSettings ?? _hydroUIService.GetSettings();
 
         /// <summary>The user's own keyboard settings, also while a game overrides them.</summary>
-        public static KeyboardSettings UserKeyboardSettings => KeyboardSettingsService.LoadForOverride() ?? KeyboardSettingsService.Load();
+        public static KeyboardSettings UserKeyboardSettings =>
+            OwnKeyboard.Read() ?? KeyboardSettingsService.LoadForOverride() ?? KeyboardSettingsService.Load();
+
+        /// <summary>The same for the light bar.</summary>
+        public static LightBarLighting UserLightBar => OwnLightBar.Read() ?? LightingApplier.PageLightBar();
 
         public DeviceApplier(FlydigiCoolerHidService flydigiService, FlydigiCoolerBleService? bs1Service, HydroUIService hydroUIService, IFanCapability? fanCapability = null, IPowerCapability? powerCapability = null)
         {
@@ -287,6 +291,8 @@ namespace Uniwill_Control_Utility.Services
                         DiagnosticLogger.LogError(ex, "DeviceApplier: Failed to re-apply user HydroUI settings on override-lift");
                     }
                 }
+
+                PresetCurves.Select(PresetProfiles.RunningKey);
             }
 
             WatercoolerOverrideChanged?.Invoke(this, false);
@@ -324,27 +330,13 @@ namespace Uniwill_Control_Utility.Services
                 FanControlSettingsService.Save(saved);
                 _savedEcFanSettings = null;
 
-                // Re-apply restored settings to the EC immediately - unless a stock
-                // preset owns the fans. This path runs long after boot (Adaptive
-                // stopped, its navigation feature disabled, tray quick control), and
-                // it used to write the page's saved curve over whatever preset was
-                // active: the EC then ran the page's values while the UI claimed the
-                // preset (field, 2026-11-10, PC Specialist Recoil 3 16 - the page
-                // held Full Speed and locked into the stock-preset overlay).
+                // The running preset's fans, not simply the page's: the firmware's where it names no
+                // curve (field, 2026-11-10: the page's Full Speed ran while the UI named the preset).
+                // For the cooling attached now, which may have changed meanwhile.
                 if (_fan is not null)
                 {
-                    if (PresetProfileApplier.IsBuiltInProfile(PresetProfiles.RunningKey))
-                    {
-                        DiagnosticLogger.LogInfo(
-                            $"[Fan] Adaptive override lifted; EC re-apply skipped - the stock preset '{PresetProfiles.RunningKey}' owns the fans");
-                    }
-                    else
-                    {
-                        // The fan profile for the cooling attached now: the cooler may have
-                        // changed while Adaptive Mode held the fans.
-                        PresetCurves.Select(PresetProfiles.RunningKey);
-                        await PresetProfileApplier.ApplyFanPageSettingsAsync(_fan).ConfigureAwait(false);
-                    }
+                    PresetCurves.Select(PresetProfiles.RunningKey);
+                    await PresetFans.ApplyAsync(PresetProfiles.RunningHalf, _fan).ConfigureAwait(false);
                 }
             }
 
@@ -450,6 +442,7 @@ namespace Uniwill_Control_Utility.Services
                 }
 
                 await _fan.ApplyCurveAsync(cpuCurve.ToCurveDto(), gpuCurve.ToCurveDto(), finalCpuTemps, finalGpuTemps).ConfigureAwait(false);
+                PresetFans.NoteCurveRuns();
 
                 var args = new EcFanPresetAppliedEventArgs(
                     unifiedMode, presetName, customDuties, cpuPresetDuties, gpuPresetDuties, cpuTemps, gpuTemps);
@@ -532,35 +525,56 @@ namespace Uniwill_Control_Utility.Services
             // doesn't stay on the Adaptive Mode preset while the user is still on
             // the Adaptive page.
             if (saved != null)
-            {
-                var s = saved;
-                var streamer = App.GetService<BetterRgbStreamService>();
-                _ = Task.Run(() =>
-                {
-                    if (streamer != null && s.Engine == KeyboardEngine.BetterRGB)
-                    {
-                        // Restore the user's BetterRGB engine instead of a firmware
-                        // apply (the streamer owns the handle).
-                        streamer.SetParams(s);
-                        streamer.ResumeFromOverride();
-                    }
-                    else
-                    {
-                        // A BetterRGB preset may have left the streamer running even
-                        // though the restored user engine is firmware — release the
-                        // endpoint before the firmware apply, and clear the suspend
-                        // flag so the AC policy can manage the engine afterwards.
-                        if (streamer != null)
-                        {
-                            if (streamer.IsRunning)
-                                streamer.StopEngine("override-lift");
-                            streamer.ResumeFromOverride();
-                        }
+                RunKeyboard(saved);
+        }
 
-                        ApplyKeyboardHid(s.PerKeyMode, s.Brightness, s.EffectMode, s.Speed,
-                            s.Direction, s.ColorR, s.ColorG, s.ColorB, s.MultiColors, s.PerKeyColors);
-                    }
-                });
+        /// <summary>Runs the user's own keyboard settings, in the background, over whatever ran.</summary>
+        private static void RunKeyboard(KeyboardSettings s)
+        {
+            var streamer = App.GetService<BetterRgbStreamService>();
+            _ = Task.Run(() =>
+            {
+                if (streamer != null && s.Engine == KeyboardEngine.BetterRGB)
+                {
+                    // Restore the user's BetterRGB engine instead of a firmware
+                    // apply (the streamer owns the handle).
+                    streamer.SetParams(s);
+                    streamer.ResumeFromOverride();
+                    if (s.PowerOn && !streamer.IsRunning)
+                        streamer.StartEngine("own-keyboard");
+                    return;
+                }
+
+                // A BetterRGB preset may have left the streamer running even
+                // though the restored user engine is firmware — release the
+                // endpoint before the firmware apply, and clear the suspend
+                // flag so the AC policy can manage the engine afterwards.
+                if (streamer != null)
+                {
+                    if (streamer.IsRunning)
+                        streamer.StopEngine("override-lift");
+                    streamer.ResumeFromOverride();
+                }
+
+                if (s.PowerOn)
+                    ApplyKeyboardHid(s.PerKeyMode, s.Brightness, s.EffectMode, s.Speed,
+                        s.Direction, s.ColorR, s.ColorG, s.ColorB, s.MultiColors, s.PerKeyColors);
+                else
+                    TurnKeyboardOff();
+            });
+        }
+
+        private static void TurnKeyboardOff()
+        {
+            try
+            {
+                using var hid = new KeyboardHidService();
+                if (hid.Open())
+                    hid.TurnOff();
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.LogError(ex, "DeviceApplier: Failed to turn the keyboard backlight off");
             }
         }
 
@@ -897,19 +911,45 @@ namespace Uniwill_Control_Utility.Services
             }
         }
 
-        /// <summary>
-        /// The keyboard backlight and light bar a preset sets, on each apply, so an edit on their
-        /// pages runs until the next one. A game's card holding a device keeps it; a keyboard that
-        /// streams to the light bar keeps the light bar too.
-        /// </summary>
-        public void ApplyPresetLighting(PowerProfile profile)
-        {
-            if (profile.Keyboard is { } keyboard && !IsKeyboardOverridden)
-                LightingApplier.ApplyKeyboard(this, keyboard);
+        private static readonly BeforePreset<KeyboardSettings> OwnKeyboard = new("keyboard-before-preset");
+        private static readonly BeforePreset<LightBarLighting> OwnLightBar = new("light-bar-before-preset");
 
-            if (profile.LightBar is { } lightBar && !IsLightBarOverridden
-                && profile.Keyboard?.DrivesLightBar != true && Properties.Settings.Default.EnableLightBarNavigation)
+        /// <summary>
+        /// The keyboard backlight and light bar of a preset (null for a Default), on each apply, so
+        /// an edit on their pages runs until the next one. A device it does not set gets back what
+        /// its page had before presets set it. A game's card holding a device keeps it; a keyboard
+        /// that streams to the light bar keeps the light bar too.
+        /// </summary>
+        public void ApplyPresetLighting(PowerProfile? profile)
+        {
+            if (!IsKeyboardOverridden)
+            {
+                if (profile?.Keyboard is { } keyboard)
+                {
+                    OwnKeyboard.Keep(KeyboardSettingsService.Load);
+                    LightingApplier.ApplyKeyboard(this, keyboard);
+                }
+                else if (OwnKeyboard.Take() is { } own)
+                {
+                    KeyboardSettingsService.Save(own);
+                    LastAppliedKeyboardPreset = null;
+                    RunKeyboard(own);
+                }
+            }
+
+            if (IsLightBarOverridden || !Properties.Settings.Default.EnableLightBarNavigation
+                || KeyboardLighting.From(KeyboardSettingsService.Load()).DrivesLightBar)
+                return;
+
+            if (profile?.LightBar is { } lightBar)
+            {
+                OwnLightBar.Keep(LightingApplier.PageLightBar);
                 LightingApplier.ApplyLightBar(lightBar);
+            }
+            else if (OwnLightBar.Take() is { } own)
+            {
+                LightingApplier.ApplyLightBar(own);
+            }
         }
 
         /// <summary>Counts the colors in a "#RRGGBB,#RRGGBB,..." CSV (min 1).</summary>

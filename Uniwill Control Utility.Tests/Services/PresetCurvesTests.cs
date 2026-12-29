@@ -77,20 +77,18 @@ public sealed class PresetCurvesTests
         pump.AddSmartModeCurve("Pump", HydroSmartCurve.CreateDefault());
 
         Assert.False(PresetCurves.SelectFanCurve(fans, "Gone"));
-        Assert.False(PresetCurves.SelectCoolingCurve(pump, "Gone", turnSmartModeOn: true));
+        Assert.False(PresetCurves.SelectCoolingCurve(pump, "Gone"));
         Assert.False(fans.UnifiedMode);
         Assert.Equal(("Pump", false), (pump.SmartModeCurveProfile, pump.SmartModeEnabled));
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void ACoolingCurve_TurnsSmartModeOn_UnlessAGameHoldsThePump(bool turnOn)
+    [Fact]
+    public void ACoolingCurve_TurnsSmartModeOn()
     {
         var pump = new WaterCoolerSettings { SmartModeEnabled = false };
         pump.AddSmartModeCurve("Pump", HydroSmartCurve.CreateDefault());
 
-        Assert.True(PresetCurves.SelectCoolingCurve(pump, WaterCoolerSettings.DefaultCurveProfile, turnOn));
-        Assert.Equal((WaterCoolerSettings.DefaultCurveProfile, turnOn), (pump.SmartModeCurveProfile, pump.SmartModeEnabled));
+        Assert.True(PresetCurves.SelectCoolingCurve(pump, WaterCoolerSettings.DefaultCurveProfile));
+        Assert.Equal((WaterCoolerSettings.DefaultCurveProfile, true), (pump.SmartModeCurveProfile, pump.SmartModeEnabled));
     }
 }

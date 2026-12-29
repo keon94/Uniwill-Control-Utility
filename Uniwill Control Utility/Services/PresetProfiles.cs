@@ -60,5 +60,8 @@ namespace Uniwill_Control_Utility.Services
         /// <summary>The settings a key applies now: null for a Default (the firmware's own table).</summary>
         public static CustomPreset? SettingsFor(PresetSelection selection) => selection.Profile?.For(CurrentVariant);
 
+        /// <summary>The same for the preset the machine runs.</summary>
+        public static CustomPreset? RunningHalf => Resolve(RunningKey) is { } running ? SettingsFor(running) : null;
+
     }
 }

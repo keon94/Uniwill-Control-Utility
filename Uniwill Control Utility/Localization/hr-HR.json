@@ -1172,7 +1172,6 @@
   "Search logs": "Pretraži zapise",
   "No release has been published yet.": "Još nije objavljeno nijedno izdanje.",
   "Fan and Cooling Curves": "Krivulje ventilatora i hlađenja",
-  "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "Krivulje na koje se ovaj predložak vraća pri svakoj primjeni. Isključeno ostavlja odabir stranice kakav jest.",
   "Fan Curve": "Krivulja ventilatora",
   "Runs on both the CPU and GPU fan": "Radi na ventilatorima CPU-a i GPU-a",
   "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Radi na pumpi i ventilatoru vodenog hladnjaka te uključuje pametni modus",
@@ -1200,5 +1199,10 @@
   "Sections without Override run as the parent does.": "Odjeljci bez opcije Nadjačaj rade kao u nadređenom načinu.",
   "To use this, add a folder that holds this game or app.": "Za ovo dodajte mapu koja sadrži ovu igru ili aplikaciju.",
   "CPU voltage (Vcore)": "Napon CPU-a (Vcore)",
-  "GPU voltage (Vcore)": "Napon GPU-a (Vcore)"
+  "GPU voltage (Vcore)": "Napon GPU-a (Vcore)",
+  "System ({0})": "Sustav ({0})",
+  "System GPU profile": "GPU profil sustava",
+  "Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings.": "Primjenjuje ga svaka postavka koja ne navodi profil te zadane postavke. Odaberite profil s tvorničkim postavkama GPU-a.",
+  "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "Krivulje koje ova postavka pokreće pri svakoj primjeni. Kad je isključeno, firmware upravlja ventilatorima, a pumpa se vraća na vašu postavku.",
+  "The firmware runs the fans. A curve applied here runs until the next preset.": "Firmware upravlja ventilatorima. Krivulja primijenjena ovdje radi do sljedeće postavke."
 }

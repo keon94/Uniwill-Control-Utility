@@ -1172,7 +1172,6 @@
   "Search logs": "搜尋記錄",
   "No release has been published yet.": "尚未發佈任何版本。",
   "Fan and Cooling Curves": "風扇及散熱曲線",
-  "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "每次套用此預設時都會恢復到這些曲線。關閉時不會更改頁面上的選擇。",
   "Fan Curve": "風扇曲線",
   "Runs on both the CPU and GPU fan": "同時用於 CPU 及 GPU 風扇",
   "Runs on the water cooler's pump and fan, and turns Smart Mode on": "用於水冷散熱器的水泵及風扇，並開啟智能模式",
@@ -1200,5 +1199,10 @@
   "Sections without Override run as the parent does.": "未開啟「覆寫」的部分會依上層執行。",
   "To use this, add a folder that holds this game or app.": "若要使用，請新增包含此遊戲或應用程式的資料夾。",
   "CPU voltage (Vcore)": "CPU 電壓 (Vcore)",
-  "GPU voltage (Vcore)": "GPU 電壓 (Vcore)"
+  "GPU voltage (Vcore)": "GPU 電壓 (Vcore)",
+  "System ({0})": "系統 ({0})",
+  "System GPU profile": "系統 GPU 設定檔",
+  "Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings.": "所有未指定設定檔的預設以及系統預設都會套用它。請選擇包含 GPU 原廠設定的設定檔。",
+  "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "此預設每次套用時運行的曲線。關閉時，風扇由韌體控制，水泵恢復為你自己的設定。",
+  "The firmware runs the fans. A curve applied here runs until the next preset.": "風扇由韌體控制。在此套用的曲線會運行至下一個預設。"
 }

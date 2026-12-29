@@ -1172,7 +1172,6 @@
   "Search logs": "Search logs",
   "No release has been published yet.": "No release has been published yet.",
   "Fan and Cooling Curves": "Fan and Cooling Curves",
-  "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "Curves this preset returns to every time it applies. Off leaves the page's choice alone.",
   "Fan Curve": "Fan Curve",
   "Runs on both the CPU and GPU fan": "Runs on both the CPU and GPU fan",
   "Runs on the water cooler's pump and fan, and turns Smart Mode on": "Runs on the water cooler's pump and fan, and turns Smart Mode on",
@@ -1200,5 +1199,10 @@
   "Sections without Override run as the parent does.": "Sections without Override run as the parent does.",
   "To use this, add a folder that holds this game or app.": "To use this, add a folder that holds this game or app.",
   "CPU voltage (Vcore)": "CPU voltage (Vcore)",
-  "GPU voltage (Vcore)": "GPU voltage (Vcore)"
+  "GPU voltage (Vcore)": "GPU voltage (Vcore)",
+  "System ({0})": "System ({0})",
+  "System GPU profile": "System GPU profile",
+  "Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings.": "Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings.",
+  "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.",
+  "The firmware runs the fans. A curve applied here runs until the next preset.": "The firmware runs the fans. A curve applied here runs until the next preset."
 }

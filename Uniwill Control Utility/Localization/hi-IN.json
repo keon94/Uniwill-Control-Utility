@@ -1172,7 +1172,6 @@
   "Search logs": "लॉग खोजें",
   "No release has been published yet.": "अभी तक कोई रिलीज़ प्रकाशित नहीं हुई है।",
   "Fan and Cooling Curves": "फैन और कूलिंग कर्व",
-  "Curves this preset returns to every time it applies. Off leaves the page's choice alone.": "वे कर्व जिन पर यह प्रीसेट हर बार लागू होने पर लौटता है। बंद होने पर पेज का चुनाव वैसा ही रहता है।",
   "Fan Curve": "फैन कर्व",
   "Runs on both the CPU and GPU fan": "CPU और GPU दोनों फैन पर चलता है",
   "Runs on the water cooler's pump and fan, and turns Smart Mode on": "वॉटर कूलर के पंप और फैन पर चलता है, और स्मार्ट मोड चालू करता है",
@@ -1200,5 +1199,10 @@
   "Sections without Override run as the parent does.": "जिन अनुभागों में ओवरराइड बंद है, वे पैरेंट की तरह चलते हैं।",
   "To use this, add a folder that holds this game or app.": "इसका उपयोग करने के लिए, इस गेम या ऐप वाला फ़ोल्डर जोड़ें।",
   "CPU voltage (Vcore)": "CPU वोल्टेज (Vcore)",
-  "GPU voltage (Vcore)": "GPU वोल्टेज (Vcore)"
+  "GPU voltage (Vcore)": "GPU वोल्टेज (Vcore)",
+  "System ({0})": "सिस्टम ({0})",
+  "System GPU profile": "सिस्टम GPU प्रोफ़ाइल",
+  "Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings.": "हर वह प्रीसेट जो कोई प्रोफ़ाइल नहीं बताता और डिफ़ॉल्ट प्रीसेट इसे लागू करते हैं। GPU की मूल सेटिंग्स वाली प्रोफ़ाइल चुनें।",
+  "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "वे कर्व जो यह प्रीसेट हर बार लागू होने पर चलाता है। बंद होने पर फ़र्मवेयर पंखे चलाता है और पंप आपकी अपनी सेटिंग पर लौटता है।",
+  "The firmware runs the fans. A curve applied here runs until the next preset.": "फ़र्मवेयर पंखे चला रहा है। यहाँ लागू किया गया कर्व अगले प्रीसेट तक चलता है।"
 }

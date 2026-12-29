@@ -240,6 +240,10 @@ namespace UCU.Hardware.Ec
         private bool _disposed;
         private bool _turboActive;
         private bool _ecHandshakeDone;
+
+        // Puts back what ran the fans (a curve, or the firmware) after a repeated handshake, which
+        // leaves its own default tables on them. Null while something else drives them.
+        private Action? _restoreFans;
         private readonly object _lock = new();
 
         // Saved state for turbo toggle restore
@@ -446,6 +450,9 @@ namespace UCU.Hardware.Ec
                 // boot, and reading it now keeps the diagnostics dump and the GPU power path
                 // cache hits instead of paying twelve paced reads on a user-visible verb.
                 GetEcSpec();
+
+                if (!_turboActive)
+                    _restoreFans?.Invoke();
             }
         }
 
@@ -1133,6 +1140,7 @@ namespace UCU.Hardware.Ec
             byte targetDuty = (byte)(percent * 2); // EC uses 0-200 scale
 
             // Run the EC activation handshake (idempotent — only runs once).
+            _restoreFans = null;
             InitializeEc();
 
             // Build near-flat duty tables: zone 0 = 0, zones 1-15 = target duty.
@@ -1213,12 +1221,34 @@ namespace UCU.Hardware.Ec
         // the 0-100 % / 0-200 EC / OEM-180 scale rules are unit-tested.
 
         /// <summary>
-        /// Disables custom fan tables and restores EC automatic profile mode.
-        /// This reverses what SetFanSpeedPercent does.
+        /// Hands the fans to the firmware, which runs its own table for the performance mode it is
+        /// in. 0x0751 keeps that mode's bits; only the full-speed bit, which would outlive the
+        /// custom tables, is cleared.
         /// </summary>
         public void RestoreAutoFanControl()
         {
-            // Disable custom fan tables (matching uniwill_fan_disable_custom_tables)
+            EnsureInitialized();
+            lock (_lock)
+            {
+                DisableCustomFanTables();
+
+                byte fanCtrl = ReadECRegister(REG_MANUAL_FAN_CTRL);
+                WriteECRegister(REG_MANUAL_FAN_CTRL, (byte)(fanCtrl & ~FAN_MODE_BOOST));
+
+                // Also clear turbo state flag so button UI resets
+                _turboActive = false;
+                _restoreFans = DisableCustomFanTables;
+            }
+
+            DebugLog("EcEngine: Restored automatic fan control");
+        }
+
+        /// <summary>
+        /// The table enable first, then the split: clearing the split while custom tables run can
+        /// lock up the EC's fan control.
+        /// </summary>
+        private void DisableCustomFanTables()
+        {
             byte apOem6 = ReadECRegister(REG_AP_OEM_6);
             apOem6 = (byte)(apOem6 & ~ENABLE_UNIVERSAL_FAN_CTRL);
             WriteECRegister(REG_AP_OEM_6, apOem6);
@@ -1226,16 +1256,6 @@ namespace UCU.Hardware.Ec
             byte ufCtrl = ReadECRegister(REG_UNIVERSAL_FAN_CTRL);
             ufCtrl = (byte)(ufCtrl & ~SPLIT_TABLES);
             WriteECRegister(REG_UNIVERSAL_FAN_CTRL, ufCtrl);
-
-            // Clear ALL manual fan control modes (USER, BOOST, TURBO, HIGH)
-            byte fanCtrl = ReadECRegister(REG_MANUAL_FAN_CTRL);
-            fanCtrl = (byte)(fanCtrl & ~(FAN_MODE_USER | FAN_MODE_BOOST | FAN_MODE_TURBO | FAN_MODE_HIGH));
-            WriteECRegister(REG_MANUAL_FAN_CTRL, fanCtrl);
-
-            // Also clear turbo state flag so button UI resets
-            _turboActive = false;
-
-            DebugLog("EcEngine: Restored automatic fan control");
         }
 
         /// <summary>
@@ -1370,6 +1390,7 @@ namespace UCU.Hardware.Ec
         public void ResetFanState()
         {
             DebugLog("[DIAG] EcEngine: Attempting fan state reset...");
+            _restoreFans = null;
 
             // Step 1: Clear ALL control bits
             byte apOem6 = ReadECRegister(REG_AP_OEM_6);
@@ -1440,6 +1461,8 @@ namespace UCU.Hardware.Ec
                 _ => throw new ArgumentOutOfRangeException(nameof(source))
             };
 
+            _restoreFans = null;
+
             // Write temp_up table
             byte[] tempUpBytes = Array.ConvertAll(tempUp, b => (byte)b);
             WriteECRegisters(baseAddr, tempUpBytes);
@@ -1494,6 +1517,7 @@ namespace UCU.Hardware.Ec
             if (gpuTemps != null)
                 EcTemperatureCodec.ValidateTemperatureSteps(gpuTemps);
 
+            _restoreFans = null;
             InitializeEc();
 
             // Custom tables are only honored while 0x741 bit0 is set.
@@ -1574,6 +1598,8 @@ namespace UCU.Hardware.Ec
             // warning, never a silent success.
             VerifyFanDutyTable(REG_CPU_FAN_SPEED_TABLE, cpuDuty, "CPU");
             VerifyFanDutyTable(REG_GPU_FAN_SPEED_TABLE, gpuDuty, "GPU");
+
+            _restoreFans = () => ApplyFanCurve(cpuCurve, gpuCurve, cpuTemps, gpuTemps);
         }
 
         private void VerifyFanDutyTable(ushort register, byte[] expected, string label)
@@ -1890,6 +1916,7 @@ namespace UCU.Hardware.Ec
 
             // Ensure the EC activation handshake is complete before writing tables.
             // InitializeEc() is idempotent — it only runs once per service lifetime.
+            _restoreFans = null;
             InitializeEc();
 
             // Custom tables are only honored while 0x741 bit0 is set.
