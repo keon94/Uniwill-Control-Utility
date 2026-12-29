@@ -129,7 +129,7 @@ stateDiagram-v2
 
 ## Power-source automation
 
-`MainWindow` subscribes to `PowerSourceMonitor.Changed` (Windows' `StatusChange`; see the operations runbook). On a change, and only when Adaptive Mode is not running, it resolves the source's choices (`PowerStateSettings.For`: battery or plugged in, where any charger, USB-C included, counts as plugged in), builds the command string, persists it, and applies the preset through the shared translation pipeline (CPU/GPU backends in-process, EC fields via the engine), then the GPU preference and panel rate. A toast fires only when the effective source changes. A start does the same for the source the machine is on (`MainWindow.StartupPreset`): its preset replaces the saved one. Watcher rules gate on the line (`OnAc`).
+`MainWindow` subscribes to `PowerSourceMonitor.Changed` (Windows' `StatusChange`; see the operations runbook). On a change, and only when Adaptive Mode is not running, it resolves the source's choices (`PowerStateSettings.For`: battery or plugged in, where any charger, USB-C included, counts as plugged in), builds the command string, persists it, and applies the preset through the shared translation pipeline (CPU/GPU backends in-process, EC fields via the engine), then the GPU preference and panel rate. A toast fires only when the effective source changes. A start does the same for the source the machine is on (`MainWindow.ChooseStartupPreset`): its preset replaces the saved one. Watcher rules gate on the line (`OnAc`).
 
 ## Resume sequence
 

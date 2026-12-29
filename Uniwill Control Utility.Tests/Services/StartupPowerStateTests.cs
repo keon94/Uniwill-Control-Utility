@@ -35,12 +35,14 @@ public sealed class StartupPowerStateTests
     [Fact]
     public void Restore_PrefersThePresetOfThePowerSource_ExceptAfterACrash()
     {
-        Assert.Contains("StartupPreset(afterCrash: interruptedPreset is not null)", StartupCore(), StringComparison.Ordinal);
+        Assert.Contains("ChooseStartupPreset(afterCrash: interruptedPreset is not null)", StartupCore(), StringComparison.Ordinal);
 
-        string choice = Method("private static PresetSelection? StartupPreset(bool afterCrash)");
+        string choice = Method("private static PresetSelection? ChooseStartupPreset(bool afterCrash)");
         Assert.Contains("Settings.Default.EnableAutoNavigation && !afterCrash", choice, StringComparison.Ordinal);
         Assert.Contains("PowerStateSettings.For(PowerSource.Read()).Preset", choice, StringComparison.Ordinal);
-        Assert.Contains("return automated ?? PresetProfiles.Resolve(Settings.Default.presetProfile);", choice, StringComparison.Ordinal);
+
+        // A BootRestore saves nothing itself, and the saved key names the running preset.
+        Assert.Contains("Settings.Default.presetProfile = automated.Key;", choice, StringComparison.Ordinal);
     }
 
     [Fact]

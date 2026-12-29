@@ -521,12 +521,19 @@ namespace Uniwill_Control_Utility.Views.Windows
         /// power edge reports that (2026-12-29: on battery with the plugged-in preset). After
         /// a crash only the saved one counts: it is the safe preset.
         /// </summary>
-        private static PresetSelection? StartupPreset(bool afterCrash)
+        private static PresetSelection? ChooseStartupPreset(bool afterCrash)
         {
             PresetSelection? automated = Settings.Default.EnableAutoNavigation && !afterCrash
                 ? PresetProfiles.Resolve(Views.Pages.Automations.ResolveProfileName(PowerStateSettings.For(PowerSource.Read()).Preset))
                 : null;
-            return automated ?? PresetProfiles.Resolve(Settings.Default.presetProfile);
+            if (automated is null)
+                return PresetProfiles.Resolve(Settings.Default.presetProfile);
+
+            // Saved, because the saved key is also the running preset's: the window shows it,
+            // and a resume or a cooler change applies it again. A BootRestore saves nothing.
+            Settings.Default.presetProfile = automated.Key;
+            Settings.Default.Save();
+            return automated;
         }
 
         private static async Task ApplyOnStartCore()
@@ -546,13 +553,12 @@ namespace Uniwill_Control_Utility.Views.Windows
                 // relaunch must never leave the EC running the previous session's values
                 // while the UI claims the saved preset. Defaults, profiles and an older
                 // build's Custom keys all resolve through the one pipeline.
-                if (StartupPreset(afterCrash: interruptedPreset is not null) is { } startupPreset)
+                if (ChooseStartupPreset(afterCrash: interruptedPreset is not null) is { } startupPreset)
                 {
                     // Route through the arbiter as BootRestore: the startup restore is
                     // never suppressed, and taking the arbiter's gate here marks the
                     // pipeline busy so a startup automation edge queues behind it
-                    // instead of racing it. The arbiter persists the resolved key, so
-                    // an older build's key is stored as the profile's own from now on.
+                    // instead of racing it.
                     var bootArbiter = App.GetService<PresetArbiter>();
                     if (bootArbiter is not null)
                         await bootArbiter.RequestAsync(PresetIntentSource.BootRestore, startupPreset.Key);
