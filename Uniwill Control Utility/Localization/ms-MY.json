@@ -1204,5 +1204,6 @@
   "System GPU profile": "Profil GPU sistem",
   "Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings.": "Digunakan oleh setiap pratetap yang tidak menamakan profil, dan oleh pratetap Lalai. Pilih profil dengan tetapan asal GPU.",
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "Lengkung yang dijalankan pratetap ini setiap kali digunakan. Jika dimatikan, perisian tegar mengawal kipas dan pam kembali kepada tetapan anda sendiri.",
-  "The firmware runs the fans. A curve applied here runs until the next preset.": "Perisian tegar mengawal kipas. Lengkung yang digunakan di sini berjalan sehingga pratetap seterusnya."
+  "The firmware runs the fans. A curve applied here runs until the next preset.": "Perisian tegar mengawal kipas. Lengkung yang digunakan di sini berjalan sehingga pratetap seterusnya.",
+  "VRAM": "VRAM"
 }

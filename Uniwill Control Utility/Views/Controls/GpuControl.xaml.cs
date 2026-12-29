@@ -35,6 +35,10 @@ namespace Uniwill_Control_Utility.Views.Controls
             _gpuClockBar.Value = snapshot.GpuClockMhz;
             _gpuClockLabel.Text = snapshot.GpuClockMhz > 0 ? $"{snapshot.GpuClockMhz}MHz" : "--";
 
+            bool hasMemory = snapshot.GpuMemoryTotalGb > 0;
+            _gpuMemoryBar.Value = hasMemory ? snapshot.GpuMemoryUsedGb / snapshot.GpuMemoryTotalGb * 100 : 0;
+            _gpuMemoryLabel.Text = hasMemory ? $"{snapshot.GpuMemoryUsedGb:F1}/{snapshot.GpuMemoryTotalGb:F1} GB" : "--";
+
             _gpuFanBar.Value = snapshot.GpuFanSpeed;
             _gpuFanLabel.Text = snapshot.GpuFanSpeed > 0 ? $"{snapshot.GpuFanSpeed}%" : "--";
         }

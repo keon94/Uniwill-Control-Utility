@@ -1204,5 +1204,6 @@
   "System GPU profile": "ملف تعريف GPU للنظام",
   "Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings.": "يُطبَّق مع كل إعداد مسبق لا يحدد ملف تعريف، ومع الإعدادات المسبقة الافتراضية. اختر الملف الذي يحوي إعدادات GPU الأصلية.",
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "المنحنيات التي يشغّلها هذا الإعداد المسبق في كل مرة يُطبَّق فيها. عند الإيقاف، يتحكم البرنامج الثابت في المراوح وتعود المضخة إلى إعدادك.",
-  "The firmware runs the fans. A curve applied here runs until the next preset.": "البرنامج الثابت يتحكم في المراوح. المنحنى المطبق هنا يعمل حتى الإعداد المسبق التالي."
+  "The firmware runs the fans. A curve applied here runs until the next preset.": "البرنامج الثابت يتحكم في المراوح. المنحنى المطبق هنا يعمل حتى الإعداد المسبق التالي.",
+  "VRAM": "VRAM"
 }

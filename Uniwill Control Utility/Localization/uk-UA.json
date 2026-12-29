@@ -1204,5 +1204,6 @@
   "System GPU profile": "Системний профіль GPU",
   "Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings.": "Застосовується кожним пресетом, у якому не вказано профіль, і стандартними пресетами. Виберіть профіль із заводськими налаштуваннями GPU.",
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "Криві, які цей пресет запускає під час кожного застосування. Якщо вимкнено, вентиляторами керує прошивка, а помпа повертається до вашого налаштування.",
-  "The firmware runs the fans. A curve applied here runs until the next preset.": "Вентиляторами керує прошивка. Крива, застосована тут, діє до наступного пресета."
+  "The firmware runs the fans. A curve applied here runs until the next preset.": "Вентиляторами керує прошивка. Крива, застосована тут, діє до наступного пресета.",
+  "VRAM": "VRAM"
 }

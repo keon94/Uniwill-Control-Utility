@@ -1204,5 +1204,6 @@
   "System GPU profile": "Sistem GPU profili",
   "Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings.": "Profil belirtmeyen her ön ayar ve Varsayılan ön ayarlar tarafından uygulanır. GPU'nun fabrika ayarlarını içeren profili seçin.",
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "Bu ön ayarın her uygulandığında çalıştırdığı eğriler. Kapalıyken fanları donanım yazılımı yönetir ve pompa kendi ayarınıza döner.",
-  "The firmware runs the fans. A curve applied here runs until the next preset.": "Fanları donanım yazılımı yönetiyor. Burada uygulanan eğri bir sonraki ön ayara kadar çalışır."
+  "The firmware runs the fans. A curve applied here runs until the next preset.": "Fanları donanım yazılımı yönetiyor. Burada uygulanan eğri bir sonraki ön ayara kadar çalışır.",
+  "VRAM": "VRAM"
 }
