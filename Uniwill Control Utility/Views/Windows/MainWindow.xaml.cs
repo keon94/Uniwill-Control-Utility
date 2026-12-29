@@ -515,6 +515,20 @@ namespace Uniwill_Control_Utility.Views.Windows
             return savedName;
         }
 
+        /// <summary>
+        /// The preset a start applies: the Automations page's for the power source the machine
+        /// is on, else the saved one. The charger may have moved while UCU was closed, and no
+        /// power edge reports that (2026-12-29: on battery with the plugged-in preset). After
+        /// a crash only the saved one counts: it is the safe preset.
+        /// </summary>
+        private static PresetSelection? StartupPreset(bool afterCrash)
+        {
+            PresetSelection? automated = Settings.Default.EnableAutoNavigation && !afterCrash
+                ? PresetProfiles.Resolve(Views.Pages.Automations.ResolveProfileName(PowerStateSettings.For(PowerSource.Read()).Preset))
+                : null;
+            return automated ?? PresetProfiles.Resolve(Settings.Default.presetProfile);
+        }
+
         private static async Task ApplyOnStartCore()
         {
             try
@@ -526,14 +540,14 @@ namespace Uniwill_Control_Utility.Views.Windows
                 // family sends only the firmware mode, with no limits and no CO.
                 await App.PlatformIdentityDetected;
 
-                // Every preset re-applies at startup (the "Apply on startup" option is gone):
-                // a relaunch must never leave the EC running the previous session's values
+                await Task.Run(() => GetBatteryStatus());
+
+                // Every start applies a preset (the "Apply on startup" option is gone): a
+                // relaunch must never leave the EC running the previous session's values
                 // while the UI claims the saved preset. Defaults, profiles and an older
                 // build's Custom keys all resolve through the one pipeline.
-                if (PresetProfiles.Resolve(Settings.Default.presetProfile) is { } savedPreset)
+                if (StartupPreset(afterCrash: interruptedPreset is not null) is { } startupPreset)
                 {
-                    await Task.Run(() => GetBatteryStatus());
-
                     // Route through the arbiter as BootRestore: the startup restore is
                     // never suppressed, and taking the arbiter's gate here marks the
                     // pipeline busy so a startup automation edge queues behind it
@@ -541,14 +555,14 @@ namespace Uniwill_Control_Utility.Views.Windows
                     // an older build's key is stored as the profile's own from now on.
                     var bootArbiter = App.GetService<PresetArbiter>();
                     if (bootArbiter is not null)
-                        await bootArbiter.RequestAsync(PresetIntentSource.BootRestore, savedPreset.Key);
+                        await bootArbiter.RequestAsync(PresetIntentSource.BootRestore, startupPreset.Key);
                     else
-                        await PresetProfileApplier.ApplyProfileAsync(savedPreset.Key, savedPreset.DisplayName);
+                        await PresetProfileApplier.ApplyProfileAsync(startupPreset.Key, startupPreset.DisplayName);
                     ToastNotification.ShowToastNotification(
                         interruptedPreset is null
-                            ? LocalizationService.Format("{0} Applied", savedPreset.DisplayName)
-                            : LocalizationService.Format("Windows did not shut down cleanly, so UCU started in {0} instead of {1}.", savedPreset.DisplayName, interruptedPreset),
-                        accent: savedPreset.DisplayName);
+                            ? LocalizationService.Format("{0} Applied", startupPreset.DisplayName)
+                            : LocalizationService.Format("Windows did not shut down cleanly, so UCU started in {0} instead of {1}.", startupPreset.DisplayName, interruptedPreset),
+                        accent: startupPreset.DisplayName);
 
                     // The per-power-state choices apply on this path too. Returning before
                     // them left the panel and the dGPU as Windows restored them until the
@@ -559,29 +573,10 @@ namespace Uniwill_Control_Utility.Views.Windows
                 }
 
                 // Legacy path: CommandString from Automations / tray menu
-                if (Settings.Default.CommandString != null && Settings.Default.CommandString != "")
+                if (!string.IsNullOrEmpty(Settings.Default.CommandString))
                 {
-                    await Task.Run(() => GetBatteryStatus());
-                    PowerSourceKind source = PowerSource.Read();
-                    PowerStateSettings choices = PowerStateSettings.For(source);
-
-                    if (Settings.Default.EnableAutoNavigation && choices.HasPreset)
-                    {
-                        Settings.Default.CommandString = PresetProfileApplier.BuildCommandString(
-                            Views.Pages.Automations.ResolveProfileName(choices.Preset));
-                        Settings.Default.Save();
-                        // Startup restore of the source's selection: BootRestore, not an
-                        // automation edge; the boot grace must not swallow it.
-                        await TranslatePresetAsync(Settings.Default.CommandString, choices.Preset,
-                            PresetIntentSource.BootRestore);
-                        ToastNotification.ShowToastNotification(
-                            source == PowerSourceKind.Battery ? "Discharge Applied" : "Charge Applied");
-                    }
-                    else
-                    {
-                        await RyzenAdj_To_UCU.TranslateAsync(Settings.Default.CommandString);
-                        ToastNotification.ShowToastNotification("Settings Reapplied");
-                    }
+                    await RyzenAdj_To_UCU.TranslateAsync(Settings.Default.CommandString);
+                    ToastNotification.ShowToastNotification("Settings Reapplied");
                 }
 
                 // Keyboard RGB startup apply moved to mainWindow_Loaded (AsyncApplyKeyboardOnStart)

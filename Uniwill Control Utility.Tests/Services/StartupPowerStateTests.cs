@@ -18,14 +18,29 @@ public sealed class StartupPowerStateTests
     public void PresetRestorePath_AppliesThePowerStateSettings_BeforeItReturns()
     {
         string core = StartupCore();
-        int restore = core.IndexOf("PresetIntentSource.BootRestore, savedPreset.Key", StringComparison.Ordinal);
-        Assert.True(restore >= 0, "the saved-preset restore");
+        int restore = core.IndexOf("PresetIntentSource.BootRestore, startupPreset.Key", StringComparison.Ordinal);
+        Assert.True(restore >= 0, "the preset restore");
 
         int firstReturn = core.IndexOf("return;", restore, StringComparison.Ordinal);
         int apply = core.IndexOf("ApplyPowerStateSettingsOnStartAsync();", restore, StringComparison.Ordinal);
 
         Assert.True(apply >= 0 && apply < firstReturn,
             "The preset path must apply the per-state GPU power saving and refresh rate before it returns.");
+    }
+
+    /// <summary>
+    /// The charger can move while UCU is closed: on 2026-12-29 it started on battery with the
+    /// plugged-in preset. After a crash the safe preset must win.
+    /// </summary>
+    [Fact]
+    public void Restore_PrefersThePresetOfThePowerSource_ExceptAfterACrash()
+    {
+        Assert.Contains("StartupPreset(afterCrash: interruptedPreset is not null)", StartupCore(), StringComparison.Ordinal);
+
+        string choice = Method("private static PresetSelection? StartupPreset(bool afterCrash)");
+        Assert.Contains("Settings.Default.EnableAutoNavigation && !afterCrash", choice, StringComparison.Ordinal);
+        Assert.Contains("PowerStateSettings.For(PowerSource.Read()).Preset", choice, StringComparison.Ordinal);
+        Assert.Contains("return automated ?? PresetProfiles.Resolve(Settings.Default.presetProfile);", choice, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -64,19 +79,15 @@ public sealed class StartupPowerStateTests
         Assert.Contains("choices.RefreshRateHz", helper, StringComparison.Ordinal);
     }
 
-    private static string StartupCore()
-    {
-        string source = ReadMainWindow();
-        int start = source.IndexOf("private static async Task ApplyOnStartCore()", StringComparison.Ordinal);
-        Assert.True(start >= 0);
-        return source.Substring(start, source.IndexOf("\n        }", start, StringComparison.Ordinal) - start);
-    }
+    private static string StartupCore() => Method("private static async Task ApplyOnStartCore()");
 
-    private static string Helper()
+    private static string Helper() => Method("private static async Task ApplyPowerStateSettingsOnStartAsync()");
+
+    private static string Method(string signature)
     {
         string source = ReadMainWindow();
-        int start = source.IndexOf("private static async Task ApplyPowerStateSettingsOnStartAsync()", StringComparison.Ordinal);
-        Assert.True(start >= 0);
+        int start = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, signature);
         return source.Substring(start, source.IndexOf("\n        }", start, StringComparison.Ordinal) - start);
     }
 

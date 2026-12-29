@@ -302,7 +302,7 @@ The clamp is applied when a preset is applied, so the Presets page status card s
 
 The Presets page carried an "Apply on startup" checkbox that only affected Custom presets (stock presets always applied). Leaving it off meant a relaunch could show the saved preset as active while the EC still held the previous session's values - the state that made the fan page lock itself under a Custom preset on 2026-11-02, and that makes any post-relaunch fan/power report ambiguous.
 
-`MainWindow.ApplyOnStart` now applies whatever preset is saved - stock or Custom - on every launch, and `Settings.ApplyOnStart` is deleted (property and stored value; a user.config that still carries the key is simply ignored). The checkbox and its "Apply on startup" catalog entry are gone (26 catalogs, byte-faithful line removal, 0 insertions). Pin: `FanStartupOwnershipTests.StartupPresetApplyIsUnconditional`.
+`MainWindow.ApplyOnStart` now applies a preset - stock or Custom - on every launch: the one the Automations page names for the current power source, else the saved one (`StartupPreset`). The charger can move while UCU is closed, and no power edge reports that. `Settings.ApplyOnStart` is deleted (property and stored value; a user.config that still carries the key is simply ignored). The checkbox and its "Apply on startup" catalog entry are gone (26 catalogs, byte-faithful line removal, 0 insertions). Pin: `FanStartupOwnershipTests.StartupPresetApplyIsUnconditional`.
 
 Consequence worth knowing: a Custom preset's power limits, fan curve and GPU settings are written on every launch, so a machine whose EC firmware clamps something (see the battery section) will look exactly the same after a relaunch as it did before it - which is the point.
 
