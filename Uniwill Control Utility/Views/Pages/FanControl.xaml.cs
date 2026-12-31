@@ -405,14 +405,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 // Enrich with the shared EC cache. Native EC reads run on a worker
                 // and never block this DispatcherTimer callback.
                 if (_fan is not null)
-                {
-                    EcFanDutySnapshot ecSnapshot = _ecTelemetry.ReadFanDuty();
-                    snapshot = snapshot with
-                    {
-                        CpuFanSpeed = ecSnapshot.CpuFanPercent,
-                        GpuFanSpeed = ecSnapshot.GpuFanPercent
-                    };
-                }
+                    snapshot = snapshot.WithFans(_ecTelemetry.ReadFanDuty());
 
                 // Update both controls from the single enriched snapshot
                 CpuControl.UpdateMetrics(snapshot);

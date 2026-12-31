@@ -110,6 +110,9 @@ namespace Uniwill_Control_Utility.Services.Performance
                 }
             }
 
+            if (options.ShowCpuFanRpm)
+                AddRow(ColorCpu, "FAN", Reading(ColorCpu, hardware.CpuFanRpm, "RPM"));
+
             if (options.ShowCpuVrm)
                 AddRow(ColorCpu, "VRM", Reading(ColorCpu, hwInfo?.CpuVrmTemperature ?? 0, "°C"));
 
@@ -168,6 +171,9 @@ namespace Uniwill_Control_Utility.Services.Performance
                     hasContent = true;
                 }
             }
+
+            if (options.ShowGpuFanRpm)
+                AddRow(ColorGpu, "FAN", Reading(ColorGpu, hardware.GpuFanRpm, "RPM"));
 
             if (options.ShowGpuHotSpot)
                 AddRow(ColorGpu, "HOT", Reading(ColorGpu, hwInfo?.GpuHotSpotTemperature ?? 0, "°C"));

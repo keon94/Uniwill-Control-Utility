@@ -100,14 +100,7 @@ namespace Uniwill_Control_Utility.ViewModels
 
                 // Enrich with EC fan speed data if available
                 if (_battery is not null)
-                {
-                    EcFanDutySnapshot ecSnapshot = _ecTelemetry.ReadFanDuty();
-                    snapshot = snapshot with
-                    {
-                        CpuFanSpeed = ecSnapshot.CpuFanPercent,
-                        GpuFanSpeed = ecSnapshot.GpuFanPercent
-                    };
-                }
+                    snapshot = snapshot.WithFans(_ecTelemetry.ReadFanDuty());
 
                 // The engine's kernel-side sensor readings (power/clocks/SPD) are
                 // merged at the snapshot producer (HardwareMonitoringService.ApplyEngineSensorSource)

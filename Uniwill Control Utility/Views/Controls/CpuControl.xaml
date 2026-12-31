@@ -101,9 +101,9 @@
 
             <Grid Grid.Row="5" Margin="6,0">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="82" />
+                    <ColumnDefinition Width="Auto" MinWidth="82" />
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="82" />
+                    <ColumnDefinition Width="Auto" MinWidth="82" />
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="36" />

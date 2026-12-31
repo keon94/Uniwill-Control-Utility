@@ -41,8 +41,10 @@ public partial class OverlayMetricsEditor : UserControl
     {
         cbPreset.IsChecked = metrics.ShowPreset;
         cbCpu.IsChecked = metrics.ShowCpuRow;
+        cbCpuFanRpm.IsChecked = metrics.ShowCpuFanRpm;
         cbRam.IsChecked = metrics.ShowRamRow;
         cbGpu.IsChecked = metrics.ShowGpuRow;
+        cbGpuFanRpm.IsChecked = metrics.ShowGpuFanRpm;
         cbGpuHotSpot.IsChecked = metrics.ShowGpuHotSpot;
         cbGpuVoltage.IsChecked = metrics.ShowGpuVoltage;
         cbGpuLimit.IsChecked = metrics.ShowGpuLimit;
@@ -64,8 +66,10 @@ public partial class OverlayMetricsEditor : UserControl
         {
             ShowPreset = cbPreset.IsChecked == true,
             ShowCpuRow = cbCpu.IsChecked == true,
+            ShowCpuFanRpm = cbCpuFanRpm.IsChecked == true,
             ShowRamRow = cbRam.IsChecked == true,
             ShowGpuRow = cbGpu.IsChecked == true,
+            ShowGpuFanRpm = cbGpuFanRpm.IsChecked == true,
             ShowGpuHotSpot = cbGpuHotSpot.IsChecked == true,
             ShowGpuVoltage = cbGpuVoltage.IsChecked == true,
             ShowGpuLimit = cbGpuLimit.IsChecked == true,

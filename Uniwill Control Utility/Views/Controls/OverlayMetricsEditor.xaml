@@ -14,8 +14,10 @@
     <StackPanel>
         <CheckBox x:Name="cbPreset" Content="Active preset" />
         <CheckBox x:Name="cbCpu" Content="CPU row" />
+        <CheckBox x:Name="cbCpuFanRpm" Content="CPU fan RPM" />
         <CheckBox x:Name="cbRam" Content="RAM row" />
         <CheckBox x:Name="cbGpu" Content="GPU row" />
+        <CheckBox x:Name="cbGpuFanRpm" Content="GPU fan RPM" />
         <CheckBox x:Name="cbGpuVoltage" Content="GPU voltage (Vcore)" />
         <CheckBox x:Name="cbGpuLimit" Content="GPU limit reason (PerfCap)" />
         <CheckBox x:Name="cbVram" Content="VRAM row" />

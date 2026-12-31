@@ -44,7 +44,7 @@ namespace Uniwill_Control_Utility.Views.Controls
             _cpuClockLabel.Text = snapshot.CpuClockMhz > 0 ? $"{snapshot.CpuClockMhz}MHz" : "--";
 
             _cpuFanBar.Value = snapshot.CpuFanSpeed;
-            _cpuFanLabel.Text = snapshot.CpuFanSpeed > 0 ? $"{snapshot.CpuFanSpeed}%" : "--";
+            _cpuFanLabel.Text = FanSpeedText.For(snapshot.CpuFanSpeed, snapshot.CpuFanRpm);
         }
     }
 }

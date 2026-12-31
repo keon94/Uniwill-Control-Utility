@@ -98,10 +98,10 @@ If none exist, EC access is unavailable.
 |---------|------|-------------|
 | `0x0464` | MAIN_FAN_RPM_LO | Main fan RPM, low byte (high-byte of the u16) |
 | `0x0465` | MAIN_FAN_RPM_HI | Main fan RPM, high byte (low-byte of the u16) |
-| `0x046B` | SECOND_FAN_RPM_HI | Second fan RPM, high byte |
-| `0x046C` | SECOND_FAN_RPM_LO | Second fan RPM, low byte |
+| `0x046C` | SECOND_FAN_RPM_LO | Second fan RPM, low byte (high-byte of the u16) |
+| `0x046D` | SECOND_FAN_RPM_HI | Second fan RPM, high byte (low-byte of the u16) |
 
-> **Note:** The main fan RPM register pair is swapped — `0x0464` is the high byte, `0x0465` is the low byte. This is confirmed by the Linux driver source.
+> **Note:** Both pairs hold the high byte first, against their names: `0x0464` and `0x046C` are the high bytes, `0x0465` and `0x046D` the low bytes. The main fan's pair is confirmed by the Linux driver source, the second fan's was measured on a HYDROC-16 G2, where `0x046B` holds the PL2 watts.
 
 ### Fan Control
 

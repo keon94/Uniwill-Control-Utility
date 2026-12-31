@@ -62,6 +62,25 @@ public sealed class SensorPlausibilityVerbTests
         Assert.Equal(3000, status.MainFanRpm);
     }
 
+    [Fact]
+    public async Task FanDuty_CarriesBothFansRpm_HighByteFirst()
+    {
+        await using var host = await EngineHostFixture.StartAsync();
+        await host.Fan.GetStatusAsync();
+
+        host.Fake.Preset(EcRegisters.CpuRpmHigh, 0x0A);
+        host.Fake.Preset(EcRegisters.CpuRpmLow, 0x2D);
+        host.Fake.Preset(EcRegisters.GpuRpmHigh, 0x07);
+        host.Fake.Preset(EcRegisters.GpuRpmLow, 0x3A);
+
+        FanDutySnapshotDto fans = await host.Telemetry.GetFanDutyAsync();
+        Assert.Equal(2605, fans.CpuFanRpm);
+        Assert.Equal(1850, fans.GpuFanRpm);
+
+        host.Fake.Preset(EcRegisters.GpuRpmHigh, 0xFF);
+        Assert.Equal(EcRegisters.Unknown, (await host.Telemetry.GetFanDutyAsync()).GpuFanRpm);
+    }
+
     /// <summary>Register addresses and the unknown sentinel, kept out of the tests' bodies.</summary>
     private static class EcRegisters
     {
@@ -69,6 +88,8 @@ public sealed class SensorPlausibilityVerbTests
         public const ushort GpuTemperature = 0x044F;
         public const ushort CpuRpmLow = 0x0465;
         public const ushort CpuRpmHigh = 0x0464;
+        public const ushort GpuRpmLow = 0x046D;
+        public const ushort GpuRpmHigh = 0x046C;
         public const int Unknown = -1;
     }
 }

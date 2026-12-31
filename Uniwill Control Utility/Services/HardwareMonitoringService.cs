@@ -87,6 +87,9 @@ namespace Uniwill_Control_Utility.Services
         public int CpuPowerWatts { get; init; }
         public int CpuClockMhz { get; init; }
         public int CpuFanSpeed { get; init; }
+
+        /// <summary>Above 0 only on a laptop that reports it, like <see cref="GpuFanRpm"/>.</summary>
+        public int CpuFanRpm { get; init; }
         public int GpuTemperature { get; init; }
         public double GpuUsage { get; init; }
         public int GpuPowerWatts { get; init; }
@@ -96,6 +99,7 @@ namespace Uniwill_Control_Utility.Services
         /// <summary>The highest memory clock the driver knows; NVIDIA only.</summary>
         public int? GpuMemoryClockMaxMhz { get; init; }
         public int GpuFanSpeed { get; init; }
+        public int GpuFanRpm { get; init; }
         public int GpuMemoryTemperature { get; init; }
 
         /// <summary>The GPU's core voltage in volts, NVIDIA only.</summary>
@@ -130,6 +134,15 @@ namespace Uniwill_Control_Utility.Services
         public int BatteryHealthPercent { get; init; }
         public int BatteryTemperatureC { get; init; }
         public int BatteryChargeLimit { get; init; } // 0 = 100%, 1 = 80%, 2 = 60%
+
+        /// <summary>The same readings with the embedded controller's fan readings.</summary>
+        public HardwareMetricsSnapshot WithFans(Models.EcFanDutySnapshot fans) => this with
+        {
+            CpuFanSpeed = fans.CpuFanPercent,
+            GpuFanSpeed = fans.GpuFanPercent,
+            CpuFanRpm = fans.CpuFanRpm,
+            GpuFanRpm = fans.GpuFanRpm,
+        };
     }
 
     internal readonly record struct HardwareSensorReading(

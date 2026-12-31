@@ -47,7 +47,7 @@ internal static class Program
     private const ushort REG_MAIN_FAN_RPM_LO = 0x0464;
     private const ushort REG_MAIN_FAN_RPM_HI = 0x0465;
     private const ushort REG_SECOND_FAN_RPM_LO = 0x046C;
-    private const ushort REG_SECOND_FAN_RPM_HI = 0x046B;
+    private const ushort REG_SECOND_FAN_RPM_HI = 0x046D;
 
     // PWM readback (0-200 scale)
     private const ushort REG_PWM_1 = 0x075B;
@@ -242,18 +242,10 @@ internal static class Program
 
     private static int ReadFanRpm(nint handle, ushort loAddr, ushort hiAddr, string label)
     {
-        // Note: main fan has swapped byte order (0x0464 is high byte, 0x0465 is low byte)
-        byte byte1 = ReadByteDirect(handle, loAddr);
-        byte byte2 = ReadByteDirect(handle, hiAddr);
-
-        // For main fan: 0x0464 is high byte, 0x0465 is low byte (big-endian with swapped register names)
-        // For second fan: 0x046C is low byte, 0x046B is high byte
-        bool isMainFan = loAddr == REG_MAIN_FAN_RPM_LO;
-        int rpm = isMainFan
-            ? ((byte1 << 8) | byte2)
-            : ((byte2 << 8) | byte1);
-
-        return rpm;
+        // Both pairs hold the high byte at the lower address, against their register names
+        byte high = ReadByteDirect(handle, loAddr);
+        byte low = ReadByteDirect(handle, hiAddr);
+        return (high << 8) | low;
     }
 
     private static byte ReadByteDirect(nint handle, ushort address)

@@ -20,7 +20,7 @@ Related project on Linux: [OpenChassis](https://github.com/keon94/OpenChassis).
 - **Parent Mode.** Instead of a preset, a game can run over the settings of a folder entry that holds it: with "Games" set up for `C:\Games`, every game in it can inherit from "Games" and override only what differs.
 - **CPU affinity per game**, by logical processor and CCD.
 - **An overlay per game.** A game or app can have its own overlay and metrics, or none, while every other app keeps the Overlay page's.
-- **More overlay metrics**: the active preset, what limits the GPU (PerfCap reason), GPU voltage and memory temperature, and, while HWiNFO64 runs, the CPU VRM and GPU hotspot temperatures, CPU voltage and current, and GPU input current.
+- **More overlay metrics**: the active preset, the fans' RPM, what limits the GPU (PerfCap reason), GPU voltage and memory temperature, and, while HWiNFO64 runs, the CPU VRM and GPU hotspot temperatures, CPU voltage and current, and GPU input current.
 - **A CPU frequency window** per preset or game: lowest and highest clock.
 - **Lighting profiles** for the keyboard and the light bar, which presets and games pick by name.
 - **More on the Overview page**: health, temperature and load of each internal drive, the battery's energy, rate and time left, and the GPU's power state, memory clock and VRAM.

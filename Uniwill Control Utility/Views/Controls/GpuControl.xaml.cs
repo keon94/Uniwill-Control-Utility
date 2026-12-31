@@ -54,7 +54,7 @@ namespace Uniwill_Control_Utility.Views.Controls
             _gpuMemoryLabel.Text = hasMemory ? $"{snapshot.GpuMemoryUsedGb:F1}/{snapshot.GpuMemoryTotalGb:F1} GB" : "--";
 
             _gpuFanBar.Value = snapshot.GpuFanSpeed;
-            _gpuFanLabel.Text = snapshot.GpuFanSpeed > 0 ? $"{snapshot.GpuFanSpeed}%" : "--";
+            _gpuFanLabel.Text = FanSpeedText.For(snapshot.GpuFanSpeed, snapshot.GpuFanRpm);
         }
     }
 }

@@ -349,6 +349,12 @@ namespace UCU.Contracts
         public int CpuFanDuty { get; init; }
 
         public int GpuFanDuty { get; init; }
+
+        /// <summary>0 or -1 when the laptop does not report it.</summary>
+        public int CpuFanRpm { get; init; }
+
+        /// <summary>0 or -1 when the laptop does not report it.</summary>
+        public int GpuFanRpm { get; init; }
     }
 
     /// <summary>
