@@ -14,7 +14,7 @@
             BorderThickness="1"
             CornerRadius="8"
             Padding="16"
-            Height="300"
+            Height="320"
             SnapsToDevicePixels="True">
         <Grid>
             <Grid.RowDefinitions>
@@ -99,7 +99,7 @@
                 </Grid>
             </Grid>
 
-            <Grid Grid.Row="5" Height="100" Margin="6,0">
+            <Grid Grid.Row="5" Height="120" Margin="6,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" MinWidth="82" />
                     <ColumnDefinition Width="*" />
@@ -107,6 +107,7 @@
                 </Grid.ColumnDefinitions>
                 <!-- More rows than the CPU card in the same card height; the others share a hidden row's space. -->
                 <Grid.RowDefinitions>
+                    <RowDefinition />
                     <RowDefinition />
                     <RowDefinition />
                     <RowDefinition x:Name="_powerStateRow" />
@@ -118,22 +119,26 @@
                 <controls:SegmentedBar x:Name="_gpuPowerBar" Grid.Row="0" Grid.Column="1" Height="9" Margin="10,0" Maximum="300" Segments="20" Fill="{DynamicResource AccentFillColorDefaultBrush}" />
                 <TextBlock x:Name="_gpuPowerLabel" Grid.Row="0" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="Medium" Text="--" />
 
-                <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="Clock" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="Core Clock" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                 <controls:SegmentedBar x:Name="_gpuClockBar" Grid.Row="1" Grid.Column="1" Height="9" Margin="10,0" Maximum="3000" Segments="20" Fill="{DynamicResource AccentFillColorDefaultBrush}" />
                 <TextBlock x:Name="_gpuClockLabel" Grid.Row="1" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="Medium" Text="--" />
 
+                <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="Mem Clock" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <controls:SegmentedBar x:Name="_gpuMemoryClockBar" Grid.Row="2" Grid.Column="1" Height="9" Margin="10,0" Segments="20" Fill="{DynamicResource AccentFillColorDefaultBrush}" />
+                <TextBlock x:Name="_gpuMemoryClockLabel" Grid.Row="2" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="Medium" Text="--" />
+
                 <!-- NVIDIA's P-states, one segment each: P8 lights the first, P0 (full performance) all nine. -->
-                <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="Power State" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                <controls:SegmentedBar x:Name="_gpuPowerStateBar" Grid.Row="2" Grid.Column="1" Height="9" Margin="10,0" Maximum="9" Segments="9" Fill="{DynamicResource AccentFillColorDefaultBrush}" />
-                <TextBlock x:Name="_gpuPowerStateLabel" Grid.Row="2" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="Medium" Text="--" />
+                <TextBlock Grid.Row="3" VerticalAlignment="Center" Text="Power State" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <controls:SegmentedBar x:Name="_gpuPowerStateBar" Grid.Row="3" Grid.Column="1" Height="9" Margin="10,0" Maximum="9" Segments="9" Fill="{DynamicResource AccentFillColorDefaultBrush}" />
+                <TextBlock x:Name="_gpuPowerStateLabel" Grid.Row="3" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="Medium" Text="--" />
 
-                <TextBlock Grid.Row="3" VerticalAlignment="Center" Text="VRAM" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                <controls:SegmentedBar x:Name="_gpuMemoryBar" Grid.Row="3" Grid.Column="1" Height="9" Margin="10,0" Maximum="100" Segments="20" Fill="{DynamicResource AccentFillColorDefaultBrush}" />
-                <TextBlock x:Name="_gpuMemoryLabel" Grid.Row="3" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="Medium" Text="--" />
+                <TextBlock Grid.Row="4" VerticalAlignment="Center" Text="VRAM" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <controls:SegmentedBar x:Name="_gpuMemoryBar" Grid.Row="4" Grid.Column="1" Height="9" Margin="10,0" Maximum="100" Segments="20" Fill="{DynamicResource AccentFillColorDefaultBrush}" />
+                <TextBlock x:Name="_gpuMemoryLabel" Grid.Row="4" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="Medium" Text="--" />
 
-                <TextBlock Grid.Row="4" VerticalAlignment="Center" Text="Fan Speed" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                <controls:SegmentedBar x:Name="_gpuFanBar" Grid.Row="4" Grid.Column="1" Height="9" Margin="10,0" Maximum="100" Segments="20" Fill="{DynamicResource AccentFillColorDefaultBrush}" />
-                <TextBlock x:Name="_gpuFanLabel" Grid.Row="4" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="Medium" Text="--" />
+                <TextBlock Grid.Row="5" VerticalAlignment="Center" Text="Fan Speed" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <controls:SegmentedBar x:Name="_gpuFanBar" Grid.Row="5" Grid.Column="1" Height="9" Margin="10,0" Maximum="100" Segments="20" Fill="{DynamicResource AccentFillColorDefaultBrush}" />
+                <TextBlock x:Name="_gpuFanLabel" Grid.Row="5" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="Medium" Text="--" />
             </Grid>
         </Grid>
         </Border>

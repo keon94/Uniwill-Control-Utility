@@ -7,6 +7,9 @@ namespace Uniwill_Control_Utility.Views.Controls
 {
     public partial class GpuControl : UserControl
     {
+        /// <summary>The memory clock scale without a driver's maximum: an integrated GPU runs on system memory.</summary>
+        private const int SystemMemoryClockMhz = 3000;
+
         public GpuControl()
         {
             InitializeComponent();
@@ -36,6 +39,10 @@ namespace Uniwill_Control_Utility.Views.Controls
 
             _gpuClockBar.Value = snapshot.GpuClockMhz;
             _gpuClockLabel.Text = snapshot.GpuClockMhz > 0 ? $"{snapshot.GpuClockMhz}MHz" : "--";
+
+            _gpuMemoryClockBar.Maximum = snapshot.GpuMemoryClockMaxMhz ?? SystemMemoryClockMhz;
+            _gpuMemoryClockBar.Value = snapshot.GpuMemoryClockMhz;
+            _gpuMemoryClockLabel.Text = snapshot.GpuMemoryClockMhz > 0 ? $"{snapshot.GpuMemoryClockMhz}MHz" : "--";
 
             // Only NVIDIA's driver reports a power state.
             _powerStateRow.Height = snapshot.ActiveGpuType == ActiveGpuType.Nvidia ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
