@@ -692,6 +692,18 @@ namespace Uniwill_Control_Utility.Properties {
                 this["LightBarSpeed"] = value;
             }
         }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("Default")]
+        public string LightBarProfile {
+            get {
+                return ((string)(this["LightBarProfile"]));
+            }
+            set {
+                this["LightBarProfile"] = value;
+            }
+        }
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]

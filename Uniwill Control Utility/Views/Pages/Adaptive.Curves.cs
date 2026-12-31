@@ -102,11 +102,12 @@ namespace Uniwill_Control_Utility.Views.Pages
         }
 
         private void OnFanCurveRenamed(CoolingVariant cooling, string from, string to) =>
-            RenameInHalves(cooling, half => half.FanCurveProfile == from, half => half.FanCurveProfile = to);
-
+            RenameInGames(ShownHalves, game => game.TuningFor(cooling).FanCurveProfile == from,
+                game => game.TuningFor(cooling).FanCurveProfile = to);
         private void OnCoolingCurveRenamed(string from, string to)
         {
-            RenameInHalves(CoolingVariant.Water, half => half.CoolingCurveProfile == from, half => half.CoolingCurveProfile = to);
+            RenameInGames(ShownHalves, game => game.TuningWater.CoolingCurveProfile == from,
+                game => game.TuningWater.CoolingCurveProfile = to);
             Dispatcher.InvokeAsync(() =>
             {
                 if (_lastWcCurve == from)
@@ -114,21 +115,25 @@ namespace Uniwill_Control_Utility.Views.Pages
             });
         }
 
-        /// <summary>A curve renamed on its page keeps the games that name it, saved and shown.</summary>
-        private void RenameInHalves(CoolingVariant cooling, Func<CustomPreset, bool> namesIt, Action<CustomPreset> rename) =>
+        /// <summary>The halves as edited, which the shown game's settings get on Save.</summary>
+        private AdaptivePreset ShownHalves() => new() { TuningAir = _halves.Air, TuningWater = _halves.Water };
+
+        /// <summary>A profile renamed on its page keeps the games that name it, saved and shown.</summary>
+        private void RenameInGames(Func<AdaptivePreset> shown, Func<AdaptivePreset, bool> namesIt, Action<AdaptivePreset> rename) =>
             Dispatcher.InvokeAsync(() =>
             {
                 foreach (string name in adaptivePresetManager.GetPresetNames().ToList())
                 {
-                    if (adaptivePresetManager.GetPreset(name) is { } game && namesIt(game.TuningFor(cooling)))
+                    if (adaptivePresetManager.GetPreset(name) is { } game && namesIt(game))
                     {
-                        rename(game.TuningFor(cooling));
+                        rename(game);
                         adaptivePresetManager.SavePreset(name, game);
                     }
                 }
 
-                if (namesIt(_halves.For(cooling)))
-                    rename(_halves.For(cooling));
+                AdaptivePreset edited = shown();
+                if (namesIt(edited))
+                    rename(edited);
                 ReadParent();
                 ShowBaseChange();
             });

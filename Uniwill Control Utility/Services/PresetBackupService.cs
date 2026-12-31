@@ -37,6 +37,8 @@ namespace Uniwill_Control_Utility.Services
             ["overlay"] = "overlay",
             ["fanControl"] = "fan-control",
             ["keyboard"] = "keyboard",
+            ["keyboardProfiles"] = "keyboard-profiles",
+            ["lightBarProfiles"] = "light-bar-profiles",
             ["bs2pro"] = "flydigi-bs2pro",
             ["bs1"] = "flydigi-bs1",
             ["watercooler"] = "hydro-ui",
@@ -180,6 +182,11 @@ namespace Uniwill_Control_Utility.Services
 
             foreach ((string document, string json) in importedDocuments)
                 ConfigDocument.Named(document).Write(json);
+
+            // What a page holds is its selected profile, also from a backup older than profiles.
+            LightingProfiles.Keyboard.KeepPage();
+            LightingProfiles.LightBar.KeepPage();
+
             AdaptivePresetManager.Default.SavePresets(importedGames);
             if (importedProfiles is not null)
             {

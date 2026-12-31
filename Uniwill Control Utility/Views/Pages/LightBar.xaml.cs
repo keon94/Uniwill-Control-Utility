@@ -19,8 +19,10 @@ namespace Uniwill_Control_Utility.Views.Pages
     {
         private KeyboardHidService? _hidService;
         private DeviceApplier? _deviceApplier;
-        private TrayQuickControlService? _quickControl;
         private bool _isFirstLoad = true;
+
+        // Set while the controls take over saved settings: they neither save nor write then.
+        private bool _syncing;
         private Wpf.Ui.Controls.Snackbar? _adaptiveSnackbar;
 
         // Debounce timer for color/brightness HID writes
@@ -80,11 +82,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 _deviceApplier.LightBarOverrideChanged += OnLightBarOverrideChanged;
             }
 
-            // Re-sync the visible page when the mini-tray writes the Light Bar power
-            // state, so the power row never shows a stale ON/OFF without re-navigation.
-            _quickControl = App.GetService<TrayQuickControlService>();
-            if (_quickControl != null)
-                _quickControl.LightBarSettingsChanged += OnTrayLightBarSettingsChanged;
+            InitializeProfiles();
 
             // Effect names are localized at population (see PopulateEffects), so a
             // language switch must re-populate the list.
@@ -192,6 +190,10 @@ namespace Uniwill_Control_Utility.Views.Pages
             _overrideSnackbarShown = false;
             RefreshOverrideState();
 
+            // Follow the tray's switch and profiles put here while the page is open.
+            LightingApplier.PageLightBarChanged -= OnPageLightBarChanged;
+            LightingApplier.PageLightBarChanged += OnPageLightBarChanged;
+
             // Load saved settings from disk
             SyncControlsFromSettings();
 
@@ -239,14 +241,36 @@ namespace Uniwill_Control_Utility.Views.Pages
         private void Page_Unloaded(object sender, RoutedEventArgs e)
         {
             // Keep HID handle open across navigation
-            if (_quickControl != null)
-                _quickControl.LightBarSettingsChanged -= OnTrayLightBarSettingsChanged;
+            LightingApplier.PageLightBarChanged -= OnPageLightBarChanged;
         }
 
+        /// <summary>One profile is always selected: the page shows it, and every edit goes into it.</summary>
+        private void InitializeProfiles()
+        {
+            profilePicker.ProfileSelected += (_, name) => LightingProfiles.LightBar.Select(name);
+            profilePicker.ProfileAdded += (_, name) =>
+            {
+                LightingProfiles.LightBar.Add(name);
+                ShowProfiles();
+            };
+            profilePicker.ProfileRenamed += (_, rename) =>
+            {
+                LightingProfiles.RenameLightBar(rename.From, rename.To);
+                ShowProfiles();
+            };
+            profilePicker.ProfileDeleted += (_, name) =>
+            {
+                LightingProfiles.LightBar.Remove(name);
+                ShowProfiles();
+            };
+        }
+
+        private void ShowProfiles() =>
+            profilePicker.Show(Array.Empty<string>(), LightingProfiles.LightBar.Names, LightingProfiles.LightBar.Selected);
+
         /// <summary>
-        /// Pulls the persisted Light Bar state (Fluent Settings) into the page controls.
-        /// Shared by Page_Loaded and the mini-tray re-sync so a tray toggle updates a
-        /// visible page without re-navigation.
+        /// Pulls the persisted Light Bar state and its profile into the page controls.
+        /// Whoever saved it runs it too, so the controls changing here do neither.
         /// </summary>
         private void SyncControlsFromSettings()
         {
@@ -259,24 +283,33 @@ namespace Uniwill_Control_Utility.Views.Pages
             int speed = Settings.Default.LightBarSpeed;
             bool autoPower = Settings.Default.LightBarAutoPowerOffOnBattery;
 
-            tsLightBarPower.IsChecked = enabled;
-            tsAutoPowerUnplug.IsChecked = autoPower;
-            ColorPicker.SelectedColor = Color.FromRgb(r, g, b);
-            // UI floor is 10 — a stale 0 from older versions would throw on the slider.
-            BrightnessSlider.Value = Math.Clamp(brightness, 10, 100);
-            BrightnessValueText.Text = Math.Clamp(brightness, 10, 100).ToString();
-            cbEffect.SelectedIndex = Math.Clamp(effectIndex, 0, Effects.Length - 1);
-            SpeedSlider.Value = Math.Clamp(speed, 0, 11);
-            SpeedValueText.Text = Math.Clamp(speed, 0, 11).ToString();
+            _syncing = true;
+            try
+            {
+                tsLightBarPower.IsChecked = enabled;
+                tsAutoPowerUnplug.IsChecked = autoPower;
+                ColorPicker.SelectedColor = Color.FromRgb(r, g, b);
+                // UI floor is 10 — a stale 0 from older versions would throw on the slider.
+                BrightnessSlider.Value = Math.Clamp(brightness, 10, 100);
+                BrightnessValueText.Text = Math.Clamp(brightness, 10, 100).ToString();
+                cbEffect.SelectedIndex = Math.Clamp(effectIndex, 0, Effects.Length - 1);
+                SpeedSlider.Value = Math.Clamp(speed, 0, 11);
+                SpeedValueText.Text = Math.Clamp(speed, 0, 11).ToString();
+                ShowProfiles();
+            }
+            finally
+            {
+                _syncing = false;
+                _pendingApply = false;
+            }
         }
 
         /// <summary>
-        /// The mini-tray wrote the Light Bar power state while this page is visible:
-        /// re-sync the controls (and the power-off hiding) so the page never shows a
-        /// stale ON/OFF. Dispatcher-wrapped: the tray save may come from a non-render
-        /// thread. Skipped before the first Page_Loaded so half-built controls stay untouched.
+        /// The tray switched the light bar, or a profile was put on this page, while it is open.
+        /// Dispatcher-wrapped: the save may come from a non-render thread. Skipped before the
+        /// first Page_Loaded so half-built controls stay untouched.
         /// </summary>
-        private void OnTrayLightBarSettingsChanged(object? sender, EventArgs e)
+        private void OnPageLightBarChanged(object? sender, EventArgs e)
         {
             if (_isFirstLoad)
                 return;
@@ -305,7 +338,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void TsLightBarPower_Toggled(object sender, RoutedEventArgs e)
         {
-            if (_isFirstLoad || _hidService == null)
+            if (_isFirstLoad || _syncing || _hidService == null)
                 return;
 
             bool isOn = tsLightBarPower.IsChecked == true;
@@ -346,15 +379,14 @@ namespace Uniwill_Control_Utility.Views.Pages
         }
 
         /// <summary>
-        /// Power-off collapses the page to just the power row: auto-power, color,
-        /// brightness, effect and speed cards are hidden while the light bar is off.
+        /// Power-off hides the rest of the profile's rows: color, brightness, effect
+        /// and speed. The settings for all profiles stay.
         /// Restoring re-runs UpdateEffectUi so the speed/color cards follow the
         /// selected effect again.
         /// </summary>
         private void ApplyPowerVisibility()
         {
             bool on = tsLightBarPower.IsChecked == true;
-            AutoPowerCard.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
             BrightnessCard.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
             EffectCard.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
             if (on)
@@ -373,7 +405,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         /// </summary>
         private void TsAutoPowerUnplug_Toggled(object sender, RoutedEventArgs e)
         {
-            if (_isFirstLoad || _hidService == null)
+            if (_isFirstLoad || _syncing || _hidService == null)
                 return;
 
             bool autoOn = tsAutoPowerUnplug.IsChecked == true;
@@ -418,7 +450,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void ColorPicker_ColorChangedDelayed(object sender, EventArgs e)
         {
-            if (_isFirstLoad)
+            if (_isFirstLoad || _syncing)
                 return;
 
             _pendingApply = true;
@@ -429,7 +461,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         {
             BrightnessValueText.Text = ((int)BrightnessSlider.Value).ToString();
 
-            if (_isFirstLoad)
+            if (_isFirstLoad || _syncing)
                 return;
 
             _pendingApply = true;
@@ -438,7 +470,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void CbEffect_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (_isFirstLoad || _refreshingEffects)
+            if (_isFirstLoad || _syncing || _refreshingEffects)
                 return;
 
             UpdateEffectUi();
@@ -450,7 +482,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         {
             SpeedValueText.Text = ((int)SpeedSlider.Value).ToString();
 
-            if (_isFirstLoad)
+            if (_isFirstLoad || _syncing)
                 return;
 
             _pendingApply = true;
@@ -519,6 +551,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             Settings.Default.LightBarEffectIndex = cbEffect.SelectedIndex;
             Settings.Default.LightBarSpeed = (int)SpeedSlider.Value;
             Settings.Default.Save();
+            LightingProfiles.LightBar.KeepPage();
         }
 
         // Snackbar transition tracking: the snackbar is shown only when the page

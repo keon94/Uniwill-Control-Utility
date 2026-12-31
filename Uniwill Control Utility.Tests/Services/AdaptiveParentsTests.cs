@@ -42,13 +42,13 @@ public sealed class AdaptiveParentsTests
     {
         _saved["Games"] = new AdaptivePreset
         {
-            PresetKey = "Turbo", FrequencyEnabled = true, KbEnabled = true, KbEffectMode = "Wave", LbSpeed = 9,
+            PresetKey = "Turbo", FrequencyEnabled = true, KbEnabled = true, KbProfile = "Wave", LbProfile = "Night",
             TuningAir = new CustomPreset { CpuMinFrequencyMhz = 2000 },
         };
         _saved["Old"] = new AdaptivePreset { ParentMode = "Games", OverlayEnabled = true, Overlay = new GameOverlay { Show = false } };
         _saved["GTA San Andreas"] = new AdaptivePreset
         {
-            ParentMode = "Old", CpuTuningEnabled = true, KbEnabled = true, KbEffectMode = "Static",
+            ParentMode = "Old", CpuTuningEnabled = true, KbEnabled = true, KbProfile = "Default",
             TuningAir = new CustomPreset { CpuSustained = 60, CpuMinFrequencyMhz = 3000 },
         };
 
@@ -57,7 +57,7 @@ public sealed class AdaptiveParentsTests
         Assert.Equal("Turbo", run.PresetKey);
         Assert.Equal((60, 2000), (run.TuningAir.CpuSustained, run.TuningAir.CpuMinFrequencyMhz));
         Assert.Equal(TuningParts.Cpu | TuningParts.Frequency, run.TuningOn);
-        Assert.True(run is { OverlayEnabled: true, Overlay.Show: false, KbEnabled: true, KbEffectMode: "Static", LbEnabled: false });
+        Assert.True(run is { OverlayEnabled: true, Overlay.Show: false, KbEnabled: true, KbProfile: "Default", LbEnabled: false });
     }
 
     [Fact]

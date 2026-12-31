@@ -1,6 +1,6 @@
 using System;
-using System.Text.Json;
 using System.Windows;
+using Newtonsoft.Json;
 using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Properties;
 using Uniwill_Control_Utility.Services;
@@ -9,13 +9,13 @@ namespace Uniwill_Control_Utility.Views.Pages
 {
     /// <summary>
     /// Keyboard RGB and the light bar: each card takes its device over for the running game
-    /// while its switch is on, and the tick writes the card's values whenever they change. The
-    /// editors are the ones a preset uses (<see cref="Controls.KeyboardLightingEditor"/>,
-    /// <see cref="Controls.LightBarEditor"/>).
+    /// while its switch is on, and the tick runs the profile the card names whenever that one,
+    /// or what it holds, changes. The keyboard's goes on its page, which the user gets back when
+    /// the game ends; the light bar's only runs.
     /// </summary>
     public partial class Adaptive
     {
-        // What the tick last wrote, as JSON; null writes again.
+        // The profile the tick last ran, as JSON; null runs it again.
         private string? _lastKeyboard;
         private string? _lastLightBar;
         private bool _lbHiddenBySync;
@@ -24,7 +24,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void LoadKeyboardToUI(AdaptivePreset preset)
         {
-            keyboardEditor.Load(preset.Keyboard);
+            keyboardRow.Show(preset.KbProfile);
             ApplyLbSyncGate();
         }
 
@@ -68,43 +68,48 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
         }
 
-        /// <summary>The next tick writes the edit; light bar sync may hand the strip to the streamer.</summary>
-        private void keyboardEditor_Edited(object? sender, EventArgs e) => ApplyLbSyncGate();
+        /// <summary>The next tick runs the pick; light bar sync may hand the strip to the streamer.</summary>
+        private void keyboardRow_Edited(object? sender, EventArgs e) => ApplyLbSyncGate();
 
-        /// <summary>A light bar edit is written at once, as the Light Bar page does.</summary>
-        private void lightBarEditor_Edited(object? sender, EventArgs e)
+        private void lightBarRow_Edited(object? sender, EventArgs e)
         {
             if (Live)
                 ApplyLightBarIfNeeded();
         }
 
+        private LightingProfile<KeyboardLook>? ShownKeyboard => LightingProfiles.Keyboard.Find(keyboardRow.Selected);
+
         private void ApplyKeyboardIfNeeded()
         {
-            if (!ShownAsRun().KbEnabled || _deviceApplier is null)
+            if (!ShownAsRun().KbEnabled || ShownKeyboard is not { } profile)
                 return;
 
-            KeyboardLighting keyboard = keyboardEditor.Read();
-            string key = JsonSerializer.Serialize(keyboard);
+            string key = JsonConvert.SerializeObject(profile);
             if (key == _lastKeyboard)
                 return;
 
             _lastKeyboard = key;
-            LightingApplier.ApplyKeyboard(_deviceApplier, keyboard);
+            LightingProfiles.Keyboard.Select(profile.Name);
         }
 
         private void ApplyLightBarIfNeeded()
         {
-            if (!RunsLightBar || _hidService is null)
+            if (!RunsLightBar || _hidService is null || LightingProfiles.LightBar.Find(lightBarRow.Selected) is not { } profile)
                 return;
 
-            LightBarLighting lightBar = lightBarEditor.Read();
-            string key = JsonSerializer.Serialize(lightBar);
+            string key = JsonConvert.SerializeObject(profile);
             if (key == _lastLightBar)
                 return;
 
             _lastLightBar = key;
-            LightingApplier.WriteLightBar(_hidService, lightBar);
+            LightingApplier.WriteLightBar(_hidService, profile.Look);
         }
+
+        private void OnKeyboardProfileRenamed(string from, string to) =>
+            RenameInGames(() => _game, game => game.KbProfile == from, game => game.KbProfile = to);
+
+        private void OnLightBarProfileRenamed(string from, string to) =>
+            RenameInGames(() => _game, game => game.LbProfile == from, game => game.LbProfile = to);
 
         /// <summary>
         /// While BetterRGB streams with light bar sync, the streamer owns the front strip: the
@@ -113,7 +118,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         /// </summary>
         private void ApplyLbSyncGate()
         {
-            if (keyboardEditor.Read().DrivesLightBar)
+            if (ShownKeyboard?.Look.DrivesLightBar == true)
             {
                 if (sdLightBar.Visibility == Visibility.Visible)
                 {

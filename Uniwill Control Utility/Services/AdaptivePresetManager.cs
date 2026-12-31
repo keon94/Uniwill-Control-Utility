@@ -57,50 +57,11 @@ namespace Uniwill_Control_Utility.Services
         public byte Bs2ProBrightness { get; set; } = 100;
         public byte Bs2ProRgbSpeed { get; set; } = 5;
 
-        // Keyboard RGB per-game settings
-        public bool KbEnabled { get; set; } = false;
-        public bool KbPerKeyMode { get; set; } = false;
-        public int KbBrightness { get; set; } = 5;
-        public string KbEffectMode { get; set; } = "Static";
-        public byte KbEffectSpeed { get; set; } = 5;
-        public string KbDirection { get; set; } = "LeftRight";
-        public byte KbColorR { get; set; } = 0;
-        public byte KbColorG { get; set; } = 255;
-        public byte KbColorB { get; set; } = 255;
-        public string KbMultiColors { get; set; } = "";
-        public string? KbPerKeyColors { get; set; }
-
-        // BetterRGB streamer per-game settings - full mirror of the Keyboard page's
-        // BetterRGB card (nested so the preset carries every per-effect parameter)
-        public AdaptiveBetterRgbSettings KbBetterRgb { get; set; } = new();
-
-        /// <summary>The keyboard fields above as one value, the shape a preset holds; not stored.</summary>
-        [JsonIgnore]
-        public Models.KeyboardLighting Keyboard
-        {
-            get => new()
-            {
-                PerKeyMode = KbPerKeyMode,
-                Brightness = KbBrightness,
-                EffectMode = KbEffectMode,
-                EffectSpeed = KbEffectSpeed,
-                Direction = KbDirection,
-                ColorR = KbColorR,
-                ColorG = KbColorG,
-                ColorB = KbColorB,
-                MultiColors = KbMultiColors,
-                PerKeyColors = KbPerKeyColors,
-                BetterRgb = KbBetterRgb ?? new(),
-            };
-            set
-            {
-                (KbPerKeyMode, KbBrightness, KbEffectMode, KbEffectSpeed, KbDirection) =
-                    (value.PerKeyMode, value.Brightness, value.EffectMode, value.EffectSpeed, value.Direction);
-                (KbColorR, KbColorG, KbColorB) = (value.ColorR, value.ColorG, value.ColorB);
-                (KbMultiColors, KbPerKeyColors, KbBetterRgb) = (value.MultiColors, value.PerKeyColors, value.BetterRgb);
-            }
-        }
-
+        // Lighting: the profiles of the Keyboard and Light Bar pages this game runs
+        public bool KbEnabled { get; set; }
+        public string? KbProfile { get; set; }
+        public bool LbEnabled { get; set; }
+        public string? LbProfile { get; set; }
         // CPU and GPU per-game tuning: an extension of the running preset, one half per
         // cooling mode, edited with the Presets page's editor. While the game runs, the half
         // for the cooling now replaces the preset's CPU values, its GPU values, or both, each
@@ -146,9 +107,9 @@ namespace Uniwill_Control_Utility.Services
                 OverlayEnabled = OverlayEnabled || parent.OverlayEnabled,
                 Overlay = From(OverlayEnabled).Overlay,
                 KbEnabled = KbEnabled || parent.KbEnabled,
-                Keyboard = From(KbEnabled).Keyboard,
+                KbProfile = From(KbEnabled).KbProfile,
                 LbEnabled = LbEnabled || parent.LbEnabled,
-                LightBar = From(LbEnabled).LightBar,
+                LbProfile = From(LbEnabled).LbProfile,
 
                 WcEnabled = WcEnabled || parent.WcEnabled,
                 WcRgbMode = cooler.WcRgbMode,
@@ -200,36 +161,7 @@ namespace Uniwill_Control_Utility.Services
             TuningAir.Normalize();
             TuningWater.Normalize();
         }
-        // Light Bar per-game settings
-        public bool LbEnabled { get; set; } = false;
-        public bool LbPower { get; set; } = true;
-        public byte LbColorR { get; set; } = 0;
-        public byte LbColorG { get; set; } = 255;
-        public byte LbColorB { get; set; } = 255;
-        public int LbBrightness { get; set; } = 100;   // 0-100
-        public int LbEffect { get; set; } = 0;          // 0=Static, 1=Breathing, 2=Wave, 3=Loading, 4=Marquee, 5=Meteor
-        public int LbSpeed { get; set; } = 5;           // 0-11
 
-        /// <summary>The light bar fields above as one value, the shape a preset holds; not stored.</summary>
-        [JsonIgnore]
-        public Models.LightBarLighting LightBar
-        {
-            get => new()
-            {
-                Power = LbPower,
-                ColorR = LbColorR,
-                ColorG = LbColorG,
-                ColorB = LbColorB,
-                Brightness = LbBrightness,
-                Effect = LbEffect,
-                Speed = LbSpeed,
-            };
-            set
-            {
-                (LbPower, LbColorR, LbColorG, LbColorB) = (value.Power, value.ColorR, value.ColorG, value.ColorB);
-                (LbBrightness, LbEffect, LbSpeed) = (value.Brightness, value.Effect, value.Speed);
-            }
-        }
         [DefaultValue(true)]
         [JsonProperty(DefaultValueHandling = DefaultValueHandling.Populate)]
         public bool isAutoSwitch { get; set; }
@@ -253,88 +185,6 @@ namespace Uniwill_Control_Utility.Services
 
         public override void WriteJson(JsonWriter writer, Models.CustomPreset? value, JsonSerializer serializer) =>
             writer.WriteRawValue(System.Text.Json.JsonSerializer.Serialize(value));
-    }
-    /// <summary>
-    /// BetterRGB streamer settings for a single adaptive per-game profile - mirrors
-    /// every control on the Keyboard page's BetterRGB card so the override applies
-    /// the full per-effect parameter set, not just effect/colors/FPS/brightness.
-    /// </summary>
-    public class AdaptiveBetterRgbSettings
-    {
-        public bool Enabled { get; set; } = false;
-        public string Mode { get; set; } = "Breathing";       // display name (Keyboard page list)
-        public int Fps { get; set; } = 30;                    // 15-60
-        public int BrightnessPercent { get; set; } = 100;     // software 3-100
-        public bool LightBarSync { get; set; } = false;   // strip mirrors the streamed frame
-
-        // Breathing
-        public int BreathSpeed { get; set; } = 5;            // 1-5
-        public int BreathSmooth { get; set; } = 60;           // 2-150
-        public bool BreathRandom { get; set; } = false;
-        public string BreathColor { get; set; } = "#0078FF";
-
-        // Wave
-        public int WaveAngle { get; set; } = 180;             // 0-315, 45-degree steps (left-to-right default)
-        public int WaveSpeed { get; set; } = 4;               // 1-5 (renderer clamps to 1-10)
-
-        // Sparkle
-        public int SparkleSpeed { get; set; } = 5;            // 1-5
-        public int SparkleDensity { get; set; } = 8;          // 3-20
-
-        // Reactive
-        public bool ReactiveRandom { get; set; } = true;
-        public int ReactiveDuration { get; set; } = 20;       // 10 / 20 / 45
-        public string ReactiveColor { get; set; } = "#FFFFFF";
-
-        // Wheel
-        public bool WheelReverse { get; set; } = false;
-        public int WheelSpeed { get; set; } = 4;              // 1-5 (renderer clamps to 1-10)
-
-        // Lightning
-        public int LightningSpeed { get; set; } = 5;          // 1-5
-        public int LightningSmooth { get; set; } = 10;        // 1-20
-        public int LightningWidth { get; set; } = 2;          // 1-4
-        public int LightningConcurrent { get; set; } = 1;     // 1-4
-
-        // Flame
-        public int FlameSpeed { get; set; } = 5;              // 1-5
-        public int FlameSmooth { get; set; } = 8;             // 1-10 (UCU cap; reference allows 1-20)
-
-        // Raindrop
-        public int RainSpeed { get; set; } = 5;               // 1-5
-        public int RainDensity { get; set; } = 3;             // 1-5
-        public string RainColors { get; set; } = "";          // CSV, up to 5
-
-        // Matrix
-        public int MatrixStyle { get; set; } = 0;             // 0 Diagonal / 1 Columns / 2 Lasers / 3 Rings
-        public int MatrixSpeed { get; set; } = 5;             // 1-5
-        public int MatrixDensity { get; set; } = 2;           // 1-5
-        public string MatrixColors { get; set; } = "";        // CSV, up to 3
-
-        // Static
-        public int StaticLayout { get; set; } = 0;            // 0 Horizontal / 1 Vertical
-        public int StaticZones { get; set; } = 1;             // 1-7
-        public string StaticZoneColors { get; set; } = "";    // CSV, up to 7
-
-        // Ripple
-        public bool RippleRandom { get; set; } = true;
-        public int RippleSpeed { get; set; } = 5;             // 1-5
-        public int RippleWidth { get; set; } = 2;             // 1-4
-        public string RippleColor { get; set; } = "#00B4FF";
-
-        // Rainbow
-        public int RainbowSpeed { get; set; } = 5;            // 1-5
-
-        // Quicksand
-        public int QuicksandSpeed { get; set; } = 5;          // 1-5
-        public int QuicksandScale { get; set; } = 5;          // 1-10
-        public string QuicksandColors { get; set; } = "";     // CSV, up to 3
-
-        // Current
-        public int CurrentSpeed { get; set; } = 5;            // 1-5
-        public int CurrentWidth { get; set; } = 4;            // 2-8
-        public string CurrentColors { get; set; } = "";       // CSV, up to 3
-
     }
 
     /// <summary>
@@ -384,6 +234,7 @@ namespace Uniwill_Control_Utility.Services
                 return null;
             }
         }
+
         internal static string Serialize(AdaptivePreset preset) => JsonConvert.SerializeObject(preset);
     }
 }

@@ -1079,65 +1079,21 @@ namespace Uniwill_Control_Utility.Services
         }
 
         /// <summary>
-        /// Hand the strip back when the sync stops: push the user's saved LightBar page
-        /// settings (or off, honoring the auto-power-on-battery policy and the idle-off
-        /// reason where the keyboard itself went dark). Mirrors MainWindow.ApplyLightBarOnResume's
-        /// effective-state logic on a temporary handle.
+        /// Hand the strip back when the sync stops: the Light Bar page's settings run again, or
+        /// it goes dark with a keyboard on its idle timer.
         /// </summary>
         private void RestoreLightBar(string reason)
         {
             // A fresh sync (after this restore) must start on its own first target,
             // not ease from a previous session's color.
             _syncEaseInit = false;
-            var hid = new KeyboardHidService();
-            try
-            {
-                if (!hid.Open() || !hid.IsLightBarAvailable)
-                    return;
 
-                bool enabled = Settings.Default.LightBarEnabled;
-                bool autoPower = Settings.Default.LightBarAutoPowerOffOnBattery;
-                bool unplugged = System.Windows.Forms.SystemInformation.PowerStatus
-                    .PowerLineStatus == System.Windows.Forms.PowerLineStatus.Offline;
-
-                // idle-off: the keyboard went dark on the idle timer — the strip follows.
-                if (reason == "idle-off" || !enabled || (autoPower && unplugged))
-                {
-                    hid.LightBarTurnOff();
-                    Log.Information("[BetterRGB] Light bar sync off: strip restored to OFF ({Reason})", reason);
-                    return;
-                }
-
-                // Light bar effects mapping (same as the LightBar page's Effects array).
-                byte effect = Settings.Default.LightBarEffectIndex switch
-                {
-                    0 => 0x01, // Static
-                    1 => 0x02, // Breathing
-                    2 => 0x03, // Wave
-                    3 => 0x04, // Loading
-                    4 => 0x05, // Marquee
-                    5 => 0x06, // Meteor
-                    _ => 0x01
-                };
-                // Light bar speed is inverted: UI 0-11 (slow→fast), HID 0-11 (fast→slow).
-                byte hidSpeed = (byte)(11 - Math.Clamp(Settings.Default.LightBarSpeed, 0, 11));
-                int brightness = Settings.Default.LightBarBrightness;
-
-                Thread.Sleep(FirmwareSettleMs);
-                hid.LightBarTurnOn(Settings.Default.LightBarR, Settings.Default.LightBarG,
-                    Settings.Default.LightBarB, brightness);
-                hid.LightBarSetEffect(effect, hidSpeed, brightness);
-                Log.Information("[BetterRGB] Light bar sync off: strip restored to saved settings, effect=0x{Effect:X2} ({Reason})",
-                    effect, reason);
-            }
-            catch (Exception ex)
-            {
-                Log.Warning("[BetterRGB] Light bar restore failed: {Message}", ex.Message);
-            }
-            finally
-            {
-                hid.Dispose();
-            }
+            Thread.Sleep(FirmwareSettleMs);
+            if (reason == "idle-off")
+                LightingApplier.TurnLightBarOff();
+            else
+                LightingApplier.RunLightBar();
+            Log.Information("[BetterRGB] Light bar sync off: strip handed back ({Reason})", reason);
         }
 
         /// <summary>

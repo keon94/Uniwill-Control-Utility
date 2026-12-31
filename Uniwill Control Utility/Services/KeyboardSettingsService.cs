@@ -40,6 +40,16 @@ namespace Uniwill_Control_Utility.Services
             return new KeyboardSettings();
         }
 
+        /// <summary>The page's look, under its selected profile.</summary>
+        public static LightingProfile<KeyboardLook> PageProfile()
+        {
+            KeyboardSettings page = Load();
+            return new LightingProfile<KeyboardLook>(page.Profile, page.CopyLook());
+        }
+
+        /// <summary>Puts a profile on the page; the idle timer and battery policy stay.</summary>
+        public static void SaveProfile(LightingProfile<KeyboardLook> profile) => Save(Load().With(profile));
+
         public static void Save(KeyboardSettings settings)
         {
             try

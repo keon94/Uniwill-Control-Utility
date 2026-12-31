@@ -76,7 +76,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 GpuTuner.Changed += OnGpuTunerChanged;
                 PresetProfileApplier.Applied += OnPresetApplied;
                 AdaptiveGame.Changed += OnAdaptiveGameChanged;
-                _ = ShowLightBarCardAsync();
+                _ = ShowLightBarRowAsync();
 
                 // The tuning cards: which ones this machine shows, the GPU power gate, and the
                 // sliders' limits. The status card's rows follow the same platform.
@@ -685,8 +685,8 @@ namespace Uniwill_Control_Utility.Views.Pages
                 Name = name,
                 Air = air,
                 Water = water,
-                Keyboard = CopyOf(_selected.Profile?.Keyboard),
-                LightBar = CopyOf(_selected.Profile?.LightBar),
+                KeyboardProfile = _selected.Profile?.KeyboardProfile,
+                LightBarProfile = _selected.Profile?.LightBarProfile,
             };
 
             PresetProfiles.Save(PresetProfiles.Catalog.Profiles.Append(profile).ToList());

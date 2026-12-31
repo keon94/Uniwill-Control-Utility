@@ -159,9 +159,8 @@ the HID controller:
 HID_speed = 10 - slider_value    // slider 1→9 (slow in HID), slider 10→0 (fast in HID)
 ```
 
-This inversion is implemented as `SliderToHidSpeed()` in `Keyboard.xaml.cs`. The Adaptive Mode
-page must apply the same conversion when reading from its speed slider before passing the value
-to `ApplyKeyboardFromPreset()`.
+This inversion is implemented as `SliderToHidSpeed()` in `Keyboard.xaml.cs`. Settings and profiles store the
+HID value, so `LightingApplier` writes it as it is.
 
 **Pitfall** (discovered 2026-08-03): If the slider value is sent directly without inversion,
 the speed appears to not work at all or behaves in reverse, because the HID controller

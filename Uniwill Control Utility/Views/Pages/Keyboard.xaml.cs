@@ -37,7 +37,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         // Adaptive Mode override
         private Wpf.Ui.Controls.Snackbar? _adaptiveSnackbar;
-        private bool _isSyncingFromPreset;
+        private bool _isSyncing;
 
         // Debounce timer for effects mode HID writes
         private readonly DispatcherTimer _applyDebounce = new()
@@ -82,6 +82,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             InitializeComponent();
             InitializeDebounce();
             InitializeIdleTimer();
+            InitializeProfiles();
 
             // Effect names are enum values; render them through the culture-aware
             // MultiBinding template (see BuildEffectNameTemplate).
@@ -116,10 +117,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                             KeyboardAvailable.Visibility = Visibility.Visible;
                             KeyboardUnavailable.Visibility = Visibility.Collapsed;
 
-                            var settings = KeyboardSettingsService.Load();
-                            PopulateEffects(settings.Engine);
-                            Debug.WriteLine($"[KBD] Loaded settings: PerKeyMode={settings.PerKeyMode}, PerKeyColors={(string.IsNullOrEmpty(settings.PerKeyColors) ? "null" : settings.PerKeyColors.Length + " chars")}");
-                            ApplySettings(settings);
+                            SyncUiFromSettings();
 
                             // HID apply is deferred to Page_Loaded which is the single source
                             // of truth for startup applies. The constructor only opens the
@@ -180,7 +178,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             // persists across navigation (the constructor's disk sync runs only once),
             // so a tray/Adaptive change made while this page was hidden would otherwise
             // show stale ON/OFF until the SettingsChanged event or a later navigation
-            // catches up. The override block below re-syncs from the preset when active.
+            // catches up.
             SyncUiFromSettings();
 
             // Reconcile DeviceApplier override state with UI.
@@ -199,14 +197,6 @@ namespace Uniwill_Control_Utility.Views.Pages
                 // Similarly, _adaptiveSnackbar may be null after Page_Unloaded
                 // cleared it, even though override is still active.
                 ApplyOverrideState(isOverridden);
-
-                // If override is still active and a preset was applied while the page
-                // was not visible, sync UI to match the preset. Skip this when override
-                // is lifted — the restored user settings take precedence.
-                if (isOverridden && deviceApplier.LastAppliedKeyboardPreset != null)
-                {
-                    SyncUiFromPreset(deviceApplier.LastAppliedKeyboardPreset);
-                }
             }
 
             // If HID is not available yet (slow startup, or constructor's open raced
@@ -424,6 +414,34 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         #endregion
 
+        #region Profiles
+
+        /// <summary>One profile is always selected: the page shows it, and every edit goes into it.</summary>
+        private void InitializeProfiles()
+        {
+            profilePicker.ProfileSelected += (_, name) => LightingProfiles.Keyboard.Select(name);
+            profilePicker.ProfileAdded += (_, name) =>
+            {
+                LightingProfiles.Keyboard.Add(name);
+                ShowProfiles();
+            };
+            profilePicker.ProfileRenamed += (_, rename) =>
+            {
+                LightingProfiles.RenameKeyboard(rename.From, rename.To);
+                ShowProfiles();
+            };
+            profilePicker.ProfileDeleted += (_, name) =>
+            {
+                LightingProfiles.Keyboard.Remove(name);
+                ShowProfiles();
+            };
+        }
+
+        private void ShowProfiles() =>
+            profilePicker.Show(Array.Empty<string>(), LightingProfiles.Keyboard.Names, LightingProfiles.Keyboard.Selected);
+
+        #endregion
+
         #region Mode Toggle
 
        private void ModeToggle_Checked(object sender, RoutedEventArgs e)
@@ -443,7 +461,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             else
                 UpdateBetterRgbStatus();
 
-            if (_isFirstLoad)
+            if (_isFirstLoad || _isSyncing)
                 return;
 
             Debug.WriteLine($"[KBD] Mode toggle: isPerKey={isPerKey}");
@@ -573,7 +591,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void EngineToggle_Toggled(object sender, RoutedEventArgs e)
         {
-            if (_isFirstLoad || !_isInitialized) return;
+            if (_isFirstLoad || !_isInitialized || _isSyncing) return;
 
             SaveSettings();
 
@@ -632,16 +650,11 @@ namespace Uniwill_Control_Utility.Views.Pages
         }
 
         /// <summary>
-        /// The streamer FPS and brightness rows are only meaningful while the
-        /// engine card is shown and the engine is on. While the engine IS on, the
-        /// firmware Brightness row (1-7 levels) is hidden and disabled — the
-        /// streamer's own 0-100 Brightness row replaces it.
-        /// </summary>
-        /// <summary>
         /// The two Effects cards are mutually exclusive: the firmware card while the
         /// streamer engine is off, the BetterRGB card while it is on; both hidden in
         /// per-key mode. The streamer's 0-100 brightness row lives in the BetterRGB
-        /// card, the firmware 1-7 Brightness row in the hardware card.
+        /// card, the firmware 1-7 Brightness row in the hardware card. The FPS card,
+        /// a setting for all profiles, only concerns the streamer.
         /// </summary>
         private void UpdateStreamerRowsVisibility()
         {
@@ -650,8 +663,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             BetterRgbEffectsCardExpander.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
 
             BrightnessPercentRow.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-            FpsRow.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-            FpsSeparator.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            FpsCard.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
             // Light Bar Sync is a dedicated top-level row now (below the engine toggle).
             LightBarSyncCard.Visibility = visible && tsKeyboardPower.IsChecked == true
                 ? Visibility.Visible : Visibility.Collapsed;
@@ -689,7 +701,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         {
             if (_isFirstLoad || !_isInitialized) return;
             UpdateBetterRgbEffectUi();
-            if (!_isSyncingFromPreset)
+            if (!_isSyncing)
             {
                 SaveSettings();
                 _pendingApply = true;
@@ -708,20 +720,9 @@ namespace Uniwill_Control_Utility.Views.Pages
             var m = cmbBetterRgbEffect.SelectedItem is BetterRgbEffect e ? e : BetterRgbEffect.Breathing;
             bool sel(BetterRgbEffect x) => m == x;
 
-            // Static and Rainbow render a constant frame: the engine caps their send
-            // rate at the 10 FPS keepalive (StaticKeepaliveFps), so the FPS target is
-            // inert — hide the row while they are selected (the persisted FPS still
-            // applies when switching to an animated effect).
-            bool staticSource = sel(BetterRgbEffect.Static) || sel(BetterRgbEffect.Rainbow);
-            FpsRow.Visibility = BetterRgbActive() && !staticSource ? Visibility.Visible : Visibility.Collapsed;
-            FpsSeparator.Visibility = FpsRow.Visibility;
-
             // Each divider sits above its row and shows only when that row does (the
             // first row of every effect has no divider - BetterRgbEffectSeparator
-            // already separates the FPS row from the selected effect's block).
-            // Each divider sits above its row and shows only when that row does (the
-            // first row of every effect has no divider - BetterRgbEffectSeparator
-            // already separates the FPS row from the selected effect's block).
+            // already separates the Brightness row from the selected effect's block).
             // Random color replaces the fixed color: with the toggle ON, the color
             // row (and the block separator above it — the next row brings its own)
             // is hidden.
@@ -819,7 +820,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         private void MarkBetterRgbChanged()
         {
             if (_isFirstLoad) return;
-            if (!_isSyncingFromPreset)
+            if (!_isSyncing)
             {
                 SaveSettings();
                 _pendingApply = true;
@@ -1159,7 +1160,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         {
             BrightnessPercentValueText.Text = CurrentBrightnessPercent().ToString();
             if (_isFirstLoad) return;
-            if (!_isSyncingFromPreset)
+            if (!_isSyncing)
             {
                 SaveSettings();
                 _pendingApply = true;
@@ -1321,7 +1322,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             // triggering a selection change before ApplySettings has synced UI from disk.
             if (_isFirstLoad || !_isInitialized) return;
             UpdateEffectUi();
-            if (!_isSyncingFromPreset)
+            if (!_isSyncing)
             {
                 SaveSettings();
                 _pendingApply = true;
@@ -1412,7 +1413,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         private void TsTouchReactive_Toggled(object sender, RoutedEventArgs e)
         {
             if (_isFirstLoad) return;
-            if (!_isSyncingFromPreset)
+            if (!_isSyncing)
             {
                 SaveSettings();
                 _pendingApply = true;
@@ -1436,7 +1437,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                     _ => KeyboardDirection.LeftRight,
                 };
                 UpdateDirectionButtons();
-                if (!_isSyncingFromPreset)
+                if (!_isSyncing)
                 {
                     SaveSettings();
                     _pendingApply = true;
@@ -1471,6 +1472,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             if (_isFirstLoad) return;
             if (tsKeyboardPower.IsChecked == false)
                 _keyboardWasIdleOff = false;
+            if (_isSyncing) return;
 
             if (ModeToggle.IsChecked == true)
             {
@@ -1488,20 +1490,20 @@ namespace Uniwill_Control_Utility.Views.Pages
                             _hidService.TurnOff();
                     }
                 }
-                SaveSettings();
             }
             else
             {
                 _pendingApply = true;
             }
 
+            SaveSettings();
             ApplyPowerVisibility();
         }
 
         /// <summary>
-        /// Power-off collapses the whole page to just the power row: the mode/engine
-        /// cards, idle timer, auto-power row, effects content, per-key content and the
-        /// bottom bar are all hidden while the keyboard is off. Restoring re-lays out
+        /// Power-off hides the rest of the profile's controls: the mode/engine cards,
+        /// effects content, per-key content and the bottom bar. The settings for all
+        /// profiles stay. Restoring re-lays out
         /// by the current mode. The mini-tray Keyboard RGB button mirrors this same
         /// PowerOn state (TrayQuickControlService writes/saves it on every toggle).
         /// </summary>
@@ -1515,8 +1517,6 @@ namespace Uniwill_Control_Utility.Views.Pages
             // per-key RGB owns the keyboard-zone consumer, so hide the whole card —
             // hiding just the toggle left a card with no control on it.
             EngineCard.Visibility = on && !isPerKey ? Visibility.Visible : Visibility.Collapsed;
-            IdleTimerCard.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-            AutoPowerCard.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
 
             EffectsContent.Visibility = on && !isPerKey ? Visibility.Visible : Visibility.Collapsed;
             PerKeyContent.Visibility = on && isPerKey ? Visibility.Visible : Visibility.Collapsed;
@@ -1539,7 +1539,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         /// </summary>
         private void TsAutoPowerUnplug_Toggled(object sender, RoutedEventArgs e)
         {
-            if (_isFirstLoad) return;
+            if (_isFirstLoad || _isSyncing) return;
 
             bool autoOn = tsAutoPowerUnplug.IsChecked == true;
             bool pluggedIn = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus
@@ -1594,14 +1594,14 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void ColorPicker_ColorChangedDelayed(object sender, EventArgs e)
         {
-            if (_isFirstLoad) return;
+            if (_isFirstLoad || _isSyncing) return;
             SaveSettings();
             _pendingApply = true;
         }
 
         private void MultiColorPicker_ColorsChanged(object sender, EventArgs e)
         {
-            if (_isFirstLoad) return;
+            if (_isFirstLoad || _isSyncing) return;
             SaveSettings();
             _pendingApply = true;
         }
@@ -1610,25 +1610,27 @@ namespace Uniwill_Control_Utility.Views.Pages
         {
             if (_isFirstLoad) return;
             BrightnessValueText.Text = ((int)BrightnessSlider.Value).ToString();
+            if (_isSyncing) return;
 
             if (ModeToggle.IsChecked == true)
             {
                 // Per-key mode: update brightness without switching to effects
                 ApplyPerKeyBrightness();
-                SaveSettings();
             }
             else
             {
                 // Effects mode: debounce-apply
-                if (!_isSyncingFromPreset)
-                    _pendingApply = true;
+                _pendingApply = true;
             }
+
+            SaveSettings();
         }
 
         private void BrightnessSliderPerKey_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
         {
             if (_isFirstLoad) return;
             BrightnessValueTextPerKey.Text = ((int)BrightnessSliderPerKey.Value).ToString();
+            if (_isSyncing) return;
 
             ApplyPerKeyBrightness();
             SaveSettings();
@@ -1664,7 +1666,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         {
             if (_isFirstLoad) return;
             SpeedValueText.Text = ((int)SpeedSlider.Value).ToString();
-            if (!_isSyncingFromPreset)
+            if (!_isSyncing)
             {
                 SaveSettings();
                 _pendingApply = true;
@@ -1850,8 +1852,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 // send fails (e.g., controller disconnects mid-transfer).
                 _settings.SetPerKeyColors(colors);
                 _settings.PerKeyMode = true;
-                _pageSavingSettings = true;
-                try { KeyboardSettingsService.Save(_settings); } finally { _pageSavingSettings = false; }
+                SavePage(_settings);
 
                 // Send all per-key colors in one batch (enters UserMode internally),
                 // or re-param the streamer when it owns the endpoint.
@@ -1911,13 +1912,8 @@ namespace Uniwill_Control_Utility.Views.Pages
                 // Save to disk first so the color data persists even if the HID
                 // send fails (e.g., controller disconnects mid-transfer).
                 _settings.SetPerKeyColors(allColors);
-                // Ensure PerKeyMode is in sync with the current toggle state.
-                // _settings.PerKeyMode may be stale if the user just toggled to
-                // per-key mode (ModeToggle_Checked saves a fresh KeyboardSettings
-                // but doesn't update the _settings field instance).
                 _settings.PerKeyMode = true;
-                _pageSavingSettings = true;
-                try { KeyboardSettingsService.Save(_settings); } finally { _pageSavingSettings = false; }
+                SavePage(_settings);
                 Debug.WriteLine($"[KBD-PERKEY] Saved: PerKeyMode={_settings.PerKeyMode}, PerKeyColors length={_settings.PerKeyColors?.Length ?? 0}");
 
                 var streamer = GetRunningStreamer();
@@ -2124,16 +2120,9 @@ namespace Uniwill_Control_Utility.Views.Pages
             _currentDirection = settings.Direction;
             UpdateDirectionButtons();
 
-            if (!string.IsNullOrEmpty(settings.MultiColors))
-            {
-                var colors = ParseColorString(settings.MultiColors);
-                if (colors.Count > 0)
-                {
-                    int count = settings.EffectMode == KeyboardEffect.GamingMode ? 4 : 7;
-                    MultiColorPicker.SetColors(colors, count);
-                }
-            }
-
+            // Without colours of its own (or too few), the picker fills in its default palette.
+            MultiColorPicker.SetColors(ParseColorString(settings.MultiColors),
+                settings.EffectMode == KeyboardEffect.GamingMode ? 4 : 7);
             tsIdleTimer.IsChecked = settings.IdleTimerEnabled;
             IdleTimerCard.IsExpanded = settings.IdleTimerEnabled;
             tsTouchReactive.IsChecked = settings.TouchReactive;
@@ -2286,7 +2275,8 @@ namespace Uniwill_Control_Utility.Views.Pages
         private void SaveSettings()
         {
             // Guard: if UI isn't ready yet (e.g., during lifecycle transitions), skip.
-            if (cmbEffect.SelectedItem is not KeyboardEffect)
+            // Controls still taking over a profile hold a mix of two: nothing to save.
+            if (_isSyncing || cmbEffect.SelectedItem is not KeyboardEffect)
                 return;
 
             // Preserve existing per-key colors from the live _settings instance.
@@ -2297,6 +2287,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             var settings = new KeyboardSettings
             {
+                Profile = LightingProfiles.Keyboard.Selected,
                 PowerOn = tsKeyboardPower.IsChecked == true,
                 ColorR = ColorPicker.SelectedColor.R,
                 ColorG = ColorPicker.SelectedColor.G,
@@ -2322,7 +2313,6 @@ namespace Uniwill_Control_Utility.Views.Pages
                 PerKeyPickerColor = $"{pickerColor.R},{pickerColor.G},{pickerColor.B}",
                 Engine = tsBetterRgbEngine.IsChecked == true && ModeToggle.IsChecked != true
                     ? KeyboardEngine.BetterRGB : KeyboardEngine.Hardware,
-                TargetFps = _brFps,
                 BrightnessPercent = CurrentBrightnessPercent(),
                 BetterRgbSpeed = BetterRgbActive()
                     ? Math.Clamp((int)SpeedSlider.Value, 1, SpeedRangeMax((KeyboardEffect)cmbEffect.SelectedItem))
@@ -2376,9 +2366,24 @@ namespace Uniwill_Control_Utility.Views.Pages
                 BetterRgbCurrentWidth = Math.Clamp((int)CuWidthSlider.Value, 2, 8),
                 BetterRgbCurrentColors = SerializeColors(CuPicker.GetColors()),
             };
-            _pageSavingSettings = true;
-            try { KeyboardSettingsService.Save(settings); } finally { _pageSavingSettings = false; }
+            SavePage(settings);
             Debug.WriteLine($"[KBD] SaveSettings: PerKeyMode={settings.PerKeyMode}, PerKeyColors={(string.IsNullOrEmpty(savedPerKeyColors) ? "null" : "saved")}");
+        }
+
+        /// <summary>Stores the page's settings, and their look in the selected profile.</summary>
+        private void SavePage(KeyboardSettings settings)
+        {
+            _settings = settings;
+            _pageSavingSettings = true;
+            try
+            {
+                KeyboardSettingsService.Save(settings);
+                LightingProfiles.Keyboard.KeepPage();
+            }
+            finally
+            {
+                _pageSavingSettings = false;
+            }
         }
 
         private static string SerializeColor1(Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
@@ -2458,7 +2463,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         /// <summary>
         /// KeyboardSettingsService.Save fired from elsewhere (mini-tray Keyboard RGB
-        /// toggle, Adaptive apply): full re-sync of the visible page so the power row
+        /// toggle, a profile selected): full re-sync of the visible page so the power row
         /// and every control reflect the new state without requiring re-navigation.
         /// Guarded on _isInitialized so pre-init saves don't touch half-built controls;
         /// Dispatcher-wrapped because the save may come from a non-render thread.
@@ -2494,166 +2499,22 @@ namespace Uniwill_Control_Utility.Views.Pages
         }
 
         /// <summary>
-        /// Re-syncs UI controls from the service's restored settings after override is lifted.
-        /// Reloads from disk since DisableKeyboardOverride just persisted the saved settings.
-        /// The HID device will be updated when the user navigates to this page (Page_Loaded).
+        /// Shows the saved settings and their profile. Whoever saved them runs them too, so the
+        /// controls changing here neither save nor write the keyboard.
         /// </summary>
         private void SyncUiFromSettings()
         {
-            var settings = KeyboardSettingsService.Load();
-            _settings = settings;
-
-            _isSyncingFromPreset = true;
+            _isSyncing = true;
             try
             {
-                ApplySettings(settings);
+                ApplySettings(KeyboardSettingsService.Load());
+                ShowProfiles();
             }
             finally
             {
-                _isSyncingFromPreset = false;
+                _isSyncing = false;
+                _pendingApply = false;
             }
-        }
-
-        /// <summary>
-        /// Event handler for <see cref="DeviceApplier.KeyboardPresetApplied"/>.
-        /// Syncs the Keyboard page's UI controls to reflect the profile's values.
-        /// </summary>
-        private void OnKeyboardPresetApplied(object? sender, KeyboardPresetAppliedEventArgs e)
-        {
-            _isSyncingFromPreset = true;
-            try
-            {
-                SyncUiFromPreset(e);
-            }
-            finally
-            {
-                _isSyncingFromPreset = false;
-            }
-        }
-
-        /// <summary>
-        /// Syncs UI controls from a preset applied by Adaptive Mode.
-        /// </summary>
-        private void SyncUiFromPreset(KeyboardPresetAppliedEventArgs e)
-        {
-            if (e.BetterRgbMode)
-            {
-                SyncBetterRgbUiFromPreset(e);
-                return;
-            }
-
-            // Set mode toggle
-            ModeToggle.IsChecked = e.PerKeyMode;
-
-            // Power + mode visibility (the power row is the single off switch).
-            tsKeyboardPower.IsChecked = KeyboardSettingsService.Load().PowerOn;
-            ApplyPowerVisibility();
-
-            // Brightness
-            BrightnessSlider.Value = Math.Clamp(e.Brightness, 1, 7);
-            BrightnessValueText.Text = e.Brightness.ToString();
-            BrightnessSliderPerKey.Value = Math.Clamp(e.Brightness, 1, 7);
-            BrightnessValueTextPerKey.Text = e.Brightness.ToString();
-
-            // Idle timer
-            tsIdleTimer.IsChecked = e.IdleTimerEnabled;
-            IdleTimerCard.IsExpanded = e.IdleTimerEnabled;
-
-            // Find closest idle timer index
-            int savedSeconds = e.IdleTimerMinutes * 60;
-            int closestIndex = 0;
-            int closestDiff = int.MaxValue;
-            for (int i = 0; i < s_idleTimerOptions.Length; i++)
-            {
-                int diff = Math.Abs(s_idleTimerOptions[i].Seconds - savedSeconds);
-                if (diff < closestDiff)
-                {
-                    closestDiff = diff;
-                    closestIndex = i;
-                }
-            }
-            cmbIdleTimer.SelectedIndex = closestIndex;
-
-            if (!e.PerKeyMode)
-            {
-                // Effects mode — sync effect controls
-                tsKeyboardPower.IsChecked = true;
-
-                // Find effect index by name
-                foreach (KeyboardEffect effect in cmbEffect.Items.Cast<KeyboardEffect>())
-                {
-                    if (effect.ToString() == e.EffectMode)
-                    {
-                        cmbEffect.SelectedItem = effect;
-                        break;
-                    }
-                }
-
-                // Color / Multi-colors
-                ColorPicker.SelectedColor = Color.FromRgb(e.ColorR, e.ColorG, e.ColorB);
-
-                if (!string.IsNullOrEmpty(e.MultiColors))
-                {
-                    var colors = ParseColorString(e.MultiColors);
-                    if (colors.Count > 0)
-                    {
-                        // Determine swatch count from effect mode name
-                        int count = e.EffectMode == "GamingMode" ? 4 : 7;
-                        MultiColorPicker.SetColors(colors, count);
-                    }
-                }
-
-                // Speed
-                SpeedSlider.Value = HidSpeedToSlider(e.EffectSpeed);
-                SpeedValueText.Text = SpeedSlider.Value.ToString();
-
-                // Direction
-                _currentDirection = e.Direction;
-                UpdateDirectionButtons();
-            }
-        }
-
-        /// <summary>
-        /// Syncs the BetterRGB card (and engine toggle) from a BetterRGB preset
-        /// applied by Adaptive Mode.
-        /// </summary>
-        private void SyncBetterRgbUiFromPreset(KeyboardPresetAppliedEventArgs e)
-        {
-            tsBetterRgbEngine.IsChecked = true;
-
-            PopulateBetterRgbEffects();
-            cmbBetterRgbEffect.SelectedItem = e.BetterRgbEffectMode;
-
-            var color = ParseColorOr(e.BetterRgbColor, Color.FromRgb(0xFF, 0xFF, 0xFF));
-            var colors = ParseColorString(e.BetterRgbMultiColors);
-            switch (e.BetterRgbEffectMode)
-            {
-                case BetterRgbEffect.Breathing: BcColorPicker.SelectedColor = color; break;
-                case BetterRgbEffect.Reactive: RcColorPicker.SelectedColor = color; break;
-                case BetterRgbEffect.Ripple: RpColorPicker.SelectedColor = color; break;
-                case BetterRgbEffect.Raindrop: if (colors.Count > 0) RnPicker.SetColors(colors); break;
-                case BetterRgbEffect.Matrix: if (colors.Count > 0) MtPicker.SetColors(colors); break;
-                case BetterRgbEffect.Quicksand: if (colors.Count > 0) QsPicker.SetColors(colors); break;
-                case BetterRgbEffect.Current: if (colors.Count > 0) CuPicker.SetColors(colors); break;
-            }
-
-            _brFps = Math.Clamp((int)Math.Round(Math.Clamp(e.BetterRgbFps, 15, 60) / 15.0) * 15, 15, 60);
-            UpdateFpsButtons();
-
-            var brightness = Math.Clamp(e.BetterRgbBrightness, 2, 100);
-            BrightnessPercentSlider.Value = brightness;
-            BrightnessPercentValueText.Text = brightness.ToString();
-
-            UpdateBetterRgbEffectUi();
-        }
-
-        /// <summary>
-        /// Converts HID speed value back to slider value.
-        /// </summary>
-        private static int HidSpeedToSlider(byte hidSpeed)
-        {
-            // Slider 1-10 maps to HID 11-2 (inverted: slider 1 = fastest = HID 11)
-            return Math.Clamp(12 - hidSpeed, 1, 10);
         }
 
         /// <summary>
@@ -2696,6 +2557,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         /// </summary>
         private void SetControlsEnabled(bool enabled)
         {
+            profilePicker.IsEnabled = enabled;
             ModeToggle.IsEnabled = enabled;
             tsIdleTimer.IsEnabled = enabled;
             tsBetterRgbEngine.IsEnabled = enabled;

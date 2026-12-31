@@ -21,6 +21,7 @@ namespace Uniwill_Control_Utility.Views.Controls
     public partial class CurveProfilePicker : UserControl
     {
         private readonly ContextMenu _entryMenu = new();
+        private readonly MenuItem _deleteItem;
         private Entry? _menuEntry;
         private Entry? _renaming;
         private bool _filling;
@@ -31,6 +32,9 @@ namespace Uniwill_Control_Utility.Views.Controls
             get => Actions.Visibility != Visibility.Visible;
             set => Actions.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
         }
+
+        /// <summary>The last profile left cannot be deleted, for a page that always has one selected.</summary>
+        public bool KeepsLast { get; set; }
 
         /// <summary>A new profile's suggested name: this, or "this 2", "this 3", ... Localized.</summary>
         public string NewNameStem { get; set; } = CurveProfileNames.Custom;
@@ -56,14 +60,15 @@ namespace Uniwill_Control_Utility.Views.Controls
             Profiles.ItemContainerStyle = EntryStyle();
 
             AddMenuItem("Rename", AskName);
-            AddMenuItem("Delete", ConfirmDelete);
+            _deleteItem = AddMenuItem("Delete", ConfirmDelete);
         }
 
-        private void AddMenuItem(string header, Action<Entry?> action)
+        private MenuItem AddMenuItem(string header, Action<Entry?> action)
         {
             var item = new MenuItem { Header = header };
             item.Click += (_, _) => action(_menuEntry);
             _entryMenu.Items.Add(item);
+            return item;
         }
 
         /// <summary>Lists the profiles and selects one; null leaves the box empty.</summary>
@@ -81,8 +86,12 @@ namespace Uniwill_Control_Utility.Views.Controls
         }
 
         /// <summary>A default can be neither renamed nor deleted.</summary>
-        private void EnableActions() =>
-            RenameButton.IsEnabled = DeleteButton.IsEnabled = Profiles.SelectedItem is Entry { IsDefault: false };
+        private void EnableActions()
+        {
+            RenameButton.IsEnabled = Profiles.SelectedItem is Entry { IsDefault: false };
+            _deleteItem.IsEnabled = !(KeepsLast && Profiles.Items.Count == 1);
+            DeleteButton.IsEnabled = RenameButton.IsEnabled && _deleteItem.IsEnabled;
+        }
 
         private IReadOnlyCollection<string> TakenNames(Entry? except = null) =>
             Profiles.Items.OfType<Entry>().Where(e => e != except).SelectMany(e => new[] { e.Name, e.Label }).ToArray();
