@@ -22,12 +22,13 @@ Related project on Linux: [OpenChassis](https://github.com/keon94/OpenChassis).
 - **An overlay per game.** A game or app can have its own overlay and metrics, or none, while every other app keeps the Overlay page's.
 - **More overlay metrics**: the active preset, what limits the GPU (PerfCap reason), GPU voltage and memory temperature, and, while HWiNFO64 runs, the CPU VRM and GPU hotspot temperatures, CPU voltage and current, and GPU input current.
 - **A CPU frequency window** per preset or game: lowest and highest clock.
-- **Keyboard and light bar per preset.**
+- **Lighting profiles** for the keyboard and the light bar, which presets and games pick by name.
+- **More on the Overview page**: health, temperature and load of each internal drive, the battery's energy, rate and time left, and the GPU's power state, memory clock and VRAM.
 - **Section switches in presets**, to leave power limits, frequency or Curve Optimizer at the system's defaults.
 - **Copy from** another preset in the per-core Curve Optimizer.
 - **One settings database**, in place of separate config files.
 
-The release notes have the full lists, including fixes: [0.11.0](docs/release-notes/v0.11.0.md) and [0.10.0](docs/release-notes/v0.10.0.md).
+The release notes have the full lists, including fixes: [0.11.1](docs/release-notes/v0.11.1.md), [0.11.0](docs/release-notes/v0.11.0.md) and [0.10.0](docs/release-notes/v0.10.0.md).
 
 ## What it removes or changes
 
@@ -56,7 +57,7 @@ Run **Uniwill-Control-Utility-win-Setup.exe** from [Releases](https://github.com
 
 - **SmartScreen may warn**, because the files are unsigned.
 - **A UAC prompt at every launch, or an empty dashboard,** usually means a security suite is blocking UCU's service. Allow both `Uniwill Control Utility.exe` and `Service\Uniwill Control Utility Engine.exe`, under `C:\Program Files\Uniwill-Control-Utility\current`, as applications. Excluding the folder is not enough.
-- **0.11.0 does not read the settings of older versions.** Export a backup in 0.10.0 before you update, and import it afterwards: [the steps](docs/release-notes/v0.11.0.md#updating-from-0100).
+- **0.11 does not read the settings of 0.10.0 or older.** Export a backup in 0.10.0 before you update, and import it afterwards: [the steps](docs/release-notes/v0.11.0.md#updating-from-0100).
 
 Something wrong? [Open an issue here](https://github.com/keon94/Uniwill-Control-Utility/issues), not upstream, unless upstream's version does it too.
 
