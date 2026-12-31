@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Win32;
 using Serilog;
@@ -250,7 +251,9 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
         /// </summary>
         public static async Task<bool> DisableDgpuAsync(Func<bool>? stillWanted = null)
         {
-            if (GpuInteropGuard.IsBlocked) return false;
+            // Too soon after another switch or a wake-up the driver is not settled: wait, do not
+            // give up, or the GPU stays in the state the power source no longer asks for.
+            await GpuInteropGuard.WaitUntilSettledAsync();
 
             try
             {
@@ -284,6 +287,9 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
                         Log.Information("[GpuPowerSaving] Engine dGPU disable unavailable ({Message}) - using the elevated fallback", ex.Message);
                     }
                 }
+
+                // The engine may have taken its whole timeout, and the prompt below can wait for the user.
+                StopIfNoLongerWanted(stillWanted, "dGPU disable");
 
                 // Target the NVIDIA device that is physically present (Present=$true).
                 // Blackwell GPUs may show as "Unknown" status after disable (not "Error" like older GPUs),
@@ -324,7 +330,9 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
         /// </summary>
         public static async Task<bool> EnableDgpuAsync(Func<bool>? stillWanted = null)
         {
-            if (GpuInteropGuard.IsBlocked) return false;
+            // Too soon after another switch or a wake-up the driver is not settled: wait, do not
+            // give up, or the GPU stays in the state the power source no longer asks for.
+            await GpuInteropGuard.WaitUntilSettledAsync();
 
             try
             {
@@ -357,6 +365,9 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
                         Log.Information("[GpuPowerSaving] Engine dGPU enable unavailable ({Message}) - using the elevated fallback", ex.Message);
                     }
                 }
+
+                // As in DisableDgpuAsync: ask again before the prompt.
+                StopIfNoLongerWanted(stillWanted, "dGPU enable");
 
                 // After PnP disable, Blackwell GPUs show status "Unknown" (not "Error" like older Turing/Ampere).
                 // We target physically present devices that are NOT in OK state - this catches both
@@ -452,8 +463,13 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
             return dgpuOn == (mode != GpuPowerSavingMode.Enable);
         }
 
+        // A switch can take minutes: a busy driver, a prompt nobody answers, a standby in between.
+        private static readonly SemaphoreSlim OneSwitchAtATime = new(1, 1);
+
         /// <summary>
-        /// Applies the specified GPU power saving mode.
+        /// Applies the specified GPU power saving mode, after any switch still running. So the
+        /// newest one is always the last to touch the GPU: on 2026-12-31 a battery switch, held
+        /// up by a standby, turned the dGPU off 13 s after the AC one had found it on.
         /// Always uses PnP hotswap to disable/enable the dGPU (like XMG CC).
         /// Also sets Windows GPU preference registry for new processes.
         /// </summary>
@@ -474,6 +490,19 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
                 return;
             }
 
+            await OneSwitchAtATime.WaitAsync();
+            try
+            {
+                await ApplyInTurnAsync(mode, stillWanted);
+            }
+            finally
+            {
+                OneSwitchAtATime.Release();
+            }
+        }
+
+        private static async Task ApplyInTurnAsync(GpuPowerSavingMode mode, Func<bool>? stillWanted)
+        {
             StopIfNoLongerWanted(stillWanted, $"mode {mode}");
 
             Log.Information("[GpuPowerSaving] Applying mode: {Mode}", mode);

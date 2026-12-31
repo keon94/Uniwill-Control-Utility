@@ -1498,7 +1498,7 @@ namespace Uniwill_Control_Utility.Views.Windows
                                     var resumeArbiter = App.GetService<PresetArbiter>();
                                     if (resumeArbiter is not null)
                                     {
-                                        var r = await resumeArbiter.RequestAsync(PresetIntentSource.ResumeFromSleep, activeProfile);
+                                        var r = await resumeArbiter.RequestAsync(PresetIntentSource.ResumeFromSleep, () => PresetProfiles.RunningKey);
                                         resumeApplied = r.Applied;
                                     }
                                     else

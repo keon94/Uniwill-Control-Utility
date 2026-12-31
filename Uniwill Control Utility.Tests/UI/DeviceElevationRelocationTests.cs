@@ -85,7 +85,7 @@ public sealed class DeviceElevationRelocationTests
         // verification and the resulting PnP status - the same information the
         // status re-read already provides, where the field can read it.
         string source = Read("Scripts", "GPUs", "NVIDIA", "GpuPowerSaving.cs");
-        string body = MethodBody(source, "public static async Task ApplyAsync");
+        string body = MethodBody(source, "private static async Task ApplyInTurnAsync");
 
         Assert.DoesNotContain("applied successfully", body, StringComparison.Ordinal);
         Assert.Contains("PnP verified: {Verified}", body, StringComparison.Ordinal);

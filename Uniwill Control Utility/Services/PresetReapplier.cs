@@ -160,12 +160,7 @@ namespace Uniwill_Control_Utility.Services
             }
         }
 
-        private static Task ReapplySelection(PresetArbiter arbiter, PresetIntentSource source)
-        {
-            string profile = PresetProfiles.RunningKey;
-            return string.IsNullOrEmpty(profile)
-                ? Task.CompletedTask
-                : arbiter.RequestAsync(AdaptiveGame.SourceFor(source), profile);
-        }
+        private static Task ReapplySelection(PresetArbiter arbiter, PresetIntentSource source) =>
+            arbiter.RequestAsync(AdaptiveGame.SourceFor(source), () => PresetProfiles.RunningKey);
     }
 }
