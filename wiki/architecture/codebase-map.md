@@ -100,7 +100,7 @@
 | Display | GPU mode/MUX, iGPU power saving, MiniLED, panel refresh, ICC profile association + import/export, display brightness. |
 | About | Update controls, third-party libraries, and the one-click diagnostics bundle. |
 | Fan Control | EC curves, turbo, split/unified modes, smart fan mode. |
-| Keyboard / Light Bar | HID per-key editor + EC effects. |
+| Keyboard / Light Bar | Named lighting profiles; HID per-key editor + EC effects. |
 | Battery | Charge modes (engine verbs) and telemetry. |
 | Flydigi Cooler / Watercooler | HID/BLE devices, fan/RGB/curve control. |
 | Overlay Settings | Overlay metrics, appearance, placement, hotkeys. |

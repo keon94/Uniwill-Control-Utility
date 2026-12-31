@@ -82,6 +82,24 @@
                 <!-- Available content -->
                 <StackPanel x:Name="LightBarAvailable" Visibility="Visible">
 
+                    <!-- The page's profiles: presets and games name one, every edit below goes into the selected one -->
+                    <ui:CardControl Margin="0,0,0,8">
+                        <ui:CardControl.Icon>
+                            <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8FD;" FontSize="20" Margin="4,0,6,0" />
+                        </ui:CardControl.Icon>
+                        <ui:CardControl.Header>
+                            <StackPanel>
+                                <ui:TextBlock FontTypography="Body" Text="Profile" />
+                                <ui:TextBlock Margin="0,2,0,0"
+                                              FontTypography="Caption"
+                                              Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                              Text="Changes are saved in the selected profile, except those under All profiles. Presets and Adaptive Mode can run any profile."
+                                              TextWrapping="Wrap" />
+                            </StackPanel>
+                        </ui:CardControl.Header>
+                        <controls:CurveProfilePicker x:Name="profilePicker" Width="252" KeepsLast="True" />
+                    </ui:CardControl>
+
                     <!-- Power toggle -->
                     <ui:CardControl Margin="0,0,0,8">
                         <ui:CardControl.Icon>
@@ -103,30 +121,6 @@
                                          IsChecked="False"
                                          Checked="TsLightBarPower_Toggled"
                                          Unchecked="TsLightBarPower_Toggled" />
-                    </ui:CardControl>
-
-                    <!-- Auto power: light bar follows the AC plug state -->
-                    <ui:CardControl x:Name="AutoPowerCard" Margin="0,0,0,8">
-                        <ui:CardControl.Icon>
-                                <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE95F;" FontSize="20" Margin="4,0,6,0" />
-                        </ui:CardControl.Icon>
-                        <ui:CardControl.Header>
-                            <StackPanel>
-                                <ui:TextBlock FontTypography="Body" Text="Auto Off When Unplugged" />
-                                <ui:TextBlock Margin="0,2,0,0"
-                                               FontTypography="Caption"
-                                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                               Text="Automatically turn the light bar off when the laptop is unplugged, and back on when plugged in"
-                                               TextWrapping="Wrap" />
-                            </StackPanel>
-                        </ui:CardControl.Header>
-                        <ui:ToggleSwitch x:Name="tsAutoPowerUnplug"
-                                         LabelPosition="Left"
-                                         OnContent="On"
-                                         OffContent="Off"
-                                         IsChecked="False"
-                                         Checked="TsAutoPowerUnplug_Toggled"
-                                         Unchecked="TsAutoPowerUnplug_Toggled" />
                     </ui:CardControl>
 
                     <!-- Color (single) -->
@@ -245,7 +239,32 @@
                         </StackPanel>
                     </ui:CardControl>
 
- 
+                    <!-- The page's own settings: they hold whichever profile runs, on or off -->
+                    <ui:TextBlock Margin="0,16,0,8" FontTypography="BodyStrong" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="All profiles" />
+
+                    <!-- Auto power: light bar follows the AC plug state -->
+                    <ui:CardControl x:Name="AutoPowerCard" Margin="0,0,0,8">
+                        <ui:CardControl.Icon>
+                                <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE95F;" FontSize="20" Margin="4,0,6,0" />
+                        </ui:CardControl.Icon>
+                        <ui:CardControl.Header>
+                            <StackPanel>
+                                <ui:TextBlock FontTypography="Body" Text="Auto Off When Unplugged" />
+                                <ui:TextBlock Margin="0,2,0,0"
+                                               FontTypography="Caption"
+                                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                               Text="Automatically turn the light bar off when the laptop is unplugged, and back on when plugged in"
+                                               TextWrapping="Wrap" />
+                            </StackPanel>
+                        </ui:CardControl.Header>
+                        <ui:ToggleSwitch x:Name="tsAutoPowerUnplug"
+                                         LabelPosition="Left"
+                                         OnContent="On"
+                                         OffContent="Off"
+                                         IsChecked="False"
+                                         Checked="TsAutoPowerUnplug_Toggled"
+                                         Unchecked="TsAutoPowerUnplug_Toggled" />
+                    </ui:CardControl>
                 </StackPanel>
             </StackPanel>
 

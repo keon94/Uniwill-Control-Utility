@@ -43,13 +43,6 @@ namespace Uniwill_Control_Utility.Services
         private readonly OverlayManagerService _overlayManager;
         private readonly FlydigiCoolerHidService _flydigiCooler;
 
-        /// <summary>
-        /// Fired when the tray writes the Light Bar power state (Settings.Default.LightBarEnabled)
-        /// so the visible Light Bar page can re-sync without re-navigation — the Light Bar
-        /// analogue of KeyboardSettingsService.SettingsChanged.
-        /// </summary>
-        public event EventHandler? LightBarSettingsChanged;
-
         public TrayQuickControlService(
             IGpuMuxCapability mux,
             IFanCapability fan,
@@ -348,9 +341,9 @@ namespace Uniwill_Control_Utility.Services
             if (App.GetService<BetterRgbStreamService>()?.IsLightBarSyncActive == true)
                 return;
 
-            Settings.Default.LightBarEnabled = enabled;
-            Settings.Default.Save();
-            LightBarSettingsChanged?.Invoke(this, EventArgs.Empty);
+            LightingProfile<LightBarLighting> page = LightingApplier.PageLightBar();
+            page.Look.Power = enabled;
+            LightingApplier.SavePageLightBar(page);
 
             var hid = new KeyboardHidService();
             if (!hid.Open())

@@ -55,9 +55,6 @@ namespace Uniwill_Control_Utility.Services
         /// <summary>The last EC Fan curve applied from Adaptive Mode (null when nothing has been applied yet).</summary>
         public EcFanPresetAppliedEventArgs? LastAppliedEcFanPreset { get; private set; }
 
-        /// <summary>The last Keyboard preset applied from Adaptive Mode (null when nothing has been applied yet).</summary>
-        public KeyboardPresetAppliedEventArgs? LastAppliedKeyboardPreset { get; private set; }
-
         /// <summary>
         /// Raised when the Flydigi override state changes.
         /// Args: (isOverridden)
@@ -107,12 +104,6 @@ namespace Uniwill_Control_Utility.Services
         public event EventHandler<bool>? KeyboardOverrideChanged;
 
         /// <summary>
-        /// Raised when profile-specific Keyboard RGB settings have been applied and the Keyboard
-        /// page should update its UI controls to reflect the profile's values.
-        /// </summary>
-        public event EventHandler<KeyboardPresetAppliedEventArgs>? KeyboardPresetApplied;
-
-        /// <summary>
         /// Raised when the Light Bar override state changes.
         /// Args: (isOverridden)
         /// </summary>
@@ -142,24 +133,11 @@ namespace Uniwill_Control_Utility.Services
         /// </summary>
         private KeyboardSettings? _savedKeyboardSettings;
 
-        /// <summary>
-        /// Saved user Light Bar settings, captured when override is enabled.
-        /// Restored when override is lifted.
-        /// </summary>
-        private (byte R, byte G, byte B, int Brightness, int EffectIndex, int Speed, bool Enabled)? _savedLightBarSettings;
-
         /// <summary>The user's own Flydigi settings, also while a game overrides them.</summary>
         public Bs2ProSettings UserFlydigiSettings => _savedFlydigiSettings ?? _flydigiService.GetSettings();
 
         /// <summary>The user's own Hydro UI settings, also while a game overrides them.</summary>
         public WaterCoolerSettings UserWatercoolerSettings => _savedWatercoolerSettings ?? _hydroUIService.GetSettings();
-
-        /// <summary>The user's own keyboard settings, also while a game overrides them.</summary>
-        public static KeyboardSettings UserKeyboardSettings =>
-            OwnKeyboard.Read() ?? KeyboardSettingsService.LoadForOverride() ?? KeyboardSettingsService.Load();
-
-        /// <summary>The same for the light bar.</summary>
-        public static LightBarLighting UserLightBar => OwnLightBar.Read() ?? LightingApplier.PageLightBar();
 
         public DeviceApplier(FlydigiCoolerHidService flydigiService, FlydigiCoolerBleService? bs1Service, HydroUIService hydroUIService, IFanCapability? fanCapability = null, IPowerCapability? powerCapability = null)
         {
@@ -515,161 +493,38 @@ namespace Uniwill_Control_Utility.Services
             // Delete the override backup file so it doesn't persist after override is lifted.
             KeyboardSettingsService.DeleteSavedSettings();
 
-            // Clear the cached preset so the Keyboard page doesn't re-apply it
-            // when navigating after override is lifted.
-            LastAppliedKeyboardPreset = null;
-
             KeyboardOverrideChanged?.Invoke(this, false);
 
-            // Apply restored settings to the HID device immediately so the hardware
-            // doesn't stay on the Adaptive Mode preset while the user is still on
-            // the Adaptive page.
-            if (saved != null)
-                RunKeyboard(saved);
-        }
-
-        /// <summary>Runs the user's own keyboard settings, in the background, over whatever ran.</summary>
-        private static void RunKeyboard(KeyboardSettings s)
-        {
-            var streamer = App.GetService<BetterRgbStreamService>();
+            // At once: the user may still be on the Adaptive page.
             _ = Task.Run(() =>
             {
-                if (streamer != null && s.Engine == KeyboardEngine.BetterRGB)
-                {
-                    // Restore the user's BetterRGB engine instead of a firmware
-                    // apply (the streamer owns the handle).
-                    streamer.SetParams(s);
-                    streamer.ResumeFromOverride();
-                    if (s.PowerOn && !streamer.IsRunning)
-                        streamer.StartEngine("own-keyboard");
-                    return;
-                }
-
-                // A BetterRGB preset may have left the streamer running even
-                // though the restored user engine is firmware — release the
-                // endpoint before the firmware apply, and clear the suspend
-                // flag so the AC policy can manage the engine afterwards.
-                if (streamer != null)
-                {
-                    if (streamer.IsRunning)
-                        streamer.StopEngine("override-lift");
-                    streamer.ResumeFromOverride();
-                }
-
-                if (s.PowerOn)
-                    ApplyKeyboardHid(s.PerKeyMode, s.Brightness, s.EffectMode, s.Speed,
-                        s.Direction, s.ColorR, s.ColorG, s.ColorB, s.MultiColors, s.PerKeyColors);
-                else
-                    TurnKeyboardOff();
+                App.GetService<BetterRgbStreamService>()?.ResumeFromOverride();
+                LightingApplier.RunKeyboard();
             });
-        }
-
-        private static void TurnKeyboardOff()
-        {
-            try
-            {
-                using var hid = new KeyboardHidService();
-                if (hid.Open())
-                    hid.TurnOff();
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.LogError(ex, "DeviceApplier: Failed to turn the keyboard backlight off");
-            }
         }
 
         /* ------------------------------------------------------------------ */
         /*  Light Bar Override                                                 */
         /* ------------------------------------------------------------------ */
 
-        /// <summary>
-        /// Enables Adaptive Mode override for the Light Bar.
-        /// Captures the current user settings so they can be restored later.
-        /// </summary>
+        /// <summary>Lets a game's card hold the light bar. Its profile only runs: the page keeps the user's.</summary>
         public void EnableLightBarOverride()
         {
             if (IsLightBarOverridden)
                 return;
 
-            // Capture current user settings before overriding
-            _savedLightBarSettings = (
-                R: Properties.Settings.Default.LightBarR,
-                G: Properties.Settings.Default.LightBarG,
-                B: Properties.Settings.Default.LightBarB,
-                Brightness: Properties.Settings.Default.LightBarBrightness,
-                EffectIndex: Properties.Settings.Default.LightBarEffectIndex,
-                Speed: Properties.Settings.Default.LightBarSpeed,
-                Enabled: Properties.Settings.Default.LightBarEnabled
-            );
-
             IsLightBarOverridden = true;
             LightBarOverrideChanged?.Invoke(this, true);
         }
 
-        /// <summary>
-        /// Disables Adaptive Mode override for the Light Bar.
-        /// Restores the previously saved user settings and re-applies them to the device.
-        /// </summary>
+        /// <summary>Gives the light bar back: the page's settings run again.</summary>
         public void DisableLightBarOverride()
         {
             if (!IsLightBarOverridden)
                 return;
 
             IsLightBarOverridden = false;
-
-            var saved = _savedLightBarSettings;
-            if (saved.HasValue)
-            {
-                var s = saved.Value;
-                Properties.Settings.Default.LightBarR = s.R;
-                Properties.Settings.Default.LightBarG = s.G;
-                Properties.Settings.Default.LightBarB = s.B;
-                Properties.Settings.Default.LightBarBrightness = s.Brightness;
-                Properties.Settings.Default.LightBarEffectIndex = s.EffectIndex;
-                Properties.Settings.Default.LightBarSpeed = s.Speed;
-                Properties.Settings.Default.LightBarEnabled = s.Enabled;
-                Properties.Settings.Default.Save();
-                _savedLightBarSettings = null;
-
-                // Re-apply restored settings to the device immediately.
-                _ = Task.Run(() =>
-                {
-                    try
-                    {
-                        var hid = new KeyboardHidService();
-                        try
-                        {
-                            if (hid.Open() && hid.IsLightBarAvailable)
-                            {
-                                if (s.Enabled)
-                                {
-                                    byte[] effectValues = new byte[] { 0x01, 0x02, 0x03, 0x04, 0x05, 0x06 };
-                                    int effectIndex = Math.Clamp(s.EffectIndex, 0, 5);
-                                    int speed = Math.Clamp(s.Speed, 0, 11);
-                                    byte effect = effectValues[effectIndex];
-                                    byte hidSpeed = (byte)(11 - speed);
-
-                                    hid.LightBarTurnOn(s.R, s.G, s.B, s.Brightness);
-                                    hid.LightBarSetEffect(effect, hidSpeed, s.Brightness);
-                                }
-                                else
-                                {
-                                    hid.LightBarTurnOff();
-                                }
-                            }
-                        }
-                        finally
-                        {
-                            hid.Dispose();
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        DiagnosticLogger.LogError(ex, "DeviceApplier: Failed to re-apply user Light Bar settings on override-lift");
-                    }
-                });
-            }
-
+            _ = Task.Run(LightingApplier.RunLightBar);
             LightBarOverrideChanged?.Invoke(this, false);
         }
 
@@ -726,413 +581,18 @@ namespace Uniwill_Control_Utility.Services
         }
 
         /// <summary>
-        /// Applies keyboard RGB settings from Adaptive Mode.
-        /// Fires KeyboardPresetApplied so the Keyboard page can sync its UI.
+        /// Selects the keyboard and light bar profiles of a preset (null for a Default), on each
+        /// apply, so one picked on their pages runs until the next. A game's card holding a device
+        /// keeps it.
         /// </summary>
-        public void ApplyKeyboardFromPreset(
-            bool perKeyMode,
-            int brightness,
-            bool idleTimerEnabled,
-            int idleTimerMinutes,
-            string effectMode,
-            byte effectSpeed,
-            string direction,
-            byte colorR,
-            byte colorG,
-            byte colorB,
-            string multiColors,
-            string? perKeyColors)
-        {
-            try
-            {
-                // Persist the preset settings so the Keyboard page can pick them up.
-                // Load existing settings first to preserve per-key colors when switching
-                // to Effects mode — we don't want to wipe saved per-key data.
-                var settings = KeyboardSettingsService.Load();
-                settings.PowerOn = true;
-                // A firmware preset means firmware lighting for the duration of the
-                // override: force the hardware engine so the HID apply below is
-                // visible. BetterRGB presets route through ApplyBetterRgbFromPreset
-                // instead, and the user's engine is restored on override lift.
-                settings.Engine = KeyboardEngine.Hardware;
-                settings.PerKeyMode = perKeyMode;
-                settings.Brightness = brightness;
-                settings.IdleTimerEnabled = idleTimerEnabled;
-                settings.IdleTimerMinutes = idleTimerMinutes;
-                settings.EffectMode = ParseKeyboardEffect(effectMode);
-                settings.Speed = effectSpeed;
-                settings.Direction = ParseKeyboardDirection(direction);
-                settings.ColorR = colorR;
-                settings.ColorG = colorG;
-                settings.ColorB = colorB;
-                settings.MultiColors = multiColors;
-                // Only update per-key colors when actually in per-key mode with data.
-                // This preserves previously saved per-key colors when the user switches
-                // to Effects mode, so they're available if the user switches back.
-                if (perKeyMode && !string.IsNullOrEmpty(perKeyColors))
-                    settings.PerKeyColors = perKeyColors;
-                KeyboardSettingsService.Save(settings);
-
-                var args = new KeyboardPresetAppliedEventArgs(
-                    perKeyMode, brightness, idleTimerEnabled, idleTimerMinutes,
-                    effectMode, effectSpeed, settings.Direction,
-                    colorR, colorG, colorB, multiColors, perKeyColors);
-                LastAppliedKeyboardPreset = args;
-                KeyboardPresetApplied?.Invoke(this, args);
-
-                // Stop the streamer if it somehow still runs — the firmware apply
-                // below opens a temporary handle and must not fight the stream
-                // endpoint (EnableKeyboardOverride already suspended it).
-                var streamer = App.GetService<BetterRgbStreamService>();
-                if (streamer != null && streamer.IsRunning)
-                    streamer.StopEngine("adaptive-override");
-
-                // Send HID commands directly so the keyboard updates immediately even when
-                // the Keyboard page is not visible. The Keyboard page's debounce timer will
-                // also fire if it's visible, but that's harmless (idempotent HID writes).
-                // The ITE firmware needs ~500ms to settle after power-on before accepting
-                // direction bytes. Without this delay, direction defaults to Left→Right.
-                if (settings.Direction != KeyboardDirection.LeftRight)
-                    System.Threading.Thread.Sleep(500);
-                bool touchReactive = effectMode == "Reactive";
-                ApplyKeyboardHid(perKeyMode, brightness, settings.EffectMode, effectSpeed,
-                    settings.Direction, colorR, colorG, colorB, multiColors, perKeyColors, touchReactive);
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.LogError(ex, "DeviceApplier: Failed to apply Keyboard preset from profile");
-            }
-        }
-
-        /// <summary>
-        /// Applies a BetterRGB streamer preset from an Adaptive profile: forces the
-        /// BetterRGB engine for the override duration, maps the profile's full
-        /// per-effect parameter set (AdaptiveBetterRgbSettings) into the matching
-        /// BetterRgb* settings fields, and re-params (or starts) the streamer.
-        /// Clamps mirror the Keyboard page's SaveSettings so the Adaptive override
-        /// and the Keyboard card produce identical renderer parameters.
-        /// </summary>
-        public void ApplyBetterRgbFromPreset(AdaptiveBetterRgbSettings cfg)
-        {
-            try
-            {
-                var settings = KeyboardSettingsService.Load();
-                settings.Engine = KeyboardEngine.BetterRGB;
-                settings.PowerOn = true;
-                settings.BetterRgbMode = ParseBetterRgbEffect(cfg.Mode);
-                settings.BetterRgbFps = Math.Clamp((int)Math.Round(Math.Clamp(cfg.Fps, 15, 60) / 15.0) * 15, 15, 60);
-                settings.TargetFps = settings.BetterRgbFps;
-                settings.BrightnessPercent = Math.Clamp(cfg.BrightnessPercent, 3, 100);
-                settings.BetterRgbLightBarSync = cfg.LightBarSync;
-
-                // Per-effect parameters — clamps mirror the Keyboard page's SaveSettings.
-                settings.BetterRgbBreathSpeed = Math.Clamp(cfg.BreathSpeed, 1, 5);
-                settings.BetterRgbBreathSmooth = Math.Clamp(cfg.BreathSmooth, 2, 150);
-                settings.BetterRgbBreathRandom = cfg.BreathRandom;
-                settings.BetterRgbBreathColor = cfg.BreathColor;
-                settings.BetterRgbWaveAngle = Math.Clamp(cfg.WaveAngle, 0, 315);
-                settings.BetterRgbWaveSpeed = Math.Clamp(cfg.WaveSpeed, 1, 5);
-                settings.BetterRgbSparkleSpeed = Math.Clamp(cfg.SparkleSpeed, 1, 5);
-                settings.BetterRgbSparkleDensity = Math.Clamp(cfg.SparkleDensity, 3, 20);
-                settings.BetterRgbReactiveRandom = cfg.ReactiveRandom;
-                settings.BetterRgbReactiveColor = cfg.ReactiveColor;
-                settings.BetterRgbReactiveDuration = Math.Clamp(cfg.ReactiveDuration, 10, 45);
-                settings.BetterRgbWheelReverse = cfg.WheelReverse;
-                settings.BetterRgbWheelSpeed = Math.Clamp(cfg.WheelSpeed, 1, 5);
-                settings.BetterRgbLightningSpeed = Math.Clamp(cfg.LightningSpeed, 1, 5);
-                settings.BetterRgbLightningSmooth = Math.Clamp(cfg.LightningSmooth, 1, 20);
-                settings.BetterRgbLightningWidth = Math.Clamp(cfg.LightningWidth, 1, 4);
-                settings.BetterRgbLightningConcurrent = Math.Clamp(cfg.LightningConcurrent, 1, 4);
-                settings.BetterRgbFlameSpeed = Math.Clamp(cfg.FlameSpeed, 1, 5);
-                settings.BetterRgbFlameSmooth = Math.Clamp(cfg.FlameSmooth, 1, 10);
-                settings.BetterRgbRainSpeed = Math.Clamp(cfg.RainSpeed, 1, 5);
-                settings.BetterRgbRainDensity = Math.Clamp(cfg.RainDensity, 1, 5);
-                settings.BetterRgbRainColors = cfg.RainColors;
-                settings.BetterRgbRainColorCount = CountColors(cfg.RainColors);
-                settings.BetterRgbMatrixStyle = Math.Clamp(cfg.MatrixStyle, 0, 3);
-                settings.BetterRgbMatrixSpeed = Math.Clamp(cfg.MatrixSpeed, 1, 5);
-                settings.BetterRgbMatrixDensity = Math.Clamp(cfg.MatrixDensity, 1, 5);
-                settings.BetterRgbMatrixColors = cfg.MatrixColors;
-                settings.BetterRgbMatrixColorCount = CountColors(cfg.MatrixColors);
-                settings.BetterRgbStaticLayout = Math.Clamp(cfg.StaticLayout, 0, 1);
-                settings.BetterRgbStaticZones = Math.Clamp(cfg.StaticZones, 1, 7);
-                settings.BetterRgbStaticZoneColors = cfg.StaticZoneColors;
-                settings.BetterRgbRippleRandom = cfg.RippleRandom;
-                settings.BetterRgbRippleSpeed = Math.Clamp(cfg.RippleSpeed, 1, 5);
-                settings.BetterRgbRippleWidth = Math.Clamp(cfg.RippleWidth, 1, 4);
-                settings.BetterRgbRippleColor = cfg.RippleColor;
-                settings.BetterRgbRainbowSpeed = Math.Clamp(cfg.RainbowSpeed, 1, 5);
-                settings.BetterRgbQuicksandSpeed = Math.Clamp(cfg.QuicksandSpeed, 1, 5);
-                settings.BetterRgbQuicksandScale = Math.Clamp(cfg.QuicksandScale, 1, 10);
-                settings.BetterRgbQuicksandColors = cfg.QuicksandColors;
-                settings.BetterRgbCurrentSpeed = Math.Clamp(cfg.CurrentSpeed, 1, 5);
-                settings.BetterRgbCurrentWidth = Math.Clamp(cfg.CurrentWidth, 2, 8);
-                settings.BetterRgbCurrentColors = cfg.CurrentColors;
-                KeyboardSettingsService.Save(settings);
-
-                // The Keyboard page's preset-sync event carries the selected effect's
-                // colors so its pickers land on the profile's values.
-                string color = settings.BetterRgbMode switch
-                {
-                    BetterRgbEffect.Breathing => settings.BetterRgbBreathColor,
-                    BetterRgbEffect.Reactive => settings.BetterRgbReactiveColor,
-                    BetterRgbEffect.Ripple => settings.BetterRgbRippleColor,
-                    _ => "",
-                };
-                string multiColors = settings.BetterRgbMode switch
-                {
-                    BetterRgbEffect.Raindrop => settings.BetterRgbRainColors,
-                    BetterRgbEffect.Matrix => settings.BetterRgbMatrixColors,
-                    BetterRgbEffect.Static => settings.BetterRgbStaticZoneColors,
-                    BetterRgbEffect.Quicksand => settings.BetterRgbQuicksandColors,
-                    BetterRgbEffect.Current => settings.BetterRgbCurrentColors,
-                    _ => "",
-                };
-
-                var args = new KeyboardPresetAppliedEventArgs(
-                    false, 5, false, 0, "", 10, KeyboardDirection.LeftRight,
-                    0, 0, 0, "", null,
-                    true, settings.BetterRgbMode, settings.BetterRgbFps,
-                    settings.BrightnessPercent, color, multiColors);
-                LastAppliedKeyboardPreset = args;
-                KeyboardPresetApplied?.Invoke(this, args);
-
-                var streamer = App.GetService<BetterRgbStreamService>();
-                if (streamer == null)
-                    return;
-
-                streamer.SetParams(settings);
-                if (!streamer.IsRunning)
-                    streamer.StartEngine("adaptive-better-rgb");
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.LogError(ex, "DeviceApplier: Failed to apply BetterRGB preset from profile");
-            }
-        }
-
-        private static readonly BeforePreset<KeyboardSettings> OwnKeyboard = new("keyboard-before-preset");
-        private static readonly BeforePreset<LightBarLighting> OwnLightBar = new("light-bar-before-preset");
-
-        /// <summary>
-        /// The keyboard backlight and light bar of a preset (null for a Default), on each apply, so
-        /// an edit on their pages runs until the next one. A device it does not set gets back what
-        /// its page had before presets set it. A game's card holding a device keeps it; a keyboard
-        /// that streams to the light bar keeps the light bar too.
-        /// </summary>
-        public void ApplyPresetLighting(PowerProfile? profile)
+        public void ApplyPresetLighting(PowerProfile? preset)
         {
             if (!IsKeyboardOverridden)
-            {
-                if (profile?.Keyboard is { } keyboard)
-                {
-                    OwnKeyboard.Keep(KeyboardSettingsService.Load);
-                    LightingApplier.ApplyKeyboard(this, keyboard);
-                }
-                else if (OwnKeyboard.Take() is { } own)
-                {
-                    KeyboardSettingsService.Save(own);
-                    LastAppliedKeyboardPreset = null;
-                    RunKeyboard(own);
-                }
-            }
+                LightingProfiles.Keyboard.SelectForPreset(preset?.KeyboardProfile);
 
-            if (IsLightBarOverridden || !Properties.Settings.Default.EnableLightBarNavigation
-                || KeyboardLighting.From(KeyboardSettingsService.Load()).DrivesLightBar)
-                return;
-
-            if (profile?.LightBar is { } lightBar)
-            {
-                OwnLightBar.Keep(LightingApplier.PageLightBar);
-                LightingApplier.ApplyLightBar(lightBar);
-            }
-            else if (OwnLightBar.Take() is { } own)
-            {
-                LightingApplier.ApplyLightBar(own);
-            }
+            if (!IsLightBarOverridden && Properties.Settings.Default.EnableLightBarNavigation)
+                LightingProfiles.LightBar.SelectForPreset(preset?.LightBarProfile);
         }
-
-        /// <summary>Counts the colors in a "#RRGGBB,#RRGGBB,..." CSV (min 1).</summary>
-        private static int CountColors(string csv) =>
-            string.IsNullOrEmpty(csv) ? 1 : csv.Split(',').Length;
-
-        /// <summary>Parses a BetterRGB effect display name to the enum.</summary>
-        private static BetterRgbEffect ParseBetterRgbEffect(string name) => name switch
-        {
-            "Wave" => BetterRgbEffect.Wave,
-            "Sparkle" => BetterRgbEffect.Sparkle,
-            "Reactive" => BetterRgbEffect.Reactive,
-            "Wheel" => BetterRgbEffect.Wheel,
-            "Lightning" => BetterRgbEffect.Lightning,
-            "Flame" => BetterRgbEffect.Flame,
-            "Raindrop" => BetterRgbEffect.Raindrop,
-            "Matrix" => BetterRgbEffect.Matrix,
-            "Static" => BetterRgbEffect.Static,
-            "Ripple" => BetterRgbEffect.Ripple,
-            "Rainbow" => BetterRgbEffect.Rainbow,
-            "Quicksand" => BetterRgbEffect.Quicksand,
-            "Current" => BetterRgbEffect.Current,
-            _ => BetterRgbEffect.Breathing,
-        };
-
-        // Effects that need 7 multi-color slots
-        private static readonly HashSet<KeyboardEffect> s_multiColor7Effects = new()
-        {
-            KeyboardEffect.Breathing, KeyboardEffect.Wave, KeyboardEffect.Random,
-            KeyboardEffect.Ripple, KeyboardEffect.Marquee, KeyboardEffect.Raindrop,
-            KeyboardEffect.Aurora, KeyboardEffect.TouchAurora,
-            KeyboardEffect.TouchSpark, KeyboardEffect.Spark,
-        };
-
-        // Effects that need 4 multi-color slots
-        private static readonly HashSet<KeyboardEffect> s_multiColor4Effects = new()
-        {
-            KeyboardEffect.GamingMode,
-        };
-
-        /// <summary>
-        /// Sends keyboard HID commands directly to the device.
-        /// </summary>
-        private static void ApplyKeyboardHid(bool perKeyMode, int brightness, KeyboardEffect effect,
-            byte effectSpeed, KeyboardDirection direction, byte r, byte g, byte b,
-            string multiColors, string? perKeyColors, bool touchReactive = false)
-        {
-            var hid = new KeyboardHidService();
-            try
-            {
-                if (!hid.Open())
-                    return;
-
-                int brightnessPercent = (brightness * 100) / 7;
-
-                if (perKeyMode && !string.IsNullOrEmpty(perKeyColors))
-                {
-                    // Per-key mode: SendAllPerKeyColorsFromDict handles entering
-                    // UserMode and sending all rows. Set brightness first.
-                    hid.SetPerKeyBrightness(brightnessPercent);
-                    var tempSettings = new KeyboardSettings { PerKeyColors = perKeyColors };
-                    var colors = tempSettings.GetPerKeyColors();
-                    if (colors.Count > 0)
-                    {
-                        hid.SendAllPerKeyColorsFromDict(colors);
-                    }
-                }
-                else
-                {
-                    // Effects mode: use TurnOnWithEffect to combine power-on and
-                    // effect into one sequence, avoiding a visible flash of
-                    // intermediate Static color.
-                    // Rainbow effect has a firmware bug that leaves the leftmost
-                    // columns dark, so we bypass the firmware effect and send a
-                    // software-driven per-key gradient instead.
-                    if (effect == KeyboardEffect.Rainbow)
-                    {
-                        hid.SendRainbowEffect(brightnessPercent);
-                    }
-                    else
-                    {
-                        hid.TurnOnWithEffect(r, g, b, brightnessPercent, effect, effectSpeed, direction, touchReactive);
-                    }
-
-                    // Multi-color effects need additional color reports after effect is set.
-                    if (!string.IsNullOrEmpty(multiColors))
-                    {
-                        var multiColorList = ParseMultiColorString(multiColors);
-                        if (multiColorList.Count > 0)
-                        {
-                            if (s_multiColor7Effects.Contains(effect))
-                            {
-                                hid.SetMultiColor(multiColorList);
-                            }
-                            else if (s_multiColor4Effects.Contains(effect))
-                            {
-                                hid.SetMultiColor(multiColorList.Take(4).ToList());
-                            }
-                        }
-                        else
-                        {
-                            ApplyFallbackMultiColor(hid, effect, r, g, b);
-                        }
-                    }
-                    else
-                    {
-                        ApplyFallbackMultiColor(hid, effect, r, g, b);
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.LogError(ex, "DeviceApplier: Failed to send keyboard HID commands");
-            }
-            finally
-            {
-                hid.Dispose();
-            }
-        }
-
-        private static List<Color> ParseMultiColorString(string data)
-        {
-            var result = new List<Color>();
-            foreach (var part in data.Split(',', System.StringSplitOptions.RemoveEmptyEntries))
-            {
-                try
-                {
-                    var hex = part.Trim();
-                    if (hex.StartsWith('#'))
-                        hex = hex.Substring(1);
-                    if (hex.Length == 6)
-                    {
-                        var r = byte.Parse(hex.Substring(0, 2), System.Globalization.NumberStyles.HexNumber);
-                        var g = byte.Parse(hex.Substring(2, 2), System.Globalization.NumberStyles.HexNumber);
-                        var b = byte.Parse(hex.Substring(4, 2), System.Globalization.NumberStyles.HexNumber);
-                        result.Add(Color.FromRgb(r, g, b));
-                    }
-                }
-                catch { /* Invalid hex color entry skipped */ }
-            }
-            return result;
-        }
-
-        private static void ApplyFallbackMultiColor(KeyboardHidService hid, KeyboardEffect effect, byte r, byte g, byte b)
-        {
-            if (s_multiColor7Effects.Contains(effect)
-                || s_multiColor4Effects.Contains(effect))
-            {
-                hid.SetMultiColor(new[] { Color.FromRgb(r, g, b) });
-            }
-        }
-
-        private static KeyboardEffect ParseKeyboardEffect(string name) => name switch
-        {
-            "Static" => KeyboardEffect.Static,
-            "Breathing" => KeyboardEffect.Breathing,
-            "Wave" => KeyboardEffect.Wave,
-            "Reactive" => KeyboardEffect.Random,
-            "Random" => KeyboardEffect.Random,
-            "Rainbow" => KeyboardEffect.Rainbow,
-            "Ripple" => KeyboardEffect.Ripple,
-            "TouchRipple" => KeyboardEffect.TouchRipple,
-            "Marquee" => KeyboardEffect.Marquee,
-            "Raindrop" => KeyboardEffect.Raindrop,
-            "Aurora" => KeyboardEffect.Aurora,
-            "TouchAurora" => KeyboardEffect.TouchAurora,
-            "TouchSpark" => KeyboardEffect.TouchSpark,
-            "Spark" => KeyboardEffect.Spark,
-            "GamingMode" => KeyboardEffect.GamingMode,
-            "Music" => KeyboardEffect.Static,
-            _ => KeyboardEffect.Static,
-        };
-
-        private static KeyboardDirection ParseKeyboardDirection(string name) => name switch
-        {
-            "LeftRight" => KeyboardDirection.LeftRight,
-            "RightLeft" => KeyboardDirection.RightLeft,
-            "DownUp" => KeyboardDirection.DownUp,
-            "UpDown" => KeyboardDirection.UpDown,
-            "DiagonalBottomRightToTopLeft" => KeyboardDirection.DiagonalBottomRightToTopLeft,
-            "DiagonalBottomLeftToTopRight" => KeyboardDirection.DiagonalBottomLeftToTopRight,
-            _ => KeyboardDirection.LeftRight,
-        };
 
         /* ------------------------------------------------------------------ */
         /*  Flydigi Device Commands                                            */
@@ -1506,63 +966,6 @@ namespace Uniwill_Control_Utility.Services
             FanSpeed = fanSpeed;
             RgbMode = rgbMode;
             RgbColor = rgbColor;
-        }
-    }
-
-    /// <summary>
-    /// Raised when profile-specific Keyboard RGB settings have been applied.
-    /// The Keyboard page should sync its UI controls to reflect these values.
-    /// </summary>
-    public class KeyboardPresetAppliedEventArgs : EventArgs
-    {
-        public bool PerKeyMode { get; }
-        public int Brightness { get; }
-        public bool IdleTimerEnabled { get; }
-        public int IdleTimerMinutes { get; }
-        public string EffectMode { get; }
-        public byte EffectSpeed { get; }
-        public KeyboardDirection Direction { get; }
-        public byte ColorR { get; }
-        public byte ColorG { get; }
-        public byte ColorB { get; }
-        public string MultiColors { get; }
-        public string? PerKeyColors { get; }
-
-        /// <summary>Set when the applied preset is a BetterRGB streamer preset.</summary>
-        public bool BetterRgbMode { get; }
-        public BetterRgbEffect BetterRgbEffectMode { get; }
-        public int BetterRgbFps { get; }
-        public int BetterRgbBrightness { get; }
-        public string BetterRgbColor { get; }
-        public string BetterRgbMultiColors { get; }
-
-        public KeyboardPresetAppliedEventArgs(
-            bool perKeyMode, int brightness, bool idleTimerEnabled, int idleTimerMinutes,
-            string effectMode, byte effectSpeed, KeyboardDirection direction,
-            byte colorR, byte colorG, byte colorB,
-            string multiColors, string? perKeyColors,
-            bool betterRgbMode = false, BetterRgbEffect betterRgbEffect = BetterRgbEffect.Breathing,
-            int betterRgbFps = 30, int betterRgbBrightness = 100,
-            string betterRgbColor = "", string betterRgbMultiColors = "")
-        {
-            PerKeyMode = perKeyMode;
-            Brightness = brightness;
-            IdleTimerEnabled = idleTimerEnabled;
-            IdleTimerMinutes = idleTimerMinutes;
-            EffectMode = effectMode;
-            EffectSpeed = effectSpeed;
-            Direction = direction;
-            ColorR = colorR;
-            ColorG = colorG;
-            ColorB = colorB;
-            MultiColors = multiColors;
-            PerKeyColors = perKeyColors;
-            BetterRgbMode = betterRgbMode;
-            BetterRgbEffectMode = betterRgbEffect;
-            BetterRgbFps = betterRgbFps;
-            BetterRgbBrightness = betterRgbBrightness;
-            BetterRgbColor = betterRgbColor;
-            BetterRgbMultiColors = betterRgbMultiColors;
         }
     }
 

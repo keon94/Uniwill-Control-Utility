@@ -19,18 +19,18 @@
             </StackPanel>
         </ui:CardExpander.Header>
         <StackPanel>
-            <controls:CurveRow x:Name="FanCurve"
-                               Kind="Fan"
-                               Title="Fan Curve"
-                               Caption="Runs on both the CPU and GPU fan"
-                               Edited="Row_Edited" />
+            <controls:ProfileRow x:Name="FanCurve"
+                                 Kind="Fan"
+                                 Title="Fan Curve"
+                                 Caption="Runs on both the CPU and GPU fan"
+                                 Edited="Row_Edited" />
             <StackPanel x:Name="CoolingRow">
                 <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
-                <controls:CurveRow x:Name="CoolingCurve"
-                                   Kind="Cooling"
-                                   Title="Cooling Curve"
-                                   Caption="Runs on the water cooler's pump and fan, and turns Smart Mode on"
-                                   Edited="Row_Edited" />
+                <controls:ProfileRow x:Name="CoolingCurve"
+                                     Kind="Cooling"
+                                     Title="Cooling Curve"
+                                     Caption="Runs on the water cooler's pump and fan, and turns Smart Mode on"
+                                     Edited="Row_Edited" />
             </StackPanel>
         </StackPanel>
     </ui:CardExpander>

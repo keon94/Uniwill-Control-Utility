@@ -44,10 +44,10 @@ namespace Uniwill_Control_Utility.Views.Pages
                     game => corePicker.Show(game.AffinityThreads), WriteAffinityTo, BaseDevices),
                 new GameOverridePart(cbxWcEnabled, spWcRgb, game => game.WcEnabled, LoadWatercoolerToUI, WriteWatercoolerTo, BaseDevices),
                 new GameOverridePart(cbxBs2ProEnabled, spBs2ProControls, game => game.Bs2ProEnabled, LoadBs2ProToUI, WriteBs2ProTo, BaseDevices),
-                new GameOverridePart(cbxKbEnabled, keyboardEditor, game => game.KbEnabled,
-                    LoadKeyboardToUI, game => game.Keyboard = keyboardEditor.Read(), BaseDevices),
-                new GameOverridePart(cbxLbEnabled, lightBarEditor, game => game.LbEnabled,
-                    game => lightBarEditor.Load(game.LightBar), game => game.LightBar = lightBarEditor.Read(), BaseDevices),
+                new GameOverridePart(cbxKbEnabled, keyboardRow, game => game.KbEnabled,
+                    LoadKeyboardToUI, game => game.KbProfile = keyboardRow.Selected, BaseDevices),
+                new GameOverridePart(cbxLbEnabled, lightBarRow, game => game.LbEnabled,
+                    game => lightBarRow.Show(game.LbProfile), game => game.LbProfile = lightBarRow.Selected, BaseDevices),
                 new GameOverridePart(cbxOverlayEnabled, spOverlay, game => game.OverlayEnabled,
                     LoadOverlayToUI, game => game.Overlay = ReadOverlay(), BaseDevices),
             };
@@ -135,14 +135,14 @@ namespace Uniwill_Control_Utility.Views.Pages
         /// <summary>What the preset runs, under the parent's own sections if there is a parent.</summary>
         private AdaptivePreset WithParent(AdaptivePreset preset) => _parent?.Over(preset) ?? preset;
 
-        /// <summary>The devices as the base leaves them, in the shape of a game's settings.</summary>
+        /// <summary>The devices as the base leaves them, as a game's settings; without a lighting profile, the user's own.</summary>
         private AdaptivePreset BaseDevices()
         {
             PowerProfile? profile = GameBase.Profile;
             var devices = new AdaptivePreset
             {
-                Keyboard = profile?.Keyboard ?? KeyboardLighting.From(DeviceApplier.UserKeyboardSettings),
-                LightBar = profile?.LightBar ?? DeviceApplier.UserLightBar,
+                KbProfile = profile?.KeyboardProfile,
+                LbProfile = profile?.LightBarProfile,
                 Overlay = PageOverlay(),
                 AffinityThreads = CpuAffinityUtility.CpuAffinityManager.CurrentMask is { } mask
                     ? Topology.Threads.Where(thread => (mask >> thread & 1) != 0).ToList()

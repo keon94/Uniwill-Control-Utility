@@ -31,14 +31,16 @@ The config database holds all of the app's settings; the folders keep files that
 | `adaptive-custom-apps` | `AdaptiveCustomApps` | One per game or app added with Browse: its name, and its path and whether that is a folder. |
 | `adaptive-removed-games` | `AdaptiveRemovedGames` | One per discovered game the user removed from Adaptive Mode (the name; no value). |
 | `documents` | `ConfigDocument` | One per device page's settings, keyed by name, holding the owner's own JSON (see below). Read and written whole; text that no longer reads is set aside as `<name>.unreadable`. |
-| `power-profiles` | `PowerProfileStore` | One per custom power profile, keyed by its id: its place in the list and the profile (category, name, `Air` and `Water` settings, each may name a fan curve in `FanCurveProfile`, `Water` also a pump curve in `CoolingCurveProfile`; the keyboard and light bar it sets, null when none). A save replaces the section in one transaction. The read-only Default profiles are not stored. |
+| `power-profiles` | `PowerProfileStore` | One per custom power profile, keyed by its id: its place in the list and the profile (category, name, `Air` and `Water` settings, each may name a fan curve in `FanCurveProfile`, `Water` also a pump curve in `CoolingCurveProfile`; the lighting profiles it names in `KeyboardProfile` and `LightBarProfile`, null when none). A save replaces the section in one transaction. The read-only Default profiles are not stored. |
 | `system-settings` | `SystemSettings` | What the machine runs without UCU, read once per boot: the boot it was read in, each setting's value, and what UCU last wrote to it (`.written`). See [Preset and adaptive pipelines](../architecture/preset-and-adaptive-pipelines.md). |
 
 | Document | Owner | Content |
 | --- | --- | --- |
 | `fan-control` | `FanControlSettingsService` | Two fan profiles, each with unified/split EC curves, thresholds and smart-fan configuration: Air at the top level, Water in a `"Water"` object. Each has its own named curves in `CustomCurves` (name and 11 zone duties); `UnifiedPreset`, `CpuPreset` and `GpuPreset` name one of them or a read-only default (Silent, Balanced, Performance, Full Speed, Off). A save rewrites its cooling's profile under the write lock (`ConfigDocument.Update`). |
-| `keyboard` | `KeyboardSettingsService` | Keyboard power, brightness, effect, colors, per-key data, idle behavior. |
+| `keyboard` | `KeyboardSettingsService` | What the Keyboard page runs: power, brightness, effect, colors, per-key data; the selected profile's name (`Profile`); idle and battery behavior. |
 | `keyboard-before-game` | `KeyboardSettingsService` | The user's keyboard state while an Adaptive game overrides it, to restore it across a restart. |
+| `keyboard-profiles`, `light-bar-profiles` | `LightingProfiles` | The two pages' named profiles: name and look. Until a page's first edit there is no document, only its settings as "Default". |
+| `keyboard-profiles-before-preset`, `light-bar-profiles-before-preset` | `BeforePreset` | The profile a page had before a preset put its own there. |
 | `flydigi-bs2pro` | `FlydigiCoolerHidService` | HID cooler fan/RGB/device/curve settings. |
 | `flydigi-bs1` | `FlydigiCoolerBleService` | BLE cooler settings. |
 | `hydro-ui` | `HydroUIService` | Hydro UI connection, pump/fan/RGB/smart-mode state, `smartModeHysteresis` (°C) and `smartModeDwellSeconds`. The user's Smart Mode curves (fan % and pump voltage every 5 °C from 30 to 100 °C) are in `smartModeCurveProfiles`, and `smartModeCurveProfile` names the running one; "Default" is read-only (`HydroSmartCurve.CreateDefault`) and runs for a missing or unknown name. |
@@ -60,7 +62,7 @@ Major setting groups include:
 - Automations: AC, DC, resume profile and command fields.
 - Adaptive state: running flag, automatic start/switch, per-domain enable flags.
 - Application: language, update checks, prerequisite dialog, logging level.
-- Lighting/battery: light-bar values and battery mode.
+- Lighting/battery: what the light bar runs, its selected profile (`LightBarProfile`), and battery mode.
 - Feature gates: Flydigi, GPU clocks, local dimming.
 
 

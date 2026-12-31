@@ -669,6 +669,7 @@ namespace Uniwill_Control_Utility.Views.Windows
                 Log.Warning("{Tag} Internal panel refresh rate apply failed: {Message}", logTag, ex.Message);
             }
         }
+
         /// <summary>Re-applies keyboard RGB after system resume (HID device loses state after hibernate).</summary>
         private void ApplyKeyboardOnResume()
         {
@@ -723,7 +724,7 @@ namespace Uniwill_Control_Utility.Views.Windows
 
                             if (Uniwill_Control_Utility.Views.Pages.Keyboard.IsMultiColor7Effect(settings.EffectMode))
                             {
-                                var colors = ParseKeyboardColorString(settings.MultiColors, 7);
+                                var colors = LightingApplier.Palette(settings.MultiColors, 7);
                                 if (colors.Count > 0)
                                 {
                                     if (settings.EffectMode == Uniwill_Control_Utility.Models.KeyboardEffect.Marquee)
@@ -733,7 +734,7 @@ namespace Uniwill_Control_Utility.Views.Windows
                             }
                             else if (Uniwill_Control_Utility.Views.Pages.Keyboard.IsMultiColor4Effect(settings.EffectMode))
                             {
-                                var colors = ParseKeyboardColorString(settings.MultiColors, 4);
+                                var colors = LightingApplier.Palette(settings.MultiColors, 4);
                                 if (colors.Count > 0)
                                     hidService.SetMultiColor(colors);
                             }
@@ -1012,7 +1013,7 @@ namespace Uniwill_Control_Utility.Views.Windows
 
                         if (Uniwill_Control_Utility.Views.Pages.Keyboard.IsMultiColor7Effect(settings.EffectMode))
                         {
-                            var colors = ParseKeyboardColorString(settings.MultiColors, 7);
+                            var colors = LightingApplier.Palette(settings.MultiColors, 7);
                             if (colors.Count > 0)
                             {
                                 if (settings.EffectMode == Uniwill_Control_Utility.Models.KeyboardEffect.Marquee)
@@ -1022,7 +1023,7 @@ namespace Uniwill_Control_Utility.Views.Windows
                         }
                         else if (Uniwill_Control_Utility.Views.Pages.Keyboard.IsMultiColor4Effect(settings.EffectMode))
                         {
-                            var colors = ParseKeyboardColorString(settings.MultiColors, 4);
+                            var colors = LightingApplier.Palette(settings.MultiColors, 4);
                             if (colors.Count > 0)
                                 hidService.SetMultiColor(colors);
                         }
@@ -1171,49 +1172,6 @@ namespace Uniwill_Control_Utility.Views.Windows
             }
             catch { /* EC read failed */ }
         }
-
-        /// <summary>Parses a comma-separated hex color string, padded to the requested count.</summary>
-        private static List<System.Windows.Media.Color> ParseKeyboardColorString(string data, int count)
-        {
-            var defaults = new[]
-            {
-                System.Windows.Media.Color.FromRgb(255, 0, 0),
-                System.Windows.Media.Color.FromRgb(255, 123, 0),
-                System.Windows.Media.Color.FromRgb(255, 183, 0),
-                System.Windows.Media.Color.FromRgb(0, 255, 0),
-                System.Windows.Media.Color.FromRgb(0, 255, 255),
-                System.Windows.Media.Color.FromRgb(0, 0, 255),
-                System.Windows.Media.Color.FromRgb(139, 0, 255),
-            };
-
-            var result = new List<System.Windows.Media.Color>();
-            if (!string.IsNullOrEmpty(data))
-            {
-                foreach (var part in data.Split(',', System.StringSplitOptions.RemoveEmptyEntries))
-                {
-                    try
-                    {
-                        var hex = part.Trim();
-                        if (hex.StartsWith("#")) hex = hex.Substring(1);
-                        if (hex.Length == 6)
-                        {
-                            var r = byte.Parse(hex.Substring(0, 2), System.Globalization.NumberStyles.HexNumber);
-                            var g = byte.Parse(hex.Substring(2, 2), System.Globalization.NumberStyles.HexNumber);
-                            var b = byte.Parse(hex.Substring(4, 2), System.Globalization.NumberStyles.HexNumber);
-                            result.Add(System.Windows.Media.Color.FromRgb(r, g, b));
-                        }
-                    }
-                    catch { /* Skip invalid color entries - malformed hex values are ignored */ }
-                }
-            }
-
-            // Pad with defaults
-            while (result.Count < count)
-                result.Add(defaults[result.Count % defaults.Length]);
-
-            return result.Take(count).ToList();
-        }
-
 
         private async void Misc_Tick(object sender, EventArgs e)
         {

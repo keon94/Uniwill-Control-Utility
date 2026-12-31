@@ -44,11 +44,11 @@ namespace Uniwill_Control_Utility.Models
 
         public CustomPreset Water { get; set; } = new();
 
-        /// <summary>The keyboard backlight this profile sets on either cooling; null leaves it alone.</summary>
-        public KeyboardLighting? Keyboard { get; set; }
+        /// <summary>The Keyboard page's profile this one runs on either cooling; null for the user's own.</summary>
+        public string? KeyboardProfile { get; set; }
 
-        /// <summary>The light bar this profile sets on either cooling; null leaves it alone.</summary>
-        public LightBarLighting? LightBar { get; set; }
+        /// <summary>The same of the Light Bar page.</summary>
+        public string? LightBarProfile { get; set; }
 
         [JsonIgnore]
         public string Key => PowerProfileKey.ForProfile(Id);

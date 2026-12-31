@@ -175,7 +175,7 @@ namespace Uniwill_Control_Utility.Services
         public static string StampOf(PresetSelection selection)
         {
             string values = PresetProfiles.SettingsFor(selection) is { } half ? JsonSerializer.Serialize(half) : "default";
-            string lighting = selection.Profile is { } p ? $"{JsonSerializer.Serialize(p.Keyboard)}|{JsonSerializer.Serialize(p.LightBar)}" : "";
+            string lighting = selection.Profile is { } p ? $"{p.KeyboardProfile}|{p.LightBarProfile}" : "";
             return $"{selection.Key}|{PresetProfiles.CurrentVariant}|{values}|{GpuTuner.SystemProfileId}|{lighting}";
         }
 

@@ -13,7 +13,6 @@
       d:DesignHeight="1000" d:DesignWidth="800"
       Title="Adaptive Mode"
       Loaded="Page_Loaded"
-      Unloaded="Page_Unloaded"
       ScrollViewer.CanContentScroll="False"
       SnapsToDevicePixels="True"
       UseLayoutRounding="True">
@@ -386,12 +385,12 @@
                                 </Grid>
                                 <!-- The Water half's cooling curve: there is no liquid cooler on Air -->
                                 <StackPanel x:Name="spWcCurve">
-                                    <controls:CurveRow x:Name="coolingCurveRow"
-                                                       Kind="Cooling"
-                                                       HasSwitch="False"
-                                                       Title="Cooling Curve"
-                                                       Caption="Runs on the water cooler's pump and fan, and turns Smart Mode on"
-                                                       Edited="curveRow_Edited" />
+                                    <controls:ProfileRow x:Name="coolingCurveRow"
+                                                         Kind="Cooling"
+                                                         HasSwitch="False"
+                                                         Title="Cooling Curve"
+                                                         Caption="Runs on the water cooler's pump and fan, and turns Smart Mode on"
+                                                         Edited="curveRow_Edited" />
                                     <Border Height="1" Margin="-58,12,-46,12"
                                             Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
                                 </StackPanel>
@@ -511,12 +510,12 @@
                                 </Grid>
                             </ui:CardExpander.Header>
                             <StackPanel>
-                                <controls:CurveRow x:Name="fanCurveRow"
-                                                   Kind="Fan"
-                                                   HasSwitch="False"
-                                                   Title="Fan Curve"
-                                                   Caption="Runs on both the CPU and GPU fan"
-                                                   Edited="curveRow_Edited" />
+                                <controls:ProfileRow x:Name="fanCurveRow"
+                                                     Kind="Fan"
+                                                     HasSwitch="False"
+                                                     Title="Fan Curve"
+                                                     Caption="Runs on both the CPU and GPU fan"
+                                                     Edited="curveRow_Edited" />
                             </StackPanel>
                         </ui:CardExpander>
 
@@ -903,7 +902,12 @@
                                     Unchecked="cbxKbEnabled_Toggled" />
                             </Grid>
                         </ui:CardExpander.Header>
-                        <controls:KeyboardLightingEditor x:Name="keyboardEditor" Edited="keyboardEditor_Edited" />
+                        <controls:ProfileRow x:Name="keyboardRow"
+                                             Kind="Keyboard"
+                                             HasSwitch="False"
+                                             Title="Profile"
+                                             Caption="Profiles are made and edited on the Keyboard page"
+                                             Edited="keyboardRow_Edited" />
                     </ui:CardExpander>
 
                     <!-- Light Bar - only visible on supported hardware -->
@@ -943,7 +947,12 @@
                                 </StackPanel>
                             </Grid>
                         </ui:CardExpander.Header>
-                        <controls:LightBarEditor x:Name="lightBarEditor" Edited="lightBarEditor_Edited" />
+                        <controls:ProfileRow x:Name="lightBarRow"
+                                             Kind="LightBar"
+                                             HasSwitch="False"
+                                             Title="Profile"
+                                             Caption="Profiles are made and edited on the Light Bar page"
+                                             Edited="lightBarRow_Edited" />
                     </ui:CardExpander>
 
                     <!-- Overlay: this game's own, in place of the Overlay page's -->

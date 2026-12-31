@@ -35,26 +35,6 @@ public sealed class AdaptiveTuningTests
     }
 
     [Fact]
-    public void AGamesLighting_IsTheShapeAPresetHolds_StoredInTheSameFields()
-    {
-        var game = new AdaptivePreset
-        {
-            Keyboard = new KeyboardLighting { EffectMode = "Wave", EffectSpeed = 3, ColorR = 9, BetterRgb = new AdaptiveBetterRgbSettings { Enabled = true, Mode = "Flame" } },
-            LightBar = new LightBarLighting { Power = false, Effect = 4, Speed = 9 },
-        };
-
-        var saved = SavedRow("Doom", game);
-        Assert.Equal(("Wave", 9, 9), ((string)saved["KbEffectMode"]!, (int)saved["KbColorR"]!, (int)saved["LbSpeed"]!));
-        Assert.Null(saved["Keyboard"]);
-        Assert.Null(saved["LightBar"]);
-
-        AdaptivePreset loaded = new AdaptivePresetManager(_store).GetPreset("Doom")!;
-        Assert.Equal(System.Text.Json.JsonSerializer.Serialize(game.Keyboard), System.Text.Json.JsonSerializer.Serialize(loaded.Keyboard));
-        Assert.Equal(System.Text.Json.JsonSerializer.Serialize(game.LightBar), System.Text.Json.JsonSerializer.Serialize(loaded.LightBar));
-        Assert.True(loaded.Keyboard.DrivesLightBar is false && loaded.Keyboard.BetterRgb.Mode == "Flame");
-    }
-
-    [Fact]
     public void AGamesOverlay_SurvivesASave_AndAsksForRtssOnlyWhileItShows()
     {
         var manager = new AdaptivePresetManager(_store);

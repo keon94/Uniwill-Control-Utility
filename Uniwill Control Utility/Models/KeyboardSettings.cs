@@ -1,15 +1,66 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Newtonsoft.Json;
 
 namespace Uniwill_Control_Utility.Models
 {
     /// <summary>
-    /// Persisted settings for the Keyboard RGB page.
-    /// Stored as the keyboard config document
+    /// The Keyboard RGB page's settings, stored as the keyboard config document: the look that
+    /// runs, the profile it belongs to, and what is the page's own whichever profile runs.
     /// </summary>
-    public class KeyboardSettings
+    public sealed class KeyboardSettings : KeyboardLook
     {
+        /// <summary>The selected profile (<see cref="Services.LightingProfiles.Keyboard"/>).</summary>
+        public string Profile { get; set; } = Services.LightingProfiles.FirstName;
+
+        /// <summary>
+        /// Whether the idle timer is enabled. When true, the keyboard backlight
+        /// automatically turns off after a period of keyboard/mouse inactivity.
+        /// </summary>
+        public bool IdleTimerEnabled { get; set; } = false;
+
+        /// <summary>
+        /// Auto-power policy: when true, the keyboard backlight is turned off while
+        /// the laptop is unplugged (on battery) and restored to the user's saved
+        /// PowerOn intent when plugged in. The PowerOn field stays the user's intent.
+        /// </summary>
+        public bool AutoPowerOffOnBattery { get; set; } = false;
+
+        /// <summary>
+        /// Idle timer duration in minutes. Range 5-60. Default 10 (matches XMG CC).
+        /// </summary>
+        public int IdleTimerMinutes { get; set; } = 10;
+
+        /// <summary>BetterRGB's target frame rate, 15-60.</summary>
+        public int BetterRgbFps { get; set; } = 30;
+
+        /// <summary>
+        /// The currently selected color in the per-key color picker.
+        /// Stored as "R,G,B". Default is white (255,255,255).
+        /// </summary>
+        public string PerKeyPickerColor { get; set; } = "255,255,255";
+
+        /// <summary>These settings with another profile's look.</summary>
+        public KeyboardSettings With(Services.LightingProfile<KeyboardLook> profile)
+        {
+            KeyboardSettings settings = JsonConvert.DeserializeObject<KeyboardSettings>(JsonConvert.SerializeObject(this))!;
+            JsonConvert.PopulateObject(JsonConvert.SerializeObject(profile.Look), settings);
+            settings.Profile = profile.Name;
+            return settings;
+        }
+    }
+
+    /// <summary>All a keyboard profile sets: backlight on or off, engine, effect, colours, per-key colours.</summary>
+    public class KeyboardLook
+    {
+        /// <summary>A copy of the look alone, also of a whole <see cref="KeyboardSettings"/>.</summary>
+        public KeyboardLook CopyLook() => JsonConvert.DeserializeObject<KeyboardLook>(JsonConvert.SerializeObject(this))!;
+
+        /// <summary>The streamer draws the light bar too: nothing else should write it.</summary>
+        [JsonIgnore]
+        public bool DrivesLightBar => PowerOn && Engine == KeyboardEngine.BetterRGB && BetterRgbLightBarSync;
+
         /// <summary>
         /// Whether the keyboard backlight is powered on.
         /// </summary>
@@ -43,17 +94,10 @@ namespace Uniwill_Control_Utility.Models
         /// <summary>
         /// Which lighting engine drives the effects. Hardware (default) uses the ITE
         /// controller's built-in firmware MCU effects; BetterRGB renders the same effect
-        /// list in software and streams per-key frames to the controller at TargetFps.
+        /// list in software and streams per-key frames to the controller.
         /// Serialized as an int, so JSON written by older versions defaults to Hardware.
         /// </summary>
         public KeyboardEngine Engine { get; set; } = KeyboardEngine.Hardware;
-
-        /// <summary>
-        /// Streamer engine frame rate target (1-60). Only used when Engine is BetterRGB.
-        /// OpenRevo's BetterRGB advertises 60 FPS; lower values trade smoothness for
-        /// less HID traffic (each frame is 6 row announces + 6 output reports).
-        /// </summary>
-        public int TargetFps { get; set; } = 60;
 
         /// <summary>
         /// Streamer engine brightness 0-100 — OpenRevo/BetterRGB's g_brightness
@@ -79,9 +123,6 @@ namespace Uniwill_Control_Utility.Models
         /// Breathing.
         /// </summary>
         public BetterRgbEffect BetterRgbMode { get; set; } = BetterRgbEffect.Breathing;
-
-        /// <summary>Streamer FPS target 15-60 (reference TARGET_FPS_DEFAULT 30).</summary>
-        public int BetterRgbFps { get; set; } = 30;
 
         /// <summary>
         /// Light bar sync: while the BetterRGB engine streams, the front light bar
@@ -244,18 +285,6 @@ namespace Uniwill_Control_Utility.Models
         /// </summary>
         public string MultiColors { get; set; } = "";
 
-        /// <summary>
-        /// Whether the idle timer is enabled. When true, the keyboard backlight
-        /// automatically turns off after a period of keyboard/mouse inactivity.
-        /// </summary>
-        public bool IdleTimerEnabled { get; set; } = false;
-
-        /// <summary>
-        /// Auto-power policy: when true, the keyboard backlight is turned off while
-        /// the laptop is unplugged (on battery) and restored to the user's saved
-        /// PowerOn intent when plugged in. The PowerOn field stays the user's intent.
-        /// </summary>
-        public bool AutoPowerOffOnBattery { get; set; } = false;
 
         /// <summary>
         /// Whether touch-reactive mode is enabled for effects that support it
@@ -265,10 +294,6 @@ namespace Uniwill_Control_Utility.Models
         /// </summary>
         public bool TouchReactive { get; set; } = false;
 
-        /// <summary>
-        /// Idle timer duration in minutes. Range 5-60. Default 10 (matches XMG CC).
-        /// </summary>
-        public int IdleTimerMinutes { get; set; } = 10;
 
         /// <summary>
         /// Per-key color override mode. When true, the keyboard uses per-key colors
@@ -276,11 +301,6 @@ namespace Uniwill_Control_Utility.Models
         /// </summary>
         public bool PerKeyMode { get; set; } = false;
 
-        /// <summary>
-        /// The currently selected color in the per-key color picker.
-        /// Stored as "R,G,B". Default is white (255,255,255).
-        /// </summary>
-        public string PerKeyPickerColor { get; set; } = "255,255,255";
 
         /// <summary>
         /// Per-key colors for all 126 zones. Stored as "R,G,B" per zone, pipe-separated.
@@ -412,7 +432,7 @@ namespace Uniwill_Control_Utility.Models
     /// Lighting engines for the keyboard. Hardware sends the effect byte to the ITE
     /// controller's firmware MCU (the original path); BetterRGB is the software
     /// streamer engine (port of OpenRevo's BetterRGB): frames are rendered per key
-    /// in software and streamed through UserMode (0x33) at <c>TargetFps</c>.
+    /// in software and streamed through UserMode (0x33) at <c>BetterRgbFps</c>.
     /// </summary>
     public enum KeyboardEngine : byte
     {

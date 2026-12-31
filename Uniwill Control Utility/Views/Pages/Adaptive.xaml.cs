@@ -63,6 +63,8 @@ namespace Uniwill_Control_Utility.Views.Pages
             PresetProfileApplier.Applied += OnPresetApplied;
             PresetCurves.FanCurveRenamed += OnFanCurveRenamed;
             PresetCurves.CoolingCurveRenamed += OnCoolingCurveRenamed;
+            LightingProfiles.Keyboard.Renamed += OnKeyboardProfileRenamed;
+            LightingProfiles.LightBar.Renamed += OnLightBarProfileRenamed;
             SetUpOverrides();
             spFrequency.Visibility = frequencyWindow.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
             tbFrequencyHint.Text = frequencyWindow.Hint;
@@ -1252,33 +1254,6 @@ namespace Uniwill_Control_Utility.Views.Pages
                     // Don't reset tracking on navigation — just load the preset UI values
                     loadPreset(presetName, resetTracking: false);
                 }, DispatcherPriority.Render);
-            }
-        }
-
-        private void Page_Unloaded(object sender, RoutedEventArgs e)
-        {
-            // Save current UI values back to the active preset so that
-            // unsaved changes (e.g., speed, brightness, color) persist
-            // across navigation. Without this, Page_Loaded reloads the
-            // preset from disk and overwrites in-flight edits.
-            if (cbxPowerPreset.SelectedItem is string presetName && adaptivePresetManager != null && cbxKbEnabled.IsChecked == true)
-            {
-                try
-                {
-                    var existing = adaptivePresetManager.GetPreset(presetName);
-                    if (existing != null)
-                    {
-                        // Patch only the keyboard RGB fields that can be edited
-                        // without clicking Save Preset.
-                        existing.Keyboard = keyboardEditor.Read();
-
-                        adaptivePresetManager.SavePreset(presetName, existing);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine($"[Adaptive] Page_Unloaded save failed: {ex.Message}");
-                }
             }
         }
 
