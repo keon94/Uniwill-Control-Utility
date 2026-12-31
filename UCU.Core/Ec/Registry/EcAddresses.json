@@ -30,8 +30,8 @@
 
     { "name": "REG_MAIN_FAN_RPM_LO", "value": "0x0464", "access": "ro", "domain": "fan", "evidence": "uniwill-laptop-driver; big-endian u16 with REG_MAIN_FAN_RPM_HI (EcEngine.cs:38 header, :839 doc - the low-address byte is the HIGH byte)" },
     { "name": "REG_MAIN_FAN_RPM_HI", "value": "0x0465", "access": "ro", "domain": "fan", "evidence": "uniwill-laptop-driver; big-endian u16 pair with REG_MAIN_FAN_RPM_LO" },
-    { "name": "REG_SECOND_FAN_RPM_LO", "value": "0x046C", "access": "ro", "domain": "fan", "evidence": "uniwill-laptop-driver; 0x046C/0x046B pair (EcEngine.cs:849 doc)" },
-    { "name": "REG_SECOND_FAN_RPM_HI", "value": "0x046B", "access": "ro", "domain": "fan", "evidence": "uniwill-laptop-driver; 0x046C/0x046B pair" },
+    { "name": "REG_SECOND_FAN_RPM_LO", "value": "0x046C", "access": "ro", "domain": "fan", "evidence": "uniwill-laptop-driver; big-endian u16 with REG_SECOND_FAN_RPM_HI, the low-address byte is the HIGH byte like the main fan" },
+    { "name": "REG_SECOND_FAN_RPM_HI", "value": "0x046D", "access": "ro", "domain": "fan", "evidence": "measured 2026-12-31 on a HYDROC-16 G2: 0x046D moves with the fan, 0x046B holds the PL2 watts" },
 
     { "name": "REG_MANUAL_FAN_CTRL", "value": "0x0751", "domain": "fan", "evidence": "uniwill-laptop-driver; carries FAN_MODE_* level bits (dual-purpose with the OVERBOOST profile, EcEngine.cs:2210)" },
     { "name": "REG_FAN_SWITCH_SPEED", "value": "0x0787", "domain": "fan", "evidence": "uniwill-laptop-driver; also the last write of every OEM stock-mode body (OEM_MODE_COMMIT, EcEngine.cs:1850)" },

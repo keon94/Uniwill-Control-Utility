@@ -642,16 +642,9 @@ namespace Uniwill_Control_Utility.Services
                 // Game is in focus — build and write the OSD.
                 HardwareMetricsSnapshot hardware = _hardware.ReadSnapshot();
 
-                // Enrich with EC fan duty data (cached, non-blocking read).
+                // Enrich with EC fan data (cached, non-blocking read).
                 if (_ecTelemetry is not null)
-                {
-                    EcFanDutySnapshot ecFan = _ecTelemetry.ReadFanDuty();
-                    hardware = hardware with
-                    {
-                        CpuFanSpeed = ecFan.CpuFanPercent,
-                        GpuFanSpeed = ecFan.GpuFanPercent
-                    };
-                }
+                    hardware = hardware.WithFans(_ecTelemetry.ReadFanDuty());
 
                 // Gather Hydro UI data (null when not connected or disabled in options).
                 HydroUiSnapshot? hydroUi = null;

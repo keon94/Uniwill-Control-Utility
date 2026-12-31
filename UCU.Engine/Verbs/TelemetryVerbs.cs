@@ -27,6 +27,8 @@ namespace UCU.Engine
                 {
                     CpuFanDuty = duty.CpuFanDuty,
                     GpuFanDuty = duty.GpuFanDuty,
+                    CpuFanRpm = EcSensorPlausibility.Rpm(duty.CpuFanRpm),
+                    GpuFanRpm = EcSensorPlausibility.Rpm(duty.GpuFanRpm),
                 });
             });
 

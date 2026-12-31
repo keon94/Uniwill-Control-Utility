@@ -5,7 +5,7 @@ namespace Uniwill_Control_Utility.Models
     /// <summary>
     /// The app's fan-duty view: raw values on the EC 0-200 scale from
     /// <see cref="UCU.Contracts.Capabilities.IEcTelemetryCapability"/>, converted for
-    /// display by the percent properties. Shared by every consumer that shows fan
+    /// display by the percent properties, and the RPMs of laptops that report them. Shared by every consumer that shows fan
     /// state (dashboard, fan page, tray, overlay).
     ///
     /// This is a UI model, deliberately not the wire DTO: the DTO carries raw fields
@@ -13,7 +13,9 @@ namespace Uniwill_Control_Utility.Models
     /// </summary>
     public readonly record struct EcFanDutySnapshot(
         int CpuFanDuty,
-        int GpuFanDuty)
+        int GpuFanDuty,
+        int CpuFanRpm = 0,
+        int GpuFanRpm = 0)
     {
         public static EcFanDutySnapshot Empty { get; } = new();
 

@@ -137,7 +137,7 @@ public sealed class EcVaultRegistryTests
                 ["REG_RGB_BLUE"] = 0x076B, // HEAD UCU.Hardware\Ec\EcEngine.cs
                 ["REG_RGB_GREEN"] = 0x076A, // HEAD UCU.Hardware\Ec\EcEngine.cs
                 ["REG_RGB_RED"] = 0x0769, // HEAD UCU.Hardware\Ec\EcEngine.cs
-                ["REG_SECOND_FAN_RPM_HI"] = 0x046B, // HEAD UCU.Hardware\Ec\EcEngine.cs
+                ["REG_SECOND_FAN_RPM_HI"] = 0x046D, // measured; 0x046B is no fan register
                 ["REG_SECOND_FAN_RPM_LO"] = 0x046C, // HEAD UCU.Hardware\Ec\EcEngine.cs
                 ["REG_SSD_TEMP"] = 0x07D1, // HEAD UCU.Hardware\Ec\EcEngine.cs
                 ["REG_SUPPORT_1"] = 0x0765, // HEAD UCU.Hardware\Ec\EcEngine.cs

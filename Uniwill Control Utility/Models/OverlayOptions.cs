@@ -5,8 +5,10 @@ namespace Uniwill_Control_Utility.Models
     {
         public bool ShowPreset { get; init; }
         public bool ShowCpuRow { get; init; } = true;
+        public bool ShowCpuFanRpm { get; init; }
         public bool ShowRamRow { get; init; } = true;
         public bool ShowGpuRow { get; init; } = true;
+        public bool ShowGpuFanRpm { get; init; }
         public bool ShowGpuVoltage { get; init; }
         public bool ShowGpuLimit { get; init; }
         public bool ShowVramRow { get; init; } = true;

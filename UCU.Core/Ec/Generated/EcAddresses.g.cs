@@ -28,11 +28,11 @@ namespace UCU.Core.Ec.Generated
         /// <summary>REG_MAIN_FAN_RPM_HI | domain: fan | access: ro | uniwill-laptop-driver; big-endian u16 pair with REG_MAIN_FAN_RPM_LO</summary>
         public const ushort REG_MAIN_FAN_RPM_HI = 0x0465;
 
-        /// <summary>REG_SECOND_FAN_RPM_LO | domain: fan | access: ro | uniwill-laptop-driver; 0x046C/0x046B pair (EcEngine.cs:849 doc)</summary>
+        /// <summary>REG_SECOND_FAN_RPM_LO | domain: fan | access: ro | uniwill-laptop-driver; big-endian u16 with REG_SECOND_FAN_RPM_HI, the low-address byte is the HIGH byte like the main fan</summary>
         public const ushort REG_SECOND_FAN_RPM_LO = 0x046C;
 
-        /// <summary>REG_SECOND_FAN_RPM_HI | domain: fan | access: ro | uniwill-laptop-driver; 0x046C/0x046B pair</summary>
-        public const ushort REG_SECOND_FAN_RPM_HI = 0x046B;
+        /// <summary>REG_SECOND_FAN_RPM_HI | domain: fan | access: ro | measured 2026-12-31 on a HYDROC-16 G2: 0x046D moves with the fan, 0x046B holds the PL2 watts</summary>
+        public const ushort REG_SECOND_FAN_RPM_HI = 0x046D;
 
         /// <summary>REG_MANUAL_FAN_CTRL | domain: fan | access: rw | uniwill-laptop-driver; carries FAN_MODE_* level bits (dual-purpose with the OVERBOOST profile, EcEngine.cs:2210)</summary>
         public const ushort REG_MANUAL_FAN_CTRL = 0x0751;

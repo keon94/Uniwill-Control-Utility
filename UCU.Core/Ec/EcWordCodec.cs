@@ -5,9 +5,8 @@ namespace UCU.Core.Ec
     /// <summary>
     /// Decodes the multi-register EC values.
     ///
-    /// Byte order is not uniform across the register map: the main fan RPM is
-    /// big-endian across its pair, the secondary fan's high byte sits at the higher
-    /// address of the pair named after it, and the battery block is little-endian.
+    /// Byte order is not uniform across the register map: both fan RPMs are
+    /// big-endian across their pairs, and the battery block is little-endian.
     /// These helpers exist so callers name the byte order they are reading instead of
     /// inlining a shift that reads the same either way, and so the derived battery
     /// math (health, Kelvin) has one tested implementation.

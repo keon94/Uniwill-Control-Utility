@@ -114,7 +114,7 @@ Field case (2026-12-10, before this fix): six times in two days, after a UCU rel
 
 `HardwareMonitoringService` exposes category leases over LibreHardwareMonitor; Dashboard holds a persistent CPU/GPU/memory/battery lease, temporary consumers get `IDisposable` leases.
 
-`EcTelemetryService` is the EC-telemetry counterpart: it polls fan duty, temperatures and RPM through `IEcTelemetryCapability` (the `telemetry` queue keeps these fast reads unblocked behind writes in other domains) and feeds the tray, overlay and dashboard.
+`EcTelemetryService` is the EC-telemetry counterpart: it polls fan duty, temperatures and RPM through `IEcTelemetryCapability` (the `telemetry` queue keeps these fast reads unblocked behind writes in other domains) and feeds the tray, overlay and dashboard. A fan RPM that is 0 or implausible counts as not reported: the CPU and GPU cards then show the percentage alone, and the overlay has no RPM row.
 
 The overlay's extra metrics have three sources. GPU memory temperature (in the VRAM row) and limit reason come with the fast sensor group: the reason is NVML's clocks event reasons (`NvTuning.ReadLimits`, `GpuLimits`), read under the same guard as the rest of the GPU row. GPU voltage is NVAPI's current core voltage (`NvTuning.ReadCoreVoltage`), read there too. CPU VRM temperature, CPU voltage (the VDDCR_VDD rail, not the per-core VIDs), CPU current (TDC and EDC), GPU hotspot and GPU input current come from HWiNFO64's shared memory (`HwInfoReader`): LibreHardwareMonitor has the hotspot only for an administrator, which the app is not. The input current is its board input power divided by the voltage. The active preset is the title bar's. A metric without a reading gets no row (`RtssOsdFormatter`).
 

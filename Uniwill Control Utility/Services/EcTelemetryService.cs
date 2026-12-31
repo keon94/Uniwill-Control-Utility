@@ -282,7 +282,7 @@ namespace Uniwill_Control_Utility.Services
                     try
                     {
                         UCU.Contracts.FanDutySnapshotDto dto = await telemetry.GetFanDutyAsync().ConfigureAwait(false);
-                        return new EcFanDutySnapshot(dto.CpuFanDuty, dto.GpuFanDuty);
+                        return new EcFanDutySnapshot(dto.CpuFanDuty, dto.GpuFanDuty, dto.CpuFanRpm, dto.GpuFanRpm);
                     }
                     catch (Exception ex)
                     {

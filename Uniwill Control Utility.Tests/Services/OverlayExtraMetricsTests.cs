@@ -16,7 +16,7 @@ public sealed class OverlayExtraMetricsTests
         ShowCpuRow = false, ShowRamRow = false, ShowGpuRow = false, ShowVramRow = false,
         ShowFpsCurrent = false, ShowFpsOnePercentLow = false, ShowFpsPointOnePercentLow = false,
         ShowGpuHotSpot = true, ShowGpuLimit = true, ShowCpuVrm = true, ShowCpuCurrent = true, ShowGpuCurrent = true,
-        ShowCpuVoltage = true, ShowGpuVoltage = true,
+        ShowCpuVoltage = true, ShowGpuVoltage = true, ShowCpuFanRpm = true, ShowGpuFanRpm = true,
     };
 
     [Theory]
@@ -41,6 +41,9 @@ public sealed class OverlayExtraMetricsTests
         Assert.DoesNotContain("VRM", withoutHwInfo);
         Assert.DoesNotContain("AMP", withoutHwInfo);
         Assert.DoesNotContain("VOLT", withoutHwInfo);
+        Assert.DoesNotContain("FAN", withoutHwInfo);
+        Assert.DoesNotContain("FAN", RtssOsdFormatter.Build(hardware with { CpuFanRpm = -1, GpuFanRpm = -1 }, FpsMetricsSnapshot.Empty, ExtrasOnly));
+        Assert.Contains("1850", RtssOsdFormatter.Build(hardware with { GpuFanRpm = 1850 }, FpsMetricsSnapshot.Empty, ExtrasOnly));
         Assert.Contains("1.015", RtssOsdFormatter.Build(hardware with { GpuVoltage = 1.015 }, FpsMetricsSnapshot.Empty, ExtrasOnly));
 
         string gpuOnly = RtssOsdFormatter.Build(hardware, FpsMetricsSnapshot.Empty, ExtrasOnly, hwInfo: new HwInfoMetrics { GpuInputCurrent = 12.24 })!;

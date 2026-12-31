@@ -22,8 +22,8 @@ namespace UCU.Engine
                     // on the page or in an overlay. -1 renders as "unknown".
                     CpuTemperature = EcSensorPlausibility.Temperature(ec.GetCpuTemperature()),
                     GpuTemperature = EcSensorPlausibility.Temperature(ec.GetGpuTemperature()),
-                    MainFanRpm = EcSensorPlausibility.Rpm(ec.GetMainFanRpm()),
-                    SecondFanRpm = EcSensorPlausibility.Rpm(ec.GetSecondFanRpm()),
+                    MainFanRpm = EcSensorPlausibility.Rpm(duty.CpuFanRpm),
+                    SecondFanRpm = EcSensorPlausibility.Rpm(duty.GpuFanRpm),
                     CpuFanDuty = duty.CpuFanDuty,
                     GpuFanDuty = duty.GpuFanDuty,
                     TurboActive = ec.IsTurboActive(),

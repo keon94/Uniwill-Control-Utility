@@ -1077,17 +1077,17 @@ namespace UCU.Hardware.Ec
         }
 
         /// <summary>
-        /// Reads the secondary fan RPM (registers 0x046C/0x046B).
+        /// Reads the secondary fan RPM (big-endian like the main fan's: 0x046C is high byte, 0x046D is low byte).
         /// </summary>
         public int GetSecondFanRpm()
         {
-            byte lo = ReadECRegister(REG_SECOND_FAN_RPM_LO);
-            byte hi = ReadECRegister(REG_SECOND_FAN_RPM_HI);
+            byte hi = ReadECRegister(REG_SECOND_FAN_RPM_LO);
+            byte lo = ReadECRegister(REG_SECOND_FAN_RPM_HI);
             return (hi << 8) | lo;
         }
 
         /// <summary>
-        /// Captures the EC fan-duty values displayed by the dashboard and fan-control page
+        /// Captures the EC fan duty and RPM displayed by the dashboard and fan-control page
         /// under one native-I/O lock. Callers should normally use
         /// <see cref="EcTelemetryService"/> so this work stays off the UI thread.
         /// </summary>
@@ -1099,7 +1099,7 @@ namespace UCU.Hardware.Ec
                 int cpuFanDuty = ReadECRaw(REG_PWM_1);
                 int gpuFanDuty = ReadECRaw(REG_PWM_2);
 
-                return new EcFanDutySnapshot(cpuFanDuty, gpuFanDuty);
+                return new EcFanDutySnapshot(cpuFanDuty, gpuFanDuty, GetMainFanRpm(), GetSecondFanRpm());
             }
         }
 
@@ -1794,8 +1794,8 @@ namespace UCU.Hardware.Ec
                 ProjectIdRaw = GetProjectId(),
                 CpuTemperature = GetCpuTemperature(),
                 GpuTemperature = GetGpuTemperature(),
-                MainFanRpm = GetMainFanRpm(),
-                SecondFanRpm = GetSecondFanRpm(),
+                MainFanRpm = duty.CpuFanRpm,
+                SecondFanRpm = duty.GpuFanRpm,
                 CpuFanDuty = duty.CpuFanDuty,
                 GpuFanDuty = duty.GpuFanDuty,
                 Pl1 = GetPl1(),
