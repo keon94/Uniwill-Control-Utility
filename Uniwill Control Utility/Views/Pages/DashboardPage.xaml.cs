@@ -1,14 +1,17 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
+using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Properties;
 using Uniwill_Control_Utility.Scripts;
 using Uniwill_Control_Utility.Scripts.Misc;
 using Uniwill_Control_Utility.Services;
 using Uniwill_Control_Utility.ViewModels;
+using Uniwill_Control_Utility.Views.Controls;
 using Wpf.Ui;
 using Wpf.Ui.Abstractions.Controls;
 
@@ -37,6 +40,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             ViewModel.MetricsUpdated += OnMetricsUpdated;
             ViewModel.DeviceMetricsUpdated += OnDeviceMetricsUpdated;
+            ViewModel.DisksUpdated += OnDisksUpdated;
 
             InitializeDeviceInfo();
             InitializeDeviceControls();
@@ -386,6 +390,18 @@ namespace Uniwill_Control_Utility.Views.Pages
             return upper.Contains("RADEON") &&
                    !upper.Contains("RX ") &&
                    !upper.Contains("PRO ");
+        }
+
+        private void OnDisksUpdated(object? sender, IReadOnlyList<DiskReading> disks)
+        {
+            while (_disks.Children.Count > disks.Count)
+                _disks.Children.RemoveAt(_disks.Children.Count - 1);
+            while (_disks.Children.Count < disks.Count)
+                _disks.Children.Add(new DiskControl { Margin = new Thickness(4, 0, 4, 8) });
+            _disks.Columns = Math.Clamp(disks.Count, 1, 2);
+
+            for (int i = 0; i < disks.Count; i++)
+                ((DiskControl)_disks.Children[i]).Show(disks[i]);
         }
 
         private void OnDeviceMetricsUpdated(object? sender, DeviceMetricsSnapshot snapshot)

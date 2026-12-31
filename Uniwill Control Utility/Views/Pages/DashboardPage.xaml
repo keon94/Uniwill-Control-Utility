@@ -93,6 +93,9 @@
                                                  KeyDown="DashboardCard_KeyDown" />
                     </Grid>
 
+                    <!-- A card per internal drive, two in a row; the cards carry the gaps. -->
+                    <UniformGrid x:Name="_disks" Margin="-4,0" />
+
                     <!-- Device status row: Hydro UI & Flydigi Cooler -->
                     <Grid x:Name="_deviceRow"
                           Margin="0">
