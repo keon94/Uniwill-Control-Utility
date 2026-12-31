@@ -13,6 +13,11 @@ public sealed class DashboardSegmentedBarTests
     [InlineData(100, 100, 20, 20)]
     [InlineData(120, 100, 20, 20)]
     [InlineData(-5, 100, 20, 0)]
+    [InlineData(1, 9, 9, 1)] // GPU power states, one segment each
+    [InlineData(4, 9, 9, 4)]
+    [InlineData(5, 9, 9, 5)]
+    [InlineData(7, 9, 9, 7)]
+    [InlineData(9, 9, 9, 9)]
     public void CalculateActiveSegments_ClampsAndFloorsProportion(
         double value,
         double maximum,

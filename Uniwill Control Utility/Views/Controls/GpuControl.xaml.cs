@@ -1,3 +1,5 @@
+using System;
+using System.Windows;
 using System.Windows.Controls;
 using Uniwill_Control_Utility.Services;
 
@@ -34,6 +36,11 @@ namespace Uniwill_Control_Utility.Views.Controls
 
             _gpuClockBar.Value = snapshot.GpuClockMhz;
             _gpuClockLabel.Text = snapshot.GpuClockMhz > 0 ? $"{snapshot.GpuClockMhz}MHz" : "--";
+
+            // Only NVIDIA's driver reports a power state.
+            _powerStateRow.Height = snapshot.ActiveGpuType == ActiveGpuType.Nvidia ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+            _gpuPowerStateBar.Value = snapshot.GpuPowerState is { } state ? 9 - Math.Min(state, 8) : 0;
+            _gpuPowerStateLabel.Text = snapshot.GpuPowerState is null ? "--" : $"P{snapshot.GpuPowerState}";
 
             bool hasMemory = snapshot.GpuMemoryTotalGb > 0;
             _gpuMemoryBar.Value = hasMemory ? snapshot.GpuMemoryUsedGb / snapshot.GpuMemoryTotalGb * 100 : 0;
