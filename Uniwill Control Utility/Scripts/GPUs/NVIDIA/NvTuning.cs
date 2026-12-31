@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading.Tasks;
 using Uniwill_Control_Utility.Scripts.Misc;
 using static NvAPIWrapper.Native.GPU.Structures.PerformanceStates20InfoV1;
 using Uniwill_Control_Utility.Models;
@@ -41,6 +42,13 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
 
         /// <summary>Returns true if a native GPU call should be blocked right now.</summary>
         public static bool IsBlocked => DateTime.UtcNow - _lastResetUtc < Cooldown;
+
+        /// <summary>Completes when the cooldown is over. A reset during the wait extends it.</summary>
+        public static async Task WaitUntilSettledAsync()
+        {
+            while (_lastResetUtc + Cooldown - DateTime.UtcNow is { Ticks: > 0 } left)
+                await Task.Delay(left).ConfigureAwait(false);
+        }
     }
 
     internal class NvTuning

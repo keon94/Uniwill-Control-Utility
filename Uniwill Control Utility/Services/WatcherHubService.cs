@@ -394,7 +394,7 @@ namespace Uniwill_Control_Utility.Services
 
                 await arbiter.RequestAsync(
                     AdaptiveGame.SourceFor(online ? PresetIntentSource.AutomationAc : PresetIntentSource.AutomationBattery),
-                    profile,
+                    () => PresetProfiles.RunningKey,
                     change.Token).ConfigureAwait(false);
             }
             catch (Exception ex)

@@ -228,6 +228,33 @@ public sealed class PresetArbiterTests
         Assert.Equal(new[] { "Turbo", "Office", "Gaming" }, _applied);
     }
 
+    [Fact]
+    public async Task QueuedReapply_TakesThePresetThatRunsWhenItsTurnComes()
+    {
+        // 2026-12-31: a wake-up and the charger at once. The resume queued behind the AC preset
+        // and must re-apply that one, not the battery preset that ran when it queued.
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        string running = "Office";
+        _applierOverride = async (profile, _) =>
+        {
+            if (_applied.Count == 0)
+                await release.Task;
+            _applied.Add(running = profile);
+        };
+
+        var arbiter = Create();
+        Advance(PresetArbiterPolicy.BootGraceWindow);
+
+        var ac = arbiter.RequestAsync(PresetIntentSource.AutomationAc, "Turbo");
+        var resume = arbiter.RequestAsync(PresetIntentSource.ResumeFromSleep, () => running);
+        Advance(PresetArbiterPolicy.DebounceWindow);
+        release.TrySetResult();
+        await Task.WhenAll(ac, resume);
+
+        Assert.DoesNotContain("Office", _applied);
+        Assert.Equal("Turbo", running);
+    }
+
     // ---- power-source supersede (2026-12-10 22:57 quick replug) -------------------
 
     [Fact]

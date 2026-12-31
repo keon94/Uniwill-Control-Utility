@@ -138,6 +138,28 @@ public sealed class PowerSourceRaceTests
         }
     }
 
+    [Fact]
+    public void GpuSwitches_RunOneAtATime_WaitOutTheCooldown_AndAskAgainBeforeThePrompt()
+    {
+        string source = ReadAppFile("Scripts", "GPUs", "NVIDIA", "GpuPowerSaving.cs");
+
+        string apply = Section(source, "public static async Task ApplyAsync", "\n        }");
+        int turn = apply.IndexOf("OneSwitchAtATime.WaitAsync()", StringComparison.Ordinal);
+        int work = apply.IndexOf("ApplyInTurnAsync(mode, stillWanted)", StringComparison.Ordinal);
+        Assert.True(turn >= 0 && turn < work && work < apply.IndexOf("OneSwitchAtATime.Release()", StringComparison.Ordinal));
+
+        foreach (string handler in new[] { "DisableDgpuAsync", "EnableDgpuAsync" })
+        {
+            string body = Section(source, $"public static async Task<bool> {handler}", "\n        }");
+
+            // Giving up during the cooldown left the dGPU off after a quick replug.
+            Assert.Contains("await GpuInteropGuard.WaitUntilSettledAsync()", body, StringComparison.Ordinal);
+            int engine = body.IndexOf("Devices.SetDgpuEnabledAsync", StringComparison.Ordinal);
+            int guard = body.LastIndexOf("StopIfNoLongerWanted(stillWanted", StringComparison.Ordinal);
+            Assert.True(engine < guard && guard < body.IndexOf("ElevatedProcess.", StringComparison.Ordinal), handler);
+        }
+    }
+
     private static int Count(string text, string value)
     {
         int count = 0;

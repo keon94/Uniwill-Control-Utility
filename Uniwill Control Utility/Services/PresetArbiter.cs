@@ -90,15 +90,25 @@ namespace Uniwill_Control_Utility.Services
         /// but is not remembered for the debounce, so the newer change's preset is never
         /// mistaken for a duplicate of it.
         /// </summary>
-        public async Task<PresetArbiterResult> RequestAsync(
-            PresetIntentSource source, string profile, CancellationToken superseded = default)
-        {
-            if (string.IsNullOrWhiteSpace(profile))
-                return new PresetArbiterResult(false, PresetArbiterAction.SuppressDuplicate, "empty profile");
+        public Task<PresetArbiterResult> RequestAsync(
+            PresetIntentSource source, string profile, CancellationToken superseded = default) =>
+            RequestAsync(source, () => profile, superseded);
 
+        /// <summary>
+        /// For a re-apply of whatever preset runs: <paramref name="currentProfile"/> is asked when
+        /// the intent's turn comes, not when it queues. A resume that read the key first put the
+        /// battery preset back over the AC one it had waited for (2026-12-31).
+        /// </summary>
+        public async Task<PresetArbiterResult> RequestAsync(
+            PresetIntentSource source, Func<string> currentProfile, CancellationToken superseded = default)
+        {
             await _gate.WaitAsync().ConfigureAwait(false);
             try
             {
+                string profile = currentProfile();
+                if (string.IsNullOrWhiteSpace(profile))
+                    return new PresetArbiterResult(false, PresetArbiterAction.SuppressDuplicate, "empty profile");
+
                 DateTime now = _clock();
                 var decision = PresetArbiterPolicy.Evaluate(
                     source,

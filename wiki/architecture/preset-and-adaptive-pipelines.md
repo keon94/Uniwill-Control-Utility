@@ -303,7 +303,7 @@ Which game runs and what it overrides is held in memory only (`AdaptiveGame`, `D
 
 - AC/DC automations and the Q-key button are suppressed while a game replaces the preset (the preset arbiter enforces this ownership rule for every source).
 - AC/DC automation edges within the 10 s startup grace window are dropped by the arbiter; the startup restore itself is a `BootRestore` intent and always applies.
-- Resume re-applies the current profile through the arbiter (serialized against racing applies) and invalidates Adaptive diff tracking.
+- Resume re-applies the current profile through the arbiter (serialized against racing applies) and invalidates Adaptive diff tracking. Like every re-apply, it asks which preset runs when its turn comes (`RequestAsync` with a function), so a charger preset applied while it queued stays.
 - Adaptive device domains then reapply on their next cycle.
 
 ## Cooler and GPU-reset re-applies
