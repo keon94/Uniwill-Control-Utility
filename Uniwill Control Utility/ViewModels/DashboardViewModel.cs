@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
@@ -23,6 +24,7 @@ namespace Uniwill_Control_Utility.ViewModels
         private readonly INavigationService _navigationService;
         private readonly IHardwareMonitoringService _hardwareMonitoring;
         private readonly EcTelemetryService _ecTelemetry;
+        private readonly DiskMonitor _diskMonitor;
         private readonly IBatteryCapability? _battery;
         private readonly IEngineCapability? _engine;
         private readonly HydroUIService _hydroUIService;
@@ -39,11 +41,13 @@ namespace Uniwill_Control_Utility.ViewModels
         private int _batteryChargeLimit;
         private BatteryEnergy? _batteryEnergy;
         private int _batteryRefreshInProgress;
+        private bool _diskRefreshInProgress;
 
         public DashboardViewModel(
             INavigationService navigationService,
             IHardwareMonitoringService hardwareMonitoring,
             EcTelemetryService ecTelemetry,
+            DiskMonitor diskMonitor,
             IBatteryCapability? battery,
             IEngineCapability? engine,
             HydroUIService hydroUIService,
@@ -57,6 +61,8 @@ namespace Uniwill_Control_Utility.ViewModels
                 ?? throw new ArgumentNullException(nameof(hardwareMonitoring));
             _ecTelemetry = ecTelemetry
                 ?? throw new ArgumentNullException(nameof(ecTelemetry));
+            _diskMonitor = diskMonitor
+                ?? throw new ArgumentNullException(nameof(diskMonitor));
             _battery = battery;
             _engine = engine;
             _hydroUIService = hydroUIService;
@@ -85,6 +91,8 @@ namespace Uniwill_Control_Utility.ViewModels
             // while the user isn't looking at the UI.
             if (Application.Current.MainWindow?.WindowState == WindowState.Minimized)
                 return;
+
+            _ = RefreshDisksAsync();
 
             try
             {
@@ -152,6 +160,30 @@ namespace Uniwill_Control_Utility.ViewModels
             }
         }
 
+        /// <summary>
+        /// Reads the drives off the UI thread. A read that a storage filter holds up only keeps
+        /// the disk cards at their last values: no second one starts beside it.
+        /// </summary>
+        private async Task RefreshDisksAsync()
+        {
+            if (_diskRefreshInProgress)
+                return;
+
+            _diskRefreshInProgress = true;
+            try
+            {
+                DisksUpdated?.Invoke(this, await Task.Run(_diskMonitor.Read));
+            }
+            catch (Exception exception)
+            {
+                Debug.WriteLine($"Could not read the drives: {exception}");
+            }
+            finally
+            {
+                _diskRefreshInProgress = false;
+            }
+        }
+
         private async void OnBatteryEcTimerTick(object? sender, EventArgs e)
         {
             // Skip polling when the app is minimized.
@@ -180,6 +212,7 @@ namespace Uniwill_Control_Utility.ViewModels
 
         public event EventHandler<HardwareMetricsSnapshot>? MetricsUpdated;
         public event EventHandler<DeviceMetricsSnapshot>? DeviceMetricsUpdated;
+        public event EventHandler<IReadOnlyList<DiskReading>>? DisksUpdated;
 
         /// <summary>
         /// Returns the navigation service for use by dashboard controls.

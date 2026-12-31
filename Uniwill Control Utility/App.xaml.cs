@@ -484,6 +484,7 @@ namespace Uniwill_Control_Utility
                         services.AddSingleton<IRtssCapability, RtssCapability>();
                         services.AddSingleton<IOemCapability, OemCapability>();
                         services.AddSingleton<EcTelemetryService>();
+                    services.AddSingleton<DiskMonitor>();
                         services.AddSingleton<IEcCpuTemperatureSource>(provider =>
                             provider.GetRequiredService<EcTelemetryService>());
                         // The engine's kernel-side sensor snapshot travels on the same

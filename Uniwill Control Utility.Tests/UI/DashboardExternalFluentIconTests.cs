@@ -15,7 +15,7 @@ public sealed class DashboardExternalFluentIconTests
     private static readonly string[] DashboardCards =
     [
         "CpuControl.xaml", "GpuControl.xaml", "MemoryControl.xaml",
-        "BatteryControl.xaml", "HydroUiControl.xaml", "FlydigiControl.xaml",
+        "BatteryControl.xaml", "DiskControl.xaml", "HydroUiControl.xaml", "FlydigiControl.xaml",
     ];
 
     [Theory]
@@ -23,6 +23,7 @@ public sealed class DashboardExternalFluentIconTests
     [InlineData("GpuControl.xaml", "F211")]
     [InlineData("MemoryControl.xaml", "EEA0")]
     [InlineData("BatteryControl.xaml", "EBC0")]
+    [InlineData("DiskControl.xaml", "EDA2")]
     [InlineData("HydroUiControl.xaml", "EB42")]
     public void DashboardCard_UsesExternalSegoeFluentIcon(string fileName, string glyph)
     {

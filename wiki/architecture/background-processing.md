@@ -49,7 +49,7 @@ flowchart TB
 
 | Surface | Work and cadence |
 | --- | --- |
-| Dashboard | Snapshot each second; EC battery details every 10 s while active. |
+| Dashboard | Snapshot each second; EC battery details every 10 s while active. Drives each second on a pool thread, one read at a time; their health log every 10 s. |
 | Fan Control | Temperature/RPM each second. |
 | Keyboard | 150 ms apply debounce; 1 s idle check; 500 ms wake check. |
 | Light Bar | 150 ms apply debounce. |
