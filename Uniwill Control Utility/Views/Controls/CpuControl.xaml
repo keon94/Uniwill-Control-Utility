@@ -14,7 +14,7 @@
             BorderThickness="1"
             CornerRadius="8"
             Padding="16"
-            Height="300"
+            Height="320"
             SnapsToDevicePixels="True">
         <Grid>
             <Grid.RowDefinitions>
@@ -106,9 +106,9 @@
                     <ColumnDefinition Width="82" />
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="30" />
-                    <RowDefinition Height="30" />
-                    <RowDefinition Height="30" />
+                    <RowDefinition Height="36" />
+                    <RowDefinition Height="36" />
+                    <RowDefinition Height="36" />
                 </Grid.RowDefinitions>
 
                 <TextBlock Grid.Row="0" VerticalAlignment="Center" Text="Power" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />

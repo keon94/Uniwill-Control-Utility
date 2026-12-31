@@ -91,6 +91,10 @@ namespace Uniwill_Control_Utility.Services
         public double GpuUsage { get; init; }
         public int GpuPowerWatts { get; init; }
         public int GpuClockMhz { get; init; }
+        public int GpuMemoryClockMhz { get; init; }
+
+        /// <summary>The highest memory clock the driver knows; NVIDIA only.</summary>
+        public int? GpuMemoryClockMaxMhz { get; init; }
         public int GpuFanSpeed { get; init; }
         public int GpuMemoryTemperature { get; init; }
 
@@ -118,6 +122,10 @@ namespace Uniwill_Control_Utility.Services
         public bool IsBatteryCharging { get; init; }
         public bool IsBatteryFullyCharged { get; init; }
         public double BatteryPowerWatts { get; init; }
+
+        /// <summary>What the battery holds and its power now; null without a battery.</summary>
+        public BatteryEnergy? BatteryEnergy { get; init; }
+
         public int BatteryTimeRemainingMinutes { get; init; }
         public int BatteryHealthPercent { get; init; }
         public int BatteryTemperatureC { get; init; }
@@ -736,6 +744,8 @@ namespace Uniwill_Control_Utility.Services
                 GpuPowerWatts = PlausibleGpuPowerWatts(
                     ReadFirstValue(gpu, SensorType.Power, "GPU Package", "GPU Power", "Core"), gpuType, gpu),
                 GpuClockMhz = Round(ReadFirstValue(gpu, SensorType.Clock, "GPU Core", "Core")),
+                GpuMemoryClockMhz = Round(ReadFirstValue(gpu, SensorType.Clock, "GPU Memory")),
+                GpuMemoryClockMaxMhz = gpuType == ActiveGpuType.Nvidia ? NvTuning.ReadMaxMemoryClock() : null,
                 GpuMemoryTemperature = Round(ReadFirstValue(gpu, SensorType.Temperature, "GPU Memory Junction")),
                 GpuVoltage = gpuType == ActiveGpuType.Nvidia ? NvTuning.ReadCoreVoltage() : 0,
                 GpuLimits = gpuType == ActiveGpuType.Nvidia ? NvTuning.ReadLimits() : null,
@@ -789,7 +799,8 @@ namespace Uniwill_Control_Utility.Services
                 BatteryPercent = powerStatus.BatteryLifePercent <= 100 ? powerStatus.BatteryLifePercent : 0,
                 IsBatteryCharging = (powerStatus.BatteryFlag & 8) != 0,
                 IsBatteryFullyCharged = powerStatus.BatteryLifePercent == 100 && powerStatus.ACLineStatus == 1,
-                BatteryTimeRemainingMinutes = powerStatus.BatteryLifeTime > 0 ? powerStatus.BatteryLifeTime / 60 : 0
+                BatteryTimeRemainingMinutes = powerStatus.BatteryLifeTime > 0 ? powerStatus.BatteryLifeTime / 60 : 0,
+                BatteryEnergy = ReadBatteryEnergy()
             };
 
             return ApplyEngineSensorSource(
@@ -916,6 +927,8 @@ namespace Uniwill_Control_Utility.Services
                 GpuUsage = 0,
                 GpuPowerWatts = 0,
                 GpuClockMhz = 0,
+                GpuMemoryClockMhz = 0,
+                GpuMemoryClockMaxMhz = null,
                 GpuMemoryTemperature = 0,
                 GpuVoltage = 0,
                 GpuLimits = null,
@@ -1599,6 +1612,41 @@ namespace Uniwill_Control_Utility.Services
 
             public void Dispose() =>
                 System.Threading.Interlocked.Exchange(ref _owner, null)?.ReleaseSuspension();
+        }
+
+        /// <summary>The battery as Windows' power manager knows it: the driver's own mWh and mW, no sensor library.</summary>
+        private static BatteryEnergy? ReadBatteryEnergy()
+        {
+            const int systemBatteryState = 5, unknownRate = int.MinValue;
+            const double milli = 1000;
+
+            if (CallNtPowerInformation(systemBatteryState, 0, 0, out SystemBatteryState battery, Marshal.SizeOf<SystemBatteryState>()) != 0 ||
+                battery.BatteryPresent == 0 || battery.FullCapacity == 0)
+                return null;
+
+            return new BatteryEnergy(
+                battery.RemainingCapacity / milli,
+                battery.FullCapacity / milli,
+                battery.Rate == unknownRate ? 0 : battery.Rate / milli);
+        }
+
+        [LibraryImport("powrprof.dll")]
+        private static partial int CallNtPowerInformation(int level, nint input, int inputSize, out SystemBatteryState output, int outputSize);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct SystemBatteryState
+        {
+            public byte AcOnLine;
+            public byte BatteryPresent;
+            public byte Charging;
+            public byte Discharging;
+            private readonly int _spareAndTag;
+            public uint FullCapacity;
+            public uint RemainingCapacity;
+            public int Rate;
+            public uint EstimatedTime;
+            public uint LowAlert;
+            public uint WarningAlert;
         }
 
         [LibraryImport("kernel32.dll")]

@@ -20,9 +20,9 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="1" />
-                <RowDefinition Height="20" />
-                <RowDefinition Height="92" />
-                <RowDefinition Height="20" />
+                <RowDefinition Height="10" />
+                <RowDefinition Height="76" />
+                <RowDefinition Height="10" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
@@ -54,33 +54,53 @@
 
             <Grid Grid.Row="3" Margin="4,0,4,0">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="2*" />
                     <ColumnDefinition Width="1" />
-                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="3*" />
                 </Grid.ColumnDefinitions>
 
                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                    <TextBlock x:Name="_batteryHealthHero" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="36" FontWeight="SemiBold" Text="--" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                    <TextBlock  Margin="1,-1,0,0" FontSize="12" Text="Health" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <TextBlock x:Name="_chargeHero" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="36" FontWeight="SemiBold" Text="--" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                    <TextBlock Margin="1,-1,0,0" FontSize="12" Text="Charge Level" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
 
                 <Border Grid.Column="1" Margin="0,6" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
 
-                <StackPanel Grid.Column="2" Margin="22,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Center">
-                    <TextBlock x:Name="_chargeLimitHero" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="36" FontWeight="SemiBold" Text="--" />
-                    <TextBlock Margin="1,-1,0,0" FontSize="12" Text="Charge Limit" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="_energyHero" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="36" FontWeight="SemiBold" Text="--" />
+                        <TextBlock x:Name="_energyFull" Margin="6,0,0,5" VerticalAlignment="Bottom" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="20" FontWeight="SemiBold" />
+                    </StackPanel>
+                    <TextBlock Margin="1,-1,0,0" FontSize="12" Text="Energy" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
             </Grid>
 
             <Grid Grid.Row="5" Margin="4,0,4,0">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="90" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="52" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" MinWidth="52" />
                 </Grid.ColumnDefinitions>
-                <TextBlock VerticalAlignment="Center" Text="Temperature" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                <controls:SegmentedBar x:Name="_batteryTempBar" Grid.Column="1" Height="10" Margin="12,0" Maximum="100" Segments="20" Fill="{DynamicResource AccentFillColorDefaultBrush}" />
-                <TextBlock x:Name="_batteryTempLabel" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="Medium" Text="--" />
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="26" />
+                    <RowDefinition Height="26" />
+                    <RowDefinition Height="26" />
+                </Grid.RowDefinitions>
+
+                <TextBlock VerticalAlignment="Center" FontSize="12" Text="Rate" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <TextBlock x:Name="_rateLabel" Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center" FontWeight="Medium" Text="--" />
+                <TextBlock Grid.Column="2" Margin="0,0,12,0" VerticalAlignment="Center" FontSize="12" Text="Health" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <TextBlock x:Name="_healthLabel" Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="Medium" Text="--" />
+
+                <TextBlock x:Name="_timeLeftCaption" Grid.Row="1" VerticalAlignment="Center" FontSize="12" Text="Time to empty" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <TextBlock x:Name="_timeLeftLabel" Grid.Row="1" Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center" FontWeight="Medium" Text="--" />
+                <TextBlock Grid.Row="1" Grid.Column="2" Margin="0,0,12,0" VerticalAlignment="Center" FontSize="12" Text="Charge Limit" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <TextBlock x:Name="_chargeLimitLabel" Grid.Row="1" Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="Medium" Text="--" />
+
+                <TextBlock Grid.Row="2" VerticalAlignment="Center" FontSize="12" Text="Temperature" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <controls:SegmentedBar x:Name="_batteryTempBar" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Height="10" Margin="12,0" Maximum="100" Segments="20" Fill="{DynamicResource AccentFillColorDefaultBrush}" />
+                <TextBlock x:Name="_batteryTempLabel" Grid.Row="2" Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="Medium" Text="--" />
             </Grid>
         </Grid>
         </Border>

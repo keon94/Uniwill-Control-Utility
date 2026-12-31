@@ -1488,6 +1488,9 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
         public static int? ReadPowerState() =>
             ReadNvml<uint>(Nvml.nvmlDeviceGetPerformanceState) is { } state and <= 15 ? (int)state : null;
 
+        public static int? ReadMaxMemoryClock() =>
+            (int?)ReadNvml((IntPtr gpu, out uint mhz) => Nvml.nvmlDeviceGetMaxClockInfo(gpu, NvmlClockType.Memory, out mhz));
+
         private delegate int NvmlRead<T>(IntPtr gpu, out T value);
 
         private static T? ReadNvml<T>(NvmlRead<T> read) where T : struct

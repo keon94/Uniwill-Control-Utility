@@ -37,6 +37,7 @@ namespace Uniwill_Control_Utility.ViewModels
         private int _batteryHealthPercent;
         private int _batteryTemperatureC;
         private int _batteryChargeLimit;
+        private BatteryEnergy? _batteryEnergy;
         private int _batteryRefreshInProgress;
 
         public DashboardViewModel(
@@ -104,9 +105,12 @@ namespace Uniwill_Control_Utility.ViewModels
                 // merged at the snapshot producer (HardwareMonitoringService.ApplyEngineSensorSource)
                 // so every consumer sees them, and RAM speed is published there too.
 
+                _batteryEnergy = snapshot.BatteryEnergy?.SmoothedFrom(_batteryEnergy);
+
                 // Enrich with cached battery EC data (refreshed every 10s)
                 snapshot = snapshot with
                 {
+                    BatteryEnergy = _batteryEnergy,
                     BatteryHealthPercent = _batteryHealthPercent,
                     BatteryTemperatureC = _batteryTemperatureC,
                     BatteryChargeLimit = _batteryChargeLimit

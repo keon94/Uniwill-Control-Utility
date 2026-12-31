@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Services;
 
 namespace Uniwill_Control_Utility.Views.Controls
@@ -37,13 +38,13 @@ namespace Uniwill_Control_Utility.Views.Controls
 
             if (healthState != DashboardBatteryHealthState.Unavailable)
             {
-                _batteryHealthHero.Text = $"{snapshot.BatteryHealthPercent}%";
+                _healthLabel.Text = $"{snapshot.BatteryHealthPercent}%";
                 ApplyHealthPresentation(healthState);
                 _healthPill.Visibility = Visibility.Visible;
             }
             else
             {
-                _batteryHealthHero.Text = "--";
+                _healthLabel.Text = "--";
                 _healthPill.Visibility = Visibility.Collapsed;
             }
 
@@ -68,14 +69,31 @@ namespace Uniwill_Control_Utility.Views.Controls
                 _ => -1
             };
 
-            if (chargeLimitValue >= 0)
+            _chargeLimitLabel.Text = chargeLimitValue >= 0 ? $"{chargeLimitValue}%" : "--";
+
+            _chargeHero.Text = $"{snapshot.BatteryPercent}%";
+            ShowEnergy(snapshot.BatteryEnergy, chargeLimitValue >= 0 ? chargeLimitValue : 100);
+        }
+
+        private void ShowEnergy(BatteryEnergy? reading, int chargeLimitPercent)
+        {
+            if (reading is not { } energy)
             {
-                _chargeLimitHero.Text = $"{chargeLimitValue}%";
+                _energyHero.Text = _rateLabel.Text = _timeLeftLabel.Text = "--";
+                _energyFull.Text = "";
+                return;
             }
-            else
-            {
-                _chargeLimitHero.Text = "--";
-            }
+
+            _energyHero.Text = $"{energy.RemainingWh:F1}";
+            _energyFull.Text = $"/ {energy.FullWh:F1} Wh";
+            _rateLabel.Text = $"{energy.WattHoursPerMinute:+0.00;-0.00;0.00} Wh/min";
+
+            _timeLeftCaption.Text = energy.IsCharging
+                ? LocalizationService.Format("Time to {0}%", energy.TargetPercent(chargeLimitPercent))
+                : LocalizationService.Get("Time to empty");
+            _timeLeftLabel.Text = energy.TimeLeft(chargeLimitPercent) is { } left
+                ? $"{(int)left.TotalHours} h {left.Minutes:00} min"
+                : "--";
         }
 
         private void ApplyHealthPresentation(DashboardBatteryHealthState state)

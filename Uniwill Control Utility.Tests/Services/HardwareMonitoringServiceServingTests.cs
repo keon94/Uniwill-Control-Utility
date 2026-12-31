@@ -63,6 +63,8 @@ public sealed class HardwareMonitoringServiceServingTests
             GpuVoltage = 1.015,
             GpuLimits = GpuLimits.Power,
             GpuPowerState = 2,
+            GpuMemoryClockMhz = 14001,
+            GpuMemoryClockMaxMhz = 14001,
             GpuMemoryUsedGb = 4.2,
             GpuMemoryTotalGb = 16,
             BatteryPowerWatts = 8.5,
@@ -86,6 +88,8 @@ public sealed class HardwareMonitoringServiceServingTests
         Assert.Equal(0, cleared.GpuVoltage);
         Assert.Null(cleared.GpuLimits);
         Assert.Null(cleared.GpuPowerState);
+        Assert.Equal(0, cleared.GpuMemoryClockMhz);
+        Assert.Null(cleared.GpuMemoryClockMaxMhz);
         Assert.Equal(0, cleared.GpuMemoryUsedGb);
         Assert.Equal(0, cleared.BatteryPowerWatts);
 
