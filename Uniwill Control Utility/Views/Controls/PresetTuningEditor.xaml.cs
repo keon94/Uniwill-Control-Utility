@@ -294,7 +294,7 @@ namespace Uniwill_Control_Utility.Views.Controls
         }
 
         /// <summary>
-        /// What the status readout shows: the power values last loaded or written, and the Curve
+        /// What the status readout shows: the power values last loaded, edited or written, and the Curve
         /// Optimizer and clock offsets as they stand.
         /// </summary>
         public PresetTuningSummary Summarize() => new(
@@ -411,8 +411,11 @@ namespace Uniwill_Control_Utility.Views.Controls
 
         private void RaiseEdited()
         {
-            if (_ready && _quiet == 0)
-                Edited?.Invoke(this, EventArgs.Empty);
+            if (!_ready || _quiet > 0)
+                return;
+
+            HoldValuesForSummary();
+            Edited?.Invoke(this, EventArgs.Empty);
         }
 
         #region Shown values
@@ -673,7 +676,7 @@ namespace Uniwill_Control_Utility.Views.Controls
                 preset.GpuTunerProfileId = SelectedGpuTunerProfileId();
         }
 
-        /// <summary>The summary reports what was written: take the sliders' values.</summary>
+        /// <summary>The summary reports what the user set or saved: take the controls' values.</summary>
         private void HoldValuesForSummary()
         {
             _profileSustained = sdSustained.Value;
