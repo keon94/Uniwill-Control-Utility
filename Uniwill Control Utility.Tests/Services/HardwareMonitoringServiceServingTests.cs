@@ -62,6 +62,7 @@ public sealed class HardwareMonitoringServiceServingTests
             GpuMemoryTemperature = 70,
             GpuVoltage = 1.015,
             GpuLimits = GpuLimits.Power,
+            GpuPowerState = 2,
             GpuMemoryUsedGb = 4.2,
             GpuMemoryTotalGb = 16,
             BatteryPowerWatts = 8.5,
@@ -84,6 +85,7 @@ public sealed class HardwareMonitoringServiceServingTests
         Assert.Equal(0, cleared.GpuMemoryTemperature);
         Assert.Equal(0, cleared.GpuVoltage);
         Assert.Null(cleared.GpuLimits);
+        Assert.Null(cleared.GpuPowerState);
         Assert.Equal(0, cleared.GpuMemoryUsedGb);
         Assert.Equal(0, cleared.BatteryPowerWatts);
 

@@ -1479,14 +1479,22 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
         }
 
         /// <summary>What limits the GPU's clocks now; null when the driver does not say.</summary>
-        public static GpuLimits? ReadLimits()
+        public static GpuLimits? ReadLimits() =>
+            ReadNvml<ulong>(Nvml.nvmlDeviceGetCurrentClocksThrottleReasons) is { } reasons
+                ? GpuLimitsExtensions.FromNvml(reasons)
+                : null;
+
+        /// <summary>The GPU's P-state now, from 0 (full performance) to 15; null when the driver does not say.</summary>
+        public static int? ReadPowerState() =>
+            ReadNvml<uint>(Nvml.nvmlDeviceGetPerformanceState) is { } state and <= 15 ? (int)state : null;
+
+        private delegate int NvmlRead<T>(IntPtr gpu, out T value);
+
+        private static T? ReadNvml<T>(NvmlRead<T> read) where T : struct
         {
             try
             {
-                return TryGetNvmlGpu(out IntPtr gpu) &&
-                       Nvml.nvmlDeviceGetCurrentClocksThrottleReasons(gpu, out ulong reasons) == Nvml.NVML_SUCCESS
-                    ? GpuLimitsExtensions.FromNvml(reasons)
-                    : null;
+                return TryGetNvmlGpu(out IntPtr gpu) && read(gpu, out T value) == Nvml.NVML_SUCCESS ? value : null;
             }
             catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
             {

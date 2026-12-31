@@ -789,6 +789,7 @@
   "Power": "功耗",
   "Power Presets": "功耗预设",
   "Power Source": "电源来源",
+  "Power State": "电源状态",
   "Power-On Start": "开机自启",
   "Prefer dGPU": "优先使用 dGPU",
   "Prefer iGPU": "优先使用 iGPU",

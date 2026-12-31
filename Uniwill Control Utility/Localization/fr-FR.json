@@ -789,6 +789,7 @@
   "Power": "Alimentation",
   "Power Presets": "Préréglages d'alimentation",
   "Power Source": "Source d'alimentation",
+  "Power State": "État d'énergie",
   "Power-On Start": "Démarrage à la mise sous tension",
   "Prefer dGPU": "Préférer le dGPU",
   "Prefer iGPU": "Préférer le iGPU",

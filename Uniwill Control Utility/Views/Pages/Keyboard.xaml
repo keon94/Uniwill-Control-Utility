@@ -184,7 +184,7 @@
                                  Unchecked="EngineToggle_Toggled" />
                         </ui:CardControl>
 
-                        <!-- Light bar sync â the front strip (single HID zone 2) mirrors
+                        <!-- Light bar sync — the front strip (single HID zone 2) mirrors
                              the rendered frame's bottom row while the engine streams
                              (SampleBottomRowAverage pushed as CMD_SET_COLOR at 10 Hz).
                              Dedicated row below the engine toggle; hidden while the
@@ -450,7 +450,7 @@
                             </ui:CardExpander>
 
                             <!-- ===== BETTERRGB EFFECTS CARD (separate from the
-                                 firmware Effects card above â the two engines no
+                                 firmware Effects card above — the two engines no
                                  longer share controls) ===== -->
                             <ui:CardExpander x:Name="BetterRgbEffectsCardExpander"
                                  Margin="0,0,0,0"
@@ -1258,7 +1258,7 @@
             </Grid>
         </ScrollViewer>
 
-        <!-- Row 1: Bottom bar â per-key RGB mode only (action buttons + picker).
+        <!-- Row 1: Bottom bar — per-key RGB mode only (action buttons + picker).
              Hidden in effects/BetterRGB modes; ApplyPowerVisibility owns the state. -->
         <ui:Card x:Name="PerKeyBottomBar" Visibility="Collapsed"
               Grid.Row="1"

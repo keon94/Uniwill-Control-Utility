@@ -99,6 +99,9 @@ namespace Uniwill_Control_Utility.Services
 
         /// <summary>What limits the GPU's clocks; null when the driver does not say.</summary>
         public GpuLimits? GpuLimits { get; init; }
+
+        /// <summary>The GPU's P-state, 0 being full performance; NVIDIA only, null when the driver does not say.</summary>
+        public int? GpuPowerState { get; init; }
         public double GpuMemoryUsedGb { get; init; }
         public double GpuMemoryTotalGb { get; init; }
         /// <summary>Which GPU type is currently providing sensor data.</summary>
@@ -736,6 +739,7 @@ namespace Uniwill_Control_Utility.Services
                 GpuMemoryTemperature = Round(ReadFirstValue(gpu, SensorType.Temperature, "GPU Memory Junction")),
                 GpuVoltage = gpuType == ActiveGpuType.Nvidia ? NvTuning.ReadCoreVoltage() : 0,
                 GpuLimits = gpuType == ActiveGpuType.Nvidia ? NvTuning.ReadLimits() : null,
+                GpuPowerState = gpuType == ActiveGpuType.Nvidia ? NvTuning.ReadPowerState() : null,
                 GpuMemoryUsedGb = gpuMemoryUsedMb / 1024d,
                 GpuMemoryTotalGb = gpuMemoryTotalMb / 1024d,
                 ActiveGpuType = gpuType,
@@ -915,6 +919,7 @@ namespace Uniwill_Control_Utility.Services
                 GpuMemoryTemperature = 0,
                 GpuVoltage = 0,
                 GpuLimits = null,
+                GpuPowerState = null,
                 GpuMemoryUsedGb = 0,
                 GpuMemoryTotalGb = 0,
                 BatteryPowerWatts = 0,
