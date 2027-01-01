@@ -399,6 +399,20 @@ namespace Uniwill_Control_Utility.Scripts.GPUs.NVIDIA
             }
         }
 
+        /// <summary>The dGPU is turned off in Windows, as iGPU mode does on battery. False when the engine can't say.</summary>
+        internal static async Task<bool> IsDgpuOffAsync()
+        {
+            try
+            {
+                return Devices is { } devices && await devices.GetDgpuStateAsync().ConfigureAwait(false) is { Status: "Disable" };
+            }
+            catch (Exception ex)
+            {
+                Log.Debug(ex, "[GpuPowerSaving] dGPU state read failed");
+                return false;
+            }
+        }
+
         /// <summary>
         /// Queries the current PnP status of the NVIDIA dGPU.
         /// Returns "OK" if enabled, other status strings if disabled, or "Unknown" on failure.

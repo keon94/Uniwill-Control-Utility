@@ -89,7 +89,7 @@ The engine's guard, since it is a LocalSystem service starting a program with th
 
 In both routes, applies are serialized so two presets never race on the GPU, and success is exit code 0.
 
-A failed apply is logged and shown as a toast ("mVolt+ profile not applied"); the preset's own settings still apply. On the engine route the engine reads mVolt+'s output, which on failure is a JSON line such as `{"success":false,"stage":"validation","error":"…"}`, and the toast and log carry that `error` text. The prompt route only knows the exit code.
+A failed apply is logged and shown as a toast ("mVolt+ profile not applied") and on the title bar's warning sign; the preset's own settings still apply. While the NVIDIA GPU is turned off, as GPU Power Saving does on battery, there is nothing to tune and the failure is only logged. On the engine route the engine reads mVolt+'s output, which on failure is a JSON line such as `{"success":false,"stage":"validation","error":"…"}`, and the toast and log carry that `error` text. The prompt route only knows the exit code.
 
 ### Waiting for the power budget (engine verb `gpu.wait_power_settled`)
 
