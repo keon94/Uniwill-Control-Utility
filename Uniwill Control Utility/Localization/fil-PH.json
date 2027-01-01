@@ -1212,5 +1212,10 @@
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "Mga curve na pinapatakbo ng preset na ito tuwing inilalapat. Kapag naka-off, ang firmware ang nagpapatakbo ng mga fan at bumabalik ang pump sa sarili mong setting.",
   "The firmware runs the fans. A curve applied here runs until the next preset.": "Ang firmware ang nagpapatakbo ng mga fan. Tatakbo ang curve na inilapat dito hanggang sa susunod na preset.",
   "VRAM": "VRAM",
-  "Not supported on this laptop": "Hindi suportado sa laptop na ito"
+  "Not supported on this laptop": "Hindi suportado sa laptop na ito",
+  "{0}: not everything was applied": "{0}: hindi nailapat ang lahat",
+  "The driver refused the V-F curve.": "Tinanggihan ng driver ang V-F curve.",
+  "This processor is not supported, so its limits and Curve Optimizer were not set.": "Hindi suportado ang processor na ito, kaya hindi naitakda ang mga limitasyon nito at ang Curve Optimizer.",
+  "The driver refused the clock offsets.": "Tinanggihan ng driver ang mga clock offset.",
+  "The power limit could not be set.": "Hindi maitakda ang limitasyon sa power."
 }

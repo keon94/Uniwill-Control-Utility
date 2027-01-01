@@ -1212,5 +1212,10 @@
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "Krzywe uruchamiane przy każdym zastosowaniu tego ustawienia. Po wyłączeniu wentylatorami steruje oprogramowanie układowe, a pompa wraca do własnego ustawienia użytkownika.",
   "The firmware runs the fans. A curve applied here runs until the next preset.": "Wentylatorami steruje oprogramowanie układowe. Krzywa zastosowana tutaj działa do następnego ustawienia.",
   "VRAM": "VRAM",
-  "Not supported on this laptop": "Nieobsługiwane na tym laptopie"
+  "Not supported on this laptop": "Nieobsługiwane na tym laptopie",
+  "{0}: not everything was applied": "{0}: nie wszystko zastosowano",
+  "The driver refused the V-F curve.": "Sterownik odrzucił krzywą V-F.",
+  "This processor is not supported, so its limits and Curve Optimizer were not set.": "Ten procesor nie jest obsługiwany, więc jego limity i Curve Optimizer nie zostały ustawione.",
+  "The driver refused the clock offsets.": "Sterownik odrzucił przesunięcia taktowania.",
+  "The power limit could not be set.": "Nie udało się ustawić limitu mocy."
 }

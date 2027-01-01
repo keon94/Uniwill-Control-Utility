@@ -1212,5 +1212,10 @@
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "المنحنيات التي يشغّلها هذا الإعداد المسبق في كل مرة يُطبَّق فيها. عند الإيقاف، يتحكم البرنامج الثابت في المراوح وتعود المضخة إلى إعدادك.",
   "The firmware runs the fans. A curve applied here runs until the next preset.": "البرنامج الثابت يتحكم في المراوح. المنحنى المطبق هنا يعمل حتى الإعداد المسبق التالي.",
   "VRAM": "VRAM",
-  "Not supported on this laptop": "غير مدعوم على هذا الكمبيوتر المحمول"
+  "Not supported on this laptop": "غير مدعوم على هذا الكمبيوتر المحمول",
+  "{0}: not everything was applied": "{0}: لم يُطبَّق كل شيء",
+  "The driver refused the V-F curve.": "رفض برنامج التشغيل منحنى V-F.",
+  "This processor is not supported, so its limits and Curve Optimizer were not set.": "هذا المعالج غير مدعوم، لذا لم تُضبط حدوده ولا Curve Optimizer.",
+  "The driver refused the clock offsets.": "رفض برنامج التشغيل إزاحات التردد.",
+  "The power limit could not be set.": "تعذر ضبط حد الطاقة."
 }

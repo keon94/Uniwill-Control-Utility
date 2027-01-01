@@ -88,6 +88,7 @@ namespace Uniwill_Control_Utility.Services
                 catch (Exception ex)
                 {
                     DiagnosticLogger.LogError(ex, "[Lighting] could not write the keyboard backlight");
+                    PresetApplyReport.Fail(PresetPart.Lighting, ex.Message);
                 }
             }
         }
@@ -231,6 +232,7 @@ namespace Uniwill_Control_Utility.Services
             catch (Exception ex)
             {
                 DiagnosticLogger.LogError(ex, "[Lighting] could not write the light bar");
+                PresetApplyReport.Fail(PresetPart.Lighting, ex.Message);
             }
         }
 

@@ -1212,5 +1212,10 @@
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "此預設組每次套用時執行的曲線。關閉時，風扇由韌體控制，水泵恢復為您自己的設定。",
   "The firmware runs the fans. A curve applied here runs until the next preset.": "風扇由韌體控制。在此套用的曲線會執行到下一個預設組。",
   "VRAM": "VRAM",
-  "Not supported on this laptop": "此筆記型電腦不支援"
+  "Not supported on this laptop": "此筆記型電腦不支援",
+  "{0}: not everything was applied": "{0}：部分內容未套用",
+  "The driver refused the V-F curve.": "驅動程式拒絕了 V-F 曲線。",
+  "This processor is not supported, so its limits and Curve Optimizer were not set.": "不支援此處理器，因此未設定其限制和 Curve Optimizer。",
+  "The driver refused the clock offsets.": "驅動程式拒絕了時脈偏移。",
+  "The power limit could not be set.": "無法設定功耗限制。"
 }

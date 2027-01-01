@@ -1212,5 +1212,10 @@
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "เส้นโค้งที่พรีเซ็ตนี้ใช้ทุกครั้งที่ถูกใช้งาน เมื่อปิด เฟิร์มแวร์จะควบคุมพัดลมและปั๊มจะกลับไปใช้การตั้งค่าของคุณเอง",
   "The firmware runs the fans. A curve applied here runs until the next preset.": "เฟิร์มแวร์ควบคุมพัดลม เส้นโค้งที่ใช้ที่นี่จะทำงานจนถึงพรีเซ็ตถัดไป",
   "VRAM": "VRAM",
-  "Not supported on this laptop": "ไม่รองรับบนแล็ปท็อปนี้"
+  "Not supported on this laptop": "ไม่รองรับบนแล็ปท็อปนี้",
+  "{0}: not everything was applied": "{0}: ใช้ค่าได้ไม่ครบทั้งหมด",
+  "The driver refused the V-F curve.": "ไดรเวอร์ปฏิเสธเส้นโค้ง V-F",
+  "This processor is not supported, so its limits and Curve Optimizer were not set.": "ไม่รองรับโปรเซสเซอร์นี้ จึงไม่ได้ตั้งค่าขีดจำกัดและ Curve Optimizer",
+  "The driver refused the clock offsets.": "ไดรเวอร์ปฏิเสธค่าออฟเซ็ตสัญญาณนาฬิกา",
+  "The power limit could not be set.": "ตั้งขีดจำกัดพลังงานไม่ได้"
 }

@@ -1212,5 +1212,10 @@
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.",
   "The firmware runs the fans. A curve applied here runs until the next preset.": "The firmware runs the fans. A curve applied here runs until the next preset.",
   "VRAM": "VRAM",
-  "Not supported on this laptop": "Not supported on this laptop"
+  "Not supported on this laptop": "Not supported on this laptop",
+  "{0}: not everything was applied": "{0}: not everything was applied",
+  "The driver refused the V-F curve.": "The driver refused the V-F curve.",
+  "This processor is not supported, so its limits and Curve Optimizer were not set.": "This processor is not supported, so its limits and Curve Optimizer were not set.",
+  "The driver refused the clock offsets.": "The driver refused the clock offsets.",
+  "The power limit could not be set.": "The power limit could not be set."
 }

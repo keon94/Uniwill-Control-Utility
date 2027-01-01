@@ -1212,5 +1212,10 @@
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "वे कर्व जो यह प्रीसेट हर बार लागू होने पर चलाता है। बंद होने पर फ़र्मवेयर पंखे चलाता है और पंप आपकी अपनी सेटिंग पर लौटता है।",
   "The firmware runs the fans. A curve applied here runs until the next preset.": "फ़र्मवेयर पंखे चला रहा है। यहाँ लागू किया गया कर्व अगले प्रीसेट तक चलता है।",
   "VRAM": "VRAM",
-  "Not supported on this laptop": "इस लैपटॉप पर समर्थित नहीं है"
+  "Not supported on this laptop": "इस लैपटॉप पर समर्थित नहीं है",
+  "{0}: not everything was applied": "{0}: सब कुछ लागू नहीं हुआ",
+  "The driver refused the V-F curve.": "ड्राइवर ने V-F कर्व अस्वीकार कर दिया।",
+  "This processor is not supported, so its limits and Curve Optimizer were not set.": "यह प्रोसेसर समर्थित नहीं है, इसलिए इसकी सीमाएँ और Curve Optimizer सेट नहीं किए गए।",
+  "The driver refused the clock offsets.": "ड्राइवर ने क्लॉक ऑफ़सेट अस्वीकार कर दिए।",
+  "The power limit could not be set.": "पावर सीमा सेट नहीं की जा सकी।"
 }

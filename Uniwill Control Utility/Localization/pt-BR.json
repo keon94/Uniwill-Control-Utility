@@ -1212,5 +1212,10 @@
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "Curvas que esta predefinição executa sempre que é aplicada. Desativado, o firmware controla as ventoinhas e a bomba volta à sua própria configuração.",
   "The firmware runs the fans. A curve applied here runs until the next preset.": "O firmware controla as ventoinhas. Uma curva aplicada aqui funciona até a próxima predefinição.",
   "VRAM": "VRAM",
-  "Not supported on this laptop": "Não compatível com este notebook"
+  "Not supported on this laptop": "Não compatível com este notebook",
+  "{0}: not everything was applied": "{0}: nem tudo foi aplicado",
+  "The driver refused the V-F curve.": "O driver recusou a curva V-F.",
+  "This processor is not supported, so its limits and Curve Optimizer were not set.": "Este processador não é compatível, então seus limites e o Curve Optimizer não foram definidos.",
+  "The driver refused the clock offsets.": "O driver recusou os offsets de clock.",
+  "The power limit could not be set.": "Não foi possível definir o limite de energia."
 }
