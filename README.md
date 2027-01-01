@@ -14,7 +14,7 @@ Related project on Linux: [OpenChassis](https://github.com/keon94/OpenChassis).
 - **Cooling curves you draw.** The liquid cooler's Smart Mode follows your own fan and pump curve, with adjustable hysteresis. Save as many named fan and cooling curves as you like, and let a preset pick the ones it runs with.
 - **Adaptive Mode, rebuilt.** A game gets its own settings only while it runs, whichever page is open. Add any `.exe` or folder, and remove the games you don't want handled.
 - **External GPU tuning.** mVolt+ can own the GPU, with each preset applying one of its profiles.
-- **Recovery.** After a crash, UCU starts in Office (Default) instead of the tuning that may have caused it. GPU tuning lost to a driver reset is applied again.
+- **Recovery.** After a crash, UCU starts in Office (Default) instead of the tuning that may have caused it. GPU tuning lost to a driver reset is applied again. A warning sign in the title bar lists what failed in the last preset switch, and **Reset dGPU** and **Reset iGPU** in Settings restart a stuck GPU.
 - **A live Logs page**, with search.
 - **Base preset and overrides per game.** A game runs over a preset you choose. Each section has an **Override** switch: off, it shows the preset's values; on, the game has its own.
 - **Parent Mode.** Instead of a preset, a game can run over the settings of a folder entry that holds it: with "Games" set up for `C:\Games`, every game in it can inherit from "Games" and override only what differs.
@@ -28,12 +28,14 @@ Related project on Linux: [OpenChassis](https://github.com/keon94/OpenChassis).
 - **Copy from** another preset in the per-core Curve Optimizer.
 - **One settings database**, in place of separate config files.
 
-The release notes have the full lists, including fixes: [0.11.2](docs/release-notes/v0.11.2.md), [0.11.1](docs/release-notes/v0.11.1.md), [0.11.0](docs/release-notes/v0.11.0.md) and [0.10.0](docs/release-notes/v0.10.0.md).
+The release notes have the full lists, including fixes: [0.12.0](docs/release-notes/v0.12.0.md), [0.11.2](docs/release-notes/v0.11.2.md), [0.11.1](docs/release-notes/v0.11.1.md), [0.11.0](docs/release-notes/v0.11.0.md) and [0.10.0](docs/release-notes/v0.10.0.md).
 
 ## What it removes or changes
 
 - **Selecting a preset only shows it.** **Apply** runs it. Fan Control and Hydro UI also wait for **Apply**, and have **Undo**. The tray still applies at once.
 - **Adaptive Mode has no start button and no "Default" entry.** With no listed game running, it changes nothing.
+- **The laptop's Performance button switches between Office, Gaming and Turbo**, and runs the preset you last used in each. It no longer walks through every preset.
+- **A laptop UCU doesn't know gets no hardware writes to its embedded controller.** The options that need it are grayed out.
 - **The "GPU clock control" setting is gone.** Choosing App-based or External GPU tuning replaces it.
 - **A Default preset puts back the system's own Curve Optimizer**, as the BIOS set it, so an undervolt applied by UCU doesn't stay active.
 
@@ -57,7 +59,7 @@ Run **Uniwill-Control-Utility-win-Setup.exe** from [Releases](https://github.com
 
 - **SmartScreen may warn**, because the files are unsigned.
 - **A UAC prompt at every launch, or an empty dashboard,** usually means a security suite is blocking UCU's service. Allow both `Uniwill Control Utility.exe` and `Service\Uniwill Control Utility Engine.exe`, under `C:\Program Files\Uniwill-Control-Utility\current`, as applications. Excluding the folder is not enough.
-- **0.11 does not read the settings of 0.10.0 or older.** Export a backup in 0.10.0 before you update, and import it afterwards: [the steps](docs/release-notes/v0.11.0.md#updating-from-0100).
+- **0.11 and newer do not read the settings of 0.10.0 or older.** Export a backup in 0.10.0 before you update, and import it afterwards: [the steps](docs/release-notes/v0.11.0.md#updating-from-0100).
 
 Something wrong? [Open an issue here](https://github.com/keon94/Uniwill-Control-Utility/issues), not upstream, unless upstream's version does it too.
 
