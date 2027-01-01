@@ -44,7 +44,7 @@ namespace UCU.Engine
                 // works the same.
                 services.AddSingleton(_ => new EcEngineGate(options.EcOverride
                     ?? (() => new UniwillEc(new EcDriverTransport(), CpuPlatformDetector.Detect()))));
-                services.AddSingleton<EcRawWriteGuard>();
+                services.AddSingleton<NvramWriteGuard>();
             services.AddSingleton<AppExitSignal>();
                 services.AddSingleton<EngineDomainQueues>();
                 services.AddSingleton<EngineDispatcher>();
@@ -183,9 +183,9 @@ namespace UCU.Engine
                         options = options with { SupervisionEnabled = false };
                         break;
                     case "--gate=report-only":
-                        // Field-debug hook for the raw-write gate: log allowlist
+                        // Field-debug hook for the firmware-variable gate: log allowlist
                         // refusals, do not enforce them. Never set by the installer.
-                        options = options with { RawWriteGate = RawWriteGateMode.ReportOnly };
+                        options = options with { NvramWriteGate = NvramWriteGateMode.ReportOnly };
                         break;
                 }
             }

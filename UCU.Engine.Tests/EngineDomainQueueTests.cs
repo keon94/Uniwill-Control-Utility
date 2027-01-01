@@ -17,7 +17,7 @@ public sealed class EngineDomainQueueTests
         await using var queues = new EngineDomainQueues(new EngineRuntimeOptions());
 
         Assert.NotNull(queues.QueueFor(EngineVerbs.Fan.ToggleTurbo));
-        Assert.NotNull(queues.QueueFor(EngineVerbs.Power.GetLimits));
+        Assert.NotNull(queues.QueueFor(EngineVerbs.Power.GetContractTruth));
         Assert.NotNull(queues.QueueFor(EngineVerbs.Keyboard.GetFnLock));
     }
 

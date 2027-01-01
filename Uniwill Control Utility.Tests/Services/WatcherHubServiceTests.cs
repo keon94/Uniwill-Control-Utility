@@ -593,23 +593,13 @@ public sealed class WatcherHubServiceTests
             return Task.CompletedTask;
         }
 
-        public Task SetSpeedPercentAsync(int percent, CancellationToken ct = default) => throw new NotSupportedException();
         public Task RestoreAutoControlAsync(CancellationToken ct = default) => throw new NotSupportedException();
         public Task ResetStateAsync(CancellationToken ct = default) => throw new NotSupportedException();
         public Task ApplyCurveAsync(FanCurveDto cpu, FanCurveDto gpu, int[]? cpuTemps = null, int[]? gpuTemps = null, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task UploadCurveAsync(EcFanCurveSource source, int[] tempUp, int[] tempDown, int[] duty, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task<FanCurveTablesDto> ReadCurveAsync(EcFanCurveSource source, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task SetUserFanModeAsync(bool enable, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task<int> GetFanPwmAsync(int fanIndex, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task<bool> SetFanPwmAsync(int fanIndex, int duty, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task SetFanPwmBothAsync(int duty, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task SetFanSwitchSpeedAsync(int rpm, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<bool> SetFanBoostAsync(bool enabled, CancellationToken ct = default) => throw new NotSupportedException();
         public Task ApplySmartFanCurveAsync(SmartFanCurveDto curve, CancellationToken ct = default) => throw new NotSupportedException();
         public Task ApplySmartFanDutyAsync(byte[] cpuDuty, byte[] gpuDuty, CancellationToken ct = default) => throw new NotSupportedException();
         public Task UnlockManualModeAsync(CancellationToken ct = default) => throw new NotSupportedException();
-        public Task WriteRegisterBlocksAsync(IReadOnlyList<EcRegisterBlockDto> blocks, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task<bool> IsControlSupportedAsync(CancellationToken ct = default) => throw new NotSupportedException();
     }
 
     private sealed class PowerFake : IPowerCapability
@@ -622,20 +612,13 @@ public sealed class WatcherHubServiceTests
             return Task.CompletedTask;
         }
 
-        public Task<PowerLimitsDto> GetLimitsAsync(CancellationToken ct = default) => throw new NotSupportedException();
         public Task SetPowerLimitAsync(PowerLimitKind kind, int watts, CancellationToken ct = default) => throw new NotSupportedException();
         public Task ApplyCpuPowerLimitsAsync(int pl1Watts, int pl2Watts, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<bool> SetLiquidCoolerAttachedAsync(bool attached, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task<int> GetTccOffsetAsync(CancellationToken ct = default) => throw new NotSupportedException();
-        public Task SetTccOffsetAsync(int offset, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task<int> GetPerformanceModeAsync(CancellationToken ct = default) => throw new NotSupportedException();
         public Task ApplyOemStockModeAsync(int modeCase, CancellationToken ct = default) => throw new NotSupportedException();
         public Task SetOverboostProfileAsync(CancellationToken ct = default) => throw new NotSupportedException();
-        public Task EnsurePowerManagementActiveAsync(CancellationToken ct = default) => throw new NotSupportedException();
         public Task ActivateGpuPowerControlAsync(int ctgpOffset, int dbOffset, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<GpuPowerInfoDto> GetGpuPowerInfoAsync(CancellationToken ct = default) => throw new NotSupportedException();
-        public Task DeactivateGpuPowerControlAsync(CancellationToken ct = default) => throw new NotSupportedException();
-        public Task<bool> IsCustomProfileActiveAsync(CancellationToken ct = default) => throw new NotSupportedException();
         public Task<PowerContractTruthDto> GetContractTruthAsync(CancellationToken ct = default) => throw new NotSupportedException();
         public Task HealContractAsync(HealContractDto plan, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<bool> GetAcRecoveryAsync(CancellationToken ct = default) => throw new NotSupportedException();

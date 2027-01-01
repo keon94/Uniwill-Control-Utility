@@ -14,39 +14,24 @@ namespace UCU.Contracts
         public static class Fan
         {
             public const string GetStatus = "fan.get_status";
-            public const string SetSpeedPercent = "fan.set_speed_percent";
             public const string RestoreAutoControl = "fan.restore_auto_control";
             public const string ToggleTurbo = "fan.toggle_turbo";
             public const string ResetState = "fan.reset_state";
             public const string ApplyCurve = "fan.apply_curve";
-            public const string UploadCurve = "fan.upload_curve";
-            public const string ReadCurve = "fan.read_curve";
-            public const string SetUserFanMode = "fan.set_user_fan_mode";
-            public const string GetFanPwm = "fan.get_pwm";
-            public const string SetFanPwm = "fan.set_pwm";
-            public const string SetFanPwmBoth = "fan.set_pwm_both";
-            public const string SetFanSwitchSpeed = "fan.set_switch_speed";
             public const string SetFanBoost = "fan.set_boost";
             public const string ApplySmartFanCurve = "fan.apply_smart_curve";
             public const string ApplySmartFanDuty = "fan.apply_smart_duty";
             public const string UnlockManualMode = "fan.unlock_manual_mode";
-            public const string WriteRegisterBlocks = "fan.write_register_blocks";
-            public const string IsControlSupported = "fan.is_control_supported";
         }
 
         public static class Power
         {
-            public const string GetLimits = "power.get_limits";
             public const string SetPowerLimit = "power.set_power_limit";
             public const string ApplyCpuPowerLimits = "power.apply_cpu_limits";
-            public const string GetPerformanceMode = "power.get_mode";
             public const string SetPerformanceMode = "power.set_mode";
             public const string ApplyOemStockMode = "power.apply_stock_mode";
             public const string SetOverboostProfile = "power.set_overboost";
-            public const string EnsurePowerManagementActive = "power.ensure_management_active";
             public const string ActivateGpuPowerControl = "power.activate_gpu_control";
-            public const string DeactivateGpuPowerControl = "power.deactivate_gpu_control";
-            public const string IsCustomProfileActive = "power.is_custom_profile_active";
 
             /// <summary>
             /// The GPU power-control gate and the base TGP it is measured against: the EC's
@@ -171,16 +156,6 @@ namespace UCU.Contracts
 
         public static class Keyboard
         {
-            public const string SetColor = "keyboard.set_color";
-            public const string SetBrightness = "keyboard.set_brightness";
-            public const string TurnOn = "keyboard.turn_on";
-            public const string TurnOff = "keyboard.turn_off";
-            public const string SetChinaMode = "keyboard.set_china_mode";
-            public const string TriggerLogoEffect = "keyboard.trigger_logo_effect";
-            public const string TriggerRainbowEffect = "keyboard.trigger_rainbow_effect";
-            public const string IsRgbKeyboard = "keyboard.is_rgb";
-            public const string IsWhiteOnlyKeyboard = "keyboard.is_white_only";
-
             /// <summary>
             /// Win-key lock (U-108): the truth is the EC status byte 0x0768
             /// bit 0; the SET fires the trigger byte 0x0767 (bit 0,
@@ -211,7 +186,6 @@ namespace UCU.Contracts
             public const string SetMode = "battery.set_mode";
             public const string GetGateStatus = "battery.get_gate_status";
             public const string GetThresholds = "battery.get_thresholds";
-            public const string GetPlatformOverride = "battery.get_platform_override";
         }
 
         /// <summary>
@@ -340,14 +314,9 @@ namespace UCU.Contracts
         {
             public const string GetFanDuty = "telemetry.get_fan_duty";
             public const string GetCpuTemperature = "telemetry.get_cpu_temperature";
-            public const string GetGpuTemperature = "telemetry.get_gpu_temperature";
             public const string GetMainFanRpm = "telemetry.get_main_fan_rpm";
-            public const string GetSecondFanRpm = "telemetry.get_second_fan_rpm";
-            public const string GetProjectId = "telemetry.get_project_id";
             public const string DumpState = "telemetry.dump_state";
             public const string ReadRegister = "telemetry.read_register";
-            public const string ReadRegisters = "telemetry.read_registers";
-            public const string WriteRegister = "telemetry.write_register";
 
             /// <summary>
             /// The engine's cached kernel-side sensor readings (CPU package power and

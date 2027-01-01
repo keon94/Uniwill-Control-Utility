@@ -32,12 +32,12 @@ namespace UCU.Engine
             IAmdSmuService smu, IIntelMsrService msr, IMiniLedService miniLed,
             IOemTakeoverService oemTakeover, UCU.Hardware.Gpu.IGpuTuningService gpuTuning,
             UCU.Hardware.Gpu.IGpuRomOverrideService gpuRomOverrides, GpuPowerSettle powerSettle,
-            EcRawWriteGuard rawWriteGuard, EngineRuntimeOptions options)
+            NvramWriteGuard nvramWriteGuard, EngineRuntimeOptions options)
         {
             _gate = gate;
             _queues = queues;
             _appExit = appExit;
-            _handlers = BuildHandlers(gate, appExit, metrics, devices, nvram, smu, msr, miniLed, oemTakeover, gpuTuning, gpuRomOverrides, powerSettle, rawWriteGuard, options.RtssLaunchOverride, options.GpuTunerRunOverride);
+            _handlers = BuildHandlers(gate, appExit, metrics, devices, nvram, smu, msr, miniLed, oemTakeover, gpuTuning, gpuRomOverrides, powerSettle, nvramWriteGuard, options.RtssLaunchOverride, options.GpuTunerRunOverride);
         }
 
         public IReadOnlyCollection<string> Verbs => _handlers.Keys;
@@ -109,22 +109,22 @@ namespace UCU.Engine
             IPnpDeviceService devices, IFwNvramService nvram, IAmdSmuService smu, IIntelMsrService msr,
             IMiniLedService miniLed, IOemTakeoverService oem, UCU.Hardware.Gpu.IGpuTuningService gpuTuning,
             UCU.Hardware.Gpu.IGpuRomOverrideService gpuRomOverrides, GpuPowerSettle powerSettle,
-            EcRawWriteGuard rawWriteGuard, Func<string, bool>? rtssLaunch,
+            NvramWriteGuard nvramWriteGuard, Func<string, bool>? rtssLaunch,
             Func<string, (bool Started, int? ExitCode, string Output)>? gpuTunerRun)
         {
             var handlers = new Dictionary<string, VerbHandler>(StringComparer.Ordinal);
 
             void Add(string verb, VerbHandler handler) => handlers.Add(verb, handler);
 
-            FanVerbs.Register(Add, gate, rawWriteGuard);
+            FanVerbs.Register(Add, gate);
             PowerVerbs.Register(Add, gate, gpuRomOverrides, powerSettle);
             MuxVerbs.Register(Add, gate);
             KeyboardVerbs.Register(Add, gate);
             BatteryVerbs.Register(Add, gate);
             DeviceVerbs.Register(Add, devices, miniLed);
-            NvramVerbs.Register(Add, nvram, rawWriteGuard);
+            NvramVerbs.Register(Add, nvram, nvramWriteGuard);
             CpuVerbs.Register(Add, smu, msr);
-            TelemetryVerbs.Register(Add, gate, metrics, rawWriteGuard);
+            TelemetryVerbs.Register(Add, gate, metrics);
             EngineVerbsImpl.Register(Add, gate, appExit);
 
             // Runs inline: RtssDomain is declared inline in EngineDomainQueues

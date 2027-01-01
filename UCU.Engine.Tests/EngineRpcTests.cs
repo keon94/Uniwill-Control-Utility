@@ -207,20 +207,19 @@ public sealed class EngineRpcTests
     }
 
     [Fact]
-    public async Task WriteRegisterBlocks_ArrivesInOrderOnTheFanQueue()
+    public async Task FanWrites_ArriveInOrderOnTheFanQueue()
     {
         await using var host = await EngineHostFixture.StartAsync();
-
-        // Two sequential planner calls: the queue must preserve the callers' order.
-        // The planner writes the duty tables (0x0F20/0x0F50) — the raw-write gate
-        // admits exactly this domain, so the planner's addresses are the legal ones.
-        await host.Fan.GetStatusAsync(); // trigger the gate handshake, then judge only the plan
+        await host.Fan.GetStatusAsync(); // the activation handshake writes the tables too
         host.Fake.ClearLog();
 
-        await host.Fan.WriteRegisterBlocksAsync(new[] { new EcRegisterBlockDto { Address = EcFanRegisters.CpuFanSpeedTable, Data = new byte[] { 0xAA } } });
-        await host.Fan.WriteRegisterBlocksAsync(new[] { new EcRegisterBlockDto { Address = EcFanRegisters.CpuFanSpeedTable, Data = new byte[] { 0xBB } } });
+        foreach (byte duty in new byte[] { 100, 120 })
+        {
+            byte[] table = Enumerable.Repeat(duty, 16).ToArray();
+            await host.Fan.ApplySmartFanDutyAsync(table, table);
+        }
 
-        Assert.Equal(new byte[] { 0xAA, 0xBB }, host.Fake.WritesAt(EcFanRegisters.CpuFanSpeedTable).ToArray());
+        Assert.Equal(new byte[] { 100, 120 }, host.Fake.WritesAt(EcVault.REG_CPU_FAN_SPEED_TABLE).ToArray());
     }
 
     [Fact]
@@ -228,69 +227,11 @@ public sealed class EngineRpcTests
     {
         var transport = new FakeEcTransport();
         transport.Preset(EcVault.REG_CPU_TEMP, 61);
-        transport.Preset(EcVault.REG_GPU_TEMP, 55);
         transport.Preset(EcVault.REG_PWM_1, 90);
         await using var host = await EngineHostFixture.StartAsync(transport: transport);
 
         Assert.Equal(61, await host.Telemetry.GetCpuTemperatureAsync());
-        Assert.Equal(55, await host.Telemetry.GetGpuTemperatureAsync());
         Assert.Equal(90, (int)await host.Telemetry.ReadRegisterAsync(EcVault.REG_PWM_1));
-    }
-
-    [Fact]
-    public async Task ReadRegisters_ServesTheWholeBlock()
-    {
-        var transport = new FakeEcTransport();
-        transport.Preset(0x0402, 1, 2, 3, 4);
-        await using var host = await EngineHostFixture.StartAsync(transport: transport);
-
-        Assert.Equal(new byte[] { 1, 2, 3, 4 }, await host.Telemetry.ReadRegistersAsync(0x0402, 4));
-    }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-1)]
-    [InlineData(65)]
-    [InlineData(100000)]
-    public async Task ReadRegisters_RefusesABlockOutsideTheCap(int count)
-    {
-        // The count arrives from the pipe, so it is caller-chosen. Unbounded, it
-        // held the EC lock for one delay per byte (100000 = ~10 min) until the
-        // watchdog killed the service mid-write. The test would hang if the guard
-        // were gone, and would answer Internal (OverflowException) for the
-        // negative case; InvalidValue is the guard's signature.
-        var transport = new FakeEcTransport();
-        await using var host = await EngineHostFixture.StartAsync(transport: transport);
-
-        EngineException ex = await Assert.ThrowsAsync<EngineException>(
-            () => host.Telemetry.ReadRegistersAsync(0x0402, count));
-
-        Assert.Equal(EngineErrorCode.InvalidValue, ex.Code);
-    }
-
-    [Fact]
-    public async Task ReadRegisters_RefusesABlockPastTheAddressSpace()
-    {
-        // (ushort)(startAddress + i) wraps, so without the range check this read
-        // would silently return register 0x0000.. instead of failing.
-        await using var host = await EngineHostFixture.StartAsync();
-
-        EngineException ex = await Assert.ThrowsAsync<EngineException>(
-            () => host.Telemetry.ReadRegistersAsync(0xFFFF, 2));
-
-        Assert.Equal(EngineErrorCode.InvalidValue, ex.Code);
-    }
-
-    [Fact]
-    public async Task WriteRegister_ReachesTheTransport()
-    {
-        await using var host = await EngineHostFixture.StartAsync();
-
-        // 0x07A6 (battery charge mode) is on the raw-write allowlist; the
-        // power/mux/magic registers are not (see RawWriteGateTests).
-        await host.Telemetry.WriteRegisterAsync(EcVault.REG_BATTERY_MODE, 0x08);
-
-        Assert.Equal((byte)0x08, host.Fake.LastWriteAt(EcVault.REG_BATTERY_MODE)!.Value);
     }
 
     [Theory]
@@ -354,15 +295,14 @@ public sealed class EngineRpcTests
     }
 
     [Fact]
-    public async Task BatteryStatusVerbs_SurfaceGateThresholdsAndOverrideThroughTheWire()
+    public async Task BatteryStatusVerbs_SurfaceGateAndThresholdsThroughTheWire()
     {
-        // U-103: three READ verbs over the live EC bytes. The threshold pair is
+        // U-103: two READ verbs over the live EC bytes. The threshold pair is
         // the mode's derived view (this chassis exposes no threshold registers —
         // lab probe 2026-10-30), and the reads touch nothing.
         var transport = new FakeEcTransport();
         transport.Preset(EcVault.REG_BATTERY_MODE, 0x28);              // Stationary (the lab box's live value)
         transport.Preset(EcVault.REG_BATTERY_GATE_STATUS, 0x12);       // gate bit set beside other flags
-        transport.Preset(EcVault.REG_BATTERY_PLATFORM_OVERRIDE, 0xFF); // reset = no override (lab idle)
         await using var host = await EngineHostFixture.StartAsync(transport: transport);
 
         Assert.True(await host.Battery.GetGateStatusAsync());
@@ -371,28 +311,11 @@ public sealed class EngineRpcTests
         Assert.Equal(60, thresholds.UpPercent);
         Assert.Equal(55, thresholds.DownPercent);
 
-        Assert.False(await host.Battery.GetPlatformOverrideAsync());
-
         // Nothing wrote: the prime's handshake is cleared, and the battery reads
         // after it add no writes of their own.
         host.Fake.ClearLog();
         Assert.True(await host.Battery.GetGateStatusAsync());
         await host.Battery.GetThresholdsAsync();
-        await host.Battery.GetPlatformOverrideAsync();
-        Assert.Empty(host.Fake.Writes);
-    }
-
-    [Fact]
-    public async Task BatteryPlatformOverride_PinnedValueSurfacesAsAnOverride()
-    {
-        var transport = new FakeEcTransport();
-        transport.Preset(EcVault.REG_BATTERY_PLATFORM_OVERRIDE, 0x05); // a tool pinned the platform
-        await using var host = await EngineHostFixture.StartAsync(transport: transport);
-
-        Assert.True(await host.Battery.GetPlatformOverrideAsync());
-
-        host.Fake.ClearLog();
-        Assert.True(await host.Battery.GetPlatformOverrideAsync());
         Assert.Empty(host.Fake.Writes);
     }
 

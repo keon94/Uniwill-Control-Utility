@@ -138,30 +138,5 @@ namespace UCU.Core.Ec
         /// meaning and never the other's.
         /// </summary>
         public static bool IsChargeGateActive(byte gateStatusRaw) => (gateStatusRaw & GateActiveBit) != 0;
-
-        /// <summary>Value of the platform-override register (0x0770) meaning "no override".</summary>
-        public const byte PlatformOverrideReset = EcVault.BATTERY_PLATFORM_OVERRIDE_RESET;
-
-        /// <summary>Value the OEM/performance tools pin the override register to while spoofing the platform.</summary>
-        public const byte PlatformOverridePinned = EcVault.BATTERY_PLATFORM_OVERRIDE_PINNED;
-
-        /// <summary>
-        /// True when a platform override is in effect. 0xFF is the documented
-        /// reset value (field-verified: the lab box idles at 0xFF); anything
-        /// else — the pin value 5 and the legacy 4 — is an override a
-        /// firmware-side or third-party tool installed, which changes how the
-        /// EC applies charge modes, so the UI must say so.
-        /// </summary>
-        /// <summary>
-        /// True when the platform-override byte reads anything but 0xFF.
-        ///
-        /// Do not put this in front of the user again: the Linux driver names 0x0770
-        /// EC_ADDR_ROMID_START (the ROM/variant ID block), MechControl's X6FR5 review
-        /// treats it as the byte that selects battery/OEM variants, and a clean X6FR5xxY
-        /// reads 0x0C. "Not 0xFF" is therefore not evidence of an override, and the
-        /// Battery page's notice was removed on 2026-11-11 after it fired on a machine
-        /// running only UCU.
-        /// </summary>
-        public static bool IsPlatformOverrideActive(byte overrideRaw) => overrideRaw != PlatformOverrideReset;
     }
 }

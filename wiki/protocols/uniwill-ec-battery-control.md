@@ -58,15 +58,13 @@ The lab box idles at `0x02` with the battery at 99 % on AC (bit 4 clear).
 `EcBatteryCodec.IsChargeGateActive` masks the bit; the Battery page renders it live on the
 existing 5 s poll (`battery.get_gate_status`).
 
-## Platform override — `0x0770` (read-only)
+## `0x0770` — not a platform override
 
-`0xFF` is the documented **reset** value — the lab box idles there, and the 0x0770-0x077F
-scan reads all `FF` (a `55 AA` marker sits at `0x077E/0x077F`; semantics not claimed).
-The pin value is `5` (legacy builds also wrote `4`); **any** value other than `0xFF` means
-an override is in effect, i.e. the EC applies charge modes non-naively because a
-firmware-side or third-party tool spoofed the platform. `battery.get_platform_override`
-surfaces it and the Battery page shows the notice row only while it is set. UCU never
-writes this register.
+The OpenRevo registry calls this byte a platform override, with `0xFF` as its reset value. Do not
+show it as one: the Linux driver names the address `EC_ADDR_ROMID_START` (the ROM and variant ID
+block), and a clean X6FR5xxY reads `0x0C`, so "not `0xFF`" says nothing. The Battery page's notice
+was removed on 2026-11-11 after it appeared on a machine running only UCU. UCU neither reads nor
+writes the register.
 
 ## Power source and USB-C
 
@@ -83,8 +81,7 @@ plugged-in preset conservative while on USB-C.
 ## Capability surface
 
 `battery.get_mode` / `battery.set_mode` (the legacy 100/80/60 path), plus the U-103
-read-only verbs `battery.get_gate_status`, `battery.get_thresholds`,
-`battery.get_platform_override`. An engine predating them answers `UnsupportedVerb`, and
+read-only verbs `battery.get_gate_status` and `battery.get_thresholds`. An engine predating them answers `UnsupportedVerb`, and
 the app hides the status rows; EC-absent machines keep the page's unavailable card.
 Refusals: a mode outside 0-2 is `InvalidValue` (the codec validator) with the register
 untouched.

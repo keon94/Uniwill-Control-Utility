@@ -120,16 +120,6 @@ public sealed class EcDutyCodecTests
     }
 
     [Fact]
-    public void ValidateDutyPercent_RejectsOutsideTheUiScale()
-    {
-        EcDutyCodec.ValidateDutyPercent(0);
-        EcDutyCodec.ValidateDutyPercent(100);
-
-        Assert.Throws<ArgumentOutOfRangeException>(() => EcDutyCodec.ValidateDutyPercent(-1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => EcDutyCodec.ValidateDutyPercent(101));
-    }
-
-    [Fact]
     public void ValidateDutyTable_RejectsNonMonotonicAndOverRange()
     {
         EcDutyCodec.ValidateDutyTable(new byte[] { 0, 50, 50, 100, 100, 100, 100, 100, 100, 100, 200 });

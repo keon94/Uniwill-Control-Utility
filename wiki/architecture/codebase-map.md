@@ -11,7 +11,7 @@
 ├── screenshots/              README screenshots
 ├── wiki/                     Maintainer and contributor documentation
 ├── UCU.Core/                 Pure domain: EC encodings, validation, GuardianPolicy,
-│                             PresetArbiterPolicy, EcWriteGatePolicy
+│                             PresetArbiterPolicy, NvramWritePolicy
 ├── UCU.Contracts/            Verbs, envelope, DTOs, frame codec, capability interfaces, JSON context
 ├── UCU.Client/               EngineClient RPC + capability proxies (the app's only EC path)
 ├── UCU.Hardware/             ILaptopEc (what the engine needs from an EC) and hardware access that
@@ -22,7 +22,7 @@
 │                             drives their EC (UniwillEc, \\.\ACPIDriver) and is engine-only
 ├── UCU.Storage/              Data access layer: IConfigStore and its SQLite store (ucu.db)
 ├── UCU.Engine/               The UCUEngine service (pipe server, dispatcher, queues, gate,
-│                             raw-write guard, watchdog, AppSupervision, AppSessionLauncher,
+│                             firmware-variable guard, watchdog, AppSupervision, AppSessionLauncher,
 │                             EngineInstaller)
 ├── UCU.*.Tests/              Core/Contracts/Hardware/Engine test projects
 ├── Uniwill Control Utility/  WPF UI (asInvoker)
@@ -65,7 +65,7 @@
 | `EngineDispatcher.cs` | Verb lookup, protocol-version check, exception→error-code mapping. |
 | `EngineDomainQueues.cs`, `SerialExecutor.cs` | Per-domain FIFO executors, depth/timeout limits. |
 | `EcEngineGate.cs` | EC engine init/availability, `\\.\ACPIDriver` handle lifetime. |
-| `EcRawWriteGuard.cs` | Raw-verb chokepoint: address/GUID allowlist over the raw register + NVRAM write verbs (`EcWriteGatePolicy`). |
+| `NvramWriteGuard.cs` | Allows a firmware-variable write only for the GUID family in `NvramWritePolicy`. |
 | `Verbs/*.cs` | The verb handlers per domain (fan, power, mux, keyboard, battery, gpu, telemetry, engine). |
 | `EngineWatchdog.cs` | Fail-fast on wedged queues. |
 | `AppSupervision.cs`, `AppSessionLauncher.cs` | Crash relaunch of the app into the user session. |

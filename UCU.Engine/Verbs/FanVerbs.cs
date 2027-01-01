@@ -7,7 +7,7 @@ namespace UCU.Engine
     /// <summary>Fan-domain verbs: curves, duty, turbo and the smart-fan table blocks.</summary>
     internal static class FanVerbs
     {
-        public static void Register(Action<string, VerbHandler> add, EcEngineGate gate, EcRawWriteGuard rawWriteGuard)
+        public static void Register(Action<string, VerbHandler> add, EcEngineGate gate)
         {
             add(EngineVerbs.Fan.GetStatus, (p, ct) =>
             {
@@ -31,13 +31,6 @@ namespace UCU.Engine
                     FanControlSupported = ec.IsFanControlSupported(),
                     PerformanceMode = ec.GetPerformanceMode(),
                 });
-            });
-
-            add(EngineVerbs.Fan.SetSpeedPercent, (p, ct) =>
-            {
-                FanSpeedDto v = EngineSerializer.BindParams<FanSpeedDto>(p);
-                gate.Acquire().SetFanSpeedPercent(v.Percent);
-                return Task.FromResult<object?>(null);
             });
 
             add(EngineVerbs.Fan.RestoreAutoControl, (p, ct) =>
@@ -73,63 +66,11 @@ namespace UCU.Engine
                 return Task.FromResult<object?>(null);
             });
 
-            add(EngineVerbs.Fan.UploadCurve, (p, ct) =>
-            {
-                UploadCurveDto dto = EngineSerializer.BindParams<UploadCurveDto>(p);
-                gate.Acquire().UploadFanCurve(dto.Source, dto.TempUp, dto.TempDown, dto.Duty);
-                return Task.FromResult<object?>(null);
-            });
-
-            add(EngineVerbs.Fan.ReadCurve, (p, ct) =>
-            {
-                CurveSourceDto dto = EngineSerializer.BindParams<CurveSourceDto>(p);
-                (int[] tempUp, int[] tempDown, int[] duty) = gate.Acquire().ReadFanCurve(dto.Source);
-
-                return Task.FromResult<object?>(new FanCurveTablesDto
-                {
-                    TempUp = tempUp,
-                    TempDown = tempDown,
-                    Duty = duty,
-                });
-            });
-
-            add(EngineVerbs.Fan.SetUserFanMode, (p, ct) =>
-            {
-                BoolValueDto v = EngineSerializer.BindParams<BoolValueDto>(p);
-                gate.Acquire().SetUserFanMode(v.Value);
-                return Task.FromResult<object?>(null);
-            });
-
-            add(EngineVerbs.Fan.GetFanPwm, (p, ct) =>
-            {
-                FanPwmDto dto = EngineSerializer.BindParams<FanPwmDto>(p);
-                return Task.FromResult<object?>(gate.Acquire().GetFanPwm(dto.FanIndex));
-            });
-
-            add(EngineVerbs.Fan.SetFanPwm, (p, ct) =>
-            {
-                FanPwmDto dto = EngineSerializer.BindParams<FanPwmDto>(p);
-                return Task.FromResult<object?>(gate.Acquire().SetFanPwmDirect(dto.FanIndex, dto.Duty));
-            });
-
-            add(EngineVerbs.Fan.SetFanPwmBoth, (p, ct) =>
-            {
-                FanPwmDto dto = EngineSerializer.BindParams<FanPwmDto>(p);
-                gate.Acquire().SetFanPwmBothDirect(dto.Duty);
-                return Task.FromResult<object?>(null);
-            });
-
             // Thermal failsafe (US-11 v2): hardware fan boost as a set, not a toggle.
             add(EngineVerbs.Fan.SetFanBoost, (p, ct) =>
             {
                 DeviceToggleDto dto = EngineSerializer.BindParams<DeviceToggleDto>(p);
                 return Task.FromResult<object?>(gate.Acquire().SetFanBoost(dto.Enabled));
-            });
-            add(EngineVerbs.Fan.SetFanSwitchSpeed, (p, ct) =>
-            {
-                FanSwitchSpeedDto dto = EngineSerializer.BindParams<FanSwitchSpeedDto>(p);
-                gate.Acquire().SetFanSwitchSpeed(dto.Milliseconds);
-                return Task.FromResult<object?>(null);
             });
 
             add(EngineVerbs.Fan.ApplySmartFanCurve, (p, ct) =>
@@ -153,29 +94,6 @@ namespace UCU.Engine
                 gate.Acquire().UnlockManualMode();
                 return Task.FromResult<object?>(null);
             });
-
-            add(EngineVerbs.Fan.WriteRegisterBlocks, (p, ct) =>
-            {
-                // The smart-fan planner builds raw register blocks in the app; the
-                // engine writes them in the order given. Splitting them across verbs
-                // would reorder the plan, so they stay one call. The addresses are
-                // caller-chosen, so the raw-write gate decides the domains before
-                // the first byte moves (fan tables and PWM blocks are allowed;
-                // power/mux/magic addresses are refused, EC untouched).
-                RegisterBlocksDto dto = EngineSerializer.BindParams<RegisterBlocksDto>(p);
-
-                foreach (EcRegisterBlockDto block in dto.Blocks)
-                    rawWriteGuard.GateRegisterBlockWrite(block.Address, block.Data.Length);
-
-                ILaptopEc ec = gate.Acquire();
-                foreach (EcRegisterBlockDto block in dto.Blocks)
-                    ec.WriteECRegisters(block.Address, block.Data);
-
-                return Task.FromResult<object?>(null);
-            });
-
-            add(EngineVerbs.Fan.IsControlSupported, (p, ct) =>
-                Task.FromResult<object?>(gate.Acquire().IsFanControlSupported()));
         }
     }
 }

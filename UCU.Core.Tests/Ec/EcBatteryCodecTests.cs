@@ -82,14 +82,4 @@ public sealed class EcBatteryCodecTests
     }
 
     // ---- platform override (0x0770) -------------------------------------------
-
-    [Theory]
-    [InlineData(0xFF, false)] // the documented reset value (the lab box idles here)
-    [InlineData(0x05, true)]  // the pin value the tools write
-    [InlineData(0x04, true)]  // a legacy build artifact (open-revo's residual case)
-    [InlineData(0x00, true)]  // anything not-reset is an override in effect
-    public void PlatformOverride_AnythingButResetIsAnOverride(byte raw, bool expectedActive)
-    {
-        Assert.Equal(expectedActive, EcBatteryCodec.IsPlatformOverrideActive(raw));
-    }
 }

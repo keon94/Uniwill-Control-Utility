@@ -18,17 +18,6 @@ namespace UCU.Engine
                 return ec;
             }
 
-            add(EngineVerbs.Power.GetLimits, (p, ct) =>
-            {
-                var ec = gate.Acquire();
-                return Task.FromResult<object?>(new PowerLimitsDto
-                {
-                    Pl1 = ec.GetPl1(),
-                    Pl2 = ec.GetPl2(),
-                    Pl4 = ec.GetPl4(),
-                });
-            });
-
             add(EngineVerbs.Power.SetPowerLimit, (p, ct) =>
             {
                 PowerLimitDto dto = EngineSerializer.BindParams<PowerLimitDto>(p);
@@ -72,9 +61,6 @@ namespace UCU.Engine
             // models use it is an L1 fan-PWM default (writing it locked the CPU to
             // 20 W). Reinstating it needs an ECSpec-derived fan-table format first.
 
-            add(EngineVerbs.Power.GetPerformanceMode, (p, ct) =>
-                Task.FromResult<object?>(gate.Acquire().GetPerformanceMode()));
-
             add(EngineVerbs.Power.SetPerformanceMode, (p, ct) =>
             {
                 PerformanceModeDto dto = EngineSerializer.BindParams<PerformanceModeDto>(p);
@@ -95,12 +81,6 @@ namespace UCU.Engine
                 return Task.FromResult<object?>(null);
             });
 
-            add(EngineVerbs.Power.EnsurePowerManagementActive, (p, ct) =>
-            {
-                gate.Acquire().EnsurePowerManagementActive();
-                return Task.FromResult<object?>(null);
-            });
-
             add(EngineVerbs.Power.ActivateGpuPowerControl, (p, ct) =>
             {
                 GpuPowerControlDto dto = EngineSerializer.BindParams<GpuPowerControlDto>(p);
@@ -112,15 +92,6 @@ namespace UCU.Engine
 
             add(EngineVerbs.Power.GetGpuPowerInfo, (p, ct) =>
                 Task.FromResult<object?>(gate.Acquire().GetGpuPowerInfo()));
-
-            add(EngineVerbs.Power.DeactivateGpuPowerControl, (p, ct) =>
-            {
-                gate.Acquire().DeactivateGpuPowerControl();
-                return Task.FromResult<object?>(null);
-            });
-
-            add(EngineVerbs.Power.IsCustomProfileActive, (p, ct) =>
-                Task.FromResult<object?>(gate.Acquire().IsCustomProfileActive()));
 
             add(EngineVerbs.Power.GetContractTruth, (p, ct) =>
             {

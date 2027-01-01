@@ -17,8 +17,6 @@ namespace UCU.Contracts.Capabilities
     {
         Task<FanStatusDto> GetStatusAsync(CancellationToken cancellationToken = default);
 
-        Task SetSpeedPercentAsync(int percent, CancellationToken cancellationToken = default);
-
         Task RestoreAutoControlAsync(CancellationToken cancellationToken = default);
 
         Task ToggleTurboAsync(CancellationToken cancellationToken = default);
@@ -32,26 +30,6 @@ namespace UCU.Contracts.Capabilities
             int[]? gpuTemps = null,
             CancellationToken cancellationToken = default);
 
-        Task UploadCurveAsync(
-            EcFanCurveSource source,
-            int[] tempUp,
-            int[] tempDown,
-            int[] duty,
-            CancellationToken cancellationToken = default);
-
-        Task<FanCurveTablesDto> ReadCurveAsync(EcFanCurveSource source, CancellationToken cancellationToken = default);
-
-        Task SetUserFanModeAsync(bool enable, CancellationToken cancellationToken = default);
-
-        Task<int> GetFanPwmAsync(int fanIndex, CancellationToken cancellationToken = default);
-
-        Task<bool> SetFanPwmAsync(int fanIndex, int duty, CancellationToken cancellationToken = default);
-
-        Task SetFanPwmBothAsync(int duty, CancellationToken cancellationToken = default);
-
-        /// <summary>Sets the EC fan ramp: 0 disables, else 100-12700 ms in 100 ms steps (register 0x0787).</summary>
-        Task SetFanSwitchSpeedAsync(int milliseconds, CancellationToken cancellationToken = default);
-
         /// <summary>Sets or clears the hardware fan boost bit (0x0751 bit 6) without touching the tables.</summary>
         Task<bool> SetFanBoostAsync(bool enabled, CancellationToken cancellationToken = default);
 
@@ -60,17 +38,11 @@ namespace UCU.Contracts.Capabilities
         Task ApplySmartFanDutyAsync(byte[] cpuDuty, byte[] gpuDuty, CancellationToken cancellationToken = default);
 
         Task UnlockManualModeAsync(CancellationToken cancellationToken = default);
-
-        Task WriteRegisterBlocksAsync(IReadOnlyList<EcRegisterBlockDto> blocks, CancellationToken cancellationToken = default);
-
-        Task<bool> IsControlSupportedAsync(CancellationToken cancellationToken = default);
     }
 
     /// <summary>CPU/GPU power limits, TCC offset and the OEM performance modes.</summary>
     public interface IPowerCapability
     {
-        Task<PowerLimitsDto> GetLimitsAsync(CancellationToken cancellationToken = default);
-
         Task SetPowerLimitAsync(PowerLimitKind kind, int watts, CancellationToken cancellationToken = default);
 
         Task ApplyCpuPowerLimitsAsync(int pl1Watts, int pl2Watts, CancellationToken cancellationToken = default);
@@ -81,15 +53,11 @@ namespace UCU.Contracts.Capabilities
         /// </summary>
         Task<bool> SetLiquidCoolerAttachedAsync(bool attached, CancellationToken cancellationToken = default);
 
-        Task<int> GetPerformanceModeAsync(CancellationToken cancellationToken = default);
-
         Task SetPerformanceModeAsync(int mode, CancellationToken cancellationToken = default);
 
         Task ApplyOemStockModeAsync(int modeCase, CancellationToken cancellationToken = default);
 
         Task SetOverboostProfileAsync(CancellationToken cancellationToken = default);
-
-        Task EnsurePowerManagementActiveAsync(CancellationToken cancellationToken = default);
 
         Task ActivateGpuPowerControlAsync(int ctgpOffset, int dbOffset, CancellationToken cancellationToken = default);
 
@@ -101,10 +69,6 @@ namespace UCU.Contracts.Capabilities
         /// constant: the base differs per model.
         /// </summary>
         Task<GpuPowerInfoDto> GetGpuPowerInfoAsync(CancellationToken cancellationToken = default);
-
-        Task DeactivateGpuPowerControlAsync(CancellationToken cancellationToken = default);
-
-        Task<bool> IsCustomProfileActiveAsync(CancellationToken cancellationToken = default);
 
         /// <summary>The EC's enforced power contract right now: the GPU
         /// cTGP/DB register bytes and the CPU PL1/PL2 wattage, read in one
@@ -142,24 +106,6 @@ namespace UCU.Contracts.Capabilities
     /// <summary>Keyboard colour, brightness and the effect triggers.</summary>
     public interface IKeyboardCapability
     {
-        Task SetColorAsync(byte red, byte green, byte blue, CancellationToken cancellationToken = default);
-
-        Task SetBrightnessAsync(int brightness, CancellationToken cancellationToken = default);
-
-        Task TurnOnAsync(CancellationToken cancellationToken = default);
-
-        Task TurnOffAsync(CancellationToken cancellationToken = default);
-
-        Task SetChinaModeAsync(CancellationToken cancellationToken = default);
-
-        Task TriggerLogoEffectAsync(CancellationToken cancellationToken = default);
-
-        Task TriggerRainbowEffectAsync(CancellationToken cancellationToken = default);
-
-        Task<bool> IsRgbAsync(CancellationToken cancellationToken = default);
-
-        Task<bool> IsWhiteOnlyAsync(CancellationToken cancellationToken = default);
-
         /// <summary>Win-key lock truth: the EC status byte bit (0x0768!bit0).</summary>
         Task<bool> GetWinLockAsync(CancellationToken cancellationToken = default);
 
@@ -192,9 +138,6 @@ namespace UCU.Contracts.Capabilities
 
         /// <summary>The charge thresholds the current mode implies (read-only derived view, U-103).</summary>
         Task<BatteryThresholdsDto> GetThresholdsAsync(CancellationToken cancellationToken = default);
-
-        /// <summary>True while a platform override is pinned on the EC (a tool spoofs the platform; modes apply non-naively).</summary>
-        Task<bool> GetPlatformOverrideAsync(CancellationToken cancellationToken = default);
     }
 
     /// <summary>
@@ -209,13 +152,7 @@ namespace UCU.Contracts.Capabilities
 
         Task<int> GetCpuTemperatureAsync(CancellationToken cancellationToken = default);
 
-        Task<int> GetGpuTemperatureAsync(CancellationToken cancellationToken = default);
-
         Task<int> GetMainFanRpmAsync(CancellationToken cancellationToken = default);
-
-        Task<int> GetSecondFanRpmAsync(CancellationToken cancellationToken = default);
-
-        Task<int> GetProjectIdAsync(CancellationToken cancellationToken = default);
 
         /// <summary>
         /// The engine's cached kernel-side sensor readings (CPU power/core clock,
@@ -226,10 +163,6 @@ namespace UCU.Contracts.Capabilities
         Task<MetricsSnapshotDto> GetMetricsSnapshotAsync(CancellationToken cancellationToken = default);
 
         Task<byte> ReadRegisterAsync(ushort address, CancellationToken cancellationToken = default);
-
-        Task<byte[]> ReadRegistersAsync(ushort address, int count, CancellationToken cancellationToken = default);
-
-        Task WriteRegisterAsync(ushort address, byte value, CancellationToken cancellationToken = default);
     }
 
     /// <summary>

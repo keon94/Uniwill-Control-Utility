@@ -30,7 +30,6 @@ public sealed class FanLockOwnershipTests
         string body = source.Substring(start, end - start);
 
         Assert.Contains("PresetProfileApplier.IsBuiltInProfile(", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("IsCustomProfileActiveAsync", body, StringComparison.Ordinal);
     }
 
     [Fact]
