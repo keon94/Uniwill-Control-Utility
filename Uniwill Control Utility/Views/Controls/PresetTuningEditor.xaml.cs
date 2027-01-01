@@ -445,11 +445,12 @@ namespace Uniwill_Control_Utility.Views.Controls
         }
 
         /// <summary>
-        /// Shows a category's Default values for the shown cooling. A half's editor starts from these.
+        /// Shows a category's Default values for the shown cooling. A half's editor starts from these,
+        /// or from <see cref="CautiousStart"/> where they are not known.
         /// </summary>
         private void showDefaultValues(PresetCategory category)
         {
-            PowerMode stock = ThisLaptop.StockMode(category, ShownCooling);
+            PowerMode stock = ThisLaptop.StockMode(category, ShownCooling) ?? CautiousStart;
 
             _profileIntelPl1 = stock.CpuSustained;
             _profileIntelPl2 = stock.CpuBoost;
@@ -458,6 +459,8 @@ namespace Uniwill_Control_Utility.Views.Controls
             setProfileValues(stock.CpuSustained, stock.CpuBoost, 95,
                 stock.GpuTgp, stock.DynamicBoost > 0, stock.DynamicBoost);
         }
+
+        private static readonly PowerMode CautiousStart = new(CpuSustained: 45, CpuBoost: 45, GpuTgp: 0);
 
         private void setProfileValues(int sustained, int boost, int tjMax, int gpuTgp,
             bool gpuDb, int gpuDbOffset, int coCcd0 = 0, int coCcd1 = 0)
@@ -1032,7 +1035,7 @@ namespace Uniwill_Control_Utility.Views.Controls
         /// </summary>
         private void applyPowerLimits()
         {
-            PowerCeiling limits = ThisLaptop.CeilingFor(ShownCooling);
+            PowerCeiling? limits = ThisLaptop.CeilingFor(ShownCooling);
 
             string gpuName = (NvTuning.GetGpuName() ?? string.Empty).ToLowerInvariant();
             (sdNvPower.Minimum, sdNvPower.Maximum) = gpuName switch
@@ -1040,15 +1043,17 @@ namespace Uniwill_Control_Utility.Views.Controls
                 var n when n.Contains("rtx 5090") => (95, NvTuning.MaxPowerLimitWatts),
                 var n when n.Contains("rtx 5080") => (80, NvTuning.MaxPowerLimitWatts),
                 var n when n.Contains("rtx 5070") => (60, NvTuning.MaxPowerLimitWatts),
-                _ => (50, limits.GpuTgp)
+                _ => (50, limits?.GpuTgp ?? NvTuning.MaxPowerLimitWatts)
             };
-            sdNvDbOffset.Maximum = limits.DynamicBoost;
+            sdNvDbOffset.Maximum = limits?.DynamicBoost ?? 0;
         }
 
         /// <summary>Marks each power limit set above what this laptop ships with for the shown cooling.</summary>
         private void MarkLimitsAboveStock()
         {
-            PowerCeiling stock = ThisLaptop.CeilingFor(ShownCooling);
+            if (ThisLaptop.CeilingFor(ShownCooling) is not { } stock)
+                return; // nothing to compare with
+
             Mark(noteSustained, sdSustained, stock.CpuSustained);
             Mark(noteBoost, sdBoost, stock.CpuBoost);
             Mark(noteIntelPl1, sdIntelPl1, stock.CpuSustained);

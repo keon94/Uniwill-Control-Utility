@@ -74,7 +74,7 @@ flowchart TD
 
 ### Stock power limits
 
-`ThisLaptop.StockMode` gives what a category's Default runs, from the laptop's `Chassis` definition. All models share one table so far (`StockPower` in `Vendors/UCU.Vendors.Uniwill`), in watts:
+`ThisLaptop.StockMode` gives what a category's Default runs, from the laptop's `Chassis` definition. On a laptop of no known vendor it is null, and the system keeps its own limits. All models share one table so far (`StockPower` in `Vendors/UCU.Vendors.Uniwill`), in watts:
 
 | Category | AMD: sustained / boost | Intel: PL1 / PL2 | GPU TGP | Dynamic Boost |
 | --- | ---: | ---: | ---: | --- |

@@ -10,19 +10,25 @@ flowchart TB
     Contracts[UCU.Contracts — zero packages, source-generated JSON]
     Client[UCU.Client — zero packages, System.IO.Pipes built in]
     Hardware[UCU.Hardware — Serilog]
+    Platform[UCU.Platform — zero packages]
+    Vendor[UCU.Vendors.Uniwill — zero packages]
     VendorEc[UCU.Vendors.Uniwill.Ec — Serilog]
     Engine[UCU.Engine — Hosting, Hosting.WindowsServices, Serilog hosting/file sinks]
     App[App — UI, telemetry, device and update packages]
     Contracts --> Core
     Client --> Contracts
     Hardware --> Core
+    Hardware --> Platform
+    Vendor --> Platform
     VendorEc --> Hardware
+    VendorEc --> Vendor
     Engine --> Hardware
     Engine --> VendorEc
     Engine --> Contracts
     App --> Client
     App --> Contracts
     App --> Core
+    App --> Vendor
 ```
 
 ## NuGet packages by project

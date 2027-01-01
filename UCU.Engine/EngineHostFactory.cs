@@ -3,7 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Serilog;
 using Serilog.Events;
 using UCU.Hardware.Ec;
-using UCU.Vendors.Uniwill.Ec;
+using UCU.Platform;
 
 namespace UCU.Engine
 {
@@ -39,11 +39,9 @@ namespace UCU.Engine
             {
                 services.AddSingleton(options);
 
-                // The one place that names the vendor. The driver is the model check: only a
-                // laptop with this EC has the device it opens, and a brand UCU does not list
-                // works the same.
-                services.AddSingleton(_ => new EcEngineGate(options.EcOverride
-                    ?? (() => new UniwillEc(new EcDriverTransport(), CpuPlatformDetector.Detect()))));
+                Laptop laptop = Laptop.Identify(MachineReader.Read());
+                services.AddSingleton(laptop);
+                services.AddSingleton(_ => new EcEngineGate(options.EcOverride ?? laptop.CreateEc));
                 services.AddSingleton<NvramWriteGuard>();
             services.AddSingleton<AppExitSignal>();
                 services.AddSingleton<EngineDomainQueues>();

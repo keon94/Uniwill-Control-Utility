@@ -23,6 +23,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using MenuItem = System.Windows.Controls.MenuItem;
+using UCU.Contracts;
 using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Properties;
 using Uniwill_Control_Utility.Scripts;
@@ -2836,7 +2837,7 @@ namespace Uniwill_Control_Utility.Views.Windows
         /// </summary>
         private void UpdateHydroTrayVisibility()
         {
-            if (!ThisLaptop.Chassis.SupportsWaterCooler)
+            if (!ThisLaptop.Supports(LaptopFeatures.LiquidCooling))
             {
                 miSectionHydro.Visibility = Visibility.Collapsed;
                 return;

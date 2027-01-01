@@ -4,6 +4,7 @@
       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      xmlns:controls="clr-namespace:Uniwill_Control_Utility.Views.Controls"
       mc:Ignorable="d"
       d:DesignHeight="650" d:DesignWidth="900"
       Title="Display"
@@ -153,7 +154,7 @@
                     <StackPanel x:Name="DisplayAvailable">
 
                         <!-- GPU Display Mode — header + buttons in one Card -->
-                        <ui:Card x:Name="CardGpuMode" Margin="0,0,0,8"
+                        <ui:Card x:Name="CardGpuMode" Margin="0,0,0,8" controls:Requires.Feature="GpuMux"
 						         Padding="0"
 						         SnapsToDevicePixels="True">
                             <StackPanel>
@@ -577,7 +578,7 @@
                         </ui:CardControl>
 
                         <!-- MiniLED Local Dimming (hidden for non-MiniLED panels) -->
-                        <ui:CardControl x:Name="CardLocalDimming" Margin="0,0,0,8" Visibility="Collapsed">
+                        <ui:CardControl x:Name="CardLocalDimming" Margin="0,0,0,8" Visibility="Collapsed" controls:Requires.Feature="LocalDimming">
                             <ui:CardControl.Icon>
                                 <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE706;" FontSize="20" Margin="4,0,6,0"/>
                             </ui:CardControl.Icon>

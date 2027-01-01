@@ -1211,5 +1211,6 @@
   "Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings.": "Primjenjuje ga svaka postavka koja ne navodi profil te zadane postavke. Odaberite profil s tvorničkim postavkama GPU-a.",
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "Krivulje koje ova postavka pokreće pri svakoj primjeni. Kad je isključeno, firmware upravlja ventilatorima, a pumpa se vraća na vašu postavku.",
   "The firmware runs the fans. A curve applied here runs until the next preset.": "Firmware upravlja ventilatorima. Krivulja primijenjena ovdje radi do sljedeće postavke.",
-  "VRAM": "VRAM"
+  "VRAM": "VRAM",
+  "Not supported on this laptop": "Nije podržano na ovom prijenosnom računalu"
 }

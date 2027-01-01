@@ -340,7 +340,7 @@
                         <!-- Hydro UI - only visible on supported hardware -->
                         <ui:CardExpander Name="sdHydroUI"
                                          Visibility="Collapsed"
-                                         IsEnabled="True"
+                                         controls:Requires.Feature="LiquidCooling"
                                          IsExpanded="False"
                                          Margin="0,8,0,0">
                             <ui:CardExpander.Icon>
@@ -456,68 +456,70 @@
                         </ui:CardExpander>
 
                         <!-- Fan Control - only visible on supported hardware -->
-                        <ui:CardExpander x:Name="sdEcFan"
-                                        Visibility="Collapsed"
-                                        IsEnabled="True"
-                                        IsExpanded="False"
-                                        Margin="0,8,0,0">
-                            <ui:CardExpander.Header>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-
-                                    <!-- Left side: Icon + Title/Subtitle stacked properly -->
-                                    <Grid Grid.Column="0">
+                        <Grid controls:Requires.Feature="FanCurves">
+                            <ui:CardExpander x:Name="sdEcFan"
+                                            Visibility="Collapsed"
+                                            IsEnabled="True"
+                                            IsExpanded="False"
+                                            Margin="0,8,0,0">
+                                <ui:CardExpander.Header>
+                                    <Grid>
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
 
-                                        <!-- Icon -->
-                                        <iconPacks:PackIconLucide Grid.Column="0"
-                                          Kind="Fan" 
-                                          Width="20" 
-                                          Height="20" 
-                                          Margin="6,0,19,0" 
-                                          VerticalAlignment="Center" />
+                                        <!-- Left side: Icon + Title/Subtitle stacked properly -->
+                                        <Grid Grid.Column="0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
 
-                                        <!-- Title & Subtitle Stack -->
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <ui:TextBlock FontTypography="Body" Text="Fan Control" />
-                                            <ui:TextBlock Margin="0,2,0,0"
-                                   FontTypography="Caption"
-                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                   Text="Per-game fan curve control for the EC fan controller"
-                                   TextWrapping="Wrap" />
+                                            <!-- Icon -->
+                                            <iconPacks:PackIconLucide Grid.Column="0"
+                                              Kind="Fan" 
+                                              Width="20" 
+                                              Height="20" 
+                                              Margin="6,0,19,0" 
+                                              VerticalAlignment="Center" />
+
+                                            <!-- Title & Subtitle Stack -->
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <ui:TextBlock FontTypography="Body" Text="Fan Control" />
+                                                <ui:TextBlock Margin="0,2,0,0"
+                                       FontTypography="Caption"
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                       Text="Per-game fan curve control for the EC fan controller"
+                                       TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <!-- Right side: Toggle Switch -->
+                                        <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center">
+                                            <ui:ToggleSwitch x:Name="cbxEcFanEnabled"
+                                     Margin="0,0,9,0"
+                                     LabelPosition="Left"
+                                     OnContent="Override"
+                                     OffContent="Override"
+                                     ToolTip="Enable EC fan controls for this game"
+                                     Checked="cbxEcFanEnabled_Toggled"
+                                     Unchecked="cbxEcFanEnabled_Toggled" />
                                         </StackPanel>
                                     </Grid>
-
-                                    <!-- Right side: Toggle Switch -->
-                                    <StackPanel Grid.Column="1"
-                        Orientation="Horizontal"
-                        VerticalAlignment="Center">
-                                        <ui:ToggleSwitch x:Name="cbxEcFanEnabled"
-                                 Margin="0,0,9,0"
-                                 LabelPosition="Left"
-                                 OnContent="Override"
-                                 OffContent="Override"
-                                 ToolTip="Enable EC fan controls for this game"
-                                 Checked="cbxEcFanEnabled_Toggled"
-                                 Unchecked="cbxEcFanEnabled_Toggled" />
-                                    </StackPanel>
-                                </Grid>
-                            </ui:CardExpander.Header>
-                            <StackPanel>
-                                <controls:ProfileRow x:Name="fanCurveRow"
-                                                     Kind="Fan"
-                                                     HasSwitch="False"
-                                                     Title="Fan Curve"
-                                                     Caption="Runs on both the CPU and GPU fan"
-                                                     Edited="curveRow_Edited" />
-                            </StackPanel>
-                        </ui:CardExpander>
+                                </ui:CardExpander.Header>
+                                <StackPanel>
+                                    <controls:ProfileRow x:Name="fanCurveRow"
+                                                         Kind="Fan"
+                                                         HasSwitch="False"
+                                                         Title="Fan Curve"
+                                                         Caption="Runs on both the CPU and GPU fan"
+                                                         Edited="curveRow_Edited" />
+                                </StackPanel>
+                            </ui:CardExpander>
+                        </Grid>
 
                     <!-- Flydigi Cooler - only visible on supported hardware -->
                     <ui:CardExpander x:Name="sdBs2Pro"
@@ -871,7 +873,7 @@
 
                     <!-- Keyboard RGB - per-game keyboard backlight control -->
                     <ui:CardExpander Name="sdKeyboard"
-                        IsEnabled="True"
+                        controls:Requires.Feature="Lighting"
                         IsExpanded="False"
                         Margin="0,0,0,8">
                         <ui:CardExpander.Icon>
@@ -913,7 +915,7 @@
                     <!-- Light Bar - only visible on supported hardware -->
                     <ui:CardExpander x:Name="sdLightBar"
                                     Visibility="Collapsed"
-                                    IsEnabled="True"
+                                    controls:Requires.Feature="Lighting"
                                     IsExpanded="False"
                                     Margin="0,0,0,8">
                         <ui:CardExpander.Icon>

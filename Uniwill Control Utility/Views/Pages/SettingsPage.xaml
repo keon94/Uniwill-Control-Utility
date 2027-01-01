@@ -6,6 +6,7 @@
       xmlns:local="clr-namespace:Uniwill_Control_Utility.Views.Pages"
       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      xmlns:controls="clr-namespace:Uniwill_Control_Utility.Views.Controls"
       Title="Settings"
       d:DataContext="{d:DesignInstance local:SettingsPage,
                               IsDesignTimeCreatable=False}"
@@ -301,6 +302,7 @@
 
                     <!-- Thermal failsafe -->
                     <ui:CardExpander x:Name="ThermalFailsafeCard"
+                                     controls:Requires.Feature="CpuPower"
                                      Margin="0,0,0,8"
                                      IsExpanded="False">
                         <ui:CardExpander.Icon>
@@ -845,7 +847,7 @@
                                     Visibility="Collapsed" />
 
                             <!-- Row: Windows key lock (EC truth, U-108) -->
-                            <Grid x:Name="WinLockRow" Visibility="Collapsed">
+                            <Grid x:Name="WinLockRow" Visibility="Collapsed" controls:Requires.Feature="KeyboardLocks">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
@@ -873,7 +875,7 @@
                                     Visibility="Collapsed" />
 
                             <!-- Row: Fn key lock (EC truth, U-108) -->
-                            <Grid x:Name="FnLockRow" Visibility="Collapsed">
+                            <Grid x:Name="FnLockRow" Visibility="Collapsed" controls:Requires.Feature="KeyboardLocks">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
@@ -901,7 +903,7 @@
                                     Visibility="Collapsed" />
 
                             <!-- Row: AC power recovery (EC truth, U-108) -->
-                            <Grid x:Name="AcRecoveryRow" Visibility="Collapsed">
+                            <Grid x:Name="AcRecoveryRow" Visibility="Collapsed" controls:Requires.Feature="AcRecovery">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />

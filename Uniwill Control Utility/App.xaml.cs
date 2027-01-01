@@ -1109,7 +1109,7 @@ namespace Uniwill_Control_Utility
             if (Settings.Default.EnableHydroUiNavigation)
             {
                 var hydroUIService = _host?.Services.GetService<HydroUIService>();
-                if (hydroUIService != null && ThisLaptop.Chassis.SupportsWaterCooler)
+                if (hydroUIService != null && ThisLaptop.Supports(LaptopFeatures.LiquidCooling))
                 {
                     tasks.Add(Task.Run(async () =>
                     {
@@ -1244,7 +1244,7 @@ namespace Uniwill_Control_Utility
             return outcome;
         }
 
-        /// <summary>Asks the engine what this laptop's EC offers, which the pages follow.</summary>
+        /// <summary>Asks the engine what the vendor supports on this laptop, which the controls follow.</summary>
         private static async Task LearnLaptopFeaturesAsync()
         {
             if (GetService<IEngineCapability>() is not { } engine
@@ -1253,11 +1253,12 @@ namespace Uniwill_Control_Utility
 
             try
             {
-                ThisLaptop.Learn(await engine.GetInfoAsync().ConfigureAwait(false));
+                EngineInfoDto info = await engine.GetInfoAsync().ConfigureAwait(false);
+                await Current.Dispatcher.InvokeAsync(() => ThisLaptop.Learn(info));
             }
             catch (EngineException ex)
             {
-                _logger?.LogWarning(ex, "The engine did not say what this laptop offers; every page stays");
+                _logger?.LogWarning(ex, "The engine did not say what this laptop supports; every control stays");
             }
         }
 

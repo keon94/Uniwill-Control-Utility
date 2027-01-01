@@ -118,7 +118,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             Debug.WriteLine($"[Display] NVRAM available: {_isNvramAvailable}");
 
             // Show MiniLED card only on MiniLED panels
-            CardLocalDimming.Visibility = App.HasMiniLEDPanel && ThisLaptop.Supports(LaptopFeatures.LocalDimming) ? Visibility.Visible : Visibility.Collapsed;
+            CardLocalDimming.Visibility = App.HasMiniLEDPanel ? Visibility.Visible : Visibility.Collapsed;
 
             // Show the refresh-rate card only when the panel offers more than one rate
             CardRefreshRate.Visibility = AvailableRefreshRates().Count > 1 ? Visibility.Visible : Visibility.Collapsed;
@@ -200,7 +200,6 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             // Read NVRAM mode (authoritative source for persisted GPU mode)
             bool hasMux = ThisLaptop.Supports(LaptopFeatures.GpuMux);
-            CardGpuMode.Visibility = hasMux ? Visibility.Visible : Visibility.Collapsed;
             int mode;
             if (!hasMux)
             {

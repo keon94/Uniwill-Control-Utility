@@ -3,10 +3,16 @@ using UCU.Vendors.Uniwill.Models;
 
 namespace UCU.Vendors.Uniwill
 {
-    /// <summary>Every laptop model UCU knows by name. A new one is added here and in its own file.</summary>
-    public static class UniwillLaptops
+    /// <summary>Uniwill builds these laptops; other brands sell them under their own names.</summary>
+    public class UniwillVendor : IVendor
     {
-        public static IReadOnlyList<Chassis> All { get; } = new[]
+        /// <summary>The ACPI device of Uniwill's controller, which UWACPIDriver.sys binds to.</summary>
+        private const string Controller = "INOU0000";
+
+        public string Name => "Uniwill";
+
+        /// <summary>Every model UCU knows by name. A new one is added here and in its own file.</summary>
+        public static IReadOnlyList<Chassis> Models { get; } = new[]
         {
             Hydroc16.G2,
             XmgNeo16.A25, XmgNeo16.E25, XmgNeo16.M26,
@@ -16,14 +22,15 @@ namespace UCU.Vendors.Uniwill
             Mechrevo16.Dragon, Mechrevo16.Aurora,
         };
 
-        /// <summary>The definition for <paramref name="machine"/>; one no entry matches gets a generic one.</summary>
-        public static Chassis Identify(Machine machine) =>
-            All.FirstOrDefault(chassis => chassis.Matches(machine)) ?? Unlisted(machine);
+        /// <summary>A model UCU knows, or any other laptop that has Uniwill's controller.</summary>
+        public Chassis? Identify(Machine machine) =>
+            Models.FirstOrDefault(chassis => chassis.Matches(machine))
+            ?? (machine.AcpiDevices.Contains(Controller) ? Unlisted(machine) : null);
 
-        // Another brand may sell the same laptop, so UCU treats an unlisted machine as one.
+        // It works the same under a brand UCU does not know.
         private static Chassis Unlisted(Machine machine) => new()
         {
-            Name = machine.Model.Length > 0 ? machine.Model : "Unknown laptop",
+            Name = machine.Model.Length > 0 ? machine.Model : "Uniwill laptop",
             Matches = _ => true,
             Power = StockPower.For,
             Picture = machine.HasBoard("X6") || machine.HasBoard("XA") ? Pictures.Generic : null,

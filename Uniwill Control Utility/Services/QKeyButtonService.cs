@@ -5,6 +5,7 @@ using System.Windows.Threading;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using UCU.Contracts;
 using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Properties;
 using Uniwill_Control_Utility.Scripts.Misc;
@@ -138,6 +139,9 @@ namespace Uniwill_Control_Utility.Services
         private async Task WatchLoop(CancellationToken ct)
         {
             await Task.Delay(StartupDelayMs, ct);
+
+            if (!ThisLaptop.Supports(LaptopFeatures.PerformanceModes))
+                return; // the button is the vendor's
 
             if (!await _engine.IsHardwareAvailableAsync(ct).ConfigureAwait(false))
             {

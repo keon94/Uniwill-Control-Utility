@@ -1211,5 +1211,6 @@
   "Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings.": "프로필을 지정하지 않은 모든 프리셋과 기본 프리셋에 적용됩니다. GPU의 순정 설정이 담긴 프로필을 선택하세요.",
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "이 프리셋을 적용할 때마다 실행되는 곡선입니다. 끄면 펌웨어가 팬을 제어하고 펌프는 사용자 설정으로 돌아갑니다.",
   "The firmware runs the fans. A curve applied here runs until the next preset.": "펌웨어가 팬을 제어합니다. 여기서 적용한 곡선은 다음 프리셋까지 유지됩니다.",
-  "VRAM": "VRAM"
+  "VRAM": "VRAM",
+  "Not supported on this laptop": "이 노트북에서는 지원되지 않습니다"
 }

@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\UCU.Hardware\UCU.Hardware.csproj" />
+    <ProjectReference Include="..\UCU.Vendors.Uniwill\UCU.Vendors.Uniwill.csproj" />
   </ItemGroup>
 
 </Project>

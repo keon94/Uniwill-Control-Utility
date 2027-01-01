@@ -131,7 +131,7 @@ public sealed class SettingsPageDeviceSwitchRowTests
         foreach (var (_, _, row, _) in Rows)
         {
             Assert.Contains(
-                $"<Grid x:Name=\"{row}\" Visibility=\"Collapsed\">",
+                $"<Grid x:Name=\"{row}\" Visibility=\"Collapsed\" controls:Requires.Feature=",
                 xaml, StringComparison.Ordinal);
         }
     }

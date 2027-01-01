@@ -2,6 +2,7 @@ using UCU.Contracts;
 using UCU.Core.Ec;
 using UCU.Core.Ec.Generated;
 using UCU.Hardware.Ec;
+using UCU.Platform;
 
 namespace UCU.Engine.Tests;
 
@@ -56,25 +57,36 @@ public sealed class LaptopCapabilityTests
         Assert.Equal(on, await host.Device.GetMiniLedDimmingAsync());
     }
 
+    [Theory]
+    [InlineData("INOU0000", "Uniwill")]
+    [InlineData("PNP0C09", "Generic")]
+    public void TheVendor_IsRecognisedByTheLaptopsHardware(string acpiDevice, string vendor)
+    {
+        Machine machine = Machine.Unknown with { AcpiDevices = new HashSet<string> { acpiDevice } };
+
+        Assert.Equal(vendor, Laptop.Identify(machine).Vendor.Name);
+    }
+
+    [Fact]
+    public async Task AGenericLaptop_IsAvailable_AndSupportsNothing()
+    {
+        await using var host = await EngineHostFixture.StartAsync(
+            configure: o => o with { EcOverride = Laptop.Identify(Machine.Unknown).CreateEc });
+
+        EngineInfoDto info = await host.Engine.GetInfoAsync();
+
+        Assert.True(info.EcAvailable);
+        Assert.Equal(LaptopFeatures.None, info.Features);
+        EngineException ex = await Assert.ThrowsAsync<EngineException>(() => host.Device.SetMiniLedDimmingAsync(true));
+        Assert.Equal(EngineErrorCode.NotSupported, ex.Code);
+    }
+
     private static Task<EngineHostFixture> StartWithBatteryOnlyAsync() =>
         EngineHostFixture.StartAsync(configure: o => o with { EcOverride = () => new BatteryOnlyEc() });
 
     private sealed class BatteryOnlyEc : ILaptopEc, IEcBattery
     {
         public IEcBattery Battery => this;
-
-        public IEcSensors? Sensors => null;
-        public IEcFanCurves? FanCurves => null;
-        public IEcFanBoost? FanBoost => null;
-        public IEcPerformanceModes? PerformanceModes => null;
-        public IEcCpuPower? CpuPower => null;
-        public IEcGpuPower? GpuPower => null;
-        public IEcGpuMux? GpuMux => null;
-        public IEcKeyboardLocks? KeyboardLocks => null;
-        public IEcAcRecovery? AcRecovery => null;
-        public IEcLiquidCooling? LiquidCooling => null;
-        public IEcLocalDimming? LocalDimming => null;
-        public IEcDiagnostics? Diagnostics => null;
 
         public EcPlatform Platform => EcPlatform.Amd;
         public bool Open() => true;

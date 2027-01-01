@@ -547,13 +547,16 @@ namespace UCU.Contracts
 
         public bool EcAvailable { get; init; }
 
-        /// <summary>None when the EC is not available.</summary>
-        public LaptopFeatures Features { get; init; }
+        /// <summary>The vendor whose code drives this laptop.</summary>
+        public string Vendor { get; init; } = string.Empty;
+
+        /// <summary>Null when it is not known: the EC is not available.</summary>
+        public LaptopFeatures? Features { get; init; }
 
         public int ProcessId { get; init; }
     }
 
-    /// <summary>What a laptop's EC offers, as far as pages of the app depend on it.</summary>
+    /// <summary>What a laptop's vendor supports, as far as controls of the app depend on it.</summary>
     [Flags]
     public enum LaptopFeatures
     {
@@ -563,7 +566,17 @@ namespace UCU.Contracts
         GpuMux = 4,
         Battery = 8,
         LocalDimming = 16,
-        All = FanCurves | FanBoost | GpuMux | Battery | LocalDimming,
+        LiquidCooling = 32,
+        PerformanceModes = 64,
+        CpuPower = 128,
+        KeyboardLocks = 256,
+        AcRecovery = 512,
+
+        /// <summary>The keyboard's and the light bar's colours. The app drives them itself, so the engine does not report it.</summary>
+        Lighting = 1024,
+
+        All = FanCurves | FanBoost | GpuMux | Battery | LocalDimming | LiquidCooling | PerformanceModes
+            | CpuPower | KeyboardLocks | AcRecovery | Lighting,
     }
 
     /// <summary>

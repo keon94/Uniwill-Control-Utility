@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using UCU.Contracts.Capabilities;
 
+using UCU.Contracts;
 namespace Uniwill_Control_Utility.Services
 {
     /// <summary>
@@ -154,6 +155,9 @@ namespace Uniwill_Control_Utility.Services
 
         private async Task ApplyAsync(bool attached, string reason)
         {
+            if (!ThisLaptop.Supports(LaptopFeatures.LiquidCooling))
+                return;
+
             try
             {
                 using var cts = new CancellationTokenSource(WriteBudget);

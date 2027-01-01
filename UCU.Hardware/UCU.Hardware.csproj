@@ -46,6 +46,7 @@
     <!-- The gpu.* verbs answer with the engine's tuning-result DTO; the contract
          assembly stays free of hardware, so the dependency points this way only. -->
     <ProjectReference Include="..\UCU.Contracts\UCU.Contracts.csproj" />
+    <ProjectReference Include="..\UCU.Platform\UCU.Platform.csproj" />
   </ItemGroup>
 
   <ItemGroup>

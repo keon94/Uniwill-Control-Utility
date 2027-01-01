@@ -12,11 +12,11 @@ public sealed class FeatureNavigationPolicyTests
     {
         var preferences = FeatureNavigationPreferences.Default;
 
-        Assert.True(FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.Adaptive, preferences, hydroUiAvailable: true, lightBarAvailable: true));
-        Assert.True(FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.HydroUi, preferences, hydroUiAvailable: true, lightBarAvailable: true));
-        Assert.True(FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.LightBar, preferences, hydroUiAvailable: true, lightBarAvailable: true));
-        Assert.True(FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.Overlay, preferences, hydroUiAvailable: true, lightBarAvailable: true));
-        Assert.True(FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.Auto, preferences, hydroUiAvailable: true, lightBarAvailable: true));
+        Assert.True(FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.Adaptive, preferences));
+        Assert.True(FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.HydroUi, preferences));
+        Assert.True(FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.LightBar, preferences));
+        Assert.True(FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.Overlay, preferences));
+        Assert.True(FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.Auto, preferences));
     }
 
     [Fact]
@@ -29,20 +29,11 @@ public sealed class FeatureNavigationPolicyTests
             Overlay: true,
             Auto: false);
 
-        Assert.False(FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.Adaptive, preferences, hydroUiAvailable: true, lightBarAvailable: true));
-        Assert.True(FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.HydroUi, preferences, hydroUiAvailable: true, lightBarAvailable: true));
-        Assert.False(FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.LightBar, preferences, hydroUiAvailable: true, lightBarAvailable: true));
-        Assert.True(FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.Overlay, preferences, hydroUiAvailable: true, lightBarAvailable: true));
-        Assert.False(FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.Auto, preferences, hydroUiAvailable: true, lightBarAvailable: true));
-    }
-
-    [Fact]
-    public void Hardware_dependent_features_stay_hidden_when_unavailable()
-    {
-        var preferences = FeatureNavigationPreferences.Default;
-
-        Assert.False(FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.HydroUi, preferences, hydroUiAvailable: false, lightBarAvailable: true));
-        Assert.False(FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.LightBar, preferences, hydroUiAvailable: true, lightBarAvailable: false));
+        Assert.False(FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.Adaptive, preferences));
+        Assert.True(FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.HydroUi, preferences));
+        Assert.False(FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.LightBar, preferences));
+        Assert.True(FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.Overlay, preferences));
+        Assert.False(FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.Auto, preferences));
     }
 
     [Theory]

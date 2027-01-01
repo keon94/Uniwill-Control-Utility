@@ -20,11 +20,12 @@
         </ui:CardExpander.Header>
         <StackPanel>
             <controls:ProfileRow x:Name="FanCurve"
+                                 controls:Requires.Feature="FanCurves"
                                  Kind="Fan"
                                  Title="Fan Curve"
                                  Caption="Runs on both the CPU and GPU fan"
                                  Edited="Row_Edited" />
-            <StackPanel x:Name="CoolingRow">
+            <StackPanel x:Name="CoolingRow" controls:Requires.Feature="LiquidCooling">
                 <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
                 <controls:ProfileRow x:Name="CoolingCurve"
                                      Kind="Cooling"

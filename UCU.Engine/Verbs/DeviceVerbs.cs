@@ -51,6 +51,7 @@ namespace UCU.Engine
             add(EngineVerbs.Device.SetMiniLedDimming, (p, ct) =>
             {
                 BoolValueDto dto = EngineSerializer.BindParams<BoolValueDto>(p);
+                _ = gate.Acquire(ec => ec.LocalDimming); // another maker's WMI method may mean something else
                 return Task.FromResult<object?>(miniLed.SetLocalDimming(dto.Value));
             });
 

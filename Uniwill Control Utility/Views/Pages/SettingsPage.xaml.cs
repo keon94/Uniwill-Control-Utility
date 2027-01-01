@@ -784,7 +784,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         /// read succeeded; UnsupportedVerb (an engine installed before the
         /// switch verbs), HardwareUnavailable and any read failure leave the
         /// row collapsed — the page never shows a toggle it cannot back with
-        /// the firmware's word.
+        /// the firmware's word. One the vendor does not support shows grayed out.
         /// </summary>
         private void InitDeviceSwitchRows()
         {
@@ -826,6 +826,10 @@ namespace Uniwill_Control_Utility.Views.Pages
                 row.Visibility = Visibility.Visible;
                 divider.Visibility = Visibility.Visible;
                 ReflectToggleState(toggle, truth, ref belief);
+            }
+            catch (EngineException ex) when (ex.Code == EngineErrorCode.NotSupported)
+            {
+                row.Visibility = divider.Visibility = Visibility.Visible; // grayed out by its Requires.Feature
             }
             catch (EngineException ex) when (ex.Code == EngineErrorCode.UnsupportedVerb)
             {

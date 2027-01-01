@@ -27,7 +27,7 @@ namespace UCU.Engine
         private readonly AppExitSignal _appExit;
 
         public EngineDispatcher(
-            EcEngineGate gate, EngineDomainQueues queues, AppExitSignal appExit,
+            EcEngineGate gate, Laptop laptop, EngineDomainQueues queues, AppExitSignal appExit,
             EngineMetricsSnapshotSource metrics, IPnpDeviceService devices, IFwNvramService nvram,
             IAmdSmuService smu, IIntelMsrService msr, IMiniLedService miniLed,
             IOemTakeoverService oemTakeover, UCU.Hardware.Gpu.IGpuTuningService gpuTuning,
@@ -37,7 +37,7 @@ namespace UCU.Engine
             _gate = gate;
             _queues = queues;
             _appExit = appExit;
-            _handlers = BuildHandlers(gate, appExit, metrics, devices, nvram, smu, msr, miniLed, oemTakeover, gpuTuning, gpuRomOverrides, powerSettle, nvramWriteGuard, options.RtssLaunchOverride, options.GpuTunerRunOverride);
+            _handlers = BuildHandlers(gate, laptop, appExit, metrics, devices, nvram, smu, msr, miniLed, oemTakeover, gpuTuning, gpuRomOverrides, powerSettle, nvramWriteGuard, options.RtssLaunchOverride, options.GpuTunerRunOverride);
         }
 
         public IReadOnlyCollection<string> Verbs => _handlers.Keys;
@@ -105,7 +105,7 @@ namespace UCU.Engine
         };
 
         private static Dictionary<string, VerbHandler> BuildHandlers(
-            EcEngineGate gate, AppExitSignal appExit, EngineMetricsSnapshotSource metrics,
+            EcEngineGate gate, Laptop laptop, AppExitSignal appExit, EngineMetricsSnapshotSource metrics,
             IPnpDeviceService devices, IFwNvramService nvram, IAmdSmuService smu, IIntelMsrService msr,
             IMiniLedService miniLed, IOemTakeoverService oem, UCU.Hardware.Gpu.IGpuTuningService gpuTuning,
             UCU.Hardware.Gpu.IGpuRomOverrideService gpuRomOverrides, GpuPowerSettle powerSettle,
@@ -125,7 +125,7 @@ namespace UCU.Engine
             NvramVerbs.Register(Add, nvram, nvramWriteGuard);
             CpuVerbs.Register(Add, smu, msr);
             TelemetryVerbs.Register(Add, gate, metrics);
-            EngineVerbsImpl.Register(Add, gate, appExit);
+            EngineVerbsImpl.Register(Add, gate, laptop, appExit);
 
             // Runs inline: RtssDomain is declared inline in EngineDomainQueues
             // (a user-session process launch has nothing to order against on
