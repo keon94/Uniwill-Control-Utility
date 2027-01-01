@@ -19,9 +19,6 @@ namespace UCU.Client
         public Task<FanStatusDto> GetStatusAsync(CancellationToken cancellationToken = default) =>
             _client.InvokeAsync<FanStatusDto>(EngineVerbs.Fan.GetStatus, cancellationToken);
 
-        public Task SetSpeedPercentAsync(int percent, CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync(EngineVerbs.Fan.SetSpeedPercent, new FanSpeedDto { Percent = percent }, cancellationToken);
-
         public Task RestoreAutoControlAsync(CancellationToken cancellationToken = default) =>
             _client.InvokeAsync(EngineVerbs.Fan.RestoreAutoControl, cancellationToken);
 
@@ -45,38 +42,6 @@ namespace UCU.Client
                 GpuTemps = gpuTemps,
             }, cancellationToken);
 
-        public Task UploadCurveAsync(
-            EcFanCurveSource source,
-            int[] tempUp,
-            int[] tempDown,
-            int[] duty,
-            CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync(EngineVerbs.Fan.UploadCurve, new UploadCurveDto
-            {
-                Source = source,
-                TempUp = tempUp,
-                TempDown = tempDown,
-                Duty = duty,
-            }, cancellationToken);
-
-        public Task<FanCurveTablesDto> ReadCurveAsync(EcFanCurveSource source, CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync<FanCurveTablesDto>(EngineVerbs.Fan.ReadCurve, EngineSerializer.ToParams(new CurveSourceDto { Source = source }), cancellationToken);
-
-        public Task SetUserFanModeAsync(bool enable, CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync(EngineVerbs.Fan.SetUserFanMode, new BoolValueDto { Value = enable }, cancellationToken);
-
-        public Task<int> GetFanPwmAsync(int fanIndex, CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync<int>(EngineVerbs.Fan.GetFanPwm, EngineSerializer.ToParams(new FanPwmDto { FanIndex = fanIndex }), cancellationToken);
-
-        public Task<bool> SetFanPwmAsync(int fanIndex, int duty, CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync<bool>(EngineVerbs.Fan.SetFanPwm, EngineSerializer.ToParams(new FanPwmDto { FanIndex = fanIndex, Duty = duty }), cancellationToken);
-
-        public Task SetFanPwmBothAsync(int duty, CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync(EngineVerbs.Fan.SetFanPwmBoth, new FanPwmDto { Duty = duty }, cancellationToken);
-
-        public Task SetFanSwitchSpeedAsync(int milliseconds, CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync(EngineVerbs.Fan.SetFanSwitchSpeed, new FanSwitchSpeedDto { Milliseconds = milliseconds }, cancellationToken);
-
         public Task<bool> SetFanBoostAsync(bool enabled, CancellationToken cancellationToken = default) =>
             _client.InvokeAsync<bool>(EngineVerbs.Fan.SetFanBoost, EngineSerializer.ToParams(new DeviceToggleDto { Enabled = enabled }), cancellationToken);
 
@@ -88,12 +53,6 @@ namespace UCU.Client
 
         public Task UnlockManualModeAsync(CancellationToken cancellationToken = default) =>
             _client.InvokeAsync(EngineVerbs.Fan.UnlockManualMode, cancellationToken);
-
-        public Task WriteRegisterBlocksAsync(IReadOnlyList<EcRegisterBlockDto> blocks, CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync(EngineVerbs.Fan.WriteRegisterBlocks, new RegisterBlocksDto { Blocks = blocks }, cancellationToken);
-
-        public Task<bool> IsControlSupportedAsync(CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync<bool>(EngineVerbs.Fan.IsControlSupported, cancellationToken);
     }
 
     /// <summary>Power verb proxies.</summary>
@@ -102,9 +61,6 @@ namespace UCU.Client
         private readonly EngineClient _client;
 
         public PowerCapability(EngineClient client) => _client = client;
-
-        public Task<PowerLimitsDto> GetLimitsAsync(CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync<PowerLimitsDto>(EngineVerbs.Power.GetLimits, cancellationToken);
 
         public Task SetPowerLimitAsync(PowerLimitKind kind, int watts, CancellationToken cancellationToken = default) =>
             _client.InvokeAsync(EngineVerbs.Power.SetPowerLimit, new PowerLimitDto { Kind = kind, Watts = watts }, cancellationToken);
@@ -115,9 +71,6 @@ namespace UCU.Client
         public Task<bool> SetLiquidCoolerAttachedAsync(bool attached, CancellationToken cancellationToken = default) =>
             _client.InvokeAsync<bool>(EngineVerbs.Power.SetLiquidCooler, EngineSerializer.ToParams(new DeviceToggleDto { Enabled = attached }), cancellationToken);
 
-        public Task<int> GetPerformanceModeAsync(CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync<int>(EngineVerbs.Power.GetPerformanceMode, cancellationToken);
-
         public Task SetPerformanceModeAsync(int mode, CancellationToken cancellationToken = default) =>
             _client.InvokeAsync(EngineVerbs.Power.SetPerformanceMode, new PerformanceModeDto { Mode = mode }, cancellationToken);
 
@@ -127,26 +80,17 @@ namespace UCU.Client
         public Task SetOverboostProfileAsync(CancellationToken cancellationToken = default) =>
             _client.InvokeAsync(EngineVerbs.Power.SetOverboostProfile, cancellationToken);
 
-        public Task EnsurePowerManagementActiveAsync(CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync(EngineVerbs.Power.EnsurePowerManagementActive, cancellationToken);
-
         public Task ActivateGpuPowerControlAsync(int ctgpOffset, int dbOffset, CancellationToken cancellationToken = default) =>
             _client.InvokeAsync(EngineVerbs.Power.ActivateGpuPowerControl, new GpuPowerControlDto { CtgpOffset = ctgpOffset, DbOffset = dbOffset }, cancellationToken);
 
         public Task<GpuPowerInfoDto> GetGpuPowerInfoAsync(CancellationToken cancellationToken = default) =>
             _client.InvokeAsync<GpuPowerInfoDto>(EngineVerbs.Power.GetGpuPowerInfo, cancellationToken);
 
-        public Task DeactivateGpuPowerControlAsync(CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync(EngineVerbs.Power.DeactivateGpuPowerControl, cancellationToken);
-
         public Task<PowerContractTruthDto> GetContractTruthAsync(CancellationToken cancellationToken = default) =>
             _client.InvokeAsync<PowerContractTruthDto>(EngineVerbs.Power.GetContractTruth, cancellationToken);
 
         public Task HealContractAsync(HealContractDto plan, CancellationToken cancellationToken = default) =>
             _client.InvokeAsync(EngineVerbs.Power.HealContract, plan, cancellationToken);
-
-        public Task<bool> IsCustomProfileActiveAsync(CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync<bool>(EngineVerbs.Power.IsCustomProfileActive, cancellationToken);
 
         public Task<bool> GetAcRecoveryAsync(CancellationToken cancellationToken = default) =>
             _client.InvokeAsync<bool>(EngineVerbs.Power.GetAcRecovery, cancellationToken);
@@ -301,33 +245,6 @@ namespace UCU.Client
 
         public KeyboardCapability(EngineClient client) => _client = client;
 
-        public Task SetColorAsync(byte red, byte green, byte blue, CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync(EngineVerbs.Keyboard.SetColor, new KeyboardColorDto { Red = red, Green = green, Blue = blue }, cancellationToken);
-
-        public Task SetBrightnessAsync(int brightness, CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync(EngineVerbs.Keyboard.SetBrightness, new KeyboardBrightnessDto { Brightness = brightness }, cancellationToken);
-
-        public Task TurnOnAsync(CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync(EngineVerbs.Keyboard.TurnOn, cancellationToken);
-
-        public Task TurnOffAsync(CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync(EngineVerbs.Keyboard.TurnOff, cancellationToken);
-
-        public Task SetChinaModeAsync(CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync(EngineVerbs.Keyboard.SetChinaMode, cancellationToken);
-
-        public Task TriggerLogoEffectAsync(CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync(EngineVerbs.Keyboard.TriggerLogoEffect, cancellationToken);
-
-        public Task TriggerRainbowEffectAsync(CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync(EngineVerbs.Keyboard.TriggerRainbowEffect, cancellationToken);
-
-        public Task<bool> IsRgbAsync(CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync<bool>(EngineVerbs.Keyboard.IsRgbKeyboard, cancellationToken);
-
-        public Task<bool> IsWhiteOnlyAsync(CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync<bool>(EngineVerbs.Keyboard.IsWhiteOnlyKeyboard, cancellationToken);
-
         public Task<bool> GetWinLockAsync(CancellationToken cancellationToken = default) =>
             _client.InvokeAsync<bool>(EngineVerbs.Keyboard.GetWinLock, cancellationToken);
 
@@ -365,9 +282,6 @@ namespace UCU.Client
 
         public Task<BatteryThresholdsDto> GetThresholdsAsync(CancellationToken cancellationToken = default) =>
             _client.InvokeAsync<BatteryThresholdsDto>(EngineVerbs.Battery.GetThresholds, cancellationToken);
-
-        public Task<bool> GetPlatformOverrideAsync(CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync<bool>(EngineVerbs.Battery.GetPlatformOverride, cancellationToken);
     }
 
     /// <summary>Telemetry verb proxies, including raw register access.</summary>
@@ -383,17 +297,8 @@ namespace UCU.Client
         public Task<int> GetCpuTemperatureAsync(CancellationToken cancellationToken = default) =>
             _client.InvokeAsync<int>(EngineVerbs.Telemetry.GetCpuTemperature, cancellationToken);
 
-        public Task<int> GetGpuTemperatureAsync(CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync<int>(EngineVerbs.Telemetry.GetGpuTemperature, cancellationToken);
-
         public Task<int> GetMainFanRpmAsync(CancellationToken cancellationToken = default) =>
             _client.InvokeAsync<int>(EngineVerbs.Telemetry.GetMainFanRpm, cancellationToken);
-
-        public Task<int> GetSecondFanRpmAsync(CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync<int>(EngineVerbs.Telemetry.GetSecondFanRpm, cancellationToken);
-
-        public Task<int> GetProjectIdAsync(CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync<int>(EngineVerbs.Telemetry.GetProjectId, cancellationToken);
 
         public Task<MetricsSnapshotDto> GetMetricsSnapshotAsync(CancellationToken cancellationToken = default) =>
             _client.InvokeAsync<MetricsSnapshotDto>(EngineVerbs.Telemetry.GetMetricsSnapshot, cancellationToken);
@@ -405,12 +310,6 @@ namespace UCU.Client
             int value = await _client.InvokeAsync<int>(EngineVerbs.Telemetry.ReadRegister, EngineSerializer.ToParams(new WordAddressDto { Address = address }), cancellationToken).ConfigureAwait(false);
             return (byte)value;
         }
-
-        public Task<byte[]> ReadRegistersAsync(ushort address, int count, CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync<byte[]>(EngineVerbs.Telemetry.ReadRegisters, EngineSerializer.ToParams(new RegisterRangeDto { Address = address, Count = count }), cancellationToken);
-
-        public Task WriteRegisterAsync(ushort address, byte value, CancellationToken cancellationToken = default) =>
-            _client.InvokeAsync(EngineVerbs.Telemetry.WriteRegister, new RegisterWriteDto { Address = address, Value = value }, cancellationToken);
     }
 
     /// <summary>NVIDIA tuning verb proxies (privileged writes; reads stay app-side).</summary>

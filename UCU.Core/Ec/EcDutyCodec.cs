@@ -101,18 +101,6 @@ namespace UCU.Core.Ec
         }
 
         /// <summary>
-        /// Rejects duty values outside the UI scale. The engine calls this before
-        /// touching hardware so a bad preset fails with a reason instead of silently
-        /// running the fans at a clamped speed.
-        /// </summary>
-        public static void ValidateDutyPercent(int percent)
-        {
-            if (percent < 0 || percent > MaxDutyPercent)
-                throw new ArgumentOutOfRangeException(nameof(percent),
-                    $"Fan duty must be 0-{MaxDutyPercent} %, got {percent}.");
-        }
-
-        /// <summary>
         /// Rejects a duty table that is not monotonically non-decreasing over its
         /// active zones, which the EC documents as a requirement.
         /// </summary>

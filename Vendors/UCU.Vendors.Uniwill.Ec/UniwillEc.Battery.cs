@@ -57,21 +57,6 @@ namespace UCU.Vendors.Uniwill.Ec
         }
 
         /// <summary>
-        /// True while a platform override is pinned on 0x0770 (anything but the
-        /// documented reset 0xFF). Read-only awareness row: a firmware-side or
-        /// third-party pin changes how the EC applies charge modes, and the
-        /// charge-limit UI must say when the EC is not answering naively.
-        /// </summary>
-        public bool GetBatteryPlatformOverride()
-        {
-            EnsureInitialized();
-            byte val = ReadECRegister(REG_BATTERY_PLATFORM_OVERRIDE);
-            bool active = EcBatteryCodec.IsPlatformOverrideActive(val);
-            DebugLog($"[Battery] GetBatteryPlatformOverride: raw=0x{val:X2}, override={active}");
-            return active;
-        }
-
-        /// <summary>
         /// The charge-threshold pair the current mode implies (ceiling +
         /// hysteresis). Derived from the verified mode register — this chassis
         /// exposes no threshold registers (see REG_BATTERY_LIMIT_UP above), so

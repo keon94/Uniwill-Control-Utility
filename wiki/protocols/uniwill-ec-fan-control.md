@@ -356,21 +356,17 @@ Writing directly to `0x075B`/`0x075C` (PWM registers) only works when `FAN_MODE_
 
 ## Reference Implementation
 
-UXTU's `UniwillECService` provides a complete C# implementation of all EC operations described in this document. Key entry points:
+`UniwillEc` in `Vendors/UCU.Vendors.Uniwill.Ec` implements what UCU uses of this document. Key entry points:
 
 | Method | Description |
 |--------|-------------|
-| `Initialize()` | Load DLL, verify EC access |
-| `InitializeEc()` | Run the 8-step activation handshake |
+| `Open()` | Open the driver, verify EC access |
+| `Activate()` | Run the 8-step activation handshake |
 | `ApplyFanCurve(cpuCurve, gpuCurve, cpuTemps, gpuTemps)` | Upload and activate custom curves |
-| `SetFanSpeedPercent(percent)` | Set both fans to a fixed speed |
-| `GetFanPwm(fanIndex)` | Read current PWM duty for a fan |
 | `GetMainFanRpm()` | Read current fan RPM |
 | `ToggleTurbo()` | Enable/disable turbo (max speed) mode |
 | `RestoreAutoFanControl()` | Revert to OEM automatic mode |
 | `ResetFanState()` | Recover from EC lockup |
-| `ReadECRegister(address)` | Raw read from any EC register |
-| `WriteECRegister(address, value)` | Raw write to any EC register |
 
 The `EcFanCurve` model class provides preset curves (Silent, Balanced, Performance, Full Speed, Off) and handles 0–100% → 0–200 duty conversion with 16-byte padding.
 

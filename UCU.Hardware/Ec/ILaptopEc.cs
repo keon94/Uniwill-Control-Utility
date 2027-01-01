@@ -35,27 +35,17 @@ namespace UCU.Hardware.Ec
         int GetCpuTemperature();
         int GetGpuTemperature();
         int GetMainFanRpm();
-        int GetSecondFanRpm();
         EcFanDutySnapshot ReadFanDutyTelemetry();
 
-        void SetFanSpeedPercent(int percent);
         void RestoreAutoFanControl();
         void ResetFanState();
         void UnlockManualMode();
 
         void ApplyFanCurve(EcFanCurveSpec cpuCurve, EcFanCurveSpec gpuCurve,
             int[]? cpuTemps = null, int[]? gpuTemps = null);
-        void UploadFanCurve(EcFanCurveSource source, int[] tempUp, int[] tempDown, int[] duty);
-        (int[] tempUp, int[] tempDown, int[] duty) ReadFanCurve(EcFanCurveSource source);
         void ApplySmartFanCurve(byte[] cpuTempUp, byte[] cpuTempDown, byte[] cpuDuty,
             byte[] gpuTempUp, byte[] gpuTempDown, byte[] gpuDuty);
         void ApplySmartFanDuty(byte[] cpuDuty, byte[] gpuDuty);
-
-        int GetFanPwm(int fanIndex);
-        bool SetFanPwmDirect(int fanIndex, int duty);
-        void SetFanPwmBothDirect(int duty);
-        void SetUserFanMode(bool enable);
-        void SetFanSwitchSpeed(int milliseconds);
 
         bool SetFanBoost(bool enabled);
         void ToggleTurbo();
@@ -70,12 +60,10 @@ namespace UCU.Hardware.Ec
     {
         int GetPl1();
         int GetPl2();
-        int GetPl4();
         void SetPl1(int watts);
         void SetPl2(int watts);
         void SetPl4(int watts);
         void ApplyCpuPowerLimits(int pl1Watts, int pl2Watts);
-        void EnsurePowerManagementActive();
 
         int GetPerformanceMode();
         void SetPerformanceMode(int mode);
@@ -113,22 +101,11 @@ namespace UCU.Hardware.Ec
         int GetBatteryMode();
         void SetBatteryMode(int mode);
         bool GetBatteryGateStatus();
-        bool GetBatteryPlatformOverride();
         (int UpPercent, int DownPercent) GetBatteryThresholds();
     }
 
     public interface IEcKeyboard
     {
-        bool IsRgbKeyboard();
-        bool IsWhiteOnlyKeyboard();
-        void SetKeyboardColor(byte red, byte green, byte blue);
-        void SetKeyboardBrightness(int brightness);
-        void TurnOnKeyboard();
-        void TurnOffKeyboard();
-        void SetChinaMode();
-        void TriggerLogoEffect();
-        void TriggerRainbowEffect();
-
         bool GetFnLockLocked();
         bool SetFnLockLocked(bool locked);
         bool GetWinLockLocked();
@@ -139,10 +116,6 @@ namespace UCU.Hardware.Ec
     public interface IEcRegisters
     {
         byte ReadECRegister(ushort address);
-        byte[] ReadECRegisters(ushort startAddress, int count);
-        void WriteECRegister(ushort address, byte value);
-        void WriteECRegisters(ushort startAddress, byte[] data);
-        int GetProjectId();
         EcHardwareDumpDto DumpHardwareState();
     }
 }

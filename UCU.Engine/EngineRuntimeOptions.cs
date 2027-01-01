@@ -52,14 +52,11 @@ namespace UCU.Engine
         public bool SupervisionEnabled { get; init; } = true;
 
         /// <summary>
-        /// Enforcement mode for the raw-write gate (<see cref="EcWriteGatePolicy"/>):
-        /// the address allowlist on the raw register verbs and the NVRAM GUID
-        /// allowlist. The service default is <see cref="RawWriteGateMode.Enforce"/>;
-        /// <c>--gate=report-only</c> logs the violation and lets the write through,
-        /// for field debugging of an allowlist that is too strict (the codec
-        /// Validate* range checks are not gated — a bad value is always reported).
+        /// What happens to a firmware-variable write outside <see cref="NvramWritePolicy"/>. The
+        /// service refuses it; <c>--gate=report-only</c> logs it and lets it through, for finding
+        /// out in the field that the allowlist is too strict.
         /// </summary>
-        public RawWriteGateMode RawWriteGate { get; init; } = RawWriteGateMode.Enforce;
+        public NvramWriteGateMode NvramWriteGate { get; init; } = NvramWriteGateMode.Enforce;
 
         /// <summary>Log directory. Null selects ProgramData for the service, LocalAppData for --console.</summary>
         public string? LogDirectory { get; init; }

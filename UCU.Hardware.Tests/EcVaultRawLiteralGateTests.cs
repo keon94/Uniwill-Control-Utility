@@ -27,7 +27,6 @@ public sealed class EcVaultRawLiteralGateTests
     private static readonly string[] EngineFiles =
         Sources(@"Vendors\UCU.Vendors.Uniwill.Ec")
             .Append(@"UCU.Engine\EcEngineGate.cs")
-            .Append(@"UCU.Engine\EcRawWriteGuard.cs")
             .ToArray();
 
     private static readonly string[] CodecFiles = Sources(@"UCU.Core\Ec");
@@ -47,9 +46,8 @@ public sealed class EcVaultRawLiteralGateTests
     public void TheGateScansTheWholeEcFacingSurface()
     {
         // A new EC-facing source must be added to the scan, not slip past it.
-        Assert.Contains(@"UCU.Core\Ec\EcWriteGatePolicy.cs", CodecFiles);
+        Assert.Contains(@"UCU.Core\Ec\NvramWritePolicy.cs", CodecFiles);
         Assert.Contains(@"UCU.Core\Ec\EcWordCodec.cs", CodecFiles);
-        Assert.Contains(@"UCU.Core\Ec\EcFanRegisters.cs", CodecFiles);
         Assert.Contains(@"Vendors\UCU.Vendors.Uniwill.Ec\UniwillEc.Fans.cs", EngineFiles);
         Assert.Contains(@"Vendors\UCU.Vendors.Uniwill.Ec\EcDriverTransport.cs", EngineFiles);
         Assert.True(CodecFiles.Length >= 12, $"expected the codec set, found {CodecFiles.Length} files");

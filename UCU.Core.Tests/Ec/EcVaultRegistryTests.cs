@@ -29,7 +29,7 @@ public sealed class EcVaultRegistryTests
     /// Every vault constant and the value it carried in the shipped product before the
     /// registry existed. Source of each row: the HEAD~ file that declared it (address consts
     /// in UCU.Hardware\Ec\EcEngine.cs, encoding consts in the UCU.Core\Ec codecs, the
-    /// raw-write allowlist in EcWriteGatePolicy, the IOCTL pair in EcDriverTransport), and
+    /// IOCTL pair in EcDriverTransport), and
     /// for names the registry introduced, the HEAD line whose inline literal carried it.
     /// </summary>
     private static readonly Dictionary<string, long> PreRegistryValues = new()
@@ -176,19 +176,6 @@ public sealed class EcVaultRegistryTests
                 ["FAN_TABLE_DUTY_OFFSET"] = 0x20, // HEAD EcEngine.cs:1201 baseAddr + 0x20
                 ["FAN_OVERBOOST_CLEAR_MASK"] = 0xB0, // HEAD EcEngine.cs:1992 ~(0xa0 | 0x10)
                 ["BATTERY_AC_CONNECTED_BIT"] = 0x01, // HEAD UCU.Core\Ec\EcWordCodec.cs:36 (powerSourceRegister & 1)
-                // The raw-write allowlist at HEAD: EcWriteGatePolicy.AllowedRanges tuples.
-                ["REGION_FAN_TABLE_BLOCK_START"] = 0x0F00, // HEAD EcWriteGatePolicy.cs:44 (0x0F00, 0x0F5F)
-                ["REGION_FAN_TABLE_BLOCK_END"] = 0x0F5F, // HEAD EcWriteGatePolicy.cs:44
-                ["REGION_PWM_WRITE_1_BLOCK_START"] = 0x1804, // HEAD EcWriteGatePolicy.cs:45 (0x1804, 0x1808)
-                ["REGION_PWM_WRITE_1_BLOCK_END"] = 0x1808, // HEAD EcWriteGatePolicy.cs:45
-                ["REGION_PWM_WRITE_2_BLOCK_START"] = 0x1809, // HEAD EcWriteGatePolicy.cs:46 (0x1809, 0x180D)
-                ["REGION_PWM_WRITE_2_BLOCK_END"] = 0x180D, // HEAD EcWriteGatePolicy.cs:46
-                ["REGION_KBD_RGB_BLOCK_START"] = 0x0767, // HEAD EcWriteGatePolicy.cs:48 (0x0767, 0x076B)
-                ["REGION_KBD_RGB_BLOCK_END"] = 0x076B, // HEAD EcWriteGatePolicy.cs:48
-                ["REGION_KBD_STATUS_BLOCK_START"] = 0x078C, // HEAD EcWriteGatePolicy.cs:49 (0x078C, 0x078C)
-                ["REGION_KBD_STATUS_BLOCK_END"] = 0x078C, // HEAD EcWriteGatePolicy.cs:49
-                ["REGION_BATTERY_MODE_BLOCK_START"] = 0x07A6, // HEAD EcWriteGatePolicy.cs:51 (0x07A6, 0x07A6)
-                ["REGION_BATTERY_MODE_BLOCK_END"] = 0x07A6, // HEAD EcWriteGatePolicy.cs:51
             ["REG_LIQUID_COOLING_SUPPORT"] = 0x07A4, // probe 2026-11-10: 0x80 on X6FR5xxY and X6AR558Y
             ["COOLING_MODE_LC_ACTIVE"] = 0x02,       // 0x07C7 bit 1 (LCSE)
             ["REG_EC_VERSION_MAJOR"] = 0x0454,   // probe 2026-11-10 (116 on X6FR5xxY, 90 on X6AR558Y)
@@ -266,24 +253,6 @@ public sealed class EcVaultRegistryTests
         Assert.Equal(
             new byte[] { 0x08, 0x18, 0x28 },   // HEAD EcBatteryCodec.ModeRawValues
             EcVault.BATTERY_MODE_RAW_VALUES);
-    }
-
-    [Fact]
-    public void TheRawWriteAllowlistStillAnswersTheHeadRangeTable()
-    {
-        // The regions the raw verbs could touch before the registry: fan tables, the two
-        // writeable PWM blocks, the keyboard RGB set, the brightness row, the battery mode.
-        Assert.True(UCU.Core.Ec.EcWriteGatePolicy.IsRawWriteAllowed(EcVault.REGION_FAN_TABLE_BLOCK_START, 16));
-        Assert.True(UCU.Core.Ec.EcWriteGatePolicy.IsRawWriteAllowed(EcVault.REGION_BATTERY_MODE_BLOCK_START, 1));
-        Assert.True(UCU.Core.Ec.EcWriteGatePolicy.IsRawWriteAllowed(EcVault.REGION_KBD_RGB_BLOCK_START, 5));
-
-        // The denied domains stay denied (the region set did not grow during the refactor).
-        Assert.False(UCU.Core.Ec.EcWriteGatePolicy.IsRawWriteAllowed(EcVault.REG_MODE_INDEX, 1));
-        Assert.False(UCU.Core.Ec.EcWriteGatePolicy.IsRawWriteAllowed(EcVault.REG_PL1_SETTING, 1));
-        Assert.False(UCU.Core.Ec.EcWriteGatePolicy.IsRawWriteAllowed(EcVault.REG_POWER_MGMT_726, 1));
-
-        // A block straddling the fan-table boundary stays refused as a whole.
-        Assert.False(UCU.Core.Ec.EcWriteGatePolicy.IsRawWriteAllowed(EcVault.REGION_FAN_TABLE_BLOCK_END - 3, 8));
     }
 
     [Theory]

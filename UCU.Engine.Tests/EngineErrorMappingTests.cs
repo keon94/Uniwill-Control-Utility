@@ -97,7 +97,8 @@ public sealed class EngineErrorMappingTests
             o => o with { HardwareCallBudget = TimeSpan.FromMilliseconds(300) },
             transport);
 
-        EngineException ex = await Assert.ThrowsAsync<EngineException>(() => host.Fan.SetSpeedPercentAsync(50));
+        var curve = new FanCurveDto { Name = "Custom", DutyPercentByZone = new[] { 0, 20, 30, 40, 50, 60, 70, 80, 90, 100, 100 } };
+        EngineException ex = await Assert.ThrowsAsync<EngineException>(() => host.Fan.ApplyCurveAsync(curve, curve));
 
         Assert.Equal(EngineErrorCode.Timeout, ex.Code);
 
@@ -133,7 +134,7 @@ public sealed class EngineErrorMappingTests
         {
             try
             {
-                await host.Fan.GetFanPwmAsync(0);
+                await host.Fan.GetStatusAsync();
                 probeFailure = null;
                 break;
             }

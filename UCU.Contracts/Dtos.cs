@@ -18,11 +18,6 @@ namespace UCU.Contracts
     // JSON arrays so a verb can grow a field without breaking the other side, and so
     // the source-generated serializer has a concrete type per verb.
 
-    public sealed record IntValueDto
-    {
-        public int Value { get; init; }
-    }
-
     public sealed record BoolValueDto
     {
         public bool Value { get; init; }
@@ -48,33 +43,6 @@ namespace UCU.Contracts
         public ushort Address { get; init; }
     }
 
-    public sealed record RegisterRangeDto
-    {
-        public ushort Address { get; init; }
-
-        public int Count { get; init; }
-    }
-
-    public sealed record RegisterWriteDto
-    {
-        public ushort Address { get; init; }
-
-        public byte Value { get; init; }
-    }
-
-    /// <summary>A run of bytes to write at consecutive EC registers (fan-table blocks).</summary>
-    public sealed record EcRegisterBlockDto
-    {
-        public ushort Address { get; init; }
-
-        public byte[] Data { get; init; } = Array.Empty<byte>();
-    }
-
-    public sealed record RegisterBlocksDto
-    {
-        public IReadOnlyList<EcRegisterBlockDto> Blocks { get; init; } = Array.Empty<EcRegisterBlockDto>();
-    }
-
     public sealed record FanCurveDto
     {
         /// <summary>Curve name, for the engine's write-sequence log.</summary>
@@ -82,11 +50,6 @@ namespace UCU.Contracts
 
         /// <summary>Per-zone duty as a UI percentage (0-100); index 0 is the OFF zone.</summary>
         public IReadOnlyList<int> DutyPercentByZone { get; init; } = Array.Empty<int>();
-    }
-
-    public sealed record CurveSourceDto
-    {
-        public EcFanCurveSource Source { get; init; }
     }
 
     public sealed record ApplyCurveDto
@@ -99,35 +62,6 @@ namespace UCU.Contracts
         public int[]? CpuTemps { get; init; }
 
         public int[]? GpuTemps { get; init; }
-    }
-
-    public sealed record UploadCurveDto
-    {
-        public EcFanCurveSource Source { get; init; }
-
-        public int[] TempUp { get; init; } = Array.Empty<int>();
-
-        public int[] TempDown { get; init; } = Array.Empty<int>();
-
-        public int[] Duty { get; init; } = Array.Empty<int>();
-    }
-
-    public sealed record FanSpeedDto
-    {
-        public int Percent { get; init; }
-    }
-
-    public sealed record FanPwmDto
-    {
-        public int FanIndex { get; init; }
-
-        public int Duty { get; init; }
-    }
-
-    public sealed record FanSwitchSpeedDto
-    {
-        /// <summary>Ramp time in milliseconds: 0 disables, otherwise 100-12700 in 100 ms steps.</summary>
-        public int Milliseconds { get; init; }
     }
 
     public sealed record SmartFanCurveDto
@@ -193,20 +127,6 @@ namespace UCU.Contracts
         /// read that answers the page also answers the encoding question.
         /// </summary>
         public EcPlatform Platform { get; init; }
-    }
-
-    public sealed record KeyboardColorDto
-    {
-        public byte Red { get; init; }
-
-        public byte Green { get; init; }
-
-        public byte Blue { get; init; }
-    }
-
-    public sealed record KeyboardBrightnessDto
-    {
-        public int Brightness { get; init; }
     }
 
     public sealed record BatteryModeDto
@@ -333,15 +253,6 @@ namespace UCU.Contracts
         public bool FanControlSupported { get; init; }
 
         public int PerformanceMode { get; init; }
-    }
-
-    public sealed record FanCurveTablesDto
-    {
-        public int[] TempUp { get; init; } = Array.Empty<int>();
-
-        public int[] TempDown { get; init; } = Array.Empty<int>();
-
-        public int[] Duty { get; init; } = Array.Empty<int>();
     }
 
     public sealed record FanDutySnapshotDto
@@ -500,15 +411,6 @@ namespace UCU.Contracts
         public byte[] GpuDuty { get; init; } = System.Array.Empty<byte>();
     }
 
-    public sealed record PowerLimitsDto
-    {
-        public int Pl1 { get; init; }
-
-        public int Pl2 { get; init; }
-
-        public int Pl4 { get; init; }
-    }
-
     /// <summary>
     /// The EC's answer to "what power contract is enforced right now": the GPU
     /// cTGP/DB register bytes (0x0743/0x0744/0x0745/0x0746, 0x0727 bit6) and
@@ -618,20 +520,6 @@ namespace UCU.Contracts
         public int PresentVoltageMv { get; init; }
 
         public int ChargeRateMa { get; init; }
-    }
-
-    public sealed record RegisterValueDto
-    {
-        public ushort Address { get; init; }
-
-        public byte Value { get; init; }
-    }
-
-    public sealed record RegisterBytesDto
-    {
-        public ushort Address { get; init; }
-
-        public byte[] Data { get; init; } = Array.Empty<byte>();
     }
 
     /// <summary>

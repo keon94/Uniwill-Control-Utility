@@ -21,22 +21,11 @@ namespace UCU.Contracts
     [JsonSerializable(typeof(int[]))]
     [JsonSerializable(typeof(byte[]))]
     [JsonSerializable(typeof(List<int>))]
-    [JsonSerializable(typeof(List<EcRegisterBlockDto>))]
-    [JsonSerializable(typeof(IntValueDto))]
     [JsonSerializable(typeof(BoolValueDto))]
     [JsonSerializable(typeof(AutostartRequestDto))]
     [JsonSerializable(typeof(WordAddressDto))]
-    [JsonSerializable(typeof(RegisterRangeDto))]
-    [JsonSerializable(typeof(RegisterWriteDto))]
-    [JsonSerializable(typeof(EcRegisterBlockDto))]
-    [JsonSerializable(typeof(RegisterBlocksDto))]
     [JsonSerializable(typeof(FanCurveDto))]
-    [JsonSerializable(typeof(CurveSourceDto))]
     [JsonSerializable(typeof(ApplyCurveDto))]
-    [JsonSerializable(typeof(UploadCurveDto))]
-    [JsonSerializable(typeof(FanSpeedDto))]
-    [JsonSerializable(typeof(FanPwmDto))]
-    [JsonSerializable(typeof(FanSwitchSpeedDto))]
     [JsonSerializable(typeof(SmartFanCurveDto))]
     [JsonSerializable(typeof(SmartFanDutyDto))]
     [JsonSerializable(typeof(PowerLimitDto))]
@@ -46,8 +35,6 @@ namespace UCU.Contracts
     [JsonSerializable(typeof(PerformanceModeDto))]
     [JsonSerializable(typeof(StockModeDto))]
     [JsonSerializable(typeof(MuxModeDto))]
-    [JsonSerializable(typeof(KeyboardColorDto))]
-    [JsonSerializable(typeof(KeyboardBrightnessDto))]
     [JsonSerializable(typeof(BatteryModeDto))]
     [JsonSerializable(typeof(BatteryThresholdsDto))]
     [JsonSerializable(typeof(DeviceToggleDto))]
@@ -59,18 +46,14 @@ namespace UCU.Contracts
     [JsonSerializable(typeof(PlaneValueDto))]
     [JsonSerializable(typeof(string))]
     [JsonSerializable(typeof(FanStatusDto))]
-    [JsonSerializable(typeof(FanCurveTablesDto))]
     [JsonSerializable(typeof(FanDutySnapshotDto))]
     [JsonSerializable(typeof(MetricsSnapshotDto))]
-    [JsonSerializable(typeof(PowerLimitsDto))]
     [JsonSerializable(typeof(EcHardwareDumpDto))]
     [JsonSerializable(typeof(PowerContractTruthDto))]
     [JsonSerializable(typeof(GpuPowerInfoDto))]
     [JsonSerializable(typeof(MuxStateDto))]
     [JsonSerializable(typeof(BatteryTelemetryDto))]
     [JsonSerializable(typeof(PnpDeviceStateDto))]
-    [JsonSerializable(typeof(RegisterValueDto))]
-    [JsonSerializable(typeof(RegisterBytesDto))]
     [JsonSerializable(typeof(EngineInfoDto))]
     [JsonSerializable(typeof(OemStatusDto))]
     [JsonSerializable(typeof(OemActionDto))]
@@ -123,10 +106,8 @@ namespace UCU.Contracts
             byte[] v => ToParams(v),
             int[] v => ToParams(v),
             FanStatusDto v => ToParams(v),
-            FanCurveTablesDto v => ToParams(v),
             FanDutySnapshotDto v => ToParams(v),
             MetricsSnapshotDto v => ToParams(v),
-            PowerLimitsDto v => ToParams(v),
             EcHardwareDumpDto v => ToParams(v),
             PowerContractTruthDto v => ToParams(v),
             GpuPowerInfoDto v => ToParams(v),
@@ -136,8 +117,6 @@ namespace UCU.Contracts
             BatteryThresholdsDto v => ToParams(v),
             PnpDeviceStateDto v => ToParams(v),
             NvramValueDto v => ToParams(v),
-            RegisterValueDto v => ToParams(v),
-            RegisterBytesDto v => ToParams(v),
             EngineInfoDto v => ToParams(v),
             OemStatusDto v => ToParams(v),
             OemActionDto v => ToParams(v),

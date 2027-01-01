@@ -158,20 +158,6 @@ public sealed class UniwillEcBatteryTests
         Assert.Empty(transport.WritesAt(EcVault.REG_BATTERY_LIMIT_DOWN));
     }
 
-    [Theory]
-    [InlineData(0xFF, false)] // the documented reset (the lab box idles here)
-    [InlineData(0x05, true)]  // the tools' pin value
-    public void BatteryPlatformOverride_DecodesTheOverrideRegister(byte raw, bool expectedActive)
-    {
-        var transport = new FakeEcTransport();
-        transport.Preset(EcVault.REG_BATTERY_PLATFORM_OVERRIDE, raw);
-        using var engine = new UniwillEc(transport, EcPlatform.Amd);
-        engine.Open();
-
-        Assert.Equal(expectedActive, engine.GetBatteryPlatformOverride());
-        Assert.Empty(transport.Writes);
-    }
-
     /// <summary>Serves <paramref name="goodReads"/> reads, then reports the EC unresponsive.</summary>
     private sealed class LimitedGoodReadTransport : IEcTransport
     {

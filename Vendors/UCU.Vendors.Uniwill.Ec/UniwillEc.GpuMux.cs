@@ -47,9 +47,7 @@ namespace UCU.Vendors.Uniwill.Ec
 
             // The enum arrives from a pipe verb, and System.Text.Json accepts an
             // undefined numeric value: mode 7 would write raw 7 into the mux register,
-            // which persists across a reboot and can leave the panel with no GPU. The
-            // raw-write gate refuses this register precisely because "the semantic
-            // verb validates the value first" - this is that validation.
+            // which persists across a reboot and can leave the panel with no GPU.
             if (!EcMuxCodec.IsKnownRaw(ModeToRaw(mode), Platform))
             {
                 throw new ArgumentOutOfRangeException(nameof(mode), mode,
