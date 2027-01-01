@@ -1,10 +1,7 @@
-using System;
-using System.Threading;
-using System.Threading.Tasks;
 using Serilog;
 using Windows.Devices.Bluetooth;
 
-namespace Uniwill_Control_Utility.Services.Hydro
+namespace UCU.Vendors.Uniwill.Devices.Lct
 {
     /// <summary>
     /// Watches Windows' own view of the cooler's Bluetooth LE link and says when it is up.

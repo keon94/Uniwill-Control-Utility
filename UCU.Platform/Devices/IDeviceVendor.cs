@@ -14,6 +14,9 @@ namespace UCU.Platform.Devices
         /// switches the performance mode, until disposed. Null when there is none to listen to.
         /// </summary>
         IDisposable? WatchPerformanceButton(Action pressed) => null;
+
+        /// <summary>The driver of the external liquid cooler made for its laptops; null when there is none. It touches nothing until asked to connect.</summary>
+        ILaptopCooler? CreateCooler(ILaptopCoolerOwner owner) => null;
     }
 
     /// <summary>A laptop no vendor recognises: the app touches none of its devices.</summary>

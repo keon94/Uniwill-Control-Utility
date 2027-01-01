@@ -1,8 +1,4 @@
-using System;
-using System.Threading;
-using System.Threading.Tasks;
-
-namespace Uniwill_Control_Utility.Services.Hydro
+namespace UCU.Vendors.Uniwill.Devices.Lct
 {
     /// <summary>
     /// Runs one Bluetooth LE operation with a deadline.

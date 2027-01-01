@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using UCU.Platform.Devices;
 using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Services;
 using Uniwill_Control_Utility.Services.Hydro;

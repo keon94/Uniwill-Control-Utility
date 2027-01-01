@@ -1,5 +1,6 @@
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using UCU.Platform.Devices;
 using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Services.Hydro;
 

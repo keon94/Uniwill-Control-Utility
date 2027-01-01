@@ -133,7 +133,7 @@ Installing the MSI over an older version upgrades it in place and keeps settings
 | EC fan/battery/power | `UniwillECService.cs`, `FanControl.xaml.cs`, protocol docs |
 | Keyboard, light bar | `LightingApplier.cs`, `Keyboard.xaml.cs`, `LightBar.xaml.cs`; the driver in `UCU.Vendors.Uniwill.Devices/Ite8291`, keyboard protocol doc |
 | Flydigi | HID/BLE services, protocol models, `FlydigiCooler.xaml.cs` |
-| Hydro UI | `WaterCoolerService.cs`, `Watercooler.xaml.cs`, protocol models |
+| Hydro UI | `HydroUIService.cs`, `HydroUI.xaml.cs`; the driver in `UCU.Vendors.Uniwill.Devices/Lct` |
 | Monitoring/overlay | `HardwareMonitoringService.cs`, `Performance/*`, overlay view model/window |
 | Localization | `LocalizationService.cs`, all 26 localization JSON files |
 

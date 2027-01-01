@@ -26,7 +26,7 @@ CPU/GPU tuning backends that never went through the EC (AMD SMU via PawnIO, Inte
 | `UCU.Storage` | net10.0 | Data access layer: `IConfigStore` and `SqliteConfigStore`, the app's config database (`ucu.db`). |
 | `UCU.Hardware` | net10.0-windows | `IEcVendor` and `ILaptopEc`, which a vendor's EC code implements, and privileged hardware access that fits any laptop (GPU, CPU registers, devices). Loaded only by the engine. |
 | `UCU.Vendors.Uniwill.Ec` | net10.0-windows | EC I/O for Uniwill's laptops: `UniwillEc` over `IEcTransport` (`\\.\ACPIDriver` IOCTL transport; fakes in tests). Loaded only by the engine. |
-| `UCU.Vendors.Uniwill.Devices` | net10.0-windows | Devices in Uniwill's laptops that need no privilege: the lighting controller (HID) and the Performance button (WMI events). Loaded only by the app. |
+| `UCU.Vendors.Uniwill.Devices` | net10.0-windows10.0.22621.0 | Uniwill's devices that need no privilege: the lighting controller (HID), the Performance button (WMI events) and the LCT liquid cooler (Bluetooth LE). Loaded only by the app. |
 | `UCU.Engine` | net10.0-windows | The service: pipe server, dispatcher, per-domain queues, EC gate, watchdog, app supervisor, SCM installer. |
 
 Test projects mirror each layer: `UCU.Core.Tests` (121), `UCU.Contracts.Tests` (22), `UCU.Hardware.Tests` (52), `UCU.Engine.Tests` (34), `Uniwill Control Utility.Tests` (157 + 4 pre-existing UI-composition failures).

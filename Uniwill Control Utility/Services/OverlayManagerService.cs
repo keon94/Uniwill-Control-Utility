@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using System.Timers;
 using System.Windows.Forms;
 using System.Windows.Threading;
+using UCU.Platform.Devices;
 using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Services.Performance;
 
@@ -650,10 +651,10 @@ namespace Uniwill_Control_Utility.Services
                 HydroUiSnapshot? hydroUi = null;
                 if (metrics.ShowHydroUi && _hydroUi?.IsConnected == true)
                 {
-                    Models.PumpVoltage pump = _hydroUi.IsSmartModeActive
+                    PumpVoltage pump = _hydroUi.IsSmartModeActive
                         ? _hydroUi.SmartModeCurrentPump
                         : _hydroUi.GetSettings().GetPumpVoltage();
-                    Models.FanSpeed fan = _hydroUi.IsSmartModeActive
+                    FanSpeed fan = _hydroUi.IsSmartModeActive
                         ? _hydroUi.SmartModeCurrentFan
                         : _hydroUi.GetSettings().GetFanSpeed();
                     hydroUi = new HydroUiSnapshot(pump, fan);
@@ -770,8 +771,8 @@ namespace Uniwill_Control_Utility.Services
 
         /// <summary>Snapshot of Hydro UI pump and fan state for the RTSS OSD formatter.</summary>
         internal readonly record struct HydroUiSnapshot(
-            Models.PumpVoltage EffectivePumpVoltage,
-            Models.FanSpeed EffectiveFanSpeed);
+            PumpVoltage EffectivePumpVoltage,
+            FanSpeed EffectiveFanSpeed);
 
         /// <summary>Snapshot of Flydigi cooler state for the RTSS OSD formatter.</summary>
         internal readonly record struct FlydigiSnapshot(int FanRpm, string ModelName);
