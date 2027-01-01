@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using UCU.Platform.Devices;
 using Uniwill_Control_Utility.Models;
 
 namespace Uniwill_Control_Utility.Services.Performance
@@ -211,11 +212,11 @@ namespace Uniwill_Control_Utility.Services.Performance
                 string pumpUnit;
                 switch (hydroUi.Value.EffectivePumpVoltage)
                 {
-                    case Models.PumpVoltage.V7:
+                    case PumpVoltage.V7:
                         pumpValue = "7"; pumpUnit = "V"; break;
-                    case Models.PumpVoltage.V8:
+                    case PumpVoltage.V8:
                         pumpValue = "8"; pumpUnit = "V"; break;
-                    case Models.PumpVoltage.V11:
+                    case PumpVoltage.V11:
                         pumpValue = "11"; pumpUnit = "V"; break;
                     default:
                         {
@@ -239,7 +240,7 @@ namespace Uniwill_Control_Utility.Services.Performance
                 }
 
                 // Fan speed as percentage from the FanSpeed enum
-                int fanPercent = hydroUi.Value.EffectiveFanSpeed == Models.FanSpeed.Off
+                int fanPercent = hydroUi.Value.EffectiveFanSpeed == FanSpeed.Off
                     ? 0
                     : (int)hydroUi.Value.EffectiveFanSpeed;
                 cells.Add(ValueCellShifted("00FF00", fanPercent.ToString(), "%"));

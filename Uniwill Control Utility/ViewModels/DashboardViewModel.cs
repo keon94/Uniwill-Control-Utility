@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
+using UCU.Platform.Devices;
 using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Services;
 using Wpf.Ui;
@@ -235,7 +236,7 @@ namespace Uniwill_Control_Utility.ViewModels
                             _ => 0
                         };
                         var smartFan = _hydroUIService.SmartModeCurrentFan;
-                        hydroFanSpeed = smartFan == Models.FanSpeed.Off ? 0 : (int)smartFan;
+                        hydroFanSpeed = smartFan == FanSpeed.Off ? 0 : (int)smartFan;
                     }
                     else
                     {
@@ -248,7 +249,7 @@ namespace Uniwill_Control_Utility.ViewModels
                             _ => 0
                         };
                         var fanSpeed = wcSettings.GetFanSpeed();
-                        hydroFanSpeed = fanSpeed == Models.FanSpeed.Off ? 0 : (int)fanSpeed;
+                        hydroFanSpeed = fanSpeed == FanSpeed.Off ? 0 : (int)fanSpeed;
                     }
                 }
                 catch { /* non-critical */ }

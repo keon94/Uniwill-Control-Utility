@@ -49,9 +49,9 @@ A vendor is an `IVendor` (`UCU.Platform`): `Identify(Machine)` gives the laptop'
 | Vendor | Recognises | Supports |
 | --- | --- | --- |
 | `UniwillVendor` | The listed models, and any laptop with Uniwill's controller (ACPI device `INOU0000`) | What `UniwillEc` implements, and the devices of `UniwillDeviceVendor` |
-| `GenericVendor` | Every other laptop | Nothing of the EC's, no lighting and no Performance button. Nothing is written to them, and the stock power limits are not known |
+| `GenericVendor` | Every other laptop | Nothing of the EC's, no lighting, no Performance button and no LCT cooler. Nothing is written to them, and the stock power limits are not known |
 
-What does not need the vendor works on every laptop: monitoring, the overlay, Curve Optimizer, CPU frequency, the GPU tuner, refresh rate, external coolers, and power limits that a profile sets itself.
+What does not need the vendor works on every laptop: monitoring, the overlay, Curve Optimizer, CPU frequency, the GPU tuner, refresh rate, Flydigi coolers, and power limits that a profile sets itself.
 
 To add a vendor:
 
@@ -74,7 +74,8 @@ They stay visible, grayed out, with "Not supported on this laptop" as their tool
 
 The stock power limits of a generic laptop are not known, so `ThisLaptop.StockMode` is null there. A preset then leaves the limits it does not set itself to the system.
 
-Still shared, and still Uniwill's: the EC codecs, the register map and the firmware-variable allowlist in `UCU.Core\Ec`, and the keyboard and light bar code in the app.
+Still shared, and still Uniwill's: the EC codecs, the register map and the firmware-variable allowlist in `UCU.Core\Ec`.
+
 ### Write validation
 
 The engine checks every write before the hardware sees it. No verb writes a register of the caller's choice.
@@ -129,7 +130,12 @@ Uniwill's laptops have an ITE 8291 for the lighting (`Ite8291Lighting`, HID; see
 
 ## Hydro UI / LCT BLE (app-side)
 
-`HydroUIService` uses the Nordic UART GATT service: scanning, connection, pump/fan/RGB commands, smart-mode scheduling, standby/resume, reconnection. Settings: the config document `hydro-ui` in `ucu.db`.
+| Part | Where | Has |
+| --- | --- | --- |
+| Driver | `LctCooler` in `UCU.Vendors.Uniwill.Devices\Lct`, behind `ILaptopCooler` | The Bluetooth link (Nordic UART over GATT) and bringing it back, the commands (`LctProtocol`), flow meter and firmware version |
+| Service | `HydroUIService` in the app | What the user set, putting it back after a reconnect, Smart Mode, standby. The config document `hydro-ui` in `ucu.db` |
+
+`IDeviceVendor.CreateCooler` gives the service the driver, or null on a laptop whose vendor has no cooler; then nothing ever connects. The driver asks its owner (`ILaptopCoolerOwner`) for the last cooler's address and whether to connect on its own.
 
 **How UCU gets the cooler link back.** A connected BLE peripheral stops advertising, so waiting for advertisements alone misses a cooler whose link Windows already holds. Three paths, all event-driven:
 
@@ -144,7 +150,7 @@ Rules that keep a connect from stranding the link (field case 2026-12-10, below)
 - **Every GATT step has a deadline** (`BleStep`): 10 s per step, 20 s for service discovery, 3 s per teardown write. A result that arrives after its deadline is disposed.
 - **A failed connect releases everything it opened**, the last retry included: the GATT service handles it opened (an open handle keeps the radio link up), `MaintainConnection` set back to false, then the session and the device.
 - **One connect at a time** (`_connectGate`). A caller that waited and finds the same cooler connected returns true without reconnecting.
-- **`DisconnectAsync` always re-arms**: its in-progress flag is cleared in a `finally`, and a throwing `ConnectionStateChanged` subscriber cannot skip the reconnect start.
+- **`DisconnectAsync` always re-arms**: its in-progress flag is cleared in a `finally`, and a throwing `ConnectionChanged` subscriber cannot skip the reconnect start.
 
 Field case (2026-12-10, before this fix): six times in two days, after a UCU relaunch, Windows reported the cooler's link up while UCU held no session (EC flag 0x07C7 bit 1 clear for more than 120 s), and UCU logged no connect failure at all. Killing that UCU dropped the link at once, so the stuck process itself held it: a connect step that never returned kept the session open, and the cooler, being connected, never advertised for the watcher. The retired `uniwill-lpp-listener` worked around it by closing UCU and restarting Bluetooth; UCU now recovers by itself.
 

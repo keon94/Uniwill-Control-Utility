@@ -1,5 +1,6 @@
 using System;
 using Newtonsoft.Json;
+using UCU.Platform.Devices;
 
 namespace Uniwill_Control_Utility.Models
 {

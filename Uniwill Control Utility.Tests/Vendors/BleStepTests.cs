@@ -1,6 +1,6 @@
-using Uniwill_Control_Utility.Services.Hydro;
+using UCU.Vendors.Uniwill.Devices.Lct;
 
-namespace Uniwill_Control_Utility.Tests.Services.Hydro;
+namespace Uniwill_Control_Utility.Tests.Vendors;
 
 public sealed class BleStepTests
 {

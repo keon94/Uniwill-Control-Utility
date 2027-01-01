@@ -52,7 +52,7 @@ The panel database enumerates two MiniLED identities (`BOE0D5A` / `NE160QDM-NM9`
 | Uniwill light bar | EC | Power, color, brightness, effect, speed. |
 | Flydigi BS1 | Bluetooth LE/GATT | Discovery, connection, gear/RPM control, heartbeat, smart control. |
 | Flydigi BS2/BS2 Pro/BS3/BS3 Pro | USB HID | Gear/RPM/curve control, RGB, device settings, reconnect and health monitoring. |
-| LCT/XMG Hydro UI | Bluetooth LE/GATT | The page is exposed when the baseboard product contains `X6FR` or `X6AR`; service code implements pump, fan, RGB, status, smart mode, reconnect, standby, and fill cycle. |
+| LCT/XMG Hydro UI | Bluetooth LE/GATT | The page is available on every Uniwill laptop and grayed out on others. Pump, fan, RGB, flow meter, smart mode, reconnect, standby, and fill cycle. |
 | MiniLED panel | OEM WMI method | Local dimming toggle and verification. |
 
 ## Feature ownership map
@@ -67,7 +67,7 @@ flowchart TB
     KeyboardPage[Keyboard] --> KBD[ILaptopLighting]
     FlydigiPage[Flydigi Cooler] --> FHID[FlydigiCoolerHidService]
     FlydigiPage --> FBLE[FlydigiCoolerBleService]
-    HydroPage[Hydro UI] --> WC[WaterCoolerService]
+    HydroPage[Hydro UI] --> WC[HydroUIService]
     Overlay --> Monitoring
     Overlay --> FPS[FpsMonitoringService]
     Overlay --> SHORT[ShortcutService]

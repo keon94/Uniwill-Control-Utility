@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using UCU.Platform.Devices;
 using Uniwill_Control_Utility.Models;
 
 namespace Uniwill_Control_Utility.Services.Hydro

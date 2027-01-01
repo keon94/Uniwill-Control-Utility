@@ -12,6 +12,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using UCU.Platform.Devices;
 using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Services;
 
@@ -79,7 +80,6 @@ namespace Uniwill_Control_Utility.Views.Pages
                 // Subscribe to service events so the page responds to connection changes
                 // even before it's navigated to (e.g., auto-connect at startup).
                 _hydroUIService.ConnectionStateChanged += OnConnectionStateChanged;
-                _hydroUIService.StatusChanged += OnStatusChanged;
                 _hydroUIService.FlowStatusChanged += OnFlowStatusChanged;
                 _hydroUIService.FirmwareVersionReceived += OnFirmwareVersionReceived;
                 _hydroUIService.SettingsChanged += OnWaterCoolerSettingsChanged;
@@ -729,17 +729,8 @@ namespace Uniwill_Control_Utility.Views.Pages
                         // Hide bottom bar on disconnect
                         bottomBar.Visibility = Visibility.Collapsed;
                         break;
-
-                    case HydroUIService.WatercoolerConnectionState.Scanning:
-                        break;
                 }
             });
-        }
-
-        private void OnStatusChanged(object? sender, string status)
-        {
-            // Status messages are transient (e.g. "Sending pump command..."),
-            // so we don't overwrite the connection state display.
         }
 
         /// <summary>

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using UCU.Platform.Devices;
 using Uniwill_Control_Utility.Services.Hydro;
 
 namespace Uniwill_Control_Utility.Models
@@ -185,7 +186,7 @@ namespace Uniwill_Control_Utility.Models
         /// </summary>
         public PumpVoltage GetPumpVoltage()
         {
-            return Enum.TryParse<PumpVoltage>(PumpVoltage, true, out var v) ? v : Uniwill_Control_Utility.Models.PumpVoltage.Off;
+            return Enum.TryParse<PumpVoltage>(PumpVoltage, true, out var v) ? v : UCU.Platform.Devices.PumpVoltage.Off;
         }
 
         /// <summary>
@@ -193,7 +194,7 @@ namespace Uniwill_Control_Utility.Models
         /// </summary>
         public FanSpeed GetFanSpeed()
         {
-            return Enum.TryParse<FanSpeed>(FanSpeed, true, out var f) ? f : Uniwill_Control_Utility.Models.FanSpeed.Off;
+            return Enum.TryParse<FanSpeed>(FanSpeed, true, out var f) ? f : UCU.Platform.Devices.FanSpeed.Off;
         }
 
         /// <summary>
@@ -201,7 +202,7 @@ namespace Uniwill_Control_Utility.Models
         /// </summary>
         public RgbState GetRgbMode()
         {
-            return Enum.TryParse<RgbState>(RgbMode, true, out var m) ? m : Uniwill_Control_Utility.Models.RgbState.Static;
+            return Enum.TryParse<RgbState>(RgbMode, true, out var m) ? m : UCU.Platform.Devices.RgbState.Static;
         }
 
         /// <summary>
@@ -209,7 +210,7 @@ namespace Uniwill_Control_Utility.Models
         /// </summary>
         public RgbColor GetRgbColor()
         {
-            return Enum.TryParse<RgbColor>(RgbColor, true, out var c) ? c : Uniwill_Control_Utility.Models.RgbColor.Red;
+            return Enum.TryParse<RgbColor>(RgbColor, true, out var c) ? c : UCU.Platform.Devices.RgbColor.Red;
         }
     }
 }
