@@ -11,9 +11,9 @@ namespace UCU.Engine
         {
             // The gate first: opening the EC can take seconds, and the settle clock starts at
             // the write.
-            EcEngine AcquireForModeWrite(string what)
+            ILaptopEc AcquireForModeWrite(string what)
             {
-                EcEngine ec = gate.Acquire();
+                ILaptopEc ec = gate.Acquire();
                 settle.NoteModeWrite(what);
                 return ec;
             }
@@ -128,7 +128,7 @@ namespace UCU.Engine
                 // PL wattage pair in one serialized power-domain pass, so a
                 // heal decision never races a half-updated register set.
                 var ec = gate.Acquire();
-                EcEngine.GpuPowerControlStateBytes gpu = ec.GetGpuPowerControlState();
+                GpuPowerControlStateBytes gpu = ec.GetGpuPowerControlState();
 
                 return Task.FromResult<object?>(new PowerContractTruthDto
                 {
@@ -195,7 +195,7 @@ namespace UCU.Engine
         /// the target (and with it the driver request and the laptop budget) to it. A ceiling
         /// the EC did not answer a DefaultTGP for is skipped: the offset alone is not watts.
         /// </summary>
-        private static void ClampUnlockToEcCeiling(IGpuRomOverrideService romOverrides, EcEngine ec, int ctgpOffset)
+        private static void ClampUnlockToEcCeiling(IGpuRomOverrideService romOverrides, ILaptopEc ec, int ctgpOffset)
         {
             GpuPowerInfoDto info = ec.GetGpuPowerInfo();
             if (info.Supported)

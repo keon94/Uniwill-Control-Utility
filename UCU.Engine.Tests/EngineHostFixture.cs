@@ -2,7 +2,7 @@ using Microsoft.Extensions.Hosting;
 using UCU.Client;
 using UCU.Contracts;
 using UCU.Core.Ec;
-using UCU.Hardware.Ec;
+using UCU.Vendors.Uniwill.Ec;
 
 namespace UCU.Engine.Tests;
 
@@ -11,7 +11,7 @@ namespace UCU.Engine.Tests;
 /// transport and the pipe ACL disabled. The service graph is the installed service's
 /// graph (<see cref="EngineHostFactory.CreateHost"/>), so every layer the RPC calls
 /// traverse in these tests — accept loop, envelope codec, dispatcher, domain queues,
-/// gate, EcEngine — is the code that ships.
+/// gate, UniwillEc — is the code that ships.
 /// </summary>
 public sealed class EngineHostFixture : IAsyncDisposable
 {
@@ -79,6 +79,7 @@ public sealed class EngineHostFixture : IAsyncDisposable
         IEcTransport? transport = null,
         EcPlatform platform = EcPlatform.Amd)
     {
+        transport ??= new FakeEcTransport();
         string pipeName = $"UCUEngineTest.{Guid.NewGuid():N}";
 
         var rtssLaunches = new List<string>();
@@ -90,8 +91,7 @@ public sealed class EngineHostFixture : IAsyncDisposable
         {
             PipeName = pipeName,
             RestrictPipeAccess = false,
-            TransportOverride = transport ?? new FakeEcTransport(),
-            PlatformOverride = platform,
+            EcOverride = () => new UniwillEc(transport, platform),
             // Hermetic default: the production probe opens sensor drivers (Ring0,
             // SMBus); tests opt into a scripted reading through configure.
             SensorProbeOverride = new FakeSensorProbe(),
@@ -143,7 +143,7 @@ public sealed class EngineHostFixture : IAsyncDisposable
         IHost host = EngineHostFactory.CreateHost(Array.Empty<string>(), isService: false, overrides);
         await host.StartAsync().ConfigureAwait(false);
 
-        return new EngineHostFixture(host, overrides, overrides.TransportOverride!, rtssLaunches, oem, gpu, romOverrides);
+        return new EngineHostFixture(host, overrides, transport, rtssLaunches, oem, gpu, romOverrides);
     }
 
     public FakeEcTransport Fake => (FakeEcTransport)Transport;

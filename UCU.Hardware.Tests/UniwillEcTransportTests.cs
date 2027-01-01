@@ -1,5 +1,5 @@
 using UCU.Core.Ec;
-using UCU.Hardware.Ec;
+using UCU.Vendors.Uniwill.Ec;
 
 namespace UCU.Hardware.Tests;
 
@@ -8,17 +8,17 @@ namespace UCU.Hardware.Tests;
 /// transfer (the driver handle goes stale when the ACPI device is re-enumerated, e.g.
 /// on resume from sleep), and dispose the transport with the engine.
 /// </summary>
-public sealed class EcEngineTransportTests
+public sealed class UniwillEcTransportTests
 {
     [Fact]
     public void FailedWriteReconnectsAndRetriesTheSameWrite()
     {
         var transport = new FakeEcTransport();
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
         transport.FailNextWrites(1);
 
-        engine.InitializeEc();
+        engine.Activate();
 
         Assert.Equal(1, transport.ReconnectCount);
 
@@ -30,10 +30,10 @@ public sealed class EcEngineTransportTests
     public void FailedReadReconnectsAndRetries()
     {
         var transport = new FailFirstReadTransport();
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
 
-        engine.InitializeEc();
+        engine.Activate();
 
         Assert.Equal(1, transport.ReconnectCount);
     }
@@ -42,7 +42,7 @@ public sealed class EcEngineTransportTests
     public void Dispose_DisposesTheTransport()
     {
         var transport = new FakeEcTransport();
-        new EcEngine(transport, EcPlatform.Amd).Dispose();
+        new UniwillEc(transport, EcPlatform.Amd).Dispose();
 
         Assert.True(transport.Disposed);
     }
@@ -51,7 +51,7 @@ public sealed class EcEngineTransportTests
     public void Dispose_IsIdempotent()
     {
         var transport = new FakeEcTransport();
-        var engine = new EcEngine(transport, EcPlatform.Amd);
+        var engine = new UniwillEc(transport, EcPlatform.Amd);
 
         engine.Dispose();
         engine.Dispose();
@@ -62,15 +62,15 @@ public sealed class EcEngineTransportTests
     [Fact]
     public void Constructor_RejectsANullTransport()
     {
-        Assert.Throws<ArgumentNullException>(() => new EcEngine(null!, EcPlatform.Amd));
+        Assert.Throws<ArgumentNullException>(() => new UniwillEc(null!, EcPlatform.Amd));
     }
 
     [Fact]
     public void PublicRegisterWrites_GoThroughTheTransportUnderTheEngineLock()
     {
         var transport = new FakeEcTransport();
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
 
         engine.WriteECRegister(0x07FF, 0x5A);
         Assert.Equal(0x5A, transport.Read(0x07FF));

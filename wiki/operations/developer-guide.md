@@ -45,7 +45,7 @@ dotnet restore '.\Uniwill Control Utility.sln'
 dotnet build '.\Uniwill Control Utility.sln' -c Release
 ```
 
-This builds the app, the engine service (`UCU.Engine`), the shared libraries (`UCU.Client`, `UCU.Contracts`, `UCU.Core`, `UCU.Hardware`) and the test projects. The tree builds with 0 errors and about 125 existing warnings; a change should not add warnings.
+This builds the app, the engine service (`UCU.Engine`), the shared libraries (`UCU.Client`, `UCU.Contracts`, `UCU.Core`, `UCU.Hardware`), the vendor projects and the test projects. The tree builds with 0 errors and about 125 existing warnings; a change should not add warnings.
 
 ### 3. Test
 

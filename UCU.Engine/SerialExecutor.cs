@@ -13,7 +13,7 @@ namespace UCU.Engine
     /// needs must elapse without a thread pool thread being parked on them.
     ///
     /// One queue per domain, so a multi-second curve upload cannot sit in front of a
-    /// tray temperature read. The lock inside <c>EcEngine</c> still serialises the
+    /// tray temperature read. The lock inside <c>ILaptopEc</c> still serialises the
     /// hardware itself; these queues provide fairness, a depth limit, and a timeout for
     /// the caller without cancelling a hardware write that cannot be cancelled.
     /// </summary>

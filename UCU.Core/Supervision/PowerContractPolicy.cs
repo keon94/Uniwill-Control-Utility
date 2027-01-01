@@ -70,7 +70,7 @@ namespace UCU.Core.Supervision
     /// <summary>
     /// Pure drift decision: compare the recorded contract against the EC's
     /// answer and decide which halves to re-apply. The GPU expected bytes
-    /// mirror EcEngine.ActivateGpuPowerControl exactly (the engine writes
+    /// mirror UniwillEc.ActivateGpuPowerControl exactly (the engine writes
     /// enable = GENERAL|CTGP, plus DB when db &gt; 0; the pool byte is 255
     /// only on the DB-enabled path; the custom-profile bit arms with the
     /// activation) — the parity is pinned by tests, and a third party
@@ -82,7 +82,7 @@ namespace UCU.Core.Supervision
     /// </summary>
     public static class PowerContractPolicy
     {
-        // The 0x0743 enable bits, mirroring EcEngine's CTGP_DB_ENABLE_* consts.
+        // The 0x0743 enable bits, mirroring EcVault's CTGP_DB_ENABLE_* consts.
         public const byte EnableGeneral = 0x01;
         public const byte EnableDb = 0x02;
         public const byte EnableCtgp = 0x04;

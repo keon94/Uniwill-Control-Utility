@@ -14,10 +14,12 @@
 │                             PresetArbiterPolicy, EcWriteGatePolicy
 ├── UCU.Contracts/            Verbs, envelope, DTOs, frame codec, capability interfaces, JSON context
 ├── UCU.Client/               EngineClient RPC + capability proxies (the app's only EC path)
-├── UCU.Hardware/             EcEngine + IEcTransport (\\.\ACPIDriver); engine-only assembly
+├── UCU.Hardware/             ILaptopEc (what the engine needs from an EC) and hardware access that
+│                             fits any laptop; engine-only assembly
 ├── UCU.Platform/             What UCU has to know about a laptop (Machine, Chassis, PowerTable);
 │                             no vendor names
-├── Vendors/                  One project per vendor; UCU.Vendors.Uniwill defines each laptop model
+├── Vendors/                  UCU.Vendors.Uniwill defines each laptop model; UCU.Vendors.Uniwill.Ec
+│                             drives their EC (UniwillEc, \\.\ACPIDriver) and is engine-only
 ├── UCU.Storage/              Data access layer: IConfigStore and its SQLite store (ucu.db)
 ├── UCU.Engine/               The UCUEngine service (pipe server, dispatcher, queues, gate,
 │                             raw-write guard, watchdog, AppSupervision, AppSessionLauncher,
@@ -110,13 +112,12 @@
 
 ## Size and concentration
 
-The app projects contain about 60,800 C# lines and 14,500 XAML lines; the engine-era libraries add 5,700 and the test projects 4,300. Across app and library code, 35 source files exceed 500 lines, 21 exceed 1,000, 13 exceed 1,500, and 7 exceed 2,000.
+The app projects contain about 60,800 C# lines and 14,500 XAML lines; the engine-era libraries add 5,700 and the test projects 4,300. Across app and library code, 35 source files exceed 500 lines, 20 exceed 1,000, 12 exceed 1,500, and 6 exceed 2,000.
 
 | File | Approximate lines |
 | --- | ---: |
 | `Views/Windows/MainWindow.xaml.cs` | 2,983 |
 | `Views/Pages/FlydigiCooler.xaml.cs` | 2,897 |
-| `UCU.Hardware/Ec/EcEngine.cs` | 2,890 |
 | `Views/Pages/Keyboard.xaml.cs` | 2,731 |
 | `Services/HydroUIService.cs` | 2,487 |
 | `Services/FlydigiCoolerHidService.cs` | 2,439 |

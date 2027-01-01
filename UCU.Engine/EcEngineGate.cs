@@ -6,7 +6,7 @@ using UCU.Hardware.Ec;
 namespace UCU.Engine
 {
     /// <summary>
-    /// Owns the one <see cref="EcEngine"/> instance and the two steps that make it
+    /// Owns the one <see cref="ILaptopEc"/> instance and the two steps that make it
     /// usable: opening the driver handle and running the EC activation handshake.
     ///
     /// The service starts before the EC is necessarily ready (the ACPI driver loads
@@ -20,41 +20,39 @@ namespace UCU.Engine
     public sealed class EcEngineGate : IDisposable
     {
         private readonly object _gate = new();
-        private readonly EngineRuntimeOptions _options;
-        private EcEngine? _engine;
+        private readonly Func<ILaptopEc> _create;
+        private ILaptopEc? _ec;
         private bool _initialized;
 
-        public EcEngineGate(EngineRuntimeOptions options)
+        public EcEngineGate(Func<ILaptopEc> create)
         {
-            _options = options;
+            _create = create;
         }
 
         /// <summary>
-        /// A ready engine. Throws <see cref="EngineException"/> with
+        /// A ready EC. Throws <see cref="EngineException"/> with
         /// <see cref="EngineErrorCode.HardwareUnavailable"/> when the driver cannot be
         /// opened, which the dispatcher turns into the error code the app shows as
         /// "hardware unavailable".
         /// </summary>
-        public EcEngine Acquire()
+        public ILaptopEc Acquire()
         {
             lock (_gate)
             {
                 if (_initialized)
-                    return _engine!;
+                    return _ec!;
 
-                _engine ??= new EcEngine(
-                    _options.TransportOverride ?? new EcDriverTransport(),
-                    _options.PlatformOverride ?? CpuPlatformDetector.Detect());
+                _ec ??= _create();
 
-                if (!_engine.Initialize())
+                if (!_ec.Open())
                     throw new EngineException(EngineErrorCode.HardwareUnavailable,
-                        "the EC driver (UWACPIDriver) could not be opened");
+                        "the EC driver could not be opened");
 
                 // The activation handshake is write-only, so it is safe to repeat once
-                // the handle is open; Initialize() succeeding means the EC answered.
-                _engine.InitializeEc();
+                // the handle is open; Open() succeeding means the EC answered.
+                _ec.Activate();
                 _initialized = true;
-                return _engine;
+                return _ec;
             }
         }
 
@@ -79,7 +77,7 @@ namespace UCU.Engine
         /// <summary>
         /// Drops the initialized state so the next <see cref="Acquire"/> reopens the handle
         /// and re-runs the activation handshake. The EC supervisor calls this after a resume
-        /// (the device state can be stale) and when 0x0741 shows bit 0 cleared (the EC reset
+        /// (the device state can be stale) and when manual control went off (the EC reset
         /// itself). The handshake is write-only and idempotent, so repeating it is safe.
         /// </summary>
         public void Invalidate()
@@ -87,7 +85,7 @@ namespace UCU.Engine
             lock (_gate)
             {
                 _initialized = false;
-                _engine?.ResetActivation();
+                _ec?.ResetActivation();
             }
         }
 
@@ -98,8 +96,8 @@ namespace UCU.Engine
         {
             lock (_gate)
             {
-                _engine?.Dispose();
-                _engine = null;
+                _ec?.Dispose();
+                _ec = null;
                 _initialized = false;
             }
         }

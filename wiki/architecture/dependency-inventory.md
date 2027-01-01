@@ -10,12 +10,15 @@ flowchart TB
     Contracts[UCU.Contracts — zero packages, source-generated JSON]
     Client[UCU.Client — zero packages, System.IO.Pipes built in]
     Hardware[UCU.Hardware — Serilog]
+    VendorEc[UCU.Vendors.Uniwill.Ec — Serilog]
     Engine[UCU.Engine — Hosting, Hosting.WindowsServices, Serilog hosting/file sinks]
     App[App — UI, telemetry, device and update packages]
     Contracts --> Core
     Client --> Contracts
     Hardware --> Core
+    VendorEc --> Hardware
     Engine --> Hardware
+    Engine --> VendorEc
     Engine --> Contracts
     App --> Client
     App --> Contracts
@@ -31,7 +34,7 @@ flowchart TB
 | `UCU.Client` | none — named pipes ship in the BCL |
 | `UCU.Platform`, `UCU.Vendors.Uniwill` | none |
 | `UCU.Storage` | `Microsoft.Data.Sqlite` (brings SQLite's native `e_sqlite3`) |
-| `UCU.Hardware` | `Serilog` |
+| `UCU.Hardware`, `UCU.Vendors.Uniwill.Ec` | `Serilog` |
 | `UCU.Engine` | `Microsoft.Extensions.Hosting`, `Microsoft.Extensions.Hosting.WindowsServices`, `Serilog`, `Serilog.Extensions.Hosting`, `Serilog.Sinks.File` |
 
 The app project (25 packages) keeps the product surface:

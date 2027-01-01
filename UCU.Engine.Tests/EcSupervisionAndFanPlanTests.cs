@@ -2,7 +2,7 @@ using UCU.Contracts;
 using UCU.Contracts.Capabilities;
 using UCU.Core.Ec;
 using UCU.Core.Ec.Generated;
-using UCU.Hardware.Ec;
+using UCU.Vendors.Uniwill.Ec;
 
 namespace UCU.Engine.Tests;
 
@@ -23,13 +23,7 @@ public sealed class EcSupervisionAndFanPlanTests
     public void Invalidate_ReRunsTheActivationHandshake_AndOnlyThen()
     {
         var transport = new FakeEcTransport();
-        var options = new EngineRuntimeOptions
-        {
-            TransportOverride = transport,
-            PlatformOverride = EcPlatform.Amd,
-        };
-
-        using var gate = new EcEngineGate(options);
+        using var gate = new EcEngineGate(() => new UniwillEc(transport, EcPlatform.Amd));
         gate.Acquire();
         int afterFirst = transport.WritesAt(EcVault.REG_FAN_CURVE_PARAM_7C7).Count;
         Assert.True(afterFirst > 0, "the first Acquire must run the handshake");
@@ -44,13 +38,23 @@ public sealed class EcSupervisionAndFanPlanTests
     }
 
     [Fact]
+    public async Task StoppingTheEngine_ClosesTheEc()
+    {
+        var transport = new FakeEcTransport();
+        await using (var host = await EngineHostFixture.StartAsync(transport: transport))
+            await host.Fan.GetStatusAsync();
+
+        Assert.True(transport.Disposed);
+    }
+
+    [Fact]
     public async Task TelemetryRawWrite_CannotTouchTheFanTables()
     {
         await using var host = await EngineHostFixture.StartAsync();
         await host.Fan.GetStatusAsync();
 
         EngineException ex = await Assert.ThrowsAsync<EngineException>(
-            () => host.Telemetry.WriteRegisterAsync(EcEngine.REG_CPU_FAN_SPEED_TABLE, 0xFF));
+            () => host.Telemetry.WriteRegisterAsync(EcVault.REG_CPU_FAN_SPEED_TABLE, 0xFF));
 
         Assert.Equal(EngineErrorCode.BadRequest, ex.Code);
     }
@@ -65,11 +69,11 @@ public sealed class EcSupervisionAndFanPlanTests
         {
             new EcRegisterBlockDto
             {
-                Address = EcEngine.REG_CPU_FAN_SPEED_TABLE,
+                Address = EcVault.REG_CPU_FAN_SPEED_TABLE,
                 Data = new byte[] { 0, 60, 64, 72, 80, 94, 110, 124, 144, 168, 200, 200, 200, 200, 200, 200 },
             },
         });
 
-        Assert.Equal(60, host.Fake.TableAt(EcEngine.REG_CPU_FAN_SPEED_TABLE)[1]);
+        Assert.Equal(60, host.Fake.TableAt(EcVault.REG_CPU_FAN_SPEED_TABLE)[1]);
     }
 }

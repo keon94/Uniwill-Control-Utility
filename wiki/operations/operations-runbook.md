@@ -244,13 +244,13 @@ Field-measured 2026-11-02 on the tester laptop: on battery the firmware caps CPU
 
 UCU therefore clamps the CPU PL pair to the Office envelope while on DC (`UCU.Core.Power.BatteryPowerPolicy`, Office values from the resolved SKU profile, 45/45 fallback) and says so in a toast; GPU/DB/fan settings are not clamped. On AC the request passes through unchanged. If a future chassis proves a battery-safe override exists, it becomes an evidenced capability, not a UI checkbox.
 
-**Fan control on battery is intentionally unaffected** - nothing is disabled, and the fan page is independent of presets. Note the split/unified semantics behind the "one fan moved first" reports: with split curves each fan follows its own temperature (an idle GPU keeps the GPU fan low while the CPU is stressed), and Unified drives both from the shared source. `EcEngine.ApplyFanCurve` now reads both duty tables back after a write and re-writes once if the EC kept the old table (log: `[WRN] EcEngine: <CPU|GPU> fan table did not land ... re-writing once`).
+**Fan control on battery is intentionally unaffected** - nothing is disabled, and the fan page is independent of presets. Note the split/unified semantics behind the "one fan moved first" reports: with split curves each fan follows its own temperature (an idle GPU keeps the GPU fan low while the CPU is stressed), and Unified drives both from the shared source. `UniwillEc.ApplyFanCurve` now reads both duty tables back after a write and re-writes once if the EC kept the old table (log: `[WRN] UniwillEc: <CPU|GPU> fan table did not land ... re-writing once`).
 
 ### "Full Speed" left the fans at about 25 % (fixed)
 
 The preset used to raise the curve duties to 100 % and stop there, but the EC picks the curve zone from the **temperature** first, and zone 0 is the zero-RPM standby step the firmware pins to 0 duty. At idle (45 C) that is the zone in force, so the fans stayed at their floor (~50/200 on the dev box) while the UI said Full Speed. The 2026-11-02 measurement is unambiguous: tables at 200 with `0x0751 = 0x00` -> duty 50/0; writing `0x0751 |= 0x40` (the EC's hardware FanBoost bit) -> 200/200 at the same temperatures, and the duty tables were not touched.
 
-`EcEngine.ApplyFanCurve` now asserts `MANUAL_FAN_CTRL` bit 6 whenever the curve name is `Full Speed`, and clears it for every other preset (that clearing is what the code already did unconditionally). Read-modify-write, so the performance-mode bits the firmware set survive. Regression pins: `UCU.Hardware.Tests/EcEngineFullSpeedBoostTests.cs`.
+`UniwillEc.ApplyFanCurve` now asserts `MANUAL_FAN_CTRL` bit 6 whenever the curve name is `Full Speed`, and clears it for every other preset (that clearing is what the code already did unconditionally). Read-modify-write, so the performance-mode bits the firmware set survive. Regression pins: `UCU.Hardware.Tests/UniwillEcFullSpeedBoostTests.cs`.
 
 This also explains the older "one fan moved first" confusion: it was never a dropped write - the tables land (they are read back byte-for-byte), the *zone* just decides whether they matter.
 

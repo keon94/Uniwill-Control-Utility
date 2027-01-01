@@ -43,7 +43,7 @@ namespace Uniwill_Control_Utility.Services
         /// Maps a category to OpenRevo's mode-apply case selector (0=Office, 1=Balance,
         /// 2=Beast). This is NOT the value written to 0x7AB: the per-mode signal is the
         /// literal written to 0x751 plus the 0x45B flag and the 0x7AB bit4 force, all
-        /// derived inside EcEngine.ApplyOemStockMode.
+        /// derived inside UniwillEc.ApplyOemStockMode.
         /// </summary>
         public static int OemModeIndexFor(PresetCategory category) => category switch
         {

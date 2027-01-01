@@ -1,5 +1,6 @@
 using UCU.Core.Ec;
-using UCU.Hardware.Ec;
+using UCU.Vendors.Uniwill.Ec;
+using UCU.Core.Ec.Generated;
 
 namespace UCU.Hardware.Tests;
 
@@ -7,16 +8,16 @@ namespace UCU.Hardware.Tests;
 /// The EC activation handshake: the firmware ignores custom fan tables until this
 /// exact sequence has been written, so the order is the behaviour under test.
 /// </summary>
-public sealed class EcEngineInitializationTests
+public sealed class UniwillEcInitializationTests
 {
     [Fact]
     public void InitializeEc_WritesTheOemActivationSequenceInOrder()
     {
         var transport = new FakeEcTransport();
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
 
-        engine.InitializeEc();
+        engine.Activate();
 
         Assert.Equal(
             "0x0709=0x05 0x0708=0x01 0x0748=0x81 0x0726=0x80 0x0727=0x40 0x07C5=0xC0 0x07C7=0x0C 0x07C6=0x04 0x0706=0x41",
@@ -33,14 +34,14 @@ public sealed class EcEngineInitializationTests
         var transport = new FakeEcTransport();
         transport.Preset(0x07C5, 0xE0);
         transport.Preset(0x07C6, 0x05);
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
 
-        engine.InitializeEc();
+        engine.Activate();
 
         Assert.Equal((byte)0xC0, transport.FirstWriteAt(0x07C5));
         // The clear runs in step 4, before the fan tables, not as a repeat of step 7's 0x04.
-        Assert.True(transport.FirstWriteIndex(0x07C6) < transport.FirstWriteIndex(EcEngine.REG_CPU_TEMP_END_TABLE));
+        Assert.True(transport.FirstWriteIndex(0x07C6) < transport.FirstWriteIndex(EcVault.REG_CPU_TEMP_END_TABLE));
         Assert.Equal(new byte[] { 0x04, 0x04 }, transport.WritesAt(0x07C6));
     }
 
@@ -51,10 +52,10 @@ public sealed class EcEngineInitializationTests
     {
         var transport = new FakeEcTransport();
         transport.Preset(0x07C6, apOem6);
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
 
-        engine.InitializeEc();
+        engine.Activate();
 
         // The one 0x7C6 write is step 7's fan-curve mode, never a whisper clear.
         Assert.Equal(new byte[] { 0x04 }, transport.WritesAt(0x07C6));
@@ -65,10 +66,10 @@ public sealed class EcEngineInitializationTests
     {
         var transport = new FakeEcTransport();
         transport.Preset(0x07C5, 0x00);
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
 
-        engine.InitializeEc();
+        engine.Activate();
 
         // Bit 7 armed, Whisper Mode off - the two things this step owns.
         Assert.Equal((byte)0xC0, transport.FirstWriteAt(0x07C5));
@@ -78,22 +79,22 @@ public sealed class EcEngineInitializationTests
     public void InitializeEc_WritesTheOemDefaultFanTablesBeforeAcceptingCustomOnes()
     {
         var transport = new FakeEcTransport();
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
 
-        engine.InitializeEc();
+        engine.Activate();
 
         // Captured from the MechControl Frida trace: these are the values the EC
         // expects to see during init, and they are the last-resort fan state.
         Assert.Equal(
             new byte[] { 48, 52, 56, 60, 64, 68, 72, 76, 80, 85, 255, 255, 255, 255, 255, 255 },
-            transport.TableAt(EcEngine.REG_CPU_TEMP_END_TABLE));
+            transport.TableAt(EcVault.REG_CPU_TEMP_END_TABLE));
         Assert.Equal(
             new byte[] { 0, 64, 70, 80, 100, 110, 120, 140, 160, 180, 180, 180, 180, 180, 180, 180 },
-            transport.TableAt(EcEngine.REG_CPU_FAN_SPEED_TABLE));
+            transport.TableAt(EcVault.REG_CPU_FAN_SPEED_TABLE));
         Assert.Equal(
             new byte[] { 46, 50, 54, 58, 62, 66, 70, 74, 78, 81, 255, 255, 255, 255, 255, 255 },
-            transport.TableAt(EcEngine.REG_GPU_TEMP_END_TABLE));
+            transport.TableAt(EcVault.REG_GPU_TEMP_END_TABLE));
     }
 
     [Fact]
@@ -103,10 +104,10 @@ public sealed class EcEngineInitializationTests
         transport.Preset(0x0726, 0x01);
         transport.Preset(0x0727, 0x02);
         transport.Preset(0x07C5, 0x01);
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
 
-        engine.InitializeEc();
+        engine.Activate();
 
         Assert.Equal((byte)0x81, transport.LastWriteAt(0x0726)!.Value);
         Assert.Equal((byte)0x42, transport.LastWriteAt(0x0727)!.Value);
@@ -117,12 +118,12 @@ public sealed class EcEngineInitializationTests
     public void InitializeEc_RunsOncePerEngineLifetime()
     {
         var transport = new FakeEcTransport();
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
 
-        engine.InitializeEc();
+        engine.Activate();
         int writesAfterFirst = transport.Writes.Count;
-        engine.InitializeEc();
+        engine.Activate();
 
         Assert.Equal(writesAfterFirst, transport.Writes.Count);
     }
@@ -131,10 +132,10 @@ public sealed class EcEngineInitializationTests
     public void Initialize_OpensWithoutWriting_AndReportsSuccess()
     {
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_PROJECT_ID, 0x2A);
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
+        transport.Preset(EcVault.REG_PROJECT_ID, 0x2A);
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
 
-        Assert.True(engine.Initialize());
+        Assert.True(engine.Open());
 
         Assert.Equal(1, transport.OpenCount);
         Assert.Empty(transport.Writes);
@@ -144,15 +145,15 @@ public sealed class EcEngineInitializationTests
     public void Initialize_ReportsFailureWhenTheTransportCannotOpen()
     {
         var transport = new UnopenableEcTransport();
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
 
-        Assert.False(engine.Initialize());
+        Assert.False(engine.Open());
     }
 
     [Fact]
     public void Platform_IsWhatTheHostResolved()
     {
-        using var engine = new EcEngine(new FakeEcTransport(), EcPlatform.Intel);
+        using var engine = new UniwillEc(new FakeEcTransport(), EcPlatform.Intel);
 
         // The platform selects the MUX encoding, so the engine has to report it for
         // callers (and the RPC contract) that persist a raw byte, e.g. the NVRAM mirror.

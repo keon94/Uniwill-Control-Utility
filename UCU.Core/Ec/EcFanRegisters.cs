@@ -7,7 +7,7 @@ namespace UCU.Core.Ec
     /// The engine service owns the full register map; these are the handful the UI
     /// layer composes raw block writes for (the smart-fan duty plan), so they live in
     /// the shared domain assembly rather than leaking the hardware assembly upward.
-    /// The values match <c>EcEngine.REG_*</c>; the hardware tests pin the engine side.
+    /// The values come from the same generated map as the engine's.
     /// </summary>
     public static class EcFanRegisters
     {

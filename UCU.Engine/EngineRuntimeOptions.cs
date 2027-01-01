@@ -1,6 +1,5 @@
 using System.IO;
 using UCU.Contracts;
-using UCU.Core.Ec;
 using UCU.Hardware.Ec;
 
 namespace UCU.Engine
@@ -65,18 +64,15 @@ namespace UCU.Engine
         /// <summary>Log directory. Null selects ProgramData for the service, LocalAppData for --console.</summary>
         public string? LogDirectory { get; init; }
 
-        /// <summary>Platform override; null resolves it from the CPU.</summary>
-        public EcPlatform? PlatformOverride { get; init; }
-
         /// <summary>
-        /// Transport override. The service leaves it null and talks to
-        /// UWACPIDriver.sys; tests inject a fake so the whole RPC path, dispatcher and
-        /// queues can be exercised without hardware.
+        /// How to make the laptop's EC. The service leaves it null and talks to the real
+        /// one; tests pass one over a fake transport, so that the whole RPC path, dispatcher
+        /// and queues run without hardware.
         /// </summary>
-        public IEcTransport? TransportOverride { get; init; }
+        public Func<ILaptopEc>? EcOverride { get; init; }
 
         /// <summary>
-        /// Sensor probe override, same test seam as the transport: the production
+        /// Sensor probe override, same test seam as the EC: the production
         /// probe opens real sensor drivers (Ring0 MSR access, SMBus SPD), which has
         /// no place in a test process. Tests inject a scripted probe.
         /// </summary>

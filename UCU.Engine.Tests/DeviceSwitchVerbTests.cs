@@ -1,10 +1,11 @@
-using UCU.Hardware.Ec;
+using UCU.Vendors.Uniwill.Ec;
+using UCU.Core.Ec.Generated;
 
 namespace UCU.Engine.Tests;
 
 /// <summary>
 /// The U-108 device-switch verbs end to end: client proxy → pipe →
-/// dispatcher → domain queue → EcEngine on a scripted transport. The locks
+/// dispatcher → domain queue → UniwillEc on a scripted transport. The locks
 /// ride their effect domains on purpose — the win-lock fire is an RMW of
 /// the keyboard trigger byte (ordered against the lighting-effect writes)
 /// and the AC-recovery RMW of 0x0726 is ordered against the power-domain
@@ -20,7 +21,7 @@ public sealed class DeviceSwitchVerbTests
     public async Task GetFnLock_RoundTripsTheStatusBit()
     {
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_FN_LOCK, 0x11);
+        transport.Preset(EcVault.REG_FN_LOCK, 0x11);
 
         await using var host = await EngineHostFixture.StartAsync(transport: transport);
 
@@ -31,12 +32,12 @@ public sealed class DeviceSwitchVerbTests
     public async Task SetFnLock_GoldenWrite_ReportsObservedTrue()
     {
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_FN_LOCK, 0x01); // probed idle byte
+        transport.Preset(EcVault.REG_FN_LOCK, 0x01); // probed idle byte
 
         await using var host = await EngineHostFixture.StartAsync(transport: transport);
 
         Assert.True(await host.Keyboard.SetFnLockAsync(true));
-        Assert.Equal(new byte[] { 0x11 }, host.Fake.WritesAt(EcEngine.REG_FN_LOCK));
+        Assert.Equal(new byte[] { 0x11 }, host.Fake.WritesAt(EcVault.REG_FN_LOCK));
     }
 
     // --- Win-lock (keyboard domain: trigger-byte RMW) -----------------------
@@ -47,15 +48,15 @@ public sealed class DeviceSwitchVerbTests
     {
         transport.OnWrite = (address, value) =>
         {
-            if (address != EcEngine.REG_TRIGGER)
+            if (address != EcVault.REG_TRIGGER)
                 return;
 
-            byte status = transport.Read(EcEngine.REG_WINLOCK_STATUS);
+            byte status = transport.Read(EcVault.REG_WINLOCK_STATUS);
             bool fired = (value & 0x01) != 0;
-            transport.Preset(EcEngine.REG_TRIGGER, (byte)(value & ~0x01));
+            transport.Preset(EcVault.REG_TRIGGER, (byte)(value & ~0x01));
 
             if (fired)
-                transport.Preset(EcEngine.REG_WINLOCK_STATUS, (byte)(status ^ 0x01));
+                transport.Preset(EcVault.REG_WINLOCK_STATUS, (byte)(status ^ 0x01));
         };
     }
 
@@ -63,7 +64,7 @@ public sealed class DeviceSwitchVerbTests
     public async Task GetWinLock_RoundTripsTheStatusByte()
     {
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_WINLOCK_STATUS, 0x01);
+        transport.Preset(EcVault.REG_WINLOCK_STATUS, 0x01);
 
         await using var host = await EngineHostFixture.StartAsync(transport: transport);
 
@@ -74,15 +75,15 @@ public sealed class DeviceSwitchVerbTests
     public async Task SetWinLock_FiresOnMismatch_VerifiesAndMovesNoEffectBits()
     {
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_TRIGGER, 0x60); // effect bits armed
-        transport.Preset(EcEngine.REG_WINLOCK_STATUS, 0x00);
+        transport.Preset(EcVault.REG_TRIGGER, 0x60); // effect bits armed
+        transport.Preset(EcVault.REG_WINLOCK_STATUS, 0x00);
         SimulateWinLockFirmware(transport);
 
         await using var host = await EngineHostFixture.StartAsync(transport: transport);
 
         Assert.True(await host.Keyboard.SetWinLockAsync(true));
 
-        IReadOnlyList<byte> fires = host.Fake.WritesAt(EcEngine.REG_TRIGGER);
+        IReadOnlyList<byte> fires = host.Fake.WritesAt(EcVault.REG_TRIGGER);
         Assert.Single(fires); // exactly one fire: the trigger is a toggle
         Assert.Equal(0x61, fires[0]); // bit0 armed on top, effect bits intact
     }
@@ -91,21 +92,21 @@ public sealed class DeviceSwitchVerbTests
     public async Task SetWinLock_TruthMatches_FiresNothing()
     {
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_WINLOCK_STATUS, 0x01);
+        transport.Preset(EcVault.REG_WINLOCK_STATUS, 0x01);
         SimulateWinLockFirmware(transport);
 
         await using var host = await EngineHostFixture.StartAsync(transport: transport);
 
         Assert.True(await host.Keyboard.SetWinLockAsync(true));
 
-        Assert.DoesNotContain(host.Fake.Writes, w => w.Address == EcEngine.REG_TRIGGER);
+        Assert.DoesNotContain(host.Fake.Writes, w => w.Address == EcVault.REG_TRIGGER);
     }
 
     [Fact]
     public async Task SetWinLock_FirmwareIgnoresTheFire_ReportsObservedFalse()
     {
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_WINLOCK_STATUS, 0x00); // no simulation
+        transport.Preset(EcVault.REG_WINLOCK_STATUS, 0x00); // no simulation
 
         await using var host = await EngineHostFixture.StartAsync(transport: transport);
 
@@ -118,7 +119,7 @@ public sealed class DeviceSwitchVerbTests
     public async Task GetAcRecovery_RoundTripsTheBit()
     {
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_POWER_MGMT_726, 0x88); // gate + recovery
+        transport.Preset(EcVault.REG_POWER_MGMT_726, 0x88); // gate + recovery
 
         await using var host = await EngineHostFixture.StartAsync(transport: transport);
 
@@ -129,7 +130,7 @@ public sealed class DeviceSwitchVerbTests
     public async Task SetAcRecovery_GoldenWrite_PreservesTheGateBit_ReportsObservedTrue()
     {
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_POWER_MGMT_726, 0x80); // probed idle byte
+        transport.Preset(EcVault.REG_POWER_MGMT_726, 0x80); // probed idle byte
 
         await using var host = await EngineHostFixture.StartAsync(transport: transport);
 
@@ -138,6 +139,6 @@ public sealed class DeviceSwitchVerbTests
         // The probed golden byte: bit3 moves, the handshake's bit7 rides.
         // (The init handshake's own Step 3b gate write to the same byte —
         // 0x80 -> 0x80 — precedes it: two writers, one byte, each bit-scoped.)
-        Assert.Equal((byte)0x88, host.Fake.LastWriteAt(EcEngine.REG_POWER_MGMT_726));
+        Assert.Equal((byte)0x88, host.Fake.LastWriteAt(EcVault.REG_POWER_MGMT_726));
     }
 }

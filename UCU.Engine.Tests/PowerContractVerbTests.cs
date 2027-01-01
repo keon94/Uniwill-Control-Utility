@@ -1,11 +1,12 @@
 using UCU.Contracts;
-using UCU.Hardware.Ec;
+using UCU.Vendors.Uniwill.Ec;
+using UCU.Core.Ec.Generated;
 
 namespace UCU.Engine.Tests;
 
 /// <summary>
 /// The power-contract verbs end to end (U-107): client proxy → pipe →
-/// dispatcher → power domain → EcEngine on a scripted transport. The truth
+/// dispatcher → power domain → UniwillEc on a scripted transport. The truth
 /// verb is the guardian's drift oracle (the EC's own bytes, since laptop
 /// NVML answers NOT_SUPPORTED for power limits); the heal verb replays the
 /// preset pipeline's own activation sequence behind per-half flags, with the
@@ -18,13 +19,13 @@ public sealed class PowerContractVerbTests
     public async Task GetContractTruth_RoundTripsTheEcRegisters()
     {
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_CTGP_DB_ENABLE, 0x07);
-        transport.Preset(EcEngine.REG_CTGP_DB_CTGP_OFFSET, 70);
-        transport.Preset(EcEngine.REG_CTGP_DB_TPP_OFFSET, 0xFF);
-        transport.Preset(EcEngine.REG_CTGP_DB_DB_OFFSET, 25);
-        transport.Preset(EcEngine.REG_CUSTOM_PROFILE, 0x40);
-        transport.Preset(EcEngine.REG_PL1_SETTING, 75);
-        transport.Preset(EcEngine.REG_PL2_SETTING, 85);
+        transport.Preset(EcVault.REG_CTGP_DB_ENABLE, 0x07);
+        transport.Preset(EcVault.REG_CTGP_DB_CTGP_OFFSET, 70);
+        transport.Preset(EcVault.REG_CTGP_DB_TPP_OFFSET, 0xFF);
+        transport.Preset(EcVault.REG_CTGP_DB_DB_OFFSET, 25);
+        transport.Preset(EcVault.REG_CUSTOM_PROFILE, 0x40);
+        transport.Preset(EcVault.REG_PL1_SETTING, 75);
+        transport.Preset(EcVault.REG_PL2_SETTING, 85);
         // Before the engine starts: the activation handshake warms the table once, so a
         // table scripted later would land after the cached answer.
         transport.PresetSpecTable(0xD2, 0xD2, 0xD2, 0x0A, 0x37, 0x19, 0x57, 0x5F, 0xFF);
@@ -99,8 +100,8 @@ public sealed class PowerContractVerbTests
         Assert.True(truth.GpuCustomProfileActive);
 
         // The CPU half behind its unset flag: PL registers never written.
-        Assert.DoesNotContain(host.Fake.Writes, w => w.Address == EcEngine.REG_PL1_SETTING);
-        Assert.DoesNotContain(host.Fake.Writes, w => w.Address == EcEngine.REG_PL2_SETTING);
+        Assert.DoesNotContain(host.Fake.Writes, w => w.Address == EcVault.REG_PL1_SETTING);
+        Assert.DoesNotContain(host.Fake.Writes, w => w.Address == EcVault.REG_PL2_SETTING);
     }
 
     [Fact]
@@ -120,7 +121,7 @@ public sealed class PowerContractVerbTests
         Assert.Equal(85, truth.Pl2);
 
         // The GPU half behind its unset flag: no activation sequence.
-        Assert.DoesNotContain(host.Fake.Writes, w => w.Address == EcEngine.REG_CTGP_DB_CTGP_OFFSET);
+        Assert.DoesNotContain(host.Fake.Writes, w => w.Address == EcVault.REG_CTGP_DB_CTGP_OFFSET);
     }
 
     [Fact]
@@ -159,8 +160,8 @@ public sealed class PowerContractVerbTests
         // The validator refuses inside ActivateGpuPowerControl before its
         // first write (U-102's refuse-at-the-boundary rule); the sequence
         // stops there, so the CPU half of the plan never executed.
-        Assert.DoesNotContain(host.Fake.Writes, w => w.Address == EcEngine.REG_CTGP_DB_CTGP_OFFSET);
-        Assert.DoesNotContain(host.Fake.Writes, w => w.Address == EcEngine.REG_PL1_SETTING);
+        Assert.DoesNotContain(host.Fake.Writes, w => w.Address == EcVault.REG_CTGP_DB_CTGP_OFFSET);
+        Assert.DoesNotContain(host.Fake.Writes, w => w.Address == EcVault.REG_PL1_SETTING);
     }
 
     [Fact]

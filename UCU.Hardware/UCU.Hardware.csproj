@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Privileged hardware access: the EC engine and the driver transport that talks
-       to UWACPIDriver.sys. Only the engine service loads this assembly — the UI
+  <!-- Privileged hardware access that fits any laptop, and ILaptopEc, which each vendor's
+       EC implements (Vendors\). Only the engine service loads this assembly — the UI
        process is never allowed a reference to it, which is what keeps the app
        unelevated. Encoding rules live in UCU.Core; this assembly is I/O only. -->
   <PropertyGroup>

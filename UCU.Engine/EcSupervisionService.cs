@@ -2,7 +2,6 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using UCU.Contracts;
 using UCU.Core.Ec;
-using UCU.Hardware.Ec;
 
 namespace UCU.Engine
 {
@@ -11,7 +10,7 @@ namespace UCU.Engine
     ///
     /// Two failures this exists for, both silent:
     ///
-    /// 1. The EC clears its activation bit (0x0741 bit 0) on its own reset paths. Every
+    /// 1. The EC drops manual control on its own reset paths. Every
     ///    power and fan write is then accepted and ignored — "the preset applied but
     ///    nothing happened" — until something happens to re-run the handshake. The
     ///    reference implementation watches this bit on a 30 s tick and re-initialises.
@@ -32,7 +31,7 @@ namespace UCU.Engine
         /// <summary>Tick cadence. Only a clock compare on most ticks.</summary>
         internal static readonly TimeSpan Tick = TimeSpan.FromSeconds(5);
 
-        /// <summary>How often 0x0741 is read to prove the EC is still activated.</summary>
+        /// <summary>How often the EC is asked whether manual control is still on.</summary>
         internal static readonly TimeSpan LivenessInterval = TimeSpan.FromSeconds(30);
 
         /// <summary>Resume detection is armed only after this long: startup can delay a tick.</summary>
@@ -97,21 +96,19 @@ namespace UCU.Engine
 
                 try
                 {
-                    int register = _gate.Acquire().ReadECRegister(EcEngine.REG_AP_OEM);
+                    bool manualControl = _gate.Acquire().IsManualControlOn();
                     consecutiveFailures = 0;
 
-                    if (!EcSupervisionPolicy.NeedsReinitialization(register))
+                    if (manualControl)
                     {
-                        // Bit 0 is set only once manual control is in use (UCU's handshake
-                        // deliberately leaves 0x0741 alone). Seeing it set is what makes a
-                        // later clear meaningful.
+                        // It is on only once something needed it (the activation leaves it
+                        // alone). Seeing it on is what makes a later off meaningful.
                         sawActivation = true;
                     }
                     else if (sawActivation)
                     {
                         _log.LogWarning(
-                            "[Supervision] 0x0741 = 0x{Value:X2} lost the activation bit it had: re-initialising",
-                            register);
+                            "[Supervision] the EC dropped the manual control it had: re-initialising");
                         sawActivation = false;
                         Reinitialize("activation lost");
                     }

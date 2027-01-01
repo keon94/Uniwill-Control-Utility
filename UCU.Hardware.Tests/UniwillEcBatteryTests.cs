@@ -1,5 +1,5 @@
 using UCU.Core.Ec;
-using UCU.Hardware.Ec;
+using UCU.Hardware.Ec;using UCU.Vendors.Uniwill.Ec; using UCU.Core.Ec.Generated;
 
 namespace UCU.Hardware.Tests;
 
@@ -9,7 +9,7 @@ namespace UCU.Hardware.Tests;
 /// non-sequential raw values. The dashboard shows these numbers directly, so the
 /// decode is pinned here at the register level.
 /// </summary>
-public sealed class EcEngineBatteryTests
+public sealed class UniwillEcBatteryTests
 {
     [Theory]
     [InlineData(0x08, 0)]   // High Capacity
@@ -21,9 +21,9 @@ public sealed class EcEngineBatteryTests
     public void BatteryMode_IsDecodedFromTheFieldIgnoringOtherBits(byte raw, int expectedMode)
     {
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_BATTERY_MODE, raw);
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
+        transport.Preset(EcVault.REG_BATTERY_MODE, raw);
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
 
         Assert.Equal(expectedMode, engine.GetBatteryMode());
     }
@@ -35,39 +35,39 @@ public sealed class EcEngineBatteryTests
     public void BatteryMode_WritesTheRawFieldForTheMode(int mode, byte expectedRaw)
     {
         var transport = new FakeEcTransport();
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
 
         engine.SetBatteryMode(mode);
 
-        Assert.Equal($"0x07A6=0x{expectedRaw:X2}", transport.SequenceOf(EcEngine.REG_BATTERY_MODE));
+        Assert.Equal($"0x07A6=0x{expectedRaw:X2}", transport.SequenceOf(EcVault.REG_BATTERY_MODE));
     }
 
     [Fact]
     public void BatteryMode_RejectsAModeTheFirmwareDoesNotDefine()
     {
         var transport = new FakeEcTransport();
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
 
         Assert.Throws<ArgumentOutOfRangeException>(() => engine.SetBatteryMode(3));
-        Assert.Empty(transport.WritesAt(EcEngine.REG_BATTERY_MODE));
+        Assert.Empty(transport.WritesAt(EcVault.REG_BATTERY_MODE));
     }
 
     [Fact]
     public void ReadBatteryTelemetry_MapsEveryFieldFromTheLittleEndianBlock()
     {
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_BATTERY_POWER_SOURCE, 0x01);
-        transport.Preset(EcEngine.REG_BATTERY_SOC, 55);
-        transport.Preset(EcEngine.REG_BATTERY_CYCLE_COUNT_LO, 0x2C, 0x00);          // 44
-        transport.Preset(EcEngine.REG_BATTERY_TEMP_LO, 0xA5, 0x0B);                 // 2981 = 24 °C
-        transport.Preset(EcEngine.REG_BATTERY_PRESENT_VOLTAGE_LO, 0xD0, 0x0B);      // 3024 mV
-        transport.Preset(EcEngine.REG_BATTERY_CHARGE_RATE_LO, 0x10, 0x00);          // 16 mA
-        transport.Preset(EcEngine.REG_BATTERY_DESIGN_CAP_LO, 0x88, 0x13);           // 5000 mAh
-        transport.Preset(EcEngine.REG_BATTERY_FULL_CHARGE_CAP_LO, 0x00, 0x0F);      // 3840 mAh
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
+        transport.Preset(EcVault.REG_BATTERY_POWER_SOURCE, 0x01);
+        transport.Preset(EcVault.REG_BATTERY_SOC, 55);
+        transport.Preset(EcVault.REG_BATTERY_CYCLE_COUNT_LO, 0x2C, 0x00);          // 44
+        transport.Preset(EcVault.REG_BATTERY_TEMP_LO, 0xA5, 0x0B);                 // 2981 = 24 °C
+        transport.Preset(EcVault.REG_BATTERY_PRESENT_VOLTAGE_LO, 0xD0, 0x0B);      // 3024 mV
+        transport.Preset(EcVault.REG_BATTERY_CHARGE_RATE_LO, 0x10, 0x00);          // 16 mA
+        transport.Preset(EcVault.REG_BATTERY_DESIGN_CAP_LO, 0x88, 0x13);           // 5000 mAh
+        transport.Preset(EcVault.REG_BATTERY_FULL_CHARGE_CAP_LO, 0x00, 0x0F);      // 3840 mAh
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
 
         BatteryTelemetry? telemetry = engine.ReadBatteryTelemetry();
 
@@ -85,9 +85,9 @@ public sealed class EcEngineBatteryTests
     public void ReadBatteryTelemetry_ReportsNoHealthWhenDesignCapacityIsUnreadable()
     {
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_BATTERY_FULL_CHARGE_CAP_LO, 0x00, 0x0F);
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
+        transport.Preset(EcVault.REG_BATTERY_FULL_CHARGE_CAP_LO, 0x00, 0x0F);
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
 
         BatteryTelemetry? telemetry = engine.ReadBatteryTelemetry();
 
@@ -103,8 +103,8 @@ public sealed class EcEngineBatteryTests
         // telemetry read, and the dashboard keeps showing its last known values
         // instead of a crash.
         var transport = new LimitedGoodReadTransport(goodReads: 3);
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
 
         Assert.Null(engine.ReadBatteryTelemetry());
     }
@@ -113,9 +113,9 @@ public sealed class EcEngineBatteryTests
     public void ReadBatteryTemperatureC_TruncatesTheKelvinConversionLikeTheDashboard()
     {
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_BATTERY_TEMP_LO, 0xA5, 0x0B); // 298.1 K = 24.95 °C
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
+        transport.Preset(EcVault.REG_BATTERY_TEMP_LO, 0xA5, 0x0B); // 298.1 K = 24.95 °C
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
 
         Assert.Equal(24, engine.ReadBatteryTemperatureC());
     }
@@ -128,9 +128,9 @@ public sealed class EcEngineBatteryTests
     public void BatteryGateStatus_DecodesBit4OfTheGateRegister(byte raw, bool expectedActive)
     {
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_BATTERY_GATE_STATUS, raw);
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
+        transport.Preset(EcVault.REG_BATTERY_GATE_STATUS, raw);
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
 
         Assert.Equal(expectedActive, engine.GetBatteryGateStatus());
         Assert.Empty(transport.Writes); // a status row never writes
@@ -143,9 +143,9 @@ public sealed class EcEngineBatteryTests
     public void BatteryThresholds_AreDerivedFromTheModeRegister(byte modeRaw, int up, int down)
     {
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_BATTERY_MODE, modeRaw);
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
+        transport.Preset(EcVault.REG_BATTERY_MODE, modeRaw);
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
 
         (int upPercent, int downPercent) = engine.GetBatteryThresholds();
 
@@ -154,8 +154,8 @@ public sealed class EcEngineBatteryTests
         // No threshold registers exist on this chassis family — the read must
         // not go near 0x07C9/0x07D0 (the refuted open-revo layout, probe 2026-10-30).
         Assert.Empty(transport.Writes);
-        Assert.Empty(transport.WritesAt(EcEngine.REG_BATTERY_LIMIT_UP));
-        Assert.Empty(transport.WritesAt(EcEngine.REG_BATTERY_LIMIT_DOWN));
+        Assert.Empty(transport.WritesAt(EcVault.REG_BATTERY_LIMIT_UP));
+        Assert.Empty(transport.WritesAt(EcVault.REG_BATTERY_LIMIT_DOWN));
     }
 
     [Theory]
@@ -164,9 +164,9 @@ public sealed class EcEngineBatteryTests
     public void BatteryPlatformOverride_DecodesTheOverrideRegister(byte raw, bool expectedActive)
     {
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_BATTERY_PLATFORM_OVERRIDE, raw);
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
+        transport.Preset(EcVault.REG_BATTERY_PLATFORM_OVERRIDE, raw);
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
 
         Assert.Equal(expectedActive, engine.GetBatteryPlatformOverride());
         Assert.Empty(transport.Writes);

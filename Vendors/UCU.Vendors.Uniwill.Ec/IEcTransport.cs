@@ -1,4 +1,4 @@
-namespace UCU.Hardware.Ec
+namespace UCU.Vendors.Uniwill.Ec
 {
     /// <summary>
     /// The byte-level transport the EC engine drives: one register address in, one
@@ -6,7 +6,7 @@ namespace UCU.Hardware.Ec
     /// fake transport can record every write and the tests can assert the exact
     /// sequence the firmware expects, without a laptop.
     ///
-    /// Implementations are not required to be thread-safe: <see cref="EcEngine"/>
+    /// Implementations are not required to be thread-safe: <see cref="UniwillEc"/>
     /// serialises all access under its own lock, which is also the ordering the EC
     /// needs (register writes are stateful sequences, not independent writes).
     /// </summary>

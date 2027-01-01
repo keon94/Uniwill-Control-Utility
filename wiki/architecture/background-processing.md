@@ -14,7 +14,7 @@ flowchart TB
     Dispatcher --> Snapshot[Monitoring snapshots]
     Dispatcher --> Tele[EcTelemetryService cache]
     Tele -->|telemetry verbs| Queues
-    Queues --> HW[EC writes via EcEngine]
+    Queues --> HW[EC writes via ILaptopEc]
     Pipe[Engine pipe accept loop] --> Queues
     Watchdog[Engine watchdog] --> Queues
     Supervise[AppSupervision 5s poll] -->|relaunch| App[UI process]

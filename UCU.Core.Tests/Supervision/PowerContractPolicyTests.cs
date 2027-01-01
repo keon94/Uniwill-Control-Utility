@@ -163,7 +163,7 @@ public sealed class PowerContractPolicyTests
     [Fact]
     public void PolicyExpectedBytes_MirrorTheEngineActivation_EncodingParity()
     {
-        // EcEngine.ActivateGpuPowerControl writes enable = GENERAL|CTGP
+        // UniwillEc.ActivateGpuPowerControl writes enable = GENERAL|CTGP
         // (0x05), plus DB (0x02) when db > 0, and pool 255 only on the
         // DB-enabled path. If the engine's encoding moves, this test moves —
         // the policy's expectations are the same rules, stated in Core.

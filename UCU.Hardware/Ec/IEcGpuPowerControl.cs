@@ -3,7 +3,7 @@ using UCU.Contracts;
 namespace UCU.Hardware.Ec
 {
     /// <summary>
-    /// The GPU power-control slice of <see cref="EcEngine"/> that the ROM-override store
+    /// The GPU power-control slice of <see cref="ILaptopEc"/>, which the ROM-override store
     /// composes with, behind an interface so the store's apply/restore ordering runs in a
     /// test without an EC driver.
     /// </summary>

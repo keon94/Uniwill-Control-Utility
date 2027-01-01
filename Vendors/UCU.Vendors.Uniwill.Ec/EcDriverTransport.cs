@@ -2,7 +2,7 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using UCU.Core.Ec.Generated;
 
-namespace UCU.Hardware.Ec
+namespace UCU.Vendors.Uniwill.Ec
 {
     /// <summary>
     /// Talks to UWACPIDriver.sys (bound to the ACPI device INOU0000) through

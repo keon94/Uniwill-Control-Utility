@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using UCU.Core.Ec;
-using UCU.Hardware.Ec;
+using UCU.Hardware.Ec;using UCU.Vendors.Uniwill.Ec; using UCU.Core.Ec.Generated;
 
 namespace UCU.Hardware.Tests;
 
@@ -12,17 +12,17 @@ namespace UCU.Hardware.Tests;
 /// floor at idle - the field bug "Full Speed preset but the fans sit at 26 %"
 /// (reproduced on the dev box 2026-11-02; 0x0751 bit6 is what pins them).
 /// </summary>
-public sealed class EcEngineFullSpeedBoostTests
+public sealed class UniwillEcFullSpeedBoostTests
 {
     private static readonly int[] FullSpeedDuties = { 0, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100 };
     private static readonly int[] BalancedDuties = { 0, 30, 32, 36, 40, 47, 55, 62, 72, 84, 100 };
 
-    private static (EcEngine Engine, FakeEcTransport Transport) CreateEngine()
+    private static (UniwillEc Engine, FakeEcTransport Transport) CreateEngine()
     {
         var transport = new FakeEcTransport();
-        var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
-        engine.InitializeEc();
+        var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
+        engine.Activate();
         transport.ClearLog();
         return (engine, transport);
     }
@@ -34,20 +34,20 @@ public sealed class EcEngineFullSpeedBoostTests
 
         engine.ApplyFanCurve(new EcFanCurveSpec("Full Speed", FullSpeedDuties), new EcFanCurveSpec("Full Speed", FullSpeedDuties));
 
-        Assert.NotEqual(0, (int)(transport.Read(EcEngine.REG_MANUAL_FAN_CTRL) & EcEngine.FAN_MODE_BOOST));
+        Assert.NotEqual(0, (int)(transport.Read(EcVault.REG_MANUAL_FAN_CTRL) & EcVault.FAN_MODE_BOOST));
     }
 
     [Fact]
     public void FullSpeed_KeepsTheOtherModeBitsItFound()
     {
         var (engine, transport) = CreateEngine();
-        transport.Preset(EcEngine.REG_MANUAL_FAN_CTRL, EcEngine.FAN_MODE_TURBO);
+        transport.Preset(EcVault.REG_MANUAL_FAN_CTRL, EcVault.FAN_MODE_TURBO);
 
         engine.ApplyFanCurve(new EcFanCurveSpec("Full Speed", FullSpeedDuties), new EcFanCurveSpec("Full Speed", FullSpeedDuties));
 
         Assert.Equal(
-            (byte)(EcEngine.FAN_MODE_TURBO | EcEngine.FAN_MODE_BOOST),
-            transport.LastWriteAt(EcEngine.REG_MANUAL_FAN_CTRL)!.Value);
+            (byte)(EcVault.FAN_MODE_TURBO | EcVault.FAN_MODE_BOOST),
+            transport.LastWriteAt(EcVault.REG_MANUAL_FAN_CTRL)!.Value);
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public sealed class EcEngineFullSpeedBoostTests
 
         engine.ApplyFanCurve(new EcFanCurveSpec("Balanced", BalancedDuties), new EcFanCurveSpec("Balanced", BalancedDuties));
 
-        Assert.Equal(0, (int)(transport.Read(EcEngine.REG_MANUAL_FAN_CTRL) & EcEngine.FAN_MODE_BOOST));
+        Assert.Equal(0, (int)(transport.Read(EcVault.REG_MANUAL_FAN_CTRL) & EcVault.FAN_MODE_BOOST));
     }
 
     [Fact]
@@ -68,6 +68,6 @@ public sealed class EcEngineFullSpeedBoostTests
 
         engine.ApplyFanCurve(new EcFanCurveSpec("Balanced", BalancedDuties), new EcFanCurveSpec("Silent", BalancedDuties));
 
-        Assert.Equal(0, (int)(transport.Read(EcEngine.REG_MANUAL_FAN_CTRL) & EcEngine.FAN_MODE_BOOST));
+        Assert.Equal(0, (int)(transport.Read(EcVault.REG_MANUAL_FAN_CTRL) & EcVault.FAN_MODE_BOOST));
     }
 }

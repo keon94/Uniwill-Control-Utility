@@ -1,5 +1,5 @@
 using UCU.Core.Ec;
-using UCU.Hardware.Ec;
+using UCU.Vendors.Uniwill.Ec;
 
 namespace UCU.Hardware.Tests;
 
@@ -14,7 +14,7 @@ namespace UCU.Hardware.Tests;
 /// own DefaultTGP when the table is there, a LOGGED fallback to 55 only when it is not,
 /// and a refusal with a reason instead of a blind write.
 /// </summary>
-public sealed class EcEngineEcSpecTests
+public sealed class UniwillEcEcSpecTests
 {
     /// <summary>The reference machine (IDY_7Y): PL1/PL2 210 W, PL4 420 W, DefaultTGP 95 W.</summary>
     private static byte[] Idy7Y() => new byte[]
@@ -30,10 +30,10 @@ public sealed class EcEngineEcSpecTests
         0xFF, // DB CPU TDP: not applicable
     };
 
-    private static EcEngine EngineWith(IEcTransport transport)
+    private static UniwillEc EngineWith(IEcTransport transport)
     {
-        var engine = new EcEngine(transport, EcPlatform.Amd);
-        Assert.True(engine.Initialize());
+        var engine = new UniwillEc(transport, EcPlatform.Amd);
+        Assert.True(engine.Open());
         return engine;
     }
 
@@ -42,7 +42,7 @@ public sealed class EcEngineEcSpecTests
     {
         var transport = new FakeEcTransport();
         transport.PresetSpecTable(Idy7Y());
-        using EcEngine engine = EngineWith(transport);
+        using UniwillEc engine = EngineWith(transport);
 
         EcSpec? spec = engine.GetEcSpec();
 
@@ -63,7 +63,7 @@ public sealed class EcEngineEcSpecTests
     {
         var transport = new FakeEcTransport();
         transport.PresetSpecTable(Idy7Y());
-        using EcEngine engine = EngineWith(transport);
+        using UniwillEc engine = EngineWith(transport);
 
         Assert.NotNull(engine.GetEcSpec());
         // A second call must not re-read: the table is firmware data for the boot.
@@ -75,7 +75,7 @@ public sealed class EcEngineEcSpecTests
     public void GetEcSpec_NoTableOnThisEc_IsUnavailableInsteadOfThrowing()
     {
         var transport = new FakeEcTransport(); // answers garbage: no 0xBB echo, no table
-        using EcEngine engine = EngineWith(transport);
+        using UniwillEc engine = EngineWith(transport);
 
         Assert.Null(engine.GetEcSpec());
     }
@@ -84,7 +84,7 @@ public sealed class EcEngineEcSpecTests
     public void GetEcSpec_TransportFailure_IsUnavailableInsteadOfThrowing()
     {
         var transport = new FailingSpecTransport();
-        using EcEngine engine = EngineWith(transport);
+        using UniwillEc engine = EngineWith(transport);
 
         Assert.Null(engine.GetEcSpec());          // bounded: a verb never sees the Win32 error
         Assert.False(engine.GetGpuPowerInfo().Supported);
@@ -95,7 +95,7 @@ public sealed class EcEngineEcSpecTests
     {
         var transport = new FakeEcTransport();
         transport.PresetSpecTable(Idy7Y());
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
 
         Assert.Null(engine.GetEcSpec());
     }
@@ -105,7 +105,7 @@ public sealed class EcEngineEcSpecTests
     {
         var transport = new FakeEcTransport();
         transport.PresetSpecTable(Idy7Y());
-        using EcEngine engine = EngineWith(transport);
+        using UniwillEc engine = EngineWith(transport);
 
         var info = engine.GetGpuPowerInfo();
 
@@ -118,7 +118,7 @@ public sealed class EcEngineEcSpecTests
     public void GetGpuPowerInfo_NoTable_IsUnsupportedWithAReasonAndTheFallbackBase()
     {
         var transport = new FakeEcTransport();
-        using EcEngine engine = EngineWith(transport);
+        using UniwillEc engine = EngineWith(transport);
 
         var info = engine.GetGpuPowerInfo();
 
@@ -133,7 +133,7 @@ public sealed class EcEngineEcSpecTests
         // A table that answers (valid echo) but whose DefaultTGP is 20 W: not a board base.
         var transport = new FakeEcTransport();
         transport.PresetSpecTable(0xD2, 0xD2, 0xD2, 0x0A, 0x37, 0x19, 0x57, 20, 0xFF);
-        using EcEngine engine = EngineWith(transport);
+        using UniwillEc engine = EngineWith(transport);
 
         var info = engine.GetGpuPowerInfo();
 
@@ -148,7 +148,7 @@ public sealed class EcEngineEcSpecTests
         // 0xFF at index 7 is the EC's "not applicable" marker, not a 255 W board.
         var transport = new FakeEcTransport();
         transport.PresetSpecTable(0xD2, 0xD2, 0xD2, 0x0A, 0x37, 0x19, 0x57, 0xFF, 0xFF);
-        using EcEngine engine = EngineWith(transport);
+        using UniwillEc engine = EngineWith(transport);
 
         Assert.False(engine.GetGpuPowerInfo().Supported);
     }
@@ -158,7 +158,7 @@ public sealed class EcEngineEcSpecTests
     {
         var transport = new FakeEcTransport();
         transport.PresetSpecTable(Idy7Y()); // DefaultTGP 95 W (the dev machine)
-        using EcEngine engine = EngineWith(transport);
+        using UniwillEc engine = EngineWith(transport);
 
         // The bug this replaces: 175 - 55 = 120 written, 95 + 120 = 215 W enforced.
         Assert.Equal(80, engine.CtgpOffsetForTgpWatts(175));
@@ -170,7 +170,7 @@ public sealed class EcEngineEcSpecTests
     public void CtgpOffsetForTgpWatts_NoTable_FallsBackToTheLoggedFiftyFive()
     {
         var transport = new FakeEcTransport();
-        using EcEngine engine = EngineWith(transport);
+        using UniwillEc engine = EngineWith(transport);
 
         // The DTO answers the fallback base, so the offset is a guess the caller logs.
         Assert.Equal(EcSpecCodec.FallbackDefaultTgpWatts, engine.GetGpuPowerInfo().DefaultTgpWatts);
@@ -182,7 +182,7 @@ public sealed class EcEngineEcSpecTests
     {
         var transport = new FakeEcTransport();
         transport.PresetSpecTable(Idy7Y());
-        using EcEngine engine = EngineWith(transport);
+        using UniwillEc engine = EngineWith(transport);
 
         var dump = engine.DumpHardwareState();
 
@@ -202,7 +202,7 @@ public sealed class EcEngineEcSpecTests
     public void DumpHardwareState_NoTable_ReportsUnavailableAndWritesNothing()
     {
         var transport = new FakeEcTransport();
-        using EcEngine engine = EngineWith(transport);
+        using UniwillEc engine = EngineWith(transport);
         transport.ClearLog();
 
         var dump = engine.DumpHardwareState();

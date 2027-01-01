@@ -1,5 +1,6 @@
 using UCU.Core.Ec;
-using UCU.Hardware.Ec;
+using UCU.Vendors.Uniwill.Ec;
+using UCU.Core.Ec.Generated;
 
 namespace UCU.Hardware.Tests;
 
@@ -12,17 +13,17 @@ namespace UCU.Hardware.Tests;
 /// 0x0788, which is the EC's cTGP offset (NVML enforced TGP minus 95), not a limit.
 /// These tests pin both halves: the encoding, and that the neighbour is never written.
 /// </summary>
-public sealed class EcEngineFanRampTests
+public sealed class UniwillEcFanRampTests
 {
     /// <summary>0x0788 — the register a u16 write would have corrupted.</summary>
     private const ushort NextRegister = 0x0788;
 
-    private static (EcEngine Engine, FakeEcTransport Transport) CreateEngine()
+    private static (UniwillEc Engine, FakeEcTransport Transport) CreateEngine()
     {
         var transport = new FakeEcTransport();
-        var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
-        engine.InitializeEc();
+        var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
+        engine.Activate();
         transport.ClearLog();
         return (engine, transport);
     }
@@ -38,7 +39,7 @@ public sealed class EcEngineFanRampTests
 
         engine.SetFanSwitchSpeed(milliseconds);
 
-        Assert.Equal(new byte[] { expected }, transport.WritesAt(EcEngine.REG_FAN_SWITCH_SPEED));
+        Assert.Equal(new byte[] { expected }, transport.WritesAt(EcVault.REG_FAN_SWITCH_SPEED));
         Assert.Empty(transport.WritesAt(NextRegister));
     }
 
@@ -49,7 +50,7 @@ public sealed class EcEngineFanRampTests
 
         engine.SetFanSwitchSpeed(0);
 
-        Assert.Equal(new byte[] { 0x00 }, transport.WritesAt(EcEngine.REG_FAN_SWITCH_SPEED));
+        Assert.Equal(new byte[] { 0x00 }, transport.WritesAt(EcVault.REG_FAN_SWITCH_SPEED));
         Assert.Empty(transport.WritesAt(NextRegister));
     }
 

@@ -1,7 +1,8 @@
 using System.Text.Json;
 using UCU.Contracts;
 using UCU.Core.Ec;
-using UCU.Hardware.Ec;
+using UCU.Vendors.Uniwill.Ec;
+using UCU.Core.Ec.Generated;
 
 namespace UCU.Engine.Tests;
 
@@ -17,7 +18,7 @@ namespace UCU.Engine.Tests;
 public sealed class RawWriteGateTests
 {
     /// <summary>
-    /// Trigger the gate (driver open + InitializeEc handshake) and clear the log,
+    /// Trigger the gate (driver open + Activate handshake) and clear the log,
     /// so the Empty assertions below cover only what the tested call itself wrote
     /// (same idiom as the golden curve test).
     /// </summary>
@@ -67,9 +68,9 @@ public sealed class RawWriteGateTests
     {
         await using var host = await EngineHostFixture.StartAsync();
 
-        await host.Telemetry.WriteRegisterAsync(EcEngine.REG_BATTERY_MODE, 0x18);
+        await host.Telemetry.WriteRegisterAsync(EcVault.REG_BATTERY_MODE, 0x18);
 
-        Assert.Equal((byte)0x18, host.Fake.LastWriteAt(EcEngine.REG_BATTERY_MODE)!.Value);
+        Assert.Equal((byte)0x18, host.Fake.LastWriteAt(EcVault.REG_BATTERY_MODE)!.Value);
     }
 
     [Fact]
