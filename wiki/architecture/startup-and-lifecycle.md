@@ -133,7 +133,7 @@ stateDiagram-v2
 
 ## Resume sequence
 
-Suspend/resume can reset EC and driver state, so resume is an explicit reapplication flow.
+Suspend/resume can reset CPU limits, EC and driver state, so resume is an explicit reapplication flow. `SleepMonitor` reports it, once per wake, for sleep and hibernation alike. It registers with Windows for the notices (`PowerRegisterSuspendResumeNotification`): `SystemEvents.PowerModeChanged` does not, and on a laptop with Modern Standby it then reports hibernation only. Each notice is in the app log as `[Sleep]`.
 
 ```mermaid
 sequenceDiagram
@@ -143,7 +143,7 @@ sequenceDiagram
     participant Eng as Engine (capability proxies)
     participant Devices as HID/BLE services
 
-    OS->>Main: PowerModes.Resume
+    OS->>Main: SleepMonitor.Resumed
     Main->>Main: Delay 1.5 s, invalidate Adaptive diff tracking
     Main->>Profile: Reapply active preset
     Main->>Eng: Reapply keyboard, light bar, battery mode, fan state
