@@ -22,7 +22,6 @@ namespace UCU.Core.Power
         private readonly object _lock = new();
         private bool _resumeReported;
 
-
         public SleepChange Observe(uint notice)
         {
             lock (_lock)
