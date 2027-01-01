@@ -152,7 +152,6 @@ namespace Uniwill_Control_Utility.Views.Pages
             // Filters out Adaptive game-detection spam, fan polling, etc.
             if (line.Contains("[RyzenAdj_To_UCU.") ||
                 line.Contains("[NvTuning.") ||
-                line.Contains("[EcEngine.") ||
                 line.Contains("[Presets.") ||
                 line.Contains("[Translate") ||
                 line.Contains("[WinPower]") ||

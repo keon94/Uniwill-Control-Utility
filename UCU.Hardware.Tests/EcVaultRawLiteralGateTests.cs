@@ -20,22 +20,23 @@ namespace UCU.Hardware.Tests;
 /// Masking comments is what keeps this a gate about code, not prose: the diagnostic copy
 /// and the doc comments name registers in hex on purpose (they are the operator's evidence
 /// trail), and byte-splitting masks (0xFF) and zero writes stay legal because they are not
-/// EC addresses. 0x07A6, the battery charge-mode register the story names, gets its own pin.
+/// EC addresses.
 /// </summary>
 public sealed class EcVaultRawLiteralGateTests
 {
     private static readonly string[] EngineFiles =
-    {
-        @"UCU.Hardware\Ec\EcEngine.cs",
-        @"UCU.Hardware\Ec\EcDriverTransport.cs",
-        @"UCU.Engine\EcEngineGate.cs",
-        @"UCU.Engine\EcRawWriteGuard.cs",
-    };
+        Sources(@"Vendors\UCU.Vendors.Uniwill.Ec")
+            .Append(@"UCU.Engine\EcEngineGate.cs")
+            .Append(@"UCU.Engine\EcRawWriteGuard.cs")
+            .ToArray();
 
-    private static readonly string[] CodecFiles =
-        Directory.EnumerateFiles(Path.Combine(RepositoryRoot(), @"UCU.Core\Ec"), "*.cs", SearchOption.AllDirectories)
-            .Where(path => !path.Contains(@"Ec\Generated", StringComparison.OrdinalIgnoreCase))
+    private static readonly string[] CodecFiles = Sources(@"UCU.Core\Ec");
+
+    private static string[] Sources(string directory) =>
+        Directory.EnumerateFiles(Path.Combine(RepositoryRoot(), directory), "*.cs", SearchOption.AllDirectories)
             .Select(path => Path.GetRelativePath(RepositoryRoot(), path))
+            .Where(path => !path.Contains(@"Ec\Generated", StringComparison.OrdinalIgnoreCase)
+                && !path.Contains(@"\obj\", StringComparison.OrdinalIgnoreCase))
             .OrderBy(path => path, StringComparer.Ordinal)
             .ToArray();
 
@@ -49,6 +50,8 @@ public sealed class EcVaultRawLiteralGateTests
         Assert.Contains(@"UCU.Core\Ec\EcWriteGatePolicy.cs", CodecFiles);
         Assert.Contains(@"UCU.Core\Ec\EcWordCodec.cs", CodecFiles);
         Assert.Contains(@"UCU.Core\Ec\EcFanRegisters.cs", CodecFiles);
+        Assert.Contains(@"Vendors\UCU.Vendors.Uniwill.Ec\UniwillEc.Fans.cs", EngineFiles);
+        Assert.Contains(@"Vendors\UCU.Vendors.Uniwill.Ec\EcDriverTransport.cs", EngineFiles);
         Assert.True(CodecFiles.Length >= 12, $"expected the codec set, found {CodecFiles.Length} files");
     }
 
@@ -118,27 +121,6 @@ public sealed class EcVaultRawLiteralGateTests
         Assert.True(
             offences.Count == 0,
             "a byte/ushort const takes its value from the vault (EcVault.*): " + string.Join(" | ", offences));
-    }
-
-    [Fact]
-    public void TheBatteryModeRegisterIsNeverAHardcodedNumberInEcEngine()
-    {
-        // The story's pin: 0x07A6 is reached through the vault, never written out.
-        string engine = Read(@"UCU.Hardware\Ec\EcEngine.cs");
-        string code = string.Join("\n", engine.Split('\n').Select(MaskCommentsAndStrings));
-
-        Assert.DoesNotContain("0x07A6", code, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("REG_BATTERY_MODE = EcVault.REG_BATTERY_MODE", engine, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void EcEngineReadsItsRegisterMapFromTheGeneratedVault()
-    {
-        string engine = Read(@"UCU.Hardware\Ec\EcEngine.cs");
-
-        Assert.Contains("using UCU.Core.Ec.Generated;", engine, StringComparison.Ordinal);
-        Assert.Contains("public const ushort REG_MANUAL_FAN_CTRL = EcVault.REG_MANUAL_FAN_CTRL;", engine, StringComparison.Ordinal);
-        Assert.Contains("public const ushort REG_BATTERY_MODE = EcVault.REG_BATTERY_MODE;", engine, StringComparison.Ordinal);
     }
 
     [Fact]

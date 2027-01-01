@@ -1,5 +1,5 @@
 using System.ComponentModel;
-using UCU.Hardware.Ec;
+using UCU.Vendors.Uniwill.Ec;
 
 namespace UCU.Hardware.Tests;
 

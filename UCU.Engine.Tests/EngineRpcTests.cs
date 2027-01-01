@@ -1,13 +1,14 @@
 using UCU.Contracts;
 using UCU.Contracts.Capabilities;
 using UCU.Core.Ec;
-using UCU.Hardware.Ec;
+using UCU.Vendors.Uniwill.Ec;
+using UCU.Core.Ec.Generated;
 
 namespace UCU.Engine.Tests;
 
 /// <summary>
 /// The RPC end-to-end suite: client proxy call → pipe → dispatcher → domain queue →
-/// EcEngine → fake transport. The byte-level expectations are the same golden
+/// UniwillEc → fake transport. The byte-level expectations are the same golden
 /// sequences UCU.Hardware.Tests pins for the in-process engine, so a phase-2
 /// regression can only be in the transport layer, never in the EC logic.
 ///
@@ -193,16 +194,16 @@ public sealed class EngineRpcTests
 
         Assert.Equal(
             new byte[] { 0, 60, 64, 72, 80, 94, 110, 124, 144, 168, 200, 200, 200, 200, 200, 200 },
-            host.Fake.TableAt(EcEngine.REG_CPU_FAN_SPEED_TABLE));
+            host.Fake.TableAt(EcVault.REG_CPU_FAN_SPEED_TABLE));
         Assert.Equal(
             new byte[] { 0, 40, 50, 60, 76, 86, 96, 106, 116, 116, 116, 116, 116, 116, 116, 116 },
-            host.Fake.TableAt(EcEngine.REG_GPU_FAN_SPEED_TABLE));
+            host.Fake.TableAt(EcVault.REG_GPU_FAN_SPEED_TABLE));
 
         // The ENABLE_CUSTOM toggle that makes the EC re-read the tables, after the tables.
-        Assert.Equal(new byte[] { 0x00, 0x04 }, host.Fake.WritesAt(EcEngine.REG_AP_OEM_6).ToArray());
+        Assert.Equal(new byte[] { 0x00, 0x04 }, host.Fake.WritesAt(EcVault.REG_AP_OEM_6).ToArray());
         Assert.True(
-            host.Fake.LastWriteIndex(EcEngine.REG_CPU_FAN_SPEED_TABLE) <
-            host.Fake.FirstWriteIndex(EcEngine.REG_AP_OEM_6));
+            host.Fake.LastWriteIndex(EcVault.REG_CPU_FAN_SPEED_TABLE) <
+            host.Fake.FirstWriteIndex(EcVault.REG_AP_OEM_6));
     }
 
     [Fact]
@@ -226,14 +227,14 @@ public sealed class EngineRpcTests
     public async Task TelemetryReads_DecodeFromPresetRegisters()
     {
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_CPU_TEMP, 61);
-        transport.Preset(EcEngine.REG_GPU_TEMP, 55);
-        transport.Preset(EcEngine.REG_PWM_1, 90);
+        transport.Preset(EcVault.REG_CPU_TEMP, 61);
+        transport.Preset(EcVault.REG_GPU_TEMP, 55);
+        transport.Preset(EcVault.REG_PWM_1, 90);
         await using var host = await EngineHostFixture.StartAsync(transport: transport);
 
         Assert.Equal(61, await host.Telemetry.GetCpuTemperatureAsync());
         Assert.Equal(55, await host.Telemetry.GetGpuTemperatureAsync());
-        Assert.Equal(90, (int)await host.Telemetry.ReadRegisterAsync(EcEngine.REG_PWM_1));
+        Assert.Equal(90, (int)await host.Telemetry.ReadRegisterAsync(EcVault.REG_PWM_1));
     }
 
     [Fact]
@@ -287,9 +288,9 @@ public sealed class EngineRpcTests
 
         // 0x07A6 (battery charge mode) is on the raw-write allowlist; the
         // power/mux/magic registers are not (see RawWriteGateTests).
-        await host.Telemetry.WriteRegisterAsync(EcEngine.REG_BATTERY_MODE, 0x08);
+        await host.Telemetry.WriteRegisterAsync(EcVault.REG_BATTERY_MODE, 0x08);
 
-        Assert.Equal((byte)0x08, host.Fake.LastWriteAt(EcEngine.REG_BATTERY_MODE)!.Value);
+        Assert.Equal((byte)0x08, host.Fake.LastWriteAt(EcVault.REG_BATTERY_MODE)!.Value);
     }
 
     [Theory]
@@ -299,19 +300,19 @@ public sealed class EngineRpcTests
     public async Task SetMuxMode_UsesThePlatformTheEngineResolved(GpuMuxMode mode, byte expectedRaw)
     {
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_GPU_STATUS, 0xFF);
+        transport.Preset(EcVault.REG_GPU_STATUS, 0xFF);
         await using var host = await EngineHostFixture.StartAsync(transport: transport, platform: EcPlatform.Intel);
 
         await host.Mux.SetModeAsync(mode);
 
-        Assert.Equal($"0x072A=0x{expectedRaw:X2}", transport.SequenceOf(EcEngine.REG_GPU_STATUS));
+        Assert.Equal($"0x072A=0x{expectedRaw:X2}", transport.SequenceOf(EcVault.REG_GPU_STATUS));
     }
 
     [Fact]
     public async Task GetMuxMode_CarriesTheEnginePlatformForNvramEncoding()
     {
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_GPU_STATUS, 0x04);
+        transport.Preset(EcVault.REG_GPU_STATUS, 0x04);
         await using var host = await EngineHostFixture.StartAsync(transport: transport, platform: EcPlatform.Intel);
 
         MuxStateDto state = await host.Mux.GetStateAsync();
@@ -324,24 +325,24 @@ public sealed class EngineRpcTests
     public async Task BatteryMode_RoundTripsThroughTheWire()
     {
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_BATTERY_MODE, 0x18);
+        transport.Preset(EcVault.REG_BATTERY_MODE, 0x18);
         await using var host = await EngineHostFixture.StartAsync(transport: transport);
 
         Assert.Equal(1, await host.Battery.GetModeAsync());
 
         await host.Battery.SetModeAsync(2);
 
-        Assert.Equal("0x07A6=0x28", transport.SequenceOf(EcEngine.REG_BATTERY_MODE));
+        Assert.Equal("0x07A6=0x28", transport.SequenceOf(EcVault.REG_BATTERY_MODE));
     }
 
     [Fact]
     public async Task BatteryTelemetry_DecodesThePresetBlock()
     {
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_BATTERY_SOC, 55);
-        transport.Preset(EcEngine.REG_BATTERY_TEMP_LO, 0xA5, 0x0B); // 2981 = 24 C
-        transport.Preset(EcEngine.REG_BATTERY_DESIGN_CAP_LO, 0x88, 0x13);   // 5000
-        transport.Preset(EcEngine.REG_BATTERY_FULL_CHARGE_CAP_LO, 0x00, 0x0F); // 3840
+        transport.Preset(EcVault.REG_BATTERY_SOC, 55);
+        transport.Preset(EcVault.REG_BATTERY_TEMP_LO, 0xA5, 0x0B); // 2981 = 24 C
+        transport.Preset(EcVault.REG_BATTERY_DESIGN_CAP_LO, 0x88, 0x13);   // 5000
+        transport.Preset(EcVault.REG_BATTERY_FULL_CHARGE_CAP_LO, 0x00, 0x0F); // 3840
         await using var host = await EngineHostFixture.StartAsync(transport: transport);
 
         BatteryTelemetryDto? telemetry = await host.Battery.GetTelemetryAsync();
@@ -359,9 +360,9 @@ public sealed class EngineRpcTests
         // the mode's derived view (this chassis exposes no threshold registers —
         // lab probe 2026-10-30), and the reads touch nothing.
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_BATTERY_MODE, 0x28);              // Stationary (the lab box's live value)
-        transport.Preset(EcEngine.REG_BATTERY_GATE_STATUS, 0x12);       // gate bit set beside other flags
-        transport.Preset(EcEngine.REG_BATTERY_PLATFORM_OVERRIDE, 0xFF); // reset = no override (lab idle)
+        transport.Preset(EcVault.REG_BATTERY_MODE, 0x28);              // Stationary (the lab box's live value)
+        transport.Preset(EcVault.REG_BATTERY_GATE_STATUS, 0x12);       // gate bit set beside other flags
+        transport.Preset(EcVault.REG_BATTERY_PLATFORM_OVERRIDE, 0xFF); // reset = no override (lab idle)
         await using var host = await EngineHostFixture.StartAsync(transport: transport);
 
         Assert.True(await host.Battery.GetGateStatusAsync());
@@ -385,7 +386,7 @@ public sealed class EngineRpcTests
     public async Task BatteryPlatformOverride_PinnedValueSurfacesAsAnOverride()
     {
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_BATTERY_PLATFORM_OVERRIDE, 0x05); // a tool pinned the platform
+        transport.Preset(EcVault.REG_BATTERY_PLATFORM_OVERRIDE, 0x05); // a tool pinned the platform
         await using var host = await EngineHostFixture.StartAsync(transport: transport);
 
         Assert.True(await host.Battery.GetPlatformOverrideAsync());
@@ -399,9 +400,9 @@ public sealed class EngineRpcTests
     public async Task FanStatus_AggregatesOneConsistentSnapshot()
     {
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_CPU_TEMP, 61);
-        transport.Preset(EcEngine.REG_SUPPORT_5, EcEngine.FAN_SUPPORT);
-        transport.Preset(EcEngine.REG_MODE_INDEX, 0x01);
+        transport.Preset(EcVault.REG_CPU_TEMP, 61);
+        transport.Preset(EcVault.REG_SUPPORT_5, EcVault.FAN_SUPPORT);
+        transport.Preset(EcVault.REG_MODE_INDEX, 0x01);
         await using var host = await EngineHostFixture.StartAsync(transport: transport);
 
         FanStatusDto status = await host.Fan.GetStatusAsync();

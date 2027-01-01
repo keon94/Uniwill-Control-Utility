@@ -1,5 +1,6 @@
 using UCU.Core.Ec;
-using UCU.Hardware.Ec;
+using UCU.Vendors.Uniwill.Ec;
+using UCU.Core.Ec.Generated;
 
 namespace UCU.Hardware.Tests;
 
@@ -8,14 +9,14 @@ namespace UCU.Hardware.Tests;
 /// until the next restart, so a wrong byte is a fault the user cannot undo from the
 /// app. These tests pin the platform mapping at the point where it reaches hardware.
 /// </summary>
-public sealed class EcEngineMuxTests
+public sealed class UniwillEcMuxTests
 {
-    private static (EcEngine Engine, FakeEcTransport Transport) CreateEngine(EcPlatform platform, byte initialStatus)
+    private static (UniwillEc Engine, FakeEcTransport Transport) CreateEngine(EcPlatform platform, byte initialStatus)
     {
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_GPU_STATUS, initialStatus);
-        var engine = new EcEngine(transport, platform);
-        engine.Initialize();
+        transport.Preset(EcVault.REG_GPU_STATUS, initialStatus);
+        var engine = new UniwillEc(transport, platform);
+        engine.Open();
         return (engine, transport);
     }
 
@@ -29,7 +30,7 @@ public sealed class EcEngineMuxTests
 
         engine.SetGpuMuxMode(mode);
 
-        Assert.Equal($"0x072A=0x{expectedRaw:X2}", transport.SequenceOf(EcEngine.REG_GPU_STATUS));
+        Assert.Equal($"0x072A=0x{expectedRaw:X2}", transport.SequenceOf(EcVault.REG_GPU_STATUS));
     }
 
     [Theory]
@@ -42,7 +43,7 @@ public sealed class EcEngineMuxTests
 
         engine.SetGpuMuxMode(mode);
 
-        Assert.Equal($"0x072A=0x{expectedRaw:X2}", transport.SequenceOf(EcEngine.REG_GPU_STATUS));
+        Assert.Equal($"0x072A=0x{expectedRaw:X2}", transport.SequenceOf(EcVault.REG_GPU_STATUS));
     }
 
     [Theory]
@@ -57,7 +58,7 @@ public sealed class EcEngineMuxTests
 
         Assert.Throws<ArgumentOutOfRangeException>(() => engine.SetGpuMuxMode((GpuMuxMode)7));
 
-        Assert.Empty(transport.WritesAt(EcEngine.REG_GPU_STATUS));
+        Assert.Empty(transport.WritesAt(EcVault.REG_GPU_STATUS));
     }
 
     [Fact]
@@ -66,7 +67,7 @@ public sealed class EcEngineMuxTests
 
         engine.SetGpuMuxMode(GpuMuxMode.DgpuOnly);
 
-        Assert.Empty(transport.WritesAt(EcEngine.REG_GPU_STATUS));
+        Assert.Empty(transport.WritesAt(EcVault.REG_GPU_STATUS));
     }
 
     [Fact]
@@ -79,7 +80,7 @@ public sealed class EcEngineMuxTests
 
         engine.SetGpuMuxMode(GpuMuxMode.DgpuOnly);
 
-        Assert.Empty(transport.WritesAt(EcEngine.REG_GPU_STATUS));
+        Assert.Empty(transport.WritesAt(EcVault.REG_GPU_STATUS));
     }
 
     [Theory]

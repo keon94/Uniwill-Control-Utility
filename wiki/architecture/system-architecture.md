@@ -8,7 +8,7 @@ The codebase is divided by project boundary, not convention. The UI assembly can
 
 ```text
 page → capability interface → RPC proxy (UCU.Client) → \\.\pipe\UCUEngine.v1
-     → engine dispatcher → domain queue → EcEngine → \\.\ACPIDriver → EC
+     → engine dispatcher → domain queue → ILaptopEc (UniwillEc) → \\.\ACPIDriver → EC
 ```
 
 CPU/GPU tuning backends that never went through the EC (AMD SMU via PawnIO, Intel MSR/MCHBAR, NVAPI/NVML, HID, BLE, WMI, LibreHardwareMonitor, RTSS) remain in the UI process, exactly as before; operations that need admin use a per-operation elevation helper, not a process-wide elevation. Three of them have since crossed the boundary because the operation itself is privileged and no prompt can be answered on an automatic path: the SMU and Intel MSR mailboxes (PawnIO's ACL), and the NVAPI clock/voltage **writes** (`gpu.*` verbs — the driver answers `NVAPI_INVALID_USER_PRIVILEGE` to an `asInvoker` caller). Reads of the same APIs stay app-side.
@@ -24,7 +24,8 @@ CPU/GPU tuning backends that never went through the EC (AMD SMU via PawnIO, Inte
 | `UCU.Platform` | net10.0 | What UCU has to know about a laptop, without vendor names: `Machine` (what the computer reports), `Chassis` (one model's definition), `PowerTable`. |
 | `UCU.Vendors.Uniwill` | net10.0 | The facts about Uniwill's laptops: one `Chassis` per model. No hardware access. |
 | `UCU.Storage` | net10.0 | Data access layer: `IConfigStore` and `SqliteConfigStore`, the app's config database (`ucu.db`). |
-| `UCU.Hardware` | net10.0-windows | EC I/O: `EcEngine` (register-level operations) over `IEcTransport` (`\\.\ACPIDriver` IOCTL transport; fakes in tests). Loaded only by the engine. |
+| `UCU.Hardware` | net10.0-windows | `ILaptopEc`, which a vendor's EC implements, and privileged hardware access that fits any laptop (GPU, CPU registers, devices). Loaded only by the engine. |
+| `UCU.Vendors.Uniwill.Ec` | net10.0-windows | EC I/O for Uniwill's laptops: `UniwillEc` over `IEcTransport` (`\\.\ACPIDriver` IOCTL transport; fakes in tests). Loaded only by the engine. |
 | `UCU.Engine` | net10.0-windows | The service: pipe server, dispatcher, per-domain queues, EC gate, watchdog, app supervisor, SCM installer. |
 
 Test projects mirror each layer: `UCU.Core.Tests` (121), `UCU.Contracts.Tests` (22), `UCU.Hardware.Tests` (52), `UCU.Engine.Tests` (34), `Uniwill Control Utility.Tests` (157 + 4 pre-existing UI-composition failures).
@@ -46,7 +47,7 @@ flowchart TB
         Dispatch[EngineDispatcher]
         Queues[SerialExecutor queues per domain]
         Gate[EcEngineGate]
-        HW[EcEngine (UCU.Hardware)]
+        HW["ILaptopEc: UniwillEc"]
         Watchdog[EngineWatchdog]
         Supervise[AppSupervision]
     end
@@ -76,7 +77,7 @@ flowchart TB
 - `EngineDispatcher` checks the protocol version, looks up the verb, selects the queue, and maps exceptions to stable error codes so verb handlers stay terse.
 - `EngineDomainQueues`/`SerialExecutor` give each domain (fan, power, mux, keyboard, battery, telemetry, engine) a FIFO, single-threaded executor: hardware writes in a domain stay ordered, a call budget of 30 s and a depth of 64 answer `Busy` instead of growing, and the telemetry queue keeps the UI responsive while a slow fan-curve write runs.
 - The `oem.*` verbs (story U-203) fall to the default (telemetry) queue: pause and restore sequence against each other (a double-click on the Settings buttons is the field case) and against nothing on the EC. Their executor (`UCU.Hardware\Takeover\OemTakeoverService`) performs the machine-scope OEM Control Center takeover: catalog services stop and park at demand-start via the SCM, catalog root-folder tasks disable via the `TaskScheduler` package, HKLM Run values (64- and WOW view) rename to `UcuTakeoverBackup_`, and gate-verified OEM processes are killed. Every mutation passes the Core hardening gate (`UCU.Core\Takeover\TakeoverPolicy`: catalog name/keyword AND existing image path AND embedded-Authenticode verdict + allowlist publisher CN, outside UCU's own roots), with two documented identity exemptions — MSIX package payloads (AppX-signed) and tasks whose actions are all System32 binaries — refusals are listed as squat-suspects and never touched. The publisher DN is read from the WinTrust VERIFY provider state (the leaf signer certificate), never from a certificate-file loader. The journal (`%ProgramData%\UCU\engine\oem-takeover-journal.json`) is "mutations not yet undone" — restore replays the Core plan (autostart first, service re-arm and starts last, the watchdog cascade) and consumes the entries it reversed.
-- `EcEngineGate` owns the `EcEngine` lifecycle: first use opens `\\.\ACPIDriver`; if the driver is absent every verb answers `HardwareUnavailable` — the service survives and the UI degrades.
+- `EcEngineGate` owns the `ILaptopEc` lifecycle: first use opens `\\.\ACPIDriver`; if the driver is absent every verb answers `HardwareUnavailable` — the service survives and the UI degrades.
 - `EngineWatchdog` fails fast (`FailFast`) when a queue is parked beyond 2 min; SCM failure actions (restart ×3/min) bring the service back.
 - `AppSupervision` relaunches the UI app after a crash/kill (see [Startup and lifecycle](startup-and-lifecycle.md)).
 - `EngineInstaller` runs the `--install-engine` / `--uninstall-engine` SCM passes.

@@ -41,7 +41,7 @@ namespace Uniwill_Control_Utility.Services
     /// paths announces the switch.
     ///
     /// Q-key LED: the EC firmware drives the LED from its own internal mode state,
-    /// and the 0x0751 literal in EcEngine.ApplyOemStockMode is what recolors
+    /// and the 0x0751 literal in UniwillEc.ApplyOemStockMode is what recolors
     /// it (Office white / Gaming yellow / Turbo red on this platform; other firmware
     /// maps the same literals to its own colors). The corrected OpenRevo disassembly
     /// (second linear sweep of its mode-apply function) shows Mechrevo/IDB firmware

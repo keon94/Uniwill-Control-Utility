@@ -304,7 +304,7 @@ To undo custom fan curves and return the EC to OEM automatic mode:
 
 This returns the EC to its built-in table for that performance mode. Selecting a performance mode does not do it: the custom tables keep running until step 1.
 
-The engine repeats the handshake after a resume, and the handshake leaves its own default tables running. `EcEngine` therefore remembers what ran the fans, a curve or the firmware, and puts it back at the end.
+The engine repeats the handshake after a resume, and the handshake leaves its own default tables running. `UniwillEc` therefore remembers what ran the fans, a curve or the firmware, and puts it back at the end.
 
 ---
 

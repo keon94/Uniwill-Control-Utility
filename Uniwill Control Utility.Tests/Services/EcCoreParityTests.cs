@@ -124,6 +124,7 @@ public sealed class EcCoreParityTests
             .ToArray();
 
         Assert.DoesNotContain("UCU.Hardware", referenced);
+        Assert.DoesNotContain("UCU.Vendors.Uniwill.Ec", referenced);
         Assert.DoesNotContain("UCU.Engine", referenced);
         Assert.Contains("UCU.Client", referenced);
         Assert.Contains("UCU.Contracts", referenced);

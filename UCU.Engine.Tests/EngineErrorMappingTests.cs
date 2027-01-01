@@ -2,7 +2,8 @@ using System.ComponentModel;
 using System.IO.Pipes;
 using UCU.Client;
 using UCU.Contracts;
-using UCU.Hardware.Ec;
+using UCU.Vendors.Uniwill.Ec;
+using UCU.Core.Ec.Generated;
 
 namespace UCU.Engine.Tests;
 
@@ -66,7 +67,7 @@ public sealed class EngineErrorMappingTests
         EngineException ex = await Assert.ThrowsAsync<EngineException>(() => host.Battery.SetModeAsync(3));
 
         Assert.Equal(EngineErrorCode.InvalidValue, ex.Code);
-        Assert.Empty(host.Fake.WritesAt(EcEngine.REG_BATTERY_MODE));
+        Assert.Empty(host.Fake.WritesAt(EcVault.REG_BATTERY_MODE));
     }
 
     [Fact]
@@ -90,7 +91,7 @@ public sealed class EngineErrorMappingTests
     {
         // The fan duty table is the slow write: it lands on the fan queue during the
         // curve path, and only once (the handshake's copy), so the second call is clean.
-        var transport = new SleepyWriteTransport(EcEngine.REG_CPU_FAN_SPEED_TABLE, sleepMs: 1500);
+        var transport = new SleepyWriteTransport(EcVault.REG_CPU_FAN_SPEED_TABLE, sleepMs: 1500);
 
         await using var host = await EngineHostFixture.StartAsync(
             o => o with { HardwareCallBudget = TimeSpan.FromMilliseconds(300) },
@@ -106,8 +107,8 @@ public sealed class EngineErrorMappingTests
         var transport2 = transport.Inner;
         // Drain window must exceed the injected sleep plus the EC sequencing delays.
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(15);
-        int TableWrites() => transport2.Writes.Count(w => w.Address >= EcEngine.REG_CPU_FAN_SPEED_TABLE
-            && w.Address < EcEngine.REG_CPU_FAN_SPEED_TABLE + 16);
+        int TableWrites() => transport2.Writes.Count(w => w.Address >= EcVault.REG_CPU_FAN_SPEED_TABLE
+            && w.Address < EcVault.REG_CPU_FAN_SPEED_TABLE + 16);
         while (TableWrites() < 32 && DateTime.UtcNow < deadline)
             await Task.Delay(25);
         Assert.Equal(32, TableWrites());
@@ -115,9 +116,9 @@ public sealed class EngineErrorMappingTests
         // The verb's last unconditional write is the boost-clear on 0x0751 (the SPLIT
         // write that follows is conditional and skipped here). When it is on the wire,
         // the fan queue has released the verb.
-        while (transport2.WritesAt(EcEngine.REG_MANUAL_FAN_CTRL).Count < 1 && DateTime.UtcNow < deadline)
+        while (transport2.WritesAt(EcVault.REG_MANUAL_FAN_CTRL).Count < 1 && DateTime.UtcNow < deadline)
             await Task.Delay(25);
-        Assert.NotEmpty(transport2.WritesAt(EcEngine.REG_MANUAL_FAN_CTRL));
+        Assert.NotEmpty(transport2.WritesAt(EcVault.REG_MANUAL_FAN_CTRL));
 
         // Any post-toggle settle delay inside the verb finishes before the probe.
         // The probe rides the same fan queue, and under full-suite load the verb's

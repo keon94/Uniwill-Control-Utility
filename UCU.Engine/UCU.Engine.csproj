@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The engine service: the only process that loads UCU.Hardware, and the only
-       process that needs privilege. Installed as the Windows service "UCUEngine"
+  <!-- The engine service: the only process that loads UCU.Hardware and the vendors' EC
+       code, and the only process that needs privilege. Installed as the Windows service "UCUEngine"
        (LocalSystem), it exposes the EC operations over a named pipe so the UI process
        can start unelevated.
        Exe name has spaces on purpose: it sits beside "Uniwill Control Utility.exe" in
@@ -46,6 +46,7 @@
     <ProjectReference Include="..\UCU.Core\UCU.Core.csproj" />
     <ProjectReference Include="..\UCU.Contracts\UCU.Contracts.csproj" />
     <ProjectReference Include="..\UCU.Hardware\UCU.Hardware.csproj" />
+    <ProjectReference Include="..\Vendors\UCU.Vendors.Uniwill.Ec\UCU.Vendors.Uniwill.Ec.csproj" />
   </ItemGroup>
 
   <ItemGroup>

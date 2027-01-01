@@ -24,7 +24,7 @@ namespace UCU.Core.Ec
     ///             which validates the value first.
     ///
     /// Pure policy (the GuardianPolicy/PresetArbiterPolicy pattern): the engine
-    /// enforces, this decides, the unit tests pin. Ranges mirror the EcEngine
+    /// enforces, this decides, the unit tests pin. Ranges mirror the EcVault
     /// REG_* constants; the addresses live here because the domain assembly is the
     /// only place both the engine and the tests may read them from.
     /// </summary>

@@ -1,5 +1,5 @@
 using UCU.Core.Ec;
-using UCU.Hardware.Ec;
+using UCU.Vendors.Uniwill.Ec;
 
 namespace UCU.Hardware.Tests;
 
@@ -11,19 +11,19 @@ namespace UCU.Hardware.Tests;
 /// Measured baseline on X6FR5xxY (EC 116.0) and X6AR558Y (EC 90.0): 0x07A4 = 0x80
 /// (liquid cooling supported) and 0x07C7 = 0x0C with no cooler attached.
 /// </summary>
-public sealed class EcEngineLiquidCoolerTests
+public sealed class UniwillEcLiquidCoolerTests
 {
     private const ushort Support = 0x07A4;
     private const ushort CoolingMode = 0x07C7;
 
-    private static (EcEngine Engine, FakeEcTransport Transport) CreateEngine(
+    private static (UniwillEc Engine, FakeEcTransport Transport) CreateEngine(
         byte support = 0x80, byte coolingMode = 0x0C)
     {
         var transport = new FakeEcTransport();
         transport.Preset(Support, support);
         transport.Preset(CoolingMode, coolingMode);
-        var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
+        var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
         transport.ClearLog();
         return (engine, transport);
     }

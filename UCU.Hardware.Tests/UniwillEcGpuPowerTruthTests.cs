@@ -1,5 +1,6 @@
 using UCU.Core.Ec;
-using UCU.Hardware.Ec;
+using UCU.Vendors.Uniwill.Ec;
+using UCU.Core.Ec.Generated;
 
 namespace UCU.Hardware.Tests;
 
@@ -12,20 +13,20 @@ namespace UCU.Hardware.Tests;
 /// guardian's "clean" state reachable, stated at the hardware layer (the
 /// Core policy pins the same encoding rules on the decision side).
 /// </summary>
-public sealed class EcEngineGpuPowerTruthTests
+public sealed class UniwillEcGpuPowerTruthTests
 {
     [Fact]
     public void GetGpuPowerControlState_ReadsTheRegisters_WritesNothing()
     {
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_CTGP_DB_ENABLE, 0x07);
-        transport.Preset(EcEngine.REG_CTGP_DB_CTGP_OFFSET, 0x46);
-        transport.Preset(EcEngine.REG_CTGP_DB_TPP_OFFSET, 0xFF);
-        transport.Preset(EcEngine.REG_CTGP_DB_DB_OFFSET, 0x19);
-        transport.Preset(EcEngine.REG_CUSTOM_PROFILE, 0x40); // bit6 set
+        transport.Preset(EcVault.REG_CTGP_DB_ENABLE, 0x07);
+        transport.Preset(EcVault.REG_CTGP_DB_CTGP_OFFSET, 0x46);
+        transport.Preset(EcVault.REG_CTGP_DB_TPP_OFFSET, 0xFF);
+        transport.Preset(EcVault.REG_CTGP_DB_DB_OFFSET, 0x19);
+        transport.Preset(EcVault.REG_CUSTOM_PROFILE, 0x40); // bit6 set
 
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
         transport.ClearLog();
 
         var state = engine.GetGpuPowerControlState();
@@ -42,10 +43,10 @@ public sealed class EcEngineGpuPowerTruthTests
     public void GetGpuPowerControlState_CustomBitOnly_IgnoresOtherBits()
     {
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_CUSTOM_PROFILE, 0x01); // other bits set, bit6 clear
+        transport.Preset(EcVault.REG_CUSTOM_PROFILE, 0x01); // other bits set, bit6 clear
 
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
 
         Assert.False(engine.GetGpuPowerControlState().CustomProfileActive);
     }
@@ -55,8 +56,8 @@ public sealed class EcEngineGpuPowerTruthTests
     {
         var transport = new FakeEcTransport();
 
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
 
         engine.ActivateGpuPowerControl(ctgpOffset: 70, dbOffset: 25);
 
@@ -73,8 +74,8 @@ public sealed class EcEngineGpuPowerTruthTests
     {
         var transport = new FakeEcTransport();
 
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
 
         engine.ActivateGpuPowerControl(ctgpOffset: 70, dbOffset: 0);
 
@@ -90,8 +91,8 @@ public sealed class EcEngineGpuPowerTruthTests
     {
         var transport = new FakeEcTransport();
 
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
 
         engine.ActivateGpuPowerControl(ctgpOffset: 70, dbOffset: 25);
         engine.DeactivateGpuPowerControl();
@@ -104,10 +105,10 @@ public sealed class EcEngineGpuPowerTruthTests
     public void Deactivate_RestoresTheOffsetFoundBeforeActivation()
     {
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_CTGP_DB_CTGP_OFFSET, 0x50); // the board's own byte (80 → 175 W)
+        transport.Preset(EcVault.REG_CTGP_DB_CTGP_OFFSET, 0x50); // the board's own byte (80 → 175 W)
 
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
 
         engine.ActivateGpuPowerControl(ctgpOffset: 120, dbOffset: 0);
         engine.DeactivateGpuPowerControl();
@@ -121,16 +122,16 @@ public sealed class EcEngineGpuPowerTruthTests
     public void Deactivate_WithoutActivation_LeavesTheOffsetUntouched()
     {
         var transport = new FakeEcTransport();
-        transport.Preset(EcEngine.REG_CTGP_DB_CTGP_OFFSET, 0x50);
+        transport.Preset(EcVault.REG_CTGP_DB_CTGP_OFFSET, 0x50);
 
-        using var engine = new EcEngine(transport, EcPlatform.Amd);
-        engine.Initialize();
+        using var engine = new UniwillEc(transport, EcPlatform.Amd);
+        engine.Open();
         transport.ClearLog();
 
         engine.DeactivateGpuPowerControl();
 
         // Nothing was captured, so the register is left as the EC had it rather than
         // overwritten with a guessed base.
-        Assert.DoesNotContain(transport.Writes, w => w.Address == EcEngine.REG_CTGP_DB_CTGP_OFFSET);
+        Assert.DoesNotContain(transport.Writes, w => w.Address == EcVault.REG_CTGP_DB_CTGP_OFFSET);
     }
 }

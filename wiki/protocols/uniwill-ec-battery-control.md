@@ -38,7 +38,7 @@ The OpenRevo registry exposes `ADDR_BATTERY_LIMIT_UP = 0x07C9` and
 `ADDR_BATTERY_LIMIT_DOWN = 0x07D0` (percent; its driver writes `limit` and `limit-5`, and
 reads up masked `& 0x7F`). On the lab box those bytes read **`0x07C9 = 0`, `0x07D0 = 95`** —
 not a percent pair, failing the registry's own `60..100 / down<up` sanity contract. They are
-**not** thresholds here, and UCU writes neither address (the constants exist in `EcEngine`
+**not** thresholds here, and UCU writes neither address (the constants exist in `EcVault`
 for the next probe, with no write path).
 
 What this chassis does expose is the mode's capacity ceiling, so the threshold pair the UI

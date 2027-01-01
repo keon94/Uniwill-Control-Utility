@@ -11,7 +11,7 @@ namespace UCU.Engine
         {
             add(EngineVerbs.Fan.GetStatus, (p, ct) =>
             {
-                EcEngine ec = gate.Acquire();
+                ILaptopEc ec = gate.Acquire();
                 EcFanDutySnapshot duty = ec.ReadFanDutyTelemetry();
 
                 // One aggregate for the pages that show the whole fan panel: it is one
@@ -167,7 +167,7 @@ namespace UCU.Engine
                 foreach (EcRegisterBlockDto block in dto.Blocks)
                     rawWriteGuard.GateRegisterBlockWrite(block.Address, block.Data.Length);
 
-                EcEngine ec = gate.Acquire();
+                ILaptopEc ec = gate.Acquire();
                 foreach (EcRegisterBlockDto block in dto.Blocks)
                     ec.WriteECRegisters(block.Address, block.Data);
 
