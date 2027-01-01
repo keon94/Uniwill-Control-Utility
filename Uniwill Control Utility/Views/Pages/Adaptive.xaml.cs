@@ -127,8 +127,8 @@ namespace Uniwill_Control_Utility.Views.Pages
             {
                 try
                 {
-                    _hidService = new KeyboardHidService();
-                    bool lbAvailable = _hidService.Open() && _hidService.IsLightBarAvailable;
+                    _lighting = ThisLaptop.Vendor.OpenLighting();
+                    bool lbAvailable = _lighting?.LightBar is not null;
 
                     Dispatcher.Invoke(() =>
                     {
@@ -953,8 +953,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         // What of the game's tuning is in force: its half's parts, and its frequency window
         // on its own. Ending any of it applies the preset again, and what stays on goes back over it.
         private Models.TuningParts _tuningApplied;
-        // KeyboardHidService for Light Bar control
-        private KeyboardHidService? _hidService;
+        private UCU.Platform.Devices.ILaptopLighting? _lighting;
         private SemaphoreSlim _updateSemaphore = new(1, 1);
         private async void update()
         {

@@ -4,7 +4,8 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Media;
+using UCU.Contracts;
+using UCU.Platform.Devices;
 using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Properties;
 using Uniwill_Control_Utility.Scripts.Misc;
@@ -22,30 +23,40 @@ namespace Uniwill_Control_Utility.Services
 
         private static readonly Lazy<Task<bool>> s_hasLightBar = new(() => Task.Run(() =>
         {
-            try
-            {
-                using var hid = new KeyboardHidService();
-                return hid.Open() && hid.IsLightBarAvailable;
-            }
-            catch (Exception)
-            {
-                return false; // no ITE HID device
-            }
+            using ILaptopLighting? lighting = ThisLaptop.Vendor.OpenLighting();
+            return lighting?.LightBar is not null;
         }));
 
         /// <summary>The machine has a front light bar: probed once.</summary>
         public static Task<bool> HasLightBarAsync() => s_hasLightBar.Value;
 
+        /// <summary>Opens the lighting, and waits for it: after a cold boot the controller shows up late.</summary>
+        public static async Task<ILaptopLighting?> OpenWhenReadyAsync()
+        {
+            if (!ThisLaptop.Supports(LaptopFeatures.Lighting))
+                return null;
+
+            for (int attempt = 0; attempt < 10; attempt++)
+            {
+                if (attempt > 0)
+                    await Task.Delay(500);
+                if (await Task.Run(() => ThisLaptop.Vendor.OpenLighting()) is { } lighting)
+                    return lighting;
+            }
+            return null;
+        }
+
         /// <summary>
         /// Runs the Keyboard page's settings over whatever ran. They are read once it is this
         /// call's turn, so the last of several calls always leaves the newest settings running.
         /// </summary>
-        public static void RunKeyboard()
+        /// <param name="byHand">The user just switched it, which counts for more than the page's "off on battery".</param>
+        public static void RunKeyboard(bool byHand = false)
         {
             lock (KeyboardWrites)
             {
                 KeyboardSettings settings = KeyboardSettingsService.Load();
-                bool on = settings.PowerOn && !(settings.AutoPowerOffOnBattery && OnBattery);
+                bool on = settings.PowerOn && (byHand || !(settings.AutoPowerOffOnBattery && OnBattery));
 
                 if (App.GetService<BetterRgbStreamService>() is { } streamer)
                 {
@@ -65,14 +76,14 @@ namespace Uniwill_Control_Utility.Services
 
                 try
                 {
-                    using var hid = new KeyboardHidService();
-                    if (!hid.Open())
+                    using ILaptopLighting? lighting = ThisLaptop.Vendor.OpenLighting();
+                    if (lighting is null)
                         return;
 
                     if (on)
-                        WriteKeyboard(hid, settings);
+                        WriteKeyboard(lighting.Keyboard, settings);
                     else
-                        hid.TurnOff();
+                        lighting.Keyboard.TurnOff();
                 }
                 catch (Exception ex)
                 {
@@ -81,62 +92,55 @@ namespace Uniwill_Control_Utility.Services
             }
         }
 
-        private static void WriteKeyboard(KeyboardHidService hid, KeyboardSettings settings)
+        /// <summary>Lights the keyboard with its controller's own means, whatever engine the settings name.</summary>
+        public static void WriteKeyboard(IKeyboardBacklight keyboard, KeyboardSettings settings)
         {
             int brightness = settings.Brightness * 100 / 7;
             if (settings.PerKeyMode && !string.IsNullOrEmpty(settings.PerKeyColors))
             {
-                hid.SetPerKeyBrightness(brightness);
-                hid.SendAllPerKeyColorsFromDict(settings.GetPerKeyColors());
-                return;
-            }
-
-            // The firmware's own Rainbow leaves the leftmost columns dark.
-            if (settings.EffectMode == KeyboardEffect.Rainbow)
-            {
-                hid.SendRainbowEffect(brightness);
+                keyboard.TurnOn(0, 0, 0, brightness); // on, but dark until its keys have their colours
+                keyboard.ShowKeys(settings.GetPerKeyColors());
                 return;
             }
 
             // The firmware takes a direction only once it has settled after power-on.
-            if (settings.Direction != KeyboardDirection.LeftRight)
+            if (settings.Direction != KeyboardDirection.LeftRight && settings.EffectMode != KeyboardEffect.Rainbow)
                 Thread.Sleep(500);
-            hid.TurnOnWithEffect(settings.ColorR, settings.ColorG, settings.ColorB, brightness,
-                settings.EffectMode, settings.Speed, settings.Direction, settings.TouchReactive);
+            keyboard.RunEffect(settings.EffectMode, settings.ColorR, settings.ColorG, settings.ColorB, brightness,
+                settings.Speed, settings.Direction, settings.TouchReactive);
 
-            int palette = Views.Pages.Keyboard.IsMultiColor7Effect(settings.EffectMode) ? 7
-                : Views.Pages.Keyboard.IsMultiColor4Effect(settings.EffectMode) ? 4 : 0;
-            if (palette == 0)
+            int size = settings.EffectMode.PaletteSize();
+            if (size == 0)
                 return;
 
-            List<Color> colors = Palette(settings.MultiColors, palette);
+            List<(byte, byte, byte)> colors = Palette(settings.MultiColors, size);
             if (settings.EffectMode == KeyboardEffect.Marquee)
                 colors.Reverse();
-            hid.SetMultiColor(colors);
+            keyboard.SetPalette(colors);
         }
 
-        private static readonly Color[] DefaultPalette =
+        private static readonly (byte, byte, byte)[] DefaultPalette =
         {
-            Color.FromRgb(255, 0, 0),
-            Color.FromRgb(255, 123, 0),
-            Color.FromRgb(255, 183, 0),
-            Color.FromRgb(0, 255, 0),
-            Color.FromRgb(0, 255, 255),
-            Color.FromRgb(0, 0, 255),
-            Color.FromRgb(139, 0, 255),
+            (255, 0, 0),
+            (255, 123, 0),
+            (255, 183, 0),
+            (0, 255, 0),
+            (0, 255, 255),
+            (0, 0, 255),
+            (139, 0, 255),
         };
 
         /// <summary>
         /// <paramref name="count"/> colours of "#RRGGBB,#RRGGBB,...". One that does not read is
         /// skipped, and the default palette fills in for those missing, as on the Keyboard page.
         /// </summary>
-        public static List<Color> Palette(string list, int count)
+        private static List<(byte R, byte G, byte B)> Palette(string list, int count)
         {
-            var colors = new List<Color>();
+            var colors = new List<(byte, byte, byte)>();
             foreach (string entry in list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
                 if (int.TryParse(entry.TrimStart('#'), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int rgb))
-                    colors.Add(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
+                    colors.Add(((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
             }
 
             while (colors.Count < count)
@@ -178,7 +182,8 @@ namespace Uniwill_Control_Utility.Services
         /// Runs the Light Bar page's settings, read once it is this call's turn. A keyboard
         /// streaming to the strip keeps it, and gives it back here when it stops.
         /// </summary>
-        public static void RunLightBar()
+        /// <param name="byHand">The user just switched it, which counts for more than the page's "off on battery".</param>
+        public static void RunLightBar(bool byHand = false)
         {
             lock (LightBarWrites)
             {
@@ -186,7 +191,7 @@ namespace Uniwill_Control_Utility.Services
                     return;
 
                 LightBarLighting lightBar = PageLightBar().Look;
-                if (Settings.Default.LightBarAutoPowerOffOnBattery && OnBattery)
+                if (!byHand && Settings.Default.LightBarAutoPowerOffOnBattery && OnBattery)
                     lightBar.Power = false;
                 WriteLightBar(lightBar);
             }
@@ -200,38 +205,32 @@ namespace Uniwill_Control_Utility.Services
 
         private static void WriteLightBar(LightBarLighting lightBar)
         {
-            try
-            {
-                using var hid = new KeyboardHidService();
-                if (hid.Open() && hid.IsLightBarAvailable)
-                    WriteLightBar(hid, lightBar);
-            }
-            catch (Exception ex)
-            {
-                DiagnosticLogger.LogError(ex, "[Lighting] could not write the light bar");
-            }
+            using ILaptopLighting? lighting = ThisLaptop.Vendor.OpenLighting();
+            if (lighting?.LightBar is { } strip)
+                WriteLightBar(strip, lightBar);
         }
 
-        public static void WriteLightBar(KeyboardHidService hid, LightBarLighting lightBar)
+        /// <param name="alreadyOn">The strip is lit and only changes its look.</param>
+        public static void WriteLightBar(ILightBar strip, LightBarLighting lightBar, bool alreadyOn = false)
         {
             try
             {
                 if (!lightBar.Power)
                 {
-                    hid.LightBarTurnOff();
+                    strip.TurnOff();
                     return;
                 }
 
-                // Effects 1-6 in list order; the speed byte runs fast to slow.
-                byte effect = (byte)(Math.Clamp(lightBar.Effect, 0, 5) + 1);
-                byte speed = (byte)(11 - Math.Clamp(lightBar.Speed, 0, 11));
+                var effect = (LightBarEffect)Math.Clamp(lightBar.Effect, 0, 5);
                 int brightness = Math.Clamp(lightBar.Brightness, 10, 100);
-                hid.LightBarTurnOn(lightBar.ColorR, lightBar.ColorG, lightBar.ColorB, brightness);
-                hid.LightBarSetEffect(effect, speed, brightness);
+                if (alreadyOn)
+                    strip.Update(lightBar.ColorR, lightBar.ColorG, lightBar.ColorB, brightness, effect, lightBar.Speed);
+                else
+                    strip.TurnOn(lightBar.ColorR, lightBar.ColorG, lightBar.ColorB, brightness, effect, lightBar.Speed);
             }
             catch (Exception ex)
             {
-                DiagnosticLogger.LogError(ex, "Failed to write the light bar");
+                DiagnosticLogger.LogError(ex, "[Lighting] could not write the light bar");
             }
         }
 

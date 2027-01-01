@@ -1,5 +1,6 @@
 using UCU.Contracts;
 using UCU.Platform;
+using UCU.Platform.Devices;
 using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Scripts;
 using Uniwill_Control_Utility.Services;
@@ -41,7 +42,7 @@ public sealed class ThisLaptopTests : IDisposable
     {
         ThisLaptop.Identify(new Machine("Some Brand", "Model 16", "Board", "", CpuVendor.Amd, ""));
 
-        Assert.IsType<GenericVendor>(ThisLaptop.Vendor);
+        Assert.IsType<GenericDeviceVendor>(ThisLaptop.Vendor);
         Assert.Equal("Model 16", ThisLaptop.Chassis.Name);
         Assert.Equal(LaptopFeatures.None, ThisLaptop.Features);
         Assert.Null(ThisLaptop.StockMode(PresetCategory.Turbo, CoolingVariant.Air));

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json;
+using UCU.Platform.Devices;
 
 namespace Uniwill_Control_Utility.Models
 {
@@ -363,72 +364,6 @@ namespace Uniwill_Control_Utility.Models
     }
 
     /// <summary>
-    /// Keyboard lighting effects discovered from the ITE HID controller protocol.
-    /// Each value maps to byte[3] in CMD_MODE_BRIGHTNESS (0x08) reports.
-    /// Format: 00 08 02 [effect] 01 [brightness] 08 00 00
-    /// </summary>
-    public enum KeyboardEffect : byte
-    {
-        /// <summary>Single solid color.</summary>
-        Static = 0x01,
-
-        /// <summary>Breathing between multiple colors.</summary>
-        Breathing = 0x02,
-
-        /// <summary>Wave traveling across the keyboard.</summary>
-        Wave = 0x03,
-
-        /// <summary>Random keys lighting up spontaneously (non-touch, XCC: "Reactive"). Use TouchReactive setting for keypress-reactive variant.</summary>
-        Random = 0x04,
-
-        /// <summary>Static rainbow gradient across all keys.</summary>
-        Rainbow = 0x05,
-
-        /// <summary>Ripple animation across the keyboard.</summary>
-        Ripple = 0x06,
-
-        /// <summary>Ripple triggered by keypress (touch a key to send ripples).</summary>
-        TouchRipple = 0x07,
-
-        /// <summary>Marquee-style sequential lighting.</summary>
-        Marquee = 0x09,
-
-        /// <summary>Backlight off, random keys breathe in multiple colors (XCC: "Raindrop").</summary>
-        Raindrop = 0x0A,
-
-        /// <summary>Rows light up from random positions, spreading across (XCC: "Aurora").</summary>
-        Aurora = 0x0E,
-
-        /// <summary>Aurora effect triggered by keypress instead of random.</summary>
-        TouchAurora = 0x0F,
-
-        /// <summary>Spark effect triggered by keypress.</summary>
-        TouchSpark = 0x10,
-
-        /// <summary>Spark effect running randomly without keypress (XCC: "Spark").</summary>
-        Spark = 0x11,
-
-        /// <summary>Only WASD and arrow keys lit, rest dark (XCC: "Gaming Mode").</summary>
-        GamingMode = 0x15,
-
-        // --- Software-only effects (BetterRGB streamer engine; the ITE firmware
-        // MCU has no equivalent byte). Offered in the ComboBox only while the
-        // engine is on; persisted as Hardware if saved while per-key/hardware. ---
-
-        /// <summary>Digital-matrix falling code columns (BetterRGB "Digital Matrix").</summary>
-        Matrix = 0x20,
-
-        /// <summary>Lightning strikes sweeping down the keyboard (BetterRGB "Lightning").</summary>
-        Lightning = 0x21,
-
-        /// <summary>Rolling flames with per-key heat noise (BetterRGB "Rolling Flames").</summary>
-        Flame = 0x22,
-
-        /// <summary>Color wheel rotating around the keyboard center (BetterRGB "Wheel").</summary>
-        Wheel = 0x23,
-    }
-
-    /// <summary>
     /// Lighting engines for the keyboard. Hardware sends the effect byte to the ITE
     /// controller's firmware MCU (the original path); BetterRGB is the software
     /// streamer engine (port of OpenRevo's BetterRGB): frames are rendered per key
@@ -491,31 +426,5 @@ namespace Uniwill_Control_Utility.Models
 
         /// <summary>Per-row comet currents with exponential tails (MODE_CURRENT).</summary>
         Current = 13,
-    }
-
-    /// <summary>
-    /// Animation direction for effects that support directional control.
-    /// Maps to byte[7] in CMD_MODE_BRIGHTNESS HID reports.
-    /// Verified on Wave (0x03); behavior on other effects is yet to be confirmed.
-    /// </summary>
-    public enum KeyboardDirection : byte
-    {
-        /// <summary>Left → Right (default).</summary>
-        LeftRight = 0x00,
-
-        /// <summary>Right → Left.</summary>
-        RightLeft = 0x02,
-
-        /// <summary>Down → Up.</summary>
-        DownUp = 0x03,
-
-        /// <summary>Up → Down.</summary>
-        UpDown = 0x04,
-
-        /// <summary>Diagonal: bottom-right → top-left.</summary>
-        DiagonalBottomRightToTopLeft = 0x05,
-
-        /// <summary>Diagonal: bottom-left → top-right.</summary>
-        DiagonalBottomLeftToTopRight = 0x06,
     }
 }

@@ -37,6 +37,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UCU.Vendors.Uniwill", "Vend
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UCU.Vendors.Uniwill.Ec", "Vendors\UCU.Vendors.Uniwill.Ec\UCU.Vendors.Uniwill.Ec.csproj", "{638254EE-54C3-46AC-BD24-D470EB41BB85}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UCU.Vendors.Uniwill.Devices", "Vendors\UCU.Vendors.Uniwill.Devices\UCU.Vendors.Uniwill.Devices.csproj", "{F75729BF-ADF6-449B-ABC6-23C02273B9D5}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -371,6 +373,26 @@ Global
 		{638254EE-54C3-46AC-BD24-D470EB41BB85}.Release|x64.Build.0 = Release|x64
 		{638254EE-54C3-46AC-BD24-D470EB41BB85}.Release|x86.ActiveCfg = Release|Any CPU
 		{638254EE-54C3-46AC-BD24-D470EB41BB85}.Release|x86.Build.0 = Release|Any CPU
+		{F75729BF-ADF6-449B-ABC6-23C02273B9D5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F75729BF-ADF6-449B-ABC6-23C02273B9D5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F75729BF-ADF6-449B-ABC6-23C02273B9D5}.Debug|ARM.ActiveCfg = Debug|Any CPU
+		{F75729BF-ADF6-449B-ABC6-23C02273B9D5}.Debug|ARM.Build.0 = Debug|Any CPU
+		{F75729BF-ADF6-449B-ABC6-23C02273B9D5}.Debug|ARM64.ActiveCfg = Debug|Any CPU
+		{F75729BF-ADF6-449B-ABC6-23C02273B9D5}.Debug|ARM64.Build.0 = Debug|Any CPU
+		{F75729BF-ADF6-449B-ABC6-23C02273B9D5}.Debug|x64.ActiveCfg = Debug|x64
+		{F75729BF-ADF6-449B-ABC6-23C02273B9D5}.Debug|x64.Build.0 = Debug|x64
+		{F75729BF-ADF6-449B-ABC6-23C02273B9D5}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{F75729BF-ADF6-449B-ABC6-23C02273B9D5}.Debug|x86.Build.0 = Debug|Any CPU
+		{F75729BF-ADF6-449B-ABC6-23C02273B9D5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F75729BF-ADF6-449B-ABC6-23C02273B9D5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F75729BF-ADF6-449B-ABC6-23C02273B9D5}.Release|ARM.ActiveCfg = Release|Any CPU
+		{F75729BF-ADF6-449B-ABC6-23C02273B9D5}.Release|ARM.Build.0 = Release|Any CPU
+		{F75729BF-ADF6-449B-ABC6-23C02273B9D5}.Release|ARM64.ActiveCfg = Release|Any CPU
+		{F75729BF-ADF6-449B-ABC6-23C02273B9D5}.Release|ARM64.Build.0 = Release|Any CPU
+		{F75729BF-ADF6-449B-ABC6-23C02273B9D5}.Release|x64.ActiveCfg = Release|x64
+		{F75729BF-ADF6-449B-ABC6-23C02273B9D5}.Release|x64.Build.0 = Release|x64
+		{F75729BF-ADF6-449B-ABC6-23C02273B9D5}.Release|x86.ActiveCfg = Release|Any CPU
+		{F75729BF-ADF6-449B-ABC6-23C02273B9D5}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -378,6 +400,7 @@ Global
 	GlobalSection(NestedProjects) = preSolution
 		{A2220D7C-75EC-4DCB-B948-84A72217B7F3} = {2071B294-174D-C26A-5D8A-98447E28F04A}
 		{638254EE-54C3-46AC-BD24-D470EB41BB85} = {2071B294-174D-C26A-5D8A-98447E28F04A}
+		{F75729BF-ADF6-449B-ABC6-23C02273B9D5} = {2071B294-174D-C26A-5D8A-98447E28F04A}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {9E68C547-5130-4F76-A86A-3332A26F7B01}

@@ -41,6 +41,7 @@ using Settings = Uniwill_Control_Utility.Properties.Settings;
 using UCU.Contracts.Capabilities;
 using UCU.Core.Supervision;
 using UCU.Core.Power;
+using UCU.Platform.Devices;
 
 namespace Uniwill_Control_Utility.Views.Windows
 {
@@ -674,411 +675,49 @@ namespace Uniwill_Control_Utility.Views.Windows
             }
         }
 
-        /// <summary>Re-applies keyboard RGB after system resume (HID device loses state after hibernate).</summary>
-        private void ApplyKeyboardOnResume()
+        /// <summary>Runs the keyboard's lighting again after sleep, which the controller does not remember.</summary>
+        private static void ApplyKeyboardOnResume()
         {
-            try
-            {
-                var settings = KeyboardSettingsService.Load();
-
-                // BetterRGB: the streamer owns the keyboard handle â€” resume it instead
-                // of opening a fresh one and re-sending firmware reports.
-                if (settings.Engine == KeyboardEngine.BetterRGB)
-                {
-                    App.GetService<BetterRgbStreamService>()?.ResumeAfterWake();
-                    return;
-                }
-
-                var hidService = new KeyboardHidService();
-                if (!hidService.Open())
-                {
-                    hidService.Dispose();
-                    return;
-                }
-
-                if (settings.PowerOn)
-                {
-                    if (settings.PerKeyMode)
-                    {
-                        int brightnessPercent = (settings.Brightness * 100) / 7;
-                        hidService.TurnOn(settings.ColorR, settings.ColorG, settings.ColorB, brightnessPercent);
-                        hidService.SetEffect(Uniwill_Control_Utility.Models.KeyboardEffect.Static);
-                        var colors = settings.GetPerKeyColors();
-                        hidService.SendAllPerKeyColorsFromDict(colors);
-                        System.Diagnostics.Debug.WriteLine("[KBD] Resume apply: per-key mode");
-                    }
-                    else
-                    {
-                        int brightnessPercent = (settings.Brightness * 100) / 7;
-                        byte speed = (byte)Math.Clamp((int)settings.Speed, 0, 11);
-
-                        if (settings.EffectMode == Uniwill_Control_Utility.Models.KeyboardEffect.Rainbow)
-                        {
-                            hidService.SendRainbowEffect(brightnessPercent);
-                            System.Diagnostics.Debug.WriteLine("[KBD] Resume apply: Rainbow (software gradient)");
-                        }
-                        else
-                        {
-                            if (settings.Direction != KeyboardDirection.LeftRight)
-                            {
-                                System.Threading.Thread.Sleep(500);
-                            }
-                            hidService.TurnOnWithEffect(settings.ColorR, settings.ColorG, settings.ColorB,
-                                brightnessPercent, settings.EffectMode, speed, settings.Direction);
-
-                            if (Uniwill_Control_Utility.Views.Pages.Keyboard.IsMultiColor7Effect(settings.EffectMode))
-                            {
-                                var colors = LightingApplier.Palette(settings.MultiColors, 7);
-                                if (colors.Count > 0)
-                                {
-                                    if (settings.EffectMode == Uniwill_Control_Utility.Models.KeyboardEffect.Marquee)
-                                        colors = colors.AsEnumerable().Reverse().ToList();
-                                    hidService.SetMultiColor(colors);
-                                }
-                            }
-                            else if (Uniwill_Control_Utility.Views.Pages.Keyboard.IsMultiColor4Effect(settings.EffectMode))
-                            {
-                                var colors = LightingApplier.Palette(settings.MultiColors, 4);
-                                if (colors.Count > 0)
-                                    hidService.SetMultiColor(colors);
-                            }
-                            System.Diagnostics.Debug.WriteLine($"[KBD] Resume apply: effect {settings.EffectMode}");
-                        }
-                    }
-                }
-                else
-                {
-                    hidService.TurnOff();
-                }
-
-                hidService.Dispose();
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[KBD] Resume apply failed: {ex.Message}");
-            }
+            if (KeyboardSettingsService.Load().Engine == KeyboardEngine.BetterRGB)
+                App.GetService<BetterRgbStreamService>()?.ResumeAfterWake();
+            else
+                LightingApplier.RunKeyboard();
         }
 
-        /// <summary>Re-applies light bar settings after system resume (HID device loses state after hibernate).</summary>
-        private void ApplyLightBarOnResume()
+        /// <summary>The same for the light bar, once the controller has settled.</summary>
+        private static void ApplyLightBarOnResume()
         {
-            try
-            {
-                var hidService = new KeyboardHidService();
-                if (!hidService.Open())
-                {
-                    hidService.Dispose();
-                    return;
-                }
-
-                // Only apply if the device has a light bar zone
-                if (!hidService.IsLightBarAvailable)
-                {
-                    hidService.Dispose();
-                    return;
-                }
-
-                bool enabled = Settings.Default.LightBarEnabled;
-                byte r = Settings.Default.LightBarR;
-                byte g = Settings.Default.LightBarG;
-                byte b = Settings.Default.LightBarB;
-                int brightness = Settings.Default.LightBarBrightness;
-                int effectIndex = Settings.Default.LightBarEffectIndex;
-                int speed = Settings.Default.LightBarSpeed;
-
-                if (enabled)
-                {
-                    // Light bar effects mapping (same as LightBar page's Effects array)
-                    byte effect = effectIndex switch
-                    {
-                        0 => 0x01, // Static
-                        1 => 0x02, // Breathing
-                        2 => 0x03, // Wave
-                        3 => 0x04, // Loading
-                        4 => 0x05, // Marquee
-                        5 => 0x06, // Meteor
-                        _ => 0x01
-                    };
-                    // Light bar speed is inverted: UI 0-11 (slow?fast), HID 0-11 (fast?slow)
-                    byte hidSpeed = (byte)(11 - Math.Clamp(speed, 0, 11));
-
-                    System.Threading.Thread.Sleep(200);
-                    hidService.LightBarTurnOn(r, g, b, brightness);
-                    hidService.LightBarSetEffect(effect, hidSpeed, brightness);
-                    System.Diagnostics.Debug.WriteLine($"[LB] Resume apply: enabled, color=({r},{g},{b}), brightness={brightness}, effect=0x{effect:X2}");
-                }
-                else
-                {
-                    hidService.LightBarTurnOff();
-                    System.Diagnostics.Debug.WriteLine("[LB] Resume apply: disabled");
-                }
-
-                hidService.Dispose();
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[LB] Resume apply failed: {ex.Message}");
-            }
+            Thread.Sleep(200);
+            LightingApplier.RunLightBar();
         }
 
         /// <summary>
-        /// Auto-power lighting policy for the Keyboard and Light Bar pages: when a page's
-        /// "auto off when unplugged" option is enabled, the lights follow the AC plug
-        /// state â€” unplugged turns them off, plugged in restores the user's saved lighting
-        /// intent. The BetterRGB streamer (which owns the keyboard-zone handle) is
-        /// stopped/started instead of sending firmware reports.
+        /// Lights whose page says "auto off when unplugged" follow the plug: dark on battery, and
+        /// as the page has them once it is back.
         /// </summary>
-        private static void ApplyLightingAutoPowerPolicy(bool acPlugged)
+        private static void ApplyLightingAutoPowerPolicy()
         {
-            var kbdSettings = KeyboardSettingsService.Load();
-            bool kbdAuto = kbdSettings.AutoPowerOffOnBattery;
-            bool lbAuto = Settings.Default.LightBarAutoPowerOffOnBattery;
-            if (!kbdAuto && !lbAuto)
-                return;
-
-            if (kbdAuto && kbdSettings.Engine == KeyboardEngine.BetterRGB)
-            {
-                var streamer = App.GetService<BetterRgbStreamService>();
-                if (streamer != null)
-                {
-                    if (!acPlugged)
-                        streamer.StopEngine("auto-power-battery");
-                    else
-                    {
-                        streamer.SetParams(kbdSettings);
-                        streamer.StartEngine("auto-power-ac");
-                    }
-                }
-            }
-
-            // BetterRGB on battery also needs a one-shot firmware TurnOff: StopEngine
-            // only halts the frame loop and exits UserMode, leaving the last streamed
-            // frame lit (same pairing as RequestIdleOff's StopEngine + TurnOff).
-            bool kbdHidAuto = kbdAuto && (kbdSettings.Engine != KeyboardEngine.BetterRGB || !acPlugged);
-            if (!kbdHidAuto && !lbAuto)
-                return;
-
-            var hidService = new KeyboardHidService();
-            if (!hidService.Open())
-            {
-                hidService.Dispose();
-                return;
-            }
-
-            try
-            {
-                if (!acPlugged)
-                {
-                    if (kbdHidAuto)
-                    {
-                        hidService.TurnOff();
-                        Log.Information("[Lighting] Auto-power policy: keyboard OFF (unplugged)");
-                    }
-                    if (lbAuto && hidService.IsLightBarAvailable)
-                    {
-                        hidService.LightBarTurnOff();
-                        Log.Information("[Lighting] Auto-power policy: light bar OFF (unplugged)");
-                    }
-                }
-                else
-                {
-                    if (kbdHidAuto)
-                        ApplyKeyboardOnStartWithService(hidService);
-                    if (lbAuto)
-                        ApplyLightBarOnStartWithService(hidService);
-                    Log.Information("[Lighting] Auto-power policy: lighting restored (plugged in)");
-                }
-            }
-            finally
-            {
-                hidService.Dispose();
-            }
+            if (KeyboardSettingsService.Load().AutoPowerOffOnBattery)
+                LightingApplier.RunKeyboard();
+            if (Settings.Default.LightBarAutoPowerOffOnBattery)
+                LightingApplier.RunLightBar();
         }
 
-        /// <summary>
-        /// Applies keyboard RGB settings on startup with a delay and retries.
-        /// The ITE HID controller may not be discoverable immediately on cold boot,
-        /// and the app may start minimized to tray (before Dashboard navigation fires).
-        /// </summary>
+        /// <summary>Runs both pages' lighting at startup, also when the app starts into the tray.</summary>
         internal static async Task AsyncApplyKeyboardOnStart()
         {
-            // Wait for the system to settle after boot. The HID controller needs
-            // time to become discoverable â€” especially on cold startup.
-            await Task.Delay(1000);
-
-            KeyboardHidService? hidService = null;
-
-            try
+            await Task.Delay(1000); // the controller needs a moment after a cold boot
+            using (ILaptopLighting? lighting = await LightingApplier.OpenWhenReadyAsync())
             {
-                // Retry HID open up to 10 times with 500ms delays.
-                for (int attempt = 0; attempt < 10; attempt++)
-                {
-                    if (attempt > 0)
-                        await Task.Delay(500);
-
-                    hidService = new KeyboardHidService();
-                    if (hidService.Open())
-                        break;
-
-                    hidService.Dispose();
-                    hidService = null;
-                }
-
-                if (hidService == null || !hidService.IsAvailable)
-                {
-                    System.Diagnostics.Debug.WriteLine("[KBD] Startup apply: HID keyboard not available after retries");
+                if (lighting is null)
                     return;
-                }
-
-                var settings = KeyboardSettingsService.Load();
-                if (settings.Engine == KeyboardEngine.BetterRGB)
-                {
-                    // BetterRGB: the streamer owns the keyboard-zone handle â€” skip the
-                    // firmware keyboard apply. The light bar rides the usage-2 device
-                    // and is unaffected by the engine choice.
-                    var streamer = App.GetService<BetterRgbStreamService>();
-                    if (streamer != null)
-                    {
-                        streamer.SetParams(settings);
-                        streamer.StartEngine("startup");
-                    }
-                    Log.Information("[BetterRGB] Startup lighting presets successfully restored to hardware & BetterRGB Streamer");
-                    ApplyLightBarOnStartWithService(hidService);
-                }
-                else
-                {
-                    ApplyKeyboardOnStartWithService(hidService);
-                    ApplyLightBarOnStartWithService(hidService);
-                }
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[KBD] Startup apply failed: {ex.Message}");
-            }
-            finally
-            {
-                hidService?.Dispose();
             }
 
-            // Auto-power lighting at startup: if the laptop is on battery and the
-            // option is enabled, the startup apply above turned the lights on â€”
-            // suppress them to honor the unplug-off policy.
-            try
-            {
-                GetBatteryStatus();
-                bool acPluggedAtStart = statuscode == BatteryStatusAc || statuscode == BatteryStatusCritical
-                    || statuscode == BatteryStatusCharging || statuscode == BatteryStatusNoSystemBattery;
-                if (!acPluggedAtStart)
-                    ApplyLightingAutoPowerPolicy(false);
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[KBD] Startup auto-power policy failed: {ex.Message}");
-            }
-        }
+            LightingApplier.RunKeyboard();
 
-        /// <summary>Applies persisted keyboard RGB settings at app startup using a pre-opened HID service.</summary>
-        private static void ApplyKeyboardOnStartWithService(KeyboardHidService hidService)
-        {
-            var settings = KeyboardSettingsService.Load();
-
-            if (settings.PowerOn)
-            {
-                if (settings.PerKeyMode)
-                {
-                    System.Threading.Thread.Sleep(200);
-                    int brightnessPercent = (settings.Brightness * 100) / 7;
-                    hidService.TurnOn(settings.ColorR, settings.ColorG, settings.ColorB, brightnessPercent);
-                    hidService.SetEffect(Uniwill_Control_Utility.Models.KeyboardEffect.Static);
-                    var colors = settings.GetPerKeyColors();
-                    hidService.SendAllPerKeyColorsFromDict(colors);
-                    System.Diagnostics.Debug.WriteLine("[KBD] Startup apply: per-key mode");
-                }
-                else
-                {
-                    int brightnessPercent = (settings.Brightness * 100) / 7;
-                    byte speed = (byte)Math.Clamp((int)settings.Speed, 0, 11);
-
-                    if (settings.EffectMode == Uniwill_Control_Utility.Models.KeyboardEffect.Rainbow)
-                    {
-                        // Rainbow: use software-driven per-key gradient.
-                        // The ITE firmware's built-in Rainbow (0x05) leaves the
-                        // leftmost columns dark due to a hardcoded LED layout mismatch.
-                        hidService.SendRainbowEffect(brightnessPercent);
-                        System.Diagnostics.Debug.WriteLine("[KBD] Startup apply: Rainbow (software gradient)");
-                    }
-                    else
-                    {
-                        if (settings.Direction != KeyboardDirection.LeftRight)
-                            System.Threading.Thread.Sleep(500);
-
-                        hidService.TurnOnWithEffect(settings.ColorR, settings.ColorG, settings.ColorB,
-                            brightnessPercent, settings.EffectMode, speed, settings.Direction, settings.TouchReactive);
-
-                        if (Uniwill_Control_Utility.Views.Pages.Keyboard.IsMultiColor7Effect(settings.EffectMode))
-                        {
-                            var colors = LightingApplier.Palette(settings.MultiColors, 7);
-                            if (colors.Count > 0)
-                            {
-                                if (settings.EffectMode == Uniwill_Control_Utility.Models.KeyboardEffect.Marquee)
-                                    colors = colors.AsEnumerable().Reverse().ToList();
-                                hidService.SetMultiColor(colors);
-                            }
-                        }
-                        else if (Uniwill_Control_Utility.Views.Pages.Keyboard.IsMultiColor4Effect(settings.EffectMode))
-                        {
-                            var colors = LightingApplier.Palette(settings.MultiColors, 4);
-                            if (colors.Count > 0)
-                                hidService.SetMultiColor(colors);
-                        }
-                        System.Diagnostics.Debug.WriteLine($"[KBD] Startup apply: effect {settings.EffectMode}");
-                    }
-                }
-            }
-            else
-            {
-                hidService.TurnOff();
-                System.Diagnostics.Debug.WriteLine("[KBD] Startup apply: keyboard OFF");
-            }
-        }
-
-        /// <summary>Applies persisted LightBar settings at app startup using a pre-opened HID service.</summary>
-        private static void ApplyLightBarOnStartWithService(KeyboardHidService hidService)
-        {
-            try
-            {
-                if (!Settings.Default.LightBarEnabled)
-                {
-                    System.Diagnostics.Debug.WriteLine("[LB] Startup apply: LightBar disabled, skipping");
-                    return;
-                }
-
-                if (!hidService.IsLightBarAvailable)
-                {
-                    System.Diagnostics.Debug.WriteLine("[LB] Startup apply: LightBar not available on this device");
-                    return;
-                }
-
-                byte r = Settings.Default.LightBarR;
-                byte g = Settings.Default.LightBarG;
-                byte b = Settings.Default.LightBarB;
-                int brightness = Settings.Default.LightBarBrightness;
-                int effectIndex = Math.Clamp(Settings.Default.LightBarEffectIndex, 0, 5);
-                int speed = Math.Clamp(Settings.Default.LightBarSpeed, 0, 11);
-
-                byte[] effectValues = new byte[] { 0x01, 0x02, 0x03, 0x04, 0x05, 0x06 };
-                byte effect = effectValues[effectIndex];
-                byte hidSpeed = (byte)(11 - speed);
-
-                hidService.LightBarTurnOn(r, g, b, brightness);
-                hidService.LightBarSetEffect(effect, hidSpeed, brightness);
-
-                System.Diagnostics.Debug.WriteLine($"[LB] Startup apply: color=({r},{g},{b}), brightness={brightness}, effect=0x{effect:X2}, hidSpeed={hidSpeed}");
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[LB] Startup apply failed: {ex.Message}");
-            }
+            // A light bar the user never switched on here keeps whatever it shows.
+            if (Settings.Default.LightBarEnabled)
+                LightingApplier.RunLightBar();
         }
 
         /// <summary>
@@ -1293,7 +932,7 @@ namespace Uniwill_Control_Utility.Views.Windows
                     // that policy when the keyboard auto-power is enabled.
                     if (!KeyboardSettingsService.Load().AutoPowerOffOnBattery)
                         App.GetService<BetterRgbStreamService>()?.ApplyAcPolicy(acPlugged);
-                    ApplyLightingAutoPowerPolicy(acPlugged);
+                    ApplyLightingAutoPowerPolicy();
                 }
                 catch (Exception ex)
                 {
@@ -1515,7 +1154,7 @@ namespace Uniwill_Control_Utility.Views.Windows
                     bool acPluggedNow = statuscode == BatteryStatusAc || statuscode == BatteryStatusCritical
                         || statuscode == BatteryStatusCharging || statuscode == BatteryStatusNoSystemBattery;
                     if (!acPluggedNow)
-                        ApplyLightingAutoPowerPolicy(false);
+                        ApplyLightingAutoPowerPolicy();
                 }
                 catch (Exception ex)
                 {

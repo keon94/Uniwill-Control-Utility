@@ -13,6 +13,7 @@ flowchart TB
     Platform[UCU.Platform — zero packages]
     Vendor[UCU.Vendors.Uniwill — zero packages]
     VendorEc[UCU.Vendors.Uniwill.Ec — Serilog]
+    VendorDevices[UCU.Vendors.Uniwill.Devices — Serilog, System.Management]
     Engine[UCU.Engine — Hosting, Hosting.WindowsServices, Serilog hosting/file sinks]
     App[App — UI, telemetry, device and update packages]
     Contracts --> Core
@@ -22,13 +23,14 @@ flowchart TB
     Vendor --> Platform
     VendorEc --> Hardware
     VendorEc --> Vendor
+    VendorDevices --> Vendor
     Engine --> Hardware
     Engine --> VendorEc
     Engine --> Contracts
     App --> Client
     App --> Contracts
     App --> Core
-    App --> Vendor
+    App --> VendorDevices
 ```
 
 ## NuGet packages by project
@@ -41,6 +43,7 @@ flowchart TB
 | `UCU.Platform`, `UCU.Vendors.Uniwill` | none |
 | `UCU.Storage` | `Microsoft.Data.Sqlite` (brings SQLite's native `e_sqlite3`) |
 | `UCU.Hardware`, `UCU.Vendors.Uniwill.Ec` | `Serilog` |
+| `UCU.Vendors.Uniwill.Devices` | `Serilog`, `System.Management` (the Performance button's events) |
 | `UCU.Engine` | `Microsoft.Extensions.Hosting`, `Microsoft.Extensions.Hosting.WindowsServices`, `Serilog`, `Serilog.Extensions.Hosting`, `Serilog.Sinks.File` |
 
 The app project (25 packages) keeps the product surface:

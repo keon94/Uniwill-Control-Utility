@@ -98,7 +98,7 @@
     <ProjectReference Include="..\UCU.Engine\UCU.Engine.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\UCU.GpuTuners\UCU.GpuTuners.csproj" />
     <ProjectReference Include="..\UCU.Storage\UCU.Storage.csproj" />
-    <ProjectReference Include="..\Vendors\UCU.Vendors.Uniwill\UCU.Vendors.Uniwill.csproj" />
+    <ProjectReference Include="..\Vendors\UCU.Vendors.Uniwill.Devices\UCU.Vendors.Uniwill.Devices.csproj" />
   </ItemGroup>
 
   <!-- Engine service: staged into Service\ by running the engine project's own

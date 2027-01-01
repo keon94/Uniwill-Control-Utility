@@ -2,7 +2,8 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using UCU.Contracts;
 using UCU.Platform;
-using UCU.Vendors.Uniwill;
+using UCU.Platform.Devices;
+using UCU.Vendors.Uniwill.Devices;
 using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Scripts.GPUs.NVIDIA;
 using Uniwill_Control_Utility.Scripts.Misc;
@@ -16,13 +17,13 @@ namespace Uniwill_Control_Utility.Services
     public static class ThisLaptop
     {
         /// <summary>Every vendor the app knows. Nothing else in it names one.</summary>
-        private static readonly IVendor[] Vendors = { new UniwillVendor() };
+        private static readonly IDeviceVendor[] Vendors = { new UniwillDeviceVendor() };
 
         static ThisLaptop() => Identify(MachineReader.Read());
 
         public static Machine Machine { get; private set; }
 
-        public static IVendor Vendor { get; private set; }
+        public static IDeviceVendor Vendor { get; private set; }
 
         public static Chassis Chassis { get; private set; }
 
@@ -30,7 +31,7 @@ namespace Uniwill_Control_Utility.Services
         internal static void Identify(Machine machine)
         {
             Machine = machine;
-            Vendor = Vendors.For(machine, new GenericVendor());
+            Vendor = Vendors.For(machine, new GenericDeviceVendor());
             Chassis = Vendor.Identify(machine)!; // it was chosen because it recognises the machine
             Features = Vendor is GenericVendor ? LaptopFeatures.None : LaptopFeatures.All;
         }

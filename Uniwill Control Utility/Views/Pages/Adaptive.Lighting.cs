@@ -94,7 +94,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void ApplyLightBarIfNeeded()
         {
-            if (!RunsLightBar || _hidService is null || LightingProfiles.LightBar.Find(lightBarRow.Selected) is not { } profile)
+            if (!RunsLightBar || _lighting?.LightBar is not { } strip || LightingProfiles.LightBar.Find(lightBarRow.Selected) is not { } profile)
                 return;
 
             string key = JsonConvert.SerializeObject(profile);
@@ -102,7 +102,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 return;
 
             _lastLightBar = key;
-            LightingApplier.WriteLightBar(_hidService, profile.Look);
+            LightingApplier.WriteLightBar(strip, profile.Look);
         }
 
         private void OnKeyboardProfileRenamed(string from, string to) =>

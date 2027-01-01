@@ -11,6 +11,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using UCU.Platform.Devices;
 using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Services;
 using Uniwill_Control_Utility.Views.Controls;
@@ -22,18 +23,13 @@ namespace Uniwill_Control_Utility.Views.Pages
     /// </summary>
     public partial class Keyboard : Page
     {
-        private KeyboardHidService? _hidService;
+        private ILaptopLighting? _lighting; // opened by the first navigation, then kept
+        private IKeyboardBacklight? _keyboard;
         private KeyboardSettings? _settings;
         private bool _isFirstLoad = true;
         private bool _isInitialized; // true after ApplySettings has synced UI from disk
         private bool _pageSavingSettings; // page's own Save — suppress the external re-sync
         private KeyboardDirection _currentDirection = KeyboardDirection.LeftRight;
-
-        // Static flag to prevent re-applying HID settings on every page navigation.
-        // The MainWindow's AsyncApplyKeyboardOnStart (from mainWindow_Loaded) handles
-        // the initial startup apply with delay and retries for HID device discovery.
-        // This only applies on the very first Page_Loaded after that.
-        private static bool s_hasAppliedOnce;
 
         // Adaptive Mode override
         private Wpf.Ui.Controls.Snackbar? _adaptiveSnackbar;
@@ -97,52 +93,12 @@ namespace Uniwill_Control_Utility.Views.Pages
             // after the first navigation away and back (the override banner and the
             // power row then stop following Adaptive Mode and the tray toggle).
 
-            // Show unavailable state initially; HID opens in background
+            // Until the first navigation has opened the keyboard.
             KeyboardAvailable.Visibility = Visibility.Collapsed;
             KeyboardUnavailable.Visibility = Visibility.Visible;
-
-            // Open HID device on background thread
-            _ = Task.Run(() =>
-            {
-                try
-                {
-                    var service = new KeyboardHidService();
-                    bool available = service.Open();
-
-                    Application.Current.Dispatcher.Invoke(() =>
-                    {
-                        if (available)
-                        {
-                            _hidService = service;
-                            KeyboardAvailable.Visibility = Visibility.Visible;
-                            KeyboardUnavailable.Visibility = Visibility.Collapsed;
-
-                            SyncUiFromSettings();
-
-                            // HID apply is deferred to Page_Loaded which is the single source
-                            // of truth for startup applies. The constructor only opens the
-                            // HID handle and syncs UI from settings.
-                        }
-                        else
-                        {
-                            service.Dispose();
-                            Debug.WriteLine("[KBD] HID keyboard not available");
-                        }
-                    });
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine($"[KBD] HID init failed: {ex.Message}");
-                    Application.Current.Dispatcher.Invoke(() =>
-                    {
-                        KeyboardAvailable.Visibility = Visibility.Collapsed;
-                        KeyboardUnavailable.Visibility = Visibility.Visible;
-                    });
-                }
-            });
         }
 
-        private void Page_Loaded(object sender, RoutedEventArgs e)
+        private async void Page_Loaded(object sender, RoutedEventArgs e)
         {
             // The override subscription is taken in the block below (which needs the
             // same DeviceApplier); both live here rather than in the constructor
@@ -164,7 +120,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             UpdateEffectUi();
             UpdateDirectionButtons();
             // Re-assert the BetterRGB discrete-button highlights on every navigation: the
-            // constructor's async ApplySettings can race with the CardExpander content
+            // ApplySettings below can race with the CardExpander content
             // instantiation, so the startup pass may have skipped them (null-guarded).
             UpdateFpsButtons();
             UpdateWaveAngleButtons();
@@ -175,7 +131,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             _isFirstLoad = false;
 
             // Re-sync the UI controls from disk on EVERY navigation: the page instance
-            // persists across navigation (the constructor's disk sync runs only once),
+            // persists across navigation,
             // so a tray/Adaptive change made while this page was hidden would otherwise
             // show stale ON/OFF until the SettingsChanged event or a later navigation
             // catches up.
@@ -199,146 +155,8 @@ namespace Uniwill_Control_Utility.Views.Pages
                 ApplyOverrideState(isOverridden);
             }
 
-            // If HID is not available yet (slow startup, or constructor's open raced
-            // with Adaptive Mode's HID apply), dispose stale handle and retry.
-            bool hidNeedsReopen = _hidService == null || !_hidService.IsAvailable;
-            if (hidNeedsReopen)
-            {
-                _hidService?.Dispose();
-                _hidService = null;
-            }
-            if (_hidService == null)
-            {
-                bool opened = false;
-                for (int attempt = 0; attempt < 10 && !opened; attempt++)
-                {
-                    if (attempt > 0)
-                        Thread.Sleep(500);
-
-                    try
-                    {
-                        var service = new KeyboardHidService();
-                        if (service.Open())
-                        {
-                            _hidService = service;
-                            opened = true;
-                        }
-                        else
-                        {
-                            service.Dispose();
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        Debug.WriteLine($"[KBD] Page_Loaded HID open attempt {attempt + 1} failed: {ex.Message}");
-                    }
-                }
-
-                if (opened)
-                {
-                    KeyboardAvailable.Visibility = Visibility.Visible;
-                    KeyboardUnavailable.Visibility = Visibility.Collapsed;
-                }
-                else
-                {
-                    Debug.WriteLine("[KBD] Page_Loaded HID open gave up after retries");
-                    return;
-                }
-            }
-
-            // Apply the current mode to HID on background thread.
-            // Skip when Adaptive Mode override is active — the Adaptive Mode update()
-            // loop is the authority and will re-apply the preset if we overwrite it.
-            // Also skip on re-navigation: the MainWindow's AsyncApplyKeyboardOnStart
-            // already applied settings at app launch, and the user hasn't changed anything.
-            bool isOverrideActive = deviceApplier?.IsKeyboardOverridden == true;
-            if (!isOverrideActive && !s_hasAppliedOnce)
-            {
-                s_hasAppliedOnce = true;
-
-                // Determine the saved mode. _settings may be null if the constructor's
-                // async HID open hasn't called ApplySettings() yet, so fall back to
-                // reading from disk directly. This prevents a race where Page_Loaded
-                // fires before ApplySettings, leading to isPerKey=false, which would
-                // call ApplySettingsToHid() -> SaveSettings() with PerKeyMode=false,
-                // overwriting the user's saved per-key mode on disk.
-                bool isPerKey = _settings?.PerKeyMode == true;
-                if (!isPerKey)
-                {
-                    var diskSettings = KeyboardSettingsService.Load();
-                    isPerKey = diskSettings.PerKeyMode;
-                }
-
-                _ = Task.Run(() =>
-                {
-                    try
-                    {
-                        // Give the firmware time to settle after HID open.
-                        // Without this delay, the direction byte is ignored on startup.
-                        Thread.Sleep(200);
-
-                        // BetterRGB: start the streamer instead of firmware applies
-                        // (idempotent — MainWindow's startup path may have started it).
-                        var diskSettings = KeyboardSettingsService.Load();
-
-                        // Auto-power policy: on battery with the option enabled, the
-                        // lights must stay off — suppress the page-load apply instead
-                        // of turning them on (stop the streamer / firmware off path).
-                        bool autoSuppressed = diskSettings.AutoPowerOffOnBattery
-                            && System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus
-                                == System.Windows.Forms.PowerLineStatus.Offline;
-                        if (autoSuppressed)
-                        {
-                            var autoStreamer = App.GetService<BetterRgbStreamService>();
-                            if (autoStreamer != null && diskSettings.Engine == KeyboardEngine.BetterRGB)
-                            {
-                                autoStreamer.StopEngine("auto-power-battery");
-                                // StopEngine alone leaves the last streamed frame lit —
-                                // pair it with a one-shot TurnOff (as RequestIdleOff does).
-                                _hidService?.TurnOff();
-                            }
-                            else
-                                _hidService?.TurnOff();
-                            Debug.WriteLine("[KBD] Page_Loaded apply suppressed: auto-power on battery");
-                            return;
-                        }
-
-                        if (diskSettings.Engine == KeyboardEngine.BetterRGB)
-                        {
-                            var streamer = App.GetService<BetterRgbStreamService>();
-                            if (streamer != null)
-                            {
-                                streamer.SetParams(diskSettings);
-                                streamer.StartEngine("page-load");
-                            }
-                            return;
-                        }
-
-                        Debug.WriteLine($"[KBD] Page_Loaded apply: isPerKey={isPerKey}");
-                        if (isPerKey)
-                        {
-                            ApplyPerKeyColorsToHid();
-                        }
-                        else
-                        {
-                            ApplySettingsToHid();
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        Debug.WriteLine($"[KBD] Page_Loaded apply failed: {ex.Message}");
-                    }
-
-                    if (isPerKey)
-                    {
-                        Application.Current.Dispatcher.Invoke(() =>
-                        {
-                            LoadPerKeyColors();
-                            Debug.WriteLine("[KBD] Page_Loaded: per-key colors reloaded after HID apply");
-                        });
-                    }
-                });
-            }
+            if (!await OpenKeyboardAsync())
+                return;
 
             // Always sync visualizer to saved per-key colors on navigation.
             // _settings may be null if ApplySettings() hasn't run yet (async race),
@@ -354,6 +172,35 @@ namespace Uniwill_Control_Utility.Views.Pages
                 LoadPerKeyColors();
                 Debug.WriteLine("[KBD] Page_Loaded: per-key colors synced to visualizer");
             }
+        }
+
+        private bool _opening;
+
+        /// <summary>Opens the keyboard unless it is open; false when it is not there, or another navigation is at it.</summary>
+        private async Task<bool> OpenKeyboardAsync()
+        {
+            if (_keyboard is not null)
+                return true;
+            if (_opening)
+                return false;
+
+            _opening = true;
+            try
+            {
+                _lighting = await LightingApplier.OpenWhenReadyAsync();
+                _keyboard = _lighting?.Keyboard;
+            }
+            finally
+            {
+                _opening = false;
+            }
+
+            if (_keyboard is null)
+                return false;
+
+            KeyboardAvailable.Visibility = Visibility.Visible;
+            KeyboardUnavailable.Visibility = Visibility.Collapsed;
+            return true;
         }
 
         private void Page_Unloaded(object sender, RoutedEventArgs e)
@@ -490,7 +337,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 {
                     try
                     {
-                        if (_hidService == null || !_hidService.IsAvailable) return;
+                        if (_keyboard is null) return;
 
                         Thread.Sleep(100);
 
@@ -511,7 +358,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                         // Full power cycle: turn off completely, wait, then turn on.
                         // This ensures per-key color cache is cleared and the effect
                         // engine is reinitialized (similar to cold startup).
-                        _hidService.TurnOff();
+                        _keyboard.TurnOff();
                         Thread.Sleep(100);
 
                         bool powerOn = Application.Current.Dispatcher.Invoke(
@@ -536,43 +383,14 @@ namespace Uniwill_Control_Utility.Views.Pages
                             bool touchReactive = Application.Current.Dispatcher.Invoke(
                                 () => tsTouchReactive.IsChecked ?? false);
 
-                            if (effect == KeyboardEffect.Rainbow)
-                            {
-                                // Rainbow: use software-driven per-key gradient.
-                                // The ITE firmware's built-in Rainbow (0x05) leaves the
-                                // leftmost columns dark due to a hardcoded LED layout mismatch.
-                                _hidService.SendRainbowEffect(brightnessPercent);
-                            }
-                            else
-                            {
-                                _hidService.TurnOnWithEffect(
-                                    color.R, color.G, color.B, brightnessPercent,
-                                    effect, speed, _currentDirection, touchReactive);
+                            _keyboard.RunEffect(effect, color.R, color.G, color.B, brightnessPercent,
+                                speed, _currentDirection, touchReactive);
 
-                                // Multi-color palette (if needed for this effect)
-                                if (s_multiColor7Effects.Contains(effect))
-                                {
-                                    var colors = effect == KeyboardEffect.Marquee
-                                        ? Application.Current.Dispatcher.Invoke(
-                                            () => MultiColorPicker.GetColors().AsEnumerable().Reverse().ToList())
-                                        : Application.Current.Dispatcher.Invoke(
-                                            () => MultiColorPicker.GetColors().ToList());
-                                    _hidService.SetMultiColor(colors);
-                                }
-                                else if (s_multiColor4Effects.Contains(effect))
-                                {
-                                    var colors = Application.Current.Dispatcher.Invoke(
-                                        () => MultiColorPicker.GetColors().ToList());
-                                    _hidService.SetMultiColor(colors.Take(4));
-                                }
-                                else
-                                {
-                                    // Non-multi-color effects still need the firmware color
-                                    // palette reset after per-key mode to clear corrupted data.
-                                    var colors = Application.Current.Dispatcher.Invoke(
-                                        () => MultiColorPicker.GetColors().ToList());
-                                    _hidService.SetMultiColor(colors);
-                                }
+                            if (effect != KeyboardEffect.Rainbow)
+                            {
+                                // Also for an effect without a palette: per-key mode leaves
+                                // its colours in the controller's.
+                                _keyboard.SetPalette(Application.Current.Dispatcher.Invoke(() => PaletteFor(effect)));
                             }
                         }
 
@@ -1170,7 +988,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void ApplyPerKeyColorsToHid()
         {
-            if (_hidService == null || !_hidService.IsAvailable || _settings == null)
+            if (_keyboard is null || _settings == null)
                 return;
 
             // BetterRGB: the streamer owns the handle — re-param it with the current
@@ -1195,12 +1013,12 @@ namespace Uniwill_Control_Utility.Views.Pages
                     int brightnessLevel = (int)BrightnessSlider.Value;
                     return (brightnessLevel * 100) / 7;
                 });
-                _hidService.SetPerKeyBrightness(brightnessPercent);
+                _keyboard.SetKeysBrightness(brightnessPercent);
 
                 var colors = _settings.GetPerKeyColors();
                 // Enter UserMode directly without a Static primer to avoid
                 // a visible flash of a single color before per-key data arrives.
-                _hidService.SendAllPerKeyColorsFromDict(colors);
+                _keyboard.ShowKeys(colors);
                 Debug.WriteLine("[KBD] Applied saved per-key colors to HID");
             }
             catch (Exception ex)
@@ -1260,30 +1078,14 @@ namespace Uniwill_Control_Utility.Views.Pages
             return new System.Windows.DataTemplate { VisualTree = text };
         }
 
-        /// <summary>Effects that support a 7-color palette.</summary>
-        internal static readonly HashSet<KeyboardEffect> s_multiColor7Effects = new()
+        /// <summary>The picker's colours as the effect takes them: as many as it has room for, and Marquee runs them backwards.</summary>
+        private List<(byte R, byte G, byte B)> PaletteFor(KeyboardEffect effect)
         {
-            KeyboardEffect.Breathing,
-            KeyboardEffect.Wave,
-            KeyboardEffect.Random,
-            KeyboardEffect.Ripple,
-            KeyboardEffect.TouchRipple,
-            KeyboardEffect.Marquee,
-            KeyboardEffect.Raindrop,
-            KeyboardEffect.Aurora,
-            KeyboardEffect.TouchAurora,
-            KeyboardEffect.TouchSpark,
-            KeyboardEffect.Spark,
-            KeyboardEffect.Matrix,
-        };
-
-        internal static readonly HashSet<KeyboardEffect> s_multiColor4Effects = new()
-        {
-            KeyboardEffect.GamingMode,
-        };
-
-        internal static bool IsMultiColor7Effect(KeyboardEffect effect) => s_multiColor7Effects.Contains(effect);
-        internal static bool IsMultiColor4Effect(KeyboardEffect effect) => s_multiColor4Effects.Contains(effect);
+            List<(byte R, byte G, byte B)> colors = MultiColorPicker.GetColors().Select(c => (c.R, c.G, c.B)).ToList();
+            if (effect == KeyboardEffect.Marquee)
+                colors.Reverse();
+            return effect.PaletteSize() is > 0 and var size ? colors.Take(size).ToList() : colors;
+        }
 
         /// <summary>Effects that support a touch-reactive variant (Random, Ripple, Aurora, Spark).</summary>
         private static readonly HashSet<KeyboardEffect> s_touchReactiveEffects = new()
@@ -1374,7 +1176,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             BrightnessSeparator.Visibility = tsBetterRgbEngine.IsChecked == true && ModeToggle.IsChecked != true
                 ? Visibility.Collapsed : Visibility.Visible;
 
-            if (s_multiColor7Effects.Contains(effect))
+            if (effect.PaletteSize() == 7)
             {
                 ColorRow.Visibility = Visibility.Collapsed;
                 MultiColorRow.Visibility = Visibility.Visible;
@@ -1382,7 +1184,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 MultiColorSubtitle.Text = "7 colors required for this effect";
                 MultiColorPicker.SetColors(MultiColorPicker.GetColors(), 7);
             }
-            else if (s_multiColor4Effects.Contains(effect))
+            else if (effect.PaletteSize() == 4)
             {
                 ColorRow.Visibility = Visibility.Collapsed;
                 MultiColorRow.Visibility = Visibility.Visible;
@@ -1477,7 +1279,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             if (ModeToggle.IsChecked == true)
             {
                 // Per-key mode: turn on/off without switching to effects
-                if (_hidService?.IsAvailable == true)
+                if (_keyboard is not null)
                 {
                     if (tsKeyboardPower.IsChecked == true)
                         ApplyPerKeyColorsToHid();
@@ -1487,7 +1289,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                         if (streamer != null && KeyboardSettingsService.Load().Engine == KeyboardEngine.BetterRGB)
                             streamer.StopEngine("power-off");
                         else
-                            _hidService.TurnOff();
+                            _keyboard.TurnOff();
                     }
                 }
             }
@@ -1549,7 +1351,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             if (ModeToggle.IsChecked == true)
             {
                 // Per-key mode: turn on/off without switching to effects (same as power toggle).
-                if (_hidService?.IsAvailable == true)
+                if (_keyboard is not null)
                 {
                     if (effectiveOn)
                         ApplyPerKeyColorsToHid();
@@ -1561,10 +1363,10 @@ namespace Uniwill_Control_Utility.Views.Pages
                             streamer.StopEngine("auto-power-battery");
                             // StopEngine alone leaves the last streamed frame lit — pair
                             // it with a one-shot TurnOff (as RequestIdleOff does).
-                            _hidService?.TurnOff();
+                            _keyboard?.TurnOff();
                         }
                         else
-                            _hidService.TurnOff();
+                            _keyboard.TurnOff();
                     }
                 }
             }
@@ -1582,10 +1384,10 @@ namespace Uniwill_Control_Utility.Views.Pages
                         streamer.StopEngine("auto-power-battery");
                         // StopEngine alone leaves the last streamed frame lit — pair
                         // it with a one-shot TurnOff (as RequestIdleOff does).
-                        _hidService?.TurnOff();
+                        _keyboard?.TurnOff();
                     }
                     else
-                        _hidService?.TurnOff();
+                        _keyboard?.TurnOff();
                 }
             }
 
@@ -1638,20 +1440,20 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void ApplyPerKeyBrightness()
         {
-            if (_hidService == null || !_hidService.IsAvailable)
+            if (_keyboard is null)
                 return;
 
             try
             {
                 int brightnessLevel = (int)BrightnessSliderPerKey.Value;
                 int brightnessPercent = (brightnessLevel * 100) / 7;
-                _hidService.SetPerKeyBrightness(brightnessPercent);
+                _keyboard.SetKeysBrightness(brightnessPercent);
 
                 // Re-send per-key colors so the brightness takes effect
                 if (_settings != null)
                 {
                     var colors = _settings.GetPerKeyColors();
-                    _hidService.SendAllPerKeyColorsFromDict(colors);
+                    _keyboard.ShowKeys(colors);
                 }
 
                 Debug.WriteLine($"[KBD] Per-key brightness set to {brightnessPercent}%");
@@ -1696,7 +1498,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 return;
             }
 
-            if (_hidService is null || !_hidService.IsAvailable) return;
+            if (_keyboard is null) return;
 
             try
             {
@@ -1713,44 +1515,20 @@ namespace Uniwill_Control_Utility.Views.Pages
 
                     if (effect == KeyboardEffect.Static)
                     {
-                        // Static: use SetColor to update color and brightness without
-                        // the off/reset/on cycle that TurnOnWithEffect causes (visible blackout).
-                        _hidService.SetColor(color.R, color.G, color.B, brightnessPercent);
-                    }
-                    else if (effect == KeyboardEffect.Rainbow)
-                    {
-                        // Rainbow: use software-driven per-key gradient.
-                        // The ITE firmware's built-in Rainbow (0x05) leaves the leftmost
-                        // columns dark due to a hardcoded LED layout mismatch.
-                        _hidService.SendRainbowEffect(brightnessPercent);
+                        // Without the dark moment that starting an effect takes.
+                        _keyboard.SetColor(color.R, color.G, color.B, brightnessPercent);
                     }
                     else
                     {
-                        // For animated and multi-color effects, use TurnOnWithEffect only
-                        // when switching effects. For brightness/color changes on the same
-                        // effect, use incremental updates to avoid the off/reset blackout.
-                        bool touchReactive = tsTouchReactive.IsChecked == true;
-                        _hidService.TurnOnWithEffect(
-                            color.R, color.G, color.B, brightnessPercent,
-                            effect, speed, _currentDirection, touchReactive);
-                    }
-
-                    // Multi-color palette (after effect is set).
-                    if (s_multiColor7Effects.Contains(effect))
-                    {
-                        var colors = effect == KeyboardEffect.Marquee
-                            ? MultiColorPicker.GetColors().AsEnumerable().Reverse().ToList()
-                            : MultiColorPicker.GetColors();
-                        _hidService.SetMultiColor(colors);
-                    }
-                    else if (s_multiColor4Effects.Contains(effect))
-                    {
-                        _hidService.SetMultiColor(MultiColorPicker.GetColors().Take(4));
+                        _keyboard.RunEffect(effect, color.R, color.G, color.B, brightnessPercent,
+                            speed, _currentDirection, tsTouchReactive.IsChecked == true);
+                        if (effect.PaletteSize() > 0)
+                            _keyboard.SetPalette(PaletteFor(effect));
                     }
                 }
                 else
                 {
-                    _hidService.TurnOff();
+                    _keyboard.TurnOff();
                 }
 
                 SaveSettings();
@@ -1824,7 +1602,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void FillAll_Click(object sender, RoutedEventArgs e)
         {
-            if (_hidService == null || !_hidService.IsAvailable)
+            if (_keyboard is null)
             {
                 _statusText.Text = LocalizationService.Get("HID controller not available.");
                 return;
@@ -1835,7 +1613,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             try
             {
                 // Update visualizer first (UI thread).
-                for (int i = 0; i < KeyboardHidService.MaxPerKeyZones; i++)
+                for (int i = 0; i < _keyboard.KeyCount; i++)
                 {
                     _visualizer.SetZoneColor(i, color);
                 }
@@ -1845,7 +1623,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
                 // Build color dict for HID send.
                 var colors = new Dictionary<int, (byte, byte, byte)>();
-                for (int i = 0; i < KeyboardHidService.MaxPerKeyZones; i++)
+                for (int i = 0; i < _keyboard.KeyCount; i++)
                     colors[i] = (color.R, color.G, color.B);
 
                 // Save to disk first so the color data persists even if the HID
@@ -1860,7 +1638,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 if (streamer != null)
                     streamer.SetParams(_settings);
                 else
-                    _hidService.SendAllPerKeyColorsFromDict(colors);
+                    _keyboard.ShowKeys(colors);
 
                 _visualizer.ClearSelection();
                 _statusText.Text = $"All keys set to {color}.";
@@ -1877,7 +1655,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void Apply_Click(object sender, RoutedEventArgs e)
         {
-            if (_hidService == null || !_hidService.IsAvailable)
+            if (_keyboard is null)
             {
                 _statusText.Text = LocalizationService.Get("HID controller not available.");
                 return;
@@ -1920,7 +1698,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 if (streamer != null)
                     streamer.SetParams(_settings);
                 else
-                    _hidService.SendAllPerKeyColorsFromDict(allColors);
+                    _keyboard.ShowKeys(allColors);
 
                 Debug.WriteLine($"[KBD-PERKEY] Applied {color} to zones: {string.Join(", ", selected)}");
                 _statusText.Text = $"Applied {color} to {selected.Count} key{(selected.Count > 1 ? "s" : "")}.";
@@ -1994,13 +1772,13 @@ namespace Uniwill_Control_Utility.Views.Pages
 
                 int timeoutMs = s_idleTimerOptions[selectedIndex].Seconds * 1000;
 
-                if (idleMs >= timeoutMs && _hidService?.IsAvailable == true)
+                if (idleMs >= timeoutMs && _keyboard is not null)
                 {
                     var streamer = GetRunningStreamer();
                     if (streamer != null)
                         streamer.RequestIdleOff(); // stops the loop, then turns off
                     else
-                        _hidService.TurnOff();
+                        _keyboard.TurnOff();
                     _keyboardWasIdleOff = true;
                     _idleCheckTimer.IsEnabled = false;
                     _idleWakeTimer.IsEnabled = true;

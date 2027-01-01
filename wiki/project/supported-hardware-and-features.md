@@ -64,7 +64,7 @@ flowchart TB
     Adaptive --> DA[DeviceApplier]
     Automations --> PPA
     FanPage[Fan Control] --> EC[UniwillECService]
-    KeyboardPage[Keyboard] --> KBD[KeyboardHidService]
+    KeyboardPage[Keyboard] --> KBD[ILaptopLighting]
     FlydigiPage[Flydigi Cooler] --> FHID[FlydigiCoolerHidService]
     FlydigiPage --> FBLE[FlydigiCoolerBleService]
     HydroPage[Hydro UI] --> WC[WaterCoolerService]

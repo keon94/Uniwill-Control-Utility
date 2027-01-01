@@ -16,10 +16,11 @@
 ├── UCU.Client/               EngineClient RPC + capability proxies (the app's only EC path)
 ├── UCU.Hardware/             IEcVendor, ILaptopEc (what the engine needs from an EC) and access that
 │                             fits any laptop; engine-only assembly
-├── UCU.Platform/             IVendor, and what UCU has to know about a laptop (Machine, Chassis);
-│                             no vendor names
+├── UCU.Platform/             IVendor, and what UCU has to know about a laptop (Machine, Chassis,
+│                             Devices: what the app drives itself); no vendor names
 ├── Vendors/                  UCU.Vendors.Uniwill defines each laptop model; UCU.Vendors.Uniwill.Ec
-│                             drives their EC (UniwillEc, \\.\ACPIDriver) and is engine-only
+│                             drives their EC (UniwillEc, \\.\ACPIDriver) and is engine-only;
+│                             UCU.Vendors.Uniwill.Devices has the lighting and the Performance button
 ├── UCU.Storage/              Data access layer: IConfigStore and its SQLite store (ucu.db)
 ├── UCU.Engine/               The UCUEngine service (pipe server, dispatcher, queues, gate,
 │                             firmware-variable guard, watchdog, AppSupervision, AppSessionLauncher,
@@ -79,7 +80,8 @@
 | --- | --- | --- |
 | EC via engine | `EcTelemetryService`, `EngineLifecycle`, `EcPlatformResolver`, `EcDriverDetectionService`, `EcSmartFanControl` | Telemetry cache over RPC proxies, engine install/start, platform identity, driver prerequisite, smart-fan loop (writes via capabilities). |
 | Platform hardware | `HardwareMonitoringService`, `GpuInventoryService`, `ThisLaptop` | Telemetry leases and identity (app-side). |
-| Peripheral sessions | `KeyboardHidService`, `FlydigiCoolerHidService`, `FlydigiCoolerBleService`, `WaterCoolerService`/`HydroUIService` | Transport lifecycle and commands. |
+| Lighting | `LightingApplier`, `LightingProfiles`, `BetterRgbStreamService` | Saved settings onto the vendor's `ILaptopLighting`, profiles, and frames rendered by UCU. |
+| Peripheral sessions | `FlydigiCoolerHidService`, `FlydigiCoolerBleService`, `WaterCoolerService`/`HydroUIService` | Transport lifecycle and commands. |
 | Smart control | `EcSmartFanControl`, `FlydigiSmartControl`, `FlydigiBs1SmartControl` | Temperature-driven periodic control. |
 | Profiles | `PresetArbiter`, `PresetProfileApplier`, `AdaptivePresetManager`, `PresetBackupService`, `DeviceApplier`, `PowerContractStore`, `PowerGuardianService` | Intent arbitration (serialization, boot grace, Adaptive ownership, debounce), profile storage, translation, application, override, import/export, and the persisted applied-power contract with its opt-in drift-healing guardian. |
 | Overlay/performance | `OverlayManagerService`, `OverlayState`, `OverlaySettingsStore`, `Performance/*` | Overlay lifecycle, which overlay the app in front gets, telemetry and FPS sources. |
@@ -122,7 +124,6 @@ The app projects contain about 60,800 C# lines and 14,500 XAML lines; the engine
 | `Services/HydroUIService.cs` | 2,487 |
 | `Services/FlydigiCoolerHidService.cs` | 2,439 |
 | `Views/Pages/Adaptive.xaml.cs` | 1,975 |
-| `Services/KeyboardHidService.cs` | 1,962 |
 | `Views/Pages/Presets.xaml.cs` | 1,488 |
 | `Views/Pages/FanControl.xaml.cs` | 1,397 |
 

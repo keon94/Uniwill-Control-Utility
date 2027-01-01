@@ -5,10 +5,10 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Media;
+using UCU.Platform.Devices;
 using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Properties;
 using Uniwill_Control_Utility.Services;
-using Uniwill_Control_Utility.Views.Pages;
 
 namespace Uniwill_Control_Utility.Services
 {
@@ -22,12 +22,12 @@ namespace Uniwill_Control_Utility.Services
     /// per frame (send_frame, better_rgb.c:1708-1745), paced to the target FPS.
     ///
     /// Transport gate: the reference negotiates the RGB runtime mode ONLY on the
-    /// 0xFF03/MI_01 interface (resolve_device_path, 968-1004). If KeyboardHidService
-    /// did not find that interface, this engine refuses to start (watchdog then
+    /// 0xFF03/MI_01 interface (resolve_device_path, 968-1004). If the keyboard
+    /// has no stream, this engine refuses to start (watchdog then
     /// falls back to the Hardware MCU path) — there is no announce fallback.
     ///
     /// Handle ownership: while running, this service owns the ONLY live keyboard-zone
-    /// HID consumer. The Keyboard page and DeviceApplier route their applies through
+    /// consumer. The Keyboard page and DeviceApplier route their applies through
     /// SetParams instead of opening their own handles — concurrent report traffic
     /// would corrupt the feature → WriteFile pairing.
     ///
@@ -83,7 +83,7 @@ namespace Uniwill_Control_Utility.Services
         private const int LightBarSyncIntervalMs = 100;
 
         private readonly object _engineLock = new();
-        private KeyboardHidService? _hid;
+        private ILaptopLighting? _lighting;
         private CancellationTokenSource? _loopCts;
         private Task? _loopTask;
 
@@ -148,8 +148,8 @@ namespace Uniwill_Control_Utility.Services
             _disposed = true;
             _loopCts?.Cancel();
             _loopCts?.Dispose();
-            _hid?.Dispose();
-            _hid = null;
+            _lighting?.Dispose();
+            _lighting = null;
             _frameState = null;
         }
 
@@ -241,16 +241,16 @@ namespace Uniwill_Control_Utility.Services
                 // when the loop already stopped (a force-close cancels the loop first,
                 // leaving _running false), so the keyboard is never left stuck in the
                 // BetterRGB UserMode snapshot.
-                if (_hid != null)
+                if (_lighting != null)
                 {
                     try
                     {
-                        _hid.ExitUserModeStream();
+                        _lighting.Keyboard.Stream?.Stop();
                     }
                     catch (Exception) { /* handle may already be dead */ }
 
-                    _hid.Dispose();
-                    _hid = null;
+                    _lighting.Dispose();
+                    _lighting = null;
                 }
 
                 // Light bar sync: when the sync owns the strip and the engine stops for
@@ -476,19 +476,14 @@ namespace Uniwill_Control_Utility.Services
             StopEngine("idle-off");
             _ = Task.Run(() =>
             {
-                var hid = new KeyboardHidService();
                 try
                 {
-                    if (hid.Open())
-                        hid.TurnOff();
+                    using ILaptopLighting? lighting = ThisLaptop.Vendor.OpenLighting();
+                    lighting?.Keyboard.TurnOff();
                 }
                 catch (Exception ex)
                 {
                     Log.Warning("[BetterRGB] Idle-off turn off failed: {Message}", ex.Message);
-                }
-                finally
-                {
-                    hid.Dispose();
                 }
             });
         }
@@ -620,7 +615,7 @@ namespace Uniwill_Control_Utility.Services
                 if (_running || _disposed)
                     return false; // another start won the window; do not blink the keyboard again
 
-                KeyboardHidService? hid = null;
+                ILaptopLighting? lighting = null;
                 try
                 {
                     for (int open = 0; open < openRetries; open++)
@@ -628,14 +623,12 @@ namespace Uniwill_Control_Utility.Services
                         if (open > 0)
                             Thread.Sleep(retryDelayMs);
 
-                        hid = new KeyboardHidService();
-                        if (hid.Open())
+                        lighting = ThisLaptop.Vendor.OpenLighting();
+                        if (lighting != null)
                             break;
-                        hid.Dispose();
-                        hid = null;
                     }
 
-                    if (hid == null)
+                    if (lighting == null)
                     {
                         Log.Warning("[BetterRGB] Start attempt {Attempt}/{Total}: HID open ladder exhausted, no handle ({Reason})",
                             attempt, WatchdogAttempts, reason);
@@ -646,20 +639,20 @@ namespace Uniwill_Control_Utility.Services
                     // UsagePage 0xFF03 / MI_01 interface. No interface → no announce
                     // fallback (user decision) — the watchdog marks unsupported and the
                     // Hardware MCU path takes over.
-                    if (!hid.HasRgbStreamInterface)
+                    if (lighting.Keyboard.Stream is not { } stream)
                     {
                         Log.Warning("[BetterRGB] RGB stream interface (0xFF03/MI_01) not found on this device — refusing to start ({Attempt})", attempt);
-                        hid.Dispose();
+                        lighting.Dispose();
                         continue;
                     }
 
                     Thread.Sleep(FirmwareSettleMs);
 
-                    if (!hid.EnterCustomModeC())
+                    if (!stream.Start())
                     {
                         Log.Warning("[BetterRGB] Start attempt {Attempt}/{Total}: RGB runtime mode handshake (0x33/0x32) rejected on the 0xFF03/MI_01 interface ({Reason})",
                             attempt, WatchdogAttempts, reason);
-                        hid.Dispose();
+                        lighting.Dispose();
                         continue;
                     }
 
@@ -678,7 +671,7 @@ namespace Uniwill_Control_Utility.Services
                         if (fr > 0)
                             Thread.Sleep(FirstFrameRetryDelayMs);
                         RenderFrame(prm, _frameState, 0L, 0.0, frame);
-                        if (hid.SendStreamFrameInterleaved(frame))
+                        if (stream.Send(frame))
                         {
                             firstFrameOk = true;
                             break;
@@ -688,7 +681,7 @@ namespace Uniwill_Control_Utility.Services
                     {
                         Log.Warning("[BetterRGB] Start attempt {Attempt}/{Total}: first stream frame rejected on the 0xFF03/MI_01 interface ({Reason})",
                             attempt, WatchdogAttempts, reason);
-                        hid.Dispose();
+                        lighting.Dispose();
                         continue;
                     }
 
@@ -697,11 +690,11 @@ namespace Uniwill_Control_Utility.Services
                     {
                         if (_disposed)
                         {
-                            hid.Dispose();
+                            lighting.Dispose();
                             return false;
                         }
-                        _hid?.Dispose();
-                        _hid = hid;
+                        _lighting?.Dispose();
+                        _lighting = lighting;
                         _running = true;
                         _sendFailStreak = 0;
 
@@ -719,7 +712,7 @@ namespace Uniwill_Control_Utility.Services
                 {
                     Log.Warning("[BetterRGB] Start attempt {Attempt}/{Total} failed: {Message}",
                         attempt, WatchdogAttempts, ex.Message);
-                    hid?.Dispose();
+                    lighting?.Dispose();
                 }
             }
 
@@ -825,7 +818,7 @@ namespace Uniwill_Control_Utility.Services
                     bool ok = false;
                     try
                     {
-                        ok = _hid != null && _hid.SendStreamFrameInterleaved(frame);
+                        ok = _lighting?.Keyboard.Stream?.Send(frame) == true;
                     }
                     catch (Exception)
                     {
@@ -912,7 +905,7 @@ namespace Uniwill_Control_Utility.Services
                     // When sync flips off mid-stream, hand the strip back once.
                     if (ok)
                     {
-                        if (p.LightBarSync && _hid != null && _hid.IsLightBarAvailable)
+                        if (p.LightBarSync && _lighting?.LightBar != null)
                         {
                             var syncNowMs = CurrentMonotonicMs();
                             if (syncNowMs - _lastSyncPushMs >= LightBarSyncIntervalMs)
@@ -994,8 +987,8 @@ namespace Uniwill_Control_Utility.Services
         /// </summary>
         private bool TryInPlaceReconnect()
         {
-            var hid = _hid;
-            _ = Task.Run(() => hid?.Dispose());
+            var dead = _lighting;
+            _ = Task.Run(() => dead?.Dispose());
 
             // Settle before the first handshake: a device that is mid-reset (wake, mux
             // switch) accepts the handshake reports and every attempt blinks the keyboard.
@@ -1008,19 +1001,18 @@ namespace Uniwill_Control_Utility.Services
                 if (p == null)
                     return false;
 
-                var fresh = new KeyboardHidService();
-                if (fresh.Open() && fresh.HasRgbStreamInterface && fresh.EnterCustomModeC()
-                    && ProbeStreamAlive(fresh))
+                ILaptopLighting? fresh = ThisLaptop.Vendor.OpenLighting();
+                if (fresh?.Keyboard.Stream is { } stream && stream.Start() && ProbeStreamAlive(stream))
                 {
                     lock (_engineLock)
                     {
-                        _hid = fresh;
+                        _lighting = fresh;
                     }
                     _sendFailStreak = 0;
                     Log.Information("[BetterRGB] In-place USB device reconnected successfully, resuming animation without timeline reset");
                     return true;
                 }
-                fresh.Dispose();
+                fresh?.Dispose();
             }
             return false;
         }
@@ -1032,12 +1024,12 @@ namespace Uniwill_Control_Utility.Services
         /// more (handshake clears the plane). The probe write itself is invisible — the
         /// handshake already cleared the plane — so it adds no blink of its own.
         /// </summary>
-        private static bool ProbeStreamAlive(KeyboardHidService hid)
+        private static bool ProbeStreamAlive(IKeyboardStream stream)
         {
             var probe = new byte[BetterRgbFrameRenderer.FrameSize];
             try
             {
-                return hid.SendStreamFrameInterleaved(probe);
+                return stream.Send(probe);
             }
             catch (Exception)
             {
@@ -1057,8 +1049,7 @@ namespace Uniwill_Control_Utility.Services
         /// </summary>
         private void PushLightBarSync(byte[] frame512)
         {
-            var hid = _hid;
-            if (hid == null || !hid.IsLightBarAvailable)
+            if (_lighting?.LightBar is not { } strip)
                 return;
             if (!BetterRgbFrameRenderer.SampleBottomRowColor(frame512, out var r, out var g, out var b))
                 return;
@@ -1075,7 +1066,7 @@ namespace Uniwill_Control_Utility.Services
                 _syncG = (int)Math.Round(_syncG + (g - _syncG) * LightBarSyncEase);
                 _syncB = (int)Math.Round(_syncB + (b - _syncB) * LightBarSyncEase);
             }
-            hid.LightBarSetColor((byte)_syncR, (byte)_syncG, (byte)_syncB, 100);
+            strip.SetColor((byte)_syncR, (byte)_syncG, (byte)_syncB, 100);
         }
 
         /// <summary>
@@ -1105,21 +1096,19 @@ namespace Uniwill_Control_Utility.Services
         /// </summary>
         private void ApplyLightBarShutdownFallback()
         {
-            var hid = new KeyboardHidService();
             try
             {
-                if (!hid.Open() || !hid.IsLightBarAvailable)
+                using ILaptopLighting? lighting = ThisLaptop.Vendor.OpenLighting();
+                if (lighting?.LightBar is not { } strip)
                     return;
 
                 // Lowest light bar brightness level — the same floor the Light Bar
                 // page slider uses.
                 const int minBrightness = 10;
-                byte hidSpeed = (byte)(11 - Math.Clamp(Settings.Default.LightBarSpeed, 0, 11));
 
                 Thread.Sleep(FirmwareSettleMs);
-                hid.LightBarTurnOn(Settings.Default.LightBarR, Settings.Default.LightBarG,
-                    Settings.Default.LightBarB, minBrightness);
-                hid.LightBarSetEffect(0x03, hidSpeed, minBrightness);
+                strip.TurnOn(Settings.Default.LightBarR, Settings.Default.LightBarG, Settings.Default.LightBarB,
+                    minBrightness, LightBarEffect.Wave, Settings.Default.LightBarSpeed);
                 Log.Information("[BetterRGB] Light bar sync shutdown: strip set to Wave at min brightness ({Brightness})",
                     minBrightness);
             }
@@ -1127,80 +1116,27 @@ namespace Uniwill_Control_Utility.Services
             {
                 Log.Warning("[BetterRGB] Light bar shutdown fallback failed: {Message}", ex.Message);
             }
-            finally
-            {
-                hid.Dispose();
-            }
         }
 
         /// <summary>
-        /// One-shot firmware-effect apply at the current prm (watchdog fallback and
-        /// AC-battery fallback). Mirrors DeviceApplier.ApplyKeyboardHid's sequence on a
-        /// temporary handle. OpenRevo: "Hardware MCU effect applied: effect=, speed=, enabled=".
+        /// Runs the controller's own effect of these settings once: when streaming failed, on
+        /// battery, and when the app closes.
         /// </summary>
         private static void ApplyHardwareFallback(KeyboardSettings settings, string reason)
         {
-            var hid = new KeyboardHidService();
             try
             {
-                if (!hid.Open())
+                using ILaptopLighting? lighting = ThisLaptop.Vendor.OpenLighting();
+                if (lighting is null)
                     return;
 
-                int brightnessPercent = (Math.Clamp(settings.Brightness, 1, 7) * 100) / 7;
-                byte speed = settings.Speed;
-
-                if (settings.PerKeyMode)
-                {
-                    hid.TurnOn(settings.ColorR, settings.ColorG, settings.ColorB, brightnessPercent);
-                    hid.SetEffect(KeyboardEffect.Static);
-                    hid.SendAllPerKeyColorsFromDict(settings.GetPerKeyColors());
-                }
-                else if (settings.EffectMode == KeyboardEffect.Rainbow)
-                {
-                    hid.SendRainbowEffect(brightnessPercent);
-                }
-                else
-                {
-                    hid.TurnOnWithEffect(settings.ColorR, settings.ColorG, settings.ColorB,
-                        brightnessPercent, settings.EffectMode, speed, settings.Direction, settings.TouchReactive);
-
-                    var colors = ParseColorList(settings.MultiColors);
-                    if (colors.Count > 0)
-                    {
-                        if (Keyboard.IsMultiColor7Effect(settings.EffectMode))
-                        {
-                            if (settings.EffectMode == KeyboardEffect.Marquee)
-                            {
-                                var reversed = new List<Color>();
-                                for (int i = colors.Count - 1; i >= 0; i--)
-                                    reversed.Add(colors[i]);
-                                hid.SetMultiColor(reversed);
-                            }
-                            else
-                            {
-                                hid.SetMultiColor(colors);
-                            }
-                        }
-                        else if (Keyboard.IsMultiColor4Effect(settings.EffectMode))
-                        {
-                            var first4 = new List<Color>();
-                            for (int i = 0; i < 4 && i < colors.Count; i++)
-                                first4.Add(colors[i]);
-                            hid.SetMultiColor(first4);
-                        }
-                    }
-                }
-
+                LightingApplier.WriteKeyboard(lighting.Keyboard, settings);
                 Log.Information("[BetterRGB] Hardware MCU effect applied: effect={Effect}, speed={Speed}, enabled=true ({Reason})",
-                    settings.EffectMode, speed, reason);
+                    settings.EffectMode, settings.Speed, reason);
             }
             catch (Exception ex)
             {
                 Log.Warning("[BetterRGB] Hardware fallback apply failed: {Message}", ex.Message);
-            }
-            finally
-            {
-                hid.Dispose();
             }
         }
 
