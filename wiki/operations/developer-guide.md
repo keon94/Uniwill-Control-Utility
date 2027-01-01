@@ -131,7 +131,7 @@ Installing the MSI over an older version upgrades it in place and keeps settings
 | Built-in/custom presets | `Presets.xaml.cs`, `PresetProfileApplier.cs`, `CustomPreset.cs`, `ThisLaptop.cs` |
 | Adaptive Mode | `Adaptive.xaml.cs`, `AdaptivePresetManager.cs`, `DeviceApplier.cs` |
 | EC fan/battery/power | `UniwillECService.cs`, `FanControl.xaml.cs`, protocol docs |
-| Keyboard | `KeyboardHidService.cs`, `Keyboard.xaml.cs`, keyboard protocol doc |
+| Keyboard, light bar | `LightingApplier.cs`, `Keyboard.xaml.cs`, `LightBar.xaml.cs`; the driver in `UCU.Vendors.Uniwill.Devices/Ite8291`, keyboard protocol doc |
 | Flydigi | HID/BLE services, protocol models, `FlydigiCooler.xaml.cs` |
 | Hydro UI | `WaterCoolerService.cs`, `Watercooler.xaml.cs`, protocol models |
 | Monitoring/overlay | `HardwareMonitoringService.cs`, `Performance/*`, overlay view model/window |

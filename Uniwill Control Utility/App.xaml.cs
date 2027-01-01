@@ -1196,7 +1196,7 @@ namespace Uniwill_Control_Utility
             await Task.WhenAll(
                 Views.Windows.MainWindow.ApplyOnStart(),
                 Task.Run(Views.Windows.MainWindow.ApplyEcSettingsOnStartAsync),
-                Views.Windows.MainWindow.AsyncApplyKeyboardOnStart());
+                Task.Run(Views.Windows.MainWindow.AsyncApplyKeyboardOnStart));
         }
 
         /// <summary>One subscription per process to the engine's Running transition.</summary>

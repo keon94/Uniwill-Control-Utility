@@ -6,6 +6,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
+using UCU.Platform.Devices;
+using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Properties;
 using Uniwill_Control_Utility.Services;
 using Uniwill_Control_Utility.Views.Controls;
@@ -17,7 +19,7 @@ namespace Uniwill_Control_Utility.Views.Pages
     /// </summary>
     public partial class LightBar : Page
     {
-        private KeyboardHidService? _hidService;
+        private ILaptopLighting? _lighting;
         private DeviceApplier? _deviceApplier;
         private bool _isFirstLoad = true;
 
@@ -43,18 +45,15 @@ namespace Uniwill_Control_Utility.Views.Pages
         // live parameter snapshot), so the overlay tracks engine start/stop and
         // a SetParams flag flip while this page is open, with no cached state.
 
-        // Supported effects for the light bar (zone 2).
-        // Each entry: (display name, effect byte, requires speed, color count)
-        // colorCount=0 means no color control (fixed palette, e.g. Wave)
-        // colorCount=1 means single color picker
-        private static readonly (string Name, byte Value, bool HasSpeed, int ColorCount)[] Effects = new (string, byte, bool, int)[]
+        /// <summary>The effects in the order of <see cref="LightBarEffect"/>, with the rows each one needs.</summary>
+        private static readonly (string Name, bool HasSpeed, bool HasColor)[] Effects =
         {
-            ("Static",    0x01, false, 1),
-            ("Breathing", 0x02, true,  1),
-            ("Wave",      0x03, true,  0),   // Fixed rainbow palette — no color control
-            ("Loading",   0x04, true,  1),
-            ("Marquee",   0x05, true,  0),   // Fixed palette — no color control
-            ("Meteor",    0x06, true,  1),
+            ("Static", false, true),
+            ("Breathing", true, true),
+            ("Wave", true, false), // its own rainbow
+            ("Loading", true, true),
+            ("Marquee", true, false), // its own colours
+            ("Meteor", true, true),
         };
 
         /// <summary>
@@ -97,23 +96,18 @@ namespace Uniwill_Control_Utility.Views.Pages
             {
                 try
                 {
-                    var service = new KeyboardHidService();
-                    bool available = service.Open();
+                    ILaptopLighting? lighting = ThisLaptop.Vendor.OpenLighting();
+                    if (lighting?.LightBar is null)
+                    {
+                        lighting?.Dispose();
+                        return;
+                    }
 
                     Application.Current.Dispatcher.Invoke(() =>
                     {
-                        if (available && service.IsLightBarAvailable)
-                        {
-                            _hidService = service;
-                            LightBarAvailable.Visibility = Visibility.Visible;
-                            LightBarUnavailable.Visibility = Visibility.Collapsed;
-                            Debug.WriteLine("[LB] HID light bar available");
-                        }
-                        else
-                        {
-                            service.Dispose();
-                            Debug.WriteLine("[LB] HID light bar not available");
-                        }
+                        _lighting = lighting;
+                        LightBarAvailable.Visibility = Visibility.Visible;
+                        LightBarUnavailable.Visibility = Visibility.Collapsed;
                     });
                 }
                 catch (Exception ex)
@@ -130,7 +124,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void PopulateEffects()
         {
-            foreach (var (name, _, _, _) in Effects)
+            foreach (var (name, _, _) in Effects)
             {
                 // Localize at population: the selected-value box is a ContentPresenter
                 // inside the ComboBox template (TemplatedParent set), so
@@ -163,20 +157,38 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
         }
 
-        private byte GetSelectedEffect()
+        /// <summary>What the controls ask for. An "on" of false keeps the rest, for the next time.</summary>
+        private LightBarLighting ReadControls(bool on)
         {
-            int index = cbEffect.SelectedIndex;
-            if (index >= 0 && index < Effects.Length)
-                return Effects[index].Value;
-            return 0x01; // Static fallback
+            Color color = ColorPicker.SelectedColor;
+            return new LightBarLighting
+            {
+                Power = on,
+                ColorR = color.R,
+                ColorG = color.G,
+                ColorB = color.B,
+                Brightness = (int)BrightnessSlider.Value,
+                Effect = cbEffect.SelectedIndex,
+                Speed = (int)SpeedSlider.Value,
+            };
         }
 
-        private (bool HasSpeed, int ColorCount) GetSelectedEffectInfo()
+        /// <summary>
+        /// Writes the controls to the strip in the background, unless the keyboard streams to it:
+        /// then they are only saved, and run once the stream gives it back.
+        /// </summary>
+        private void Write(bool on, bool alreadyOn = false, int settleMs = 50)
         {
-            int index = cbEffect.SelectedIndex;
-            if (index >= 0 && index < Effects.Length)
-                return (Effects[index].HasSpeed, Effects[index].ColorCount);
-            return (false, 1);
+            if (_lighting?.LightBar is not { } strip)
+                return;
+
+            LightBarLighting lightBar = ReadControls(on);
+            _ = Task.Run(() =>
+            {
+                Thread.Sleep(settleMs);
+                if (!IsBetterRgbSyncActive())
+                    LightingApplier.WriteLightBar(strip, lightBar, alreadyOn);
+            });
         }
 
         private void Page_Loaded(object sender, RoutedEventArgs e)
@@ -209,32 +221,11 @@ namespace Uniwill_Control_Utility.Views.Pages
             // bottom-row mirror instead; it restores these settings when sync stops).
             bool unpluggedNow = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus
                 == System.Windows.Forms.PowerLineStatus.Offline;
-            if (Settings.Default.LightBarEnabled && _hidService != null
+            if (Settings.Default.LightBarEnabled
                 && !(Settings.Default.LightBarAutoPowerOffOnBattery && unpluggedNow)
                 && !IsBetterRgbSyncActive())
             {
-                _ = Task.Run(() =>
-                {
-                    try
-                    {
-                        Thread.Sleep(200);
-                        byte r = Settings.Default.LightBarR;
-                        byte g = Settings.Default.LightBarG;
-                        byte b = Settings.Default.LightBarB;
-                        int brightness = Math.Clamp(Settings.Default.LightBarBrightness, 10, 100);
-                        byte effect = GetSelectedEffect();
-                        // UI speed is 0-11 (slow→fast), HID speed is 0-11 (fast→slow)
-                        byte hidSpeed = (byte)(11 - SpeedSlider.Value);
-
-                        _hidService?.LightBarTurnOn(r, g, b, brightness);
-                        _hidService?.LightBarSetEffect(effect, hidSpeed, brightness);
-                        Debug.WriteLine($"[LB] Page_Loaded apply: enabled=true, color=({r},{g},{b}), brightness={brightness}, effect=0x{effect:X2}, hidSpeed={hidSpeed}");
-                    }
-                    catch (Exception ex)
-                    {
-                        Debug.WriteLine($"[LB] Page_Loaded apply failed: {ex.Message}");
-                    }
-                });
+                Write(on: true, settleMs: 200);
             }
         }
 
@@ -331,49 +322,17 @@ namespace Uniwill_Control_Utility.Views.Pages
                 if (_pendingApply)
                 {
                     _pendingApply = false;
-                    ApplyToHid();
+                    Write(on: tsLightBarPower.IsChecked == true, alreadyOn: true);
                 }
             };
         }
 
         private void TsLightBarPower_Toggled(object sender, RoutedEventArgs e)
         {
-            if (_isFirstLoad || _syncing || _hidService == null)
+            if (_isFirstLoad || _syncing || _lighting is null)
                 return;
 
-            bool isOn = tsLightBarPower.IsChecked == true;
-            var color = ColorPicker.SelectedColor;
-            int brightness = (int)BrightnessSlider.Value;
-            byte effect = GetSelectedEffect();
-            byte hidSpeed = (byte)(11 - SpeedSlider.Value);
-
-            _ = Task.Run(() =>
-            {
-                try
-                {
-                    Thread.Sleep(50);
-                    if (IsBetterRgbSyncActive())
-                    {
-                        Debug.WriteLine($"[LB] Power toggled (saved only): isOn={isOn}, sync owns strip");
-                        return;
-                    }
-                    if (isOn)
-                    {
-                        _hidService?.LightBarTurnOn(color.R, color.G, color.B, brightness);
-                        _hidService?.LightBarSetEffect(effect, hidSpeed, brightness);
-                    }
-                    else
-                    {
-                        _hidService?.LightBarTurnOff();
-                    }
-                    Debug.WriteLine($"[LB] Power toggled: isOn={isOn}");
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine($"[LB] Power toggle failed: {ex.Message}");
-                }
-            });
-
+            Write(on: tsLightBarPower.IsChecked == true);
             SaveSettings();
             ApplyPowerVisibility();
         }
@@ -405,46 +364,13 @@ namespace Uniwill_Control_Utility.Views.Pages
         /// </summary>
         private void TsAutoPowerUnplug_Toggled(object sender, RoutedEventArgs e)
         {
-            if (_isFirstLoad || _syncing || _hidService == null)
+            if (_isFirstLoad || _syncing || _lighting is null)
                 return;
 
             bool autoOn = tsAutoPowerUnplug.IsChecked == true;
             bool pluggedIn = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus
                 != System.Windows.Forms.PowerLineStatus.Offline;
-            bool effectiveOn = autoOn && !pluggedIn ? false : tsLightBarPower.IsChecked == true;
-
-            var color = ColorPicker.SelectedColor;
-            int brightness = (int)BrightnessSlider.Value;
-            byte effect = GetSelectedEffect();
-            byte hidSpeed = (byte)(11 - SpeedSlider.Value);
-
-            _ = Task.Run(() =>
-            {
-                try
-                {
-                    Thread.Sleep(50);
-                    if (IsBetterRgbSyncActive())
-                    {
-                        Debug.WriteLine($"[LB] Auto-power toggled (saved only): effectiveOn={effectiveOn}, sync owns strip");
-                        return;
-                    }
-                    if (effectiveOn)
-                    {
-                        _hidService?.LightBarTurnOn(color.R, color.G, color.B, brightness);
-                        _hidService?.LightBarSetEffect(effect, hidSpeed, brightness);
-                    }
-                    else
-                    {
-                        _hidService?.LightBarTurnOff();
-                    }
-                    Debug.WriteLine($"[LB] Auto-power toggled: autoOn={autoOn}, pluggedIn={pluggedIn}, effectiveOn={effectiveOn}");
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine($"[LB] Auto-power toggle failed: {ex.Message}");
-                }
-            });
-
+            Write(on: tsLightBarPower.IsChecked == true && (pluggedIn || !autoOn));
             SaveSettings();
         }
 
@@ -489,54 +415,14 @@ namespace Uniwill_Control_Utility.Views.Pages
             SaveSettings();
         }
 
-        private void ApplyToHid()
-        {
-            if (_hidService == null)
-                return;
-
-            bool isOn = tsLightBarPower.IsChecked == true;
-            var color = ColorPicker.SelectedColor;
-            int brightness = (int)BrightnessSlider.Value;
-            byte effect = GetSelectedEffect();
-            byte hidSpeed = (byte)(11 - SpeedSlider.Value);
-
-            _ = Task.Run(() =>
-            {
-                try
-                {
-                    Thread.Sleep(50);
-                    if (IsBetterRgbSyncActive())
-                        return; // sync owns the strip; the saved edit lands on disk only
-                    if (isOn)
-                    {
-                        _hidService?.LightBarSetColor(color.R, color.G, color.B, brightness);
-                        _hidService?.LightBarSetEffect(effect, hidSpeed, brightness);
-                    }
-                    else
-                    {
-                        _hidService?.LightBarTurnOff();
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine($"[LB] Apply failed: {ex.Message}");
-                }
-            });
-        }
-
         /// <summary>
-        /// Updates the visibility of Speed card, Color card, and MultiColor card
-        /// based on the currently selected effect.
+        /// Shows the speed and the colour only for an effect that has them.
         /// </summary>
         private void UpdateEffectUi()
         {
-            var (hasSpeed, colorCount) = GetSelectedEffectInfo();
-
-            // Speed card: visible only for animated effects
+            var (_, hasSpeed, hasColor) = Effects[Math.Clamp(cbEffect.SelectedIndex, 0, Effects.Length - 1)];
             SpeedCard.Visibility = hasSpeed ? Visibility.Visible : Visibility.Collapsed;
-
-            // Color card: hidden for fixed-palette effects (Wave, Marquee)
-            ColorCard.Visibility = colorCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+            ColorCard.Visibility = hasColor ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void SaveSettings()

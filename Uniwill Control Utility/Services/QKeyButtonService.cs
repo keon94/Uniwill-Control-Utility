@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Hosting;
 using Serilog;
-using System.Management;
 using System.Windows.Threading;
 using System;
 using System.Threading;
@@ -16,78 +15,22 @@ using UCU.Core.Supervision;
 namespace Uniwill_Control_Utility.Services
 {
     /// <summary>
-    /// Detects presses of the hardware Performance / Q-key button on Uniwill
-    /// NB02-platform laptops and cycles UCU's power presets.
-    ///
-    /// Detection: the EC's ACPI WMI provider — the same one UCU's Display page
-    /// instantiates for MiniLED Local Dimming — raises an AcpiTest_EventULong event
-    /// whose ULong payload is 176 (0xB0) for every physical press. That echo only
-    /// fires while 0x0741 bit0 is set: with bit0 clear the firmware consumes the
-    /// press itself (it walks its own 0x0751 cycle of 0xA0 / 0x20 / 0x30) and emits
-    /// nothing, so UCU keeps manual control armed permanently and arms it here at
-    /// startup. Verified 2026-10-12 by docs\acpi\WmiProbe.
-    ///
-    /// Because the press arrives as an event from the EC rather than as a register
-    /// latch, UCU's own preset applies can never be mistaken for a press and the
-    /// button stays live while a Custom preset holds manual control. Saved Custom
-    /// presets are therefore cycle members, matching OpenRevo's Office -> Gaming
-    /// -> Turbo -> Custom order.
-    ///
-    /// On a confirmed press the service advances to the next profile from
-    /// <see cref="PresetProfileApplier.GetCycleProfileNames"/> (the built-ins plus the
-    /// saved Custom slots, wrapping), applies it
-    /// through the same code path the UI
-    /// uses, and persists the selection in Settings so the Presets page and resume
-    /// handlers pick it up. A toast notification matching the UI and tray apply
-    /// paths announces the switch.
-    ///
-    /// Q-key LED: the EC firmware drives the LED from its own internal mode state,
-    /// and the 0x0751 literal in UniwillEc.ApplyOemStockMode is what recolors
-    /// it (Office white / Gaming yellow / Turbo red on this platform; other firmware
-    /// maps the same literals to its own colors). The corrected OpenRevo disassembly
-    /// (second linear sweep of its mode-apply function) shows Mechrevo/IDB firmware
-    /// recolors from the same 0x0751 literals and never writes a mode nibble to
-    /// 0x07AB, and UCU's ApplyOemStockMode already matches OpenRevo's 0x0751/0x07AB/
-    /// 0x0767/0x045B writes byte-for-byte — so no explicit LED sync is needed on any
-    /// family in the map, and the service never pokes those registers itself.
+    /// The laptop's Performance button switches UCU's presets: each press runs the next one of
+    /// <see cref="PresetProfileApplier.GetCycleProfileNames"/>, the same way a click on the Presets
+    /// page does, and says so in a toast. Hearing the button is the vendor's part
+    /// (<see cref="UCU.Platform.Devices.IDeviceVendor.WatchPerformanceButton"/>).
     /// </summary>
     public sealed class QKeyButtonService : IHostedService, IDisposable
     {
-        private const string WmiNamespace = @"root\WMI";
-        private const string PressEventQuery = "SELECT * FROM AcpiTest_EventULong";
-
-        /// <summary>
-        /// The EC's ULong payload for a physical Performance-button press. The same
-        /// provider raises other codes that are echoes of something else (168 = mode
-        /// state written programmatically, 240 = keyboard brightness) and they are
-        /// ignored.
-        /// </summary>
-        private const uint PressEchoCode = 176;
-
-        /// OpenRevo ignores presses closer together than this (its log prints
-        /// "Q-Key debounced (elapsed < 500ms)"), so a double-tap counts once.
-        private const int PressDebounceMs = 500;
-
-        /// Idle wait that only keeps the watcher alive until shutdown; the press
-        /// itself arrives through the EventArrived callback, never through this loop.
-        private const int ShutdownHeartbeatMs = 1000;
-
-        /// <summary>
-        /// Wait this long after host start before subscribing. Phase 1 startup
-        /// (startup settings apply) touches the EC; subscribing in parallel with
-        /// the handshake would race it.
-        /// </summary>
+        /// <summary>The startup settings go to the EC first; arming the button next to them would race them.</summary>
         private const int StartupDelayMs = 4000;
 
         private readonly IEngineCapability _engine;
         private readonly IFanCapability _fan;
         private readonly PresetArbiter _arbiter;
         private readonly CancellationTokenSource _cts = new();
-        private Task? _watchTask;
-
-        private volatile bool _providerUnavailableLogged;
+        private IDisposable? _button;
         private volatile bool _handlingPress;
-        private DateTime _lastPressAt = DateTime.MinValue;
         private bool _disposed;
         private Presets? _presetsPage;
 
@@ -106,25 +49,15 @@ namespace Uniwill_Control_Utility.Services
 
         public Task StartAsync(CancellationToken cancellationToken)
         {
-            _watchTask = Task.Run(() => WatchLoop(_cts.Token));
+            _ = Task.Run(() => WatchAsync(_cts.Token), cancellationToken);
             return Task.CompletedTask;
         }
 
-        public async Task StopAsync(CancellationToken cancellationToken)
+        public Task StopAsync(CancellationToken cancellationToken)
         {
             _cts.Cancel();
-            if (_watchTask is not null)
-            {
-                try
-                {
-                    await Task.WhenAny(_watchTask, Task.Delay(3000, CancellationToken.None));
-                }
-                catch (Exception ex)
-                {
-                    Log.Warning("[QKey] {ExceptionType} while stopping event watcher: {Message}",
-                        ex.GetType().Name, ex.Message);
-                }
-            }
+            _button?.Dispose();
+            return Task.CompletedTask;
         }
 
         public void Dispose()
@@ -132,112 +65,38 @@ namespace Uniwill_Control_Utility.Services
             if (_disposed)
                 return;
             _disposed = true;
-            _cts.Cancel();
+            _button?.Dispose();
             _cts.Dispose();
         }
 
-        private async Task WatchLoop(CancellationToken ct)
+        private async Task WatchAsync(CancellationToken ct)
         {
-            await Task.Delay(StartupDelayMs, ct);
-
-            if (!ThisLaptop.Supports(LaptopFeatures.PerformanceModes))
-                return; // the button is the vendor's
-
-            if (!await _engine.IsHardwareAvailableAsync(ct).ConfigureAwait(false))
-            {
-                if (!_providerUnavailableLogged)
-                {
-                    _providerUnavailableLogged = true;
-                    Log.Information("[QKey] EC driver unavailable - Performance button intercept disabled on this machine");
-                }
-                return;
-            }
-
-            // The EC raises the press echo only while 0x0741 bit0 is set, so arm
-            // manual control before subscribing: a machine that booted at the
-            // firmware's own gate (0x04) would otherwise leave the listener deaf.
-            await _fan.UnlockManualModeAsync(ct).ConfigureAwait(false);
-
             try
             {
-                using ManagementEventWatcher watcher = new(WmiNamespace, PressEventQuery);
-                watcher.EventArrived += (sender, arrived) => OnEventArrived(arrived);
-                watcher.Start();
+                await Task.Delay(StartupDelayMs, ct);
+                if (!ThisLaptop.Supports(LaptopFeatures.PerformanceModes))
+                    return; // the button is the vendor's
 
-                Log.Information("[QKey] Performance button monitor started (WMI {Namespace}, {Query})",
-                    WmiNamespace, PressEventQuery);
+                if (!await _engine.IsHardwareAvailableAsync(ct))
+                {
+                    Log.Information("[QKey] no EC driver: the Performance button does nothing here");
+                    return;
+                }
 
-                try
-                {
-                    while (true)
-                        await Task.Delay(ShutdownHeartbeatMs, ct);
-                }
-                catch (OperationCanceledException)
-                {
-                    // normal shutdown
-                }
-                finally
-                {
-                    watcher.Stop();
-                }
+                // Without manual control the firmware keeps the presses to itself.
+                await _fan.UnlockManualModeAsync(ct);
+                _button = ThisLaptop.Vendor.WatchPerformanceButton(() => _ = HandlePressAsync());
+                if (_button is not null)
+                    Log.Information("[QKey] listening to the Performance button");
             }
-            catch (ManagementException ex)
+            catch (OperationCanceledException)
             {
-                if (!_providerUnavailableLogged)
-                {
-                    _providerUnavailableLogged = true;
-                    Log.Warning("[QKey] WMI event provider unavailable ({ExceptionType}: {Message}) - " +
-                        "Performance button intercept needs the EC's AcpiTest_EventULong channel and stays off on this machine",
-                        ex.GetType().Name, ex.Message);
-                }
+                // UCU closes
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "[QKey] Performance button event watcher failed - intercept stopped");
+                Log.Error(ex, "[QKey] cannot listen to the Performance button");
             }
-        }
-
-        private void OnEventArrived(EventArrivedEventArgs arrived)
-        {
-            using ManagementBaseObject evt = arrived.NewEvent;
-
-            var code = ReadEventCode(evt);
-            if (code != PressEchoCode)
-            {
-                Log.Debug("[QKey] Ignoring AcpiTest_EventULong echo {Code} (not a press)", code);
-                return;
-            }
-
-            var sinceLastMs = (int)(DateTime.Now - _lastPressAt).TotalMilliseconds;
-            if (sinceLastMs < PressDebounceMs)
-            {
-                Log.Information("[QKey] Performance button press debounced (previous press {Elapsed}ms ago)",
-                    sinceLastMs);
-                return;
-            }
-
-            _lastPressAt = DateTime.Now;
-            Log.Information("[QKey] Performance button press detected (AcpiTest_EventULong ULong={Code})", code);
-            _ = HandlePressAsync();
-        }
-
-        /// <summary>
-        /// Reads the ULong payload of an AcpiTest_EventULong event. The MOF binding
-        /// hands property values back as <c>object</c>, so accept any integral width
-        /// rather than assuming the declared UInt32 arrives boxed as one type.
-        /// </summary>
-        private static uint ReadEventCode(ManagementBaseObject evt)
-        {
-            var raw = evt.GetPropertyValue("ULong");
-            return raw switch
-            {
-                uint value => value,
-                int value => (uint)value,
-                ulong value => (uint)value,
-                ushort value => value,
-                byte value => value,
-                _ => 0,
-            };
         }
 
         private async Task HandlePressAsync()

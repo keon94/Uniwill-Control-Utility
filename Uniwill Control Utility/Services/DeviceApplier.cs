@@ -524,7 +524,7 @@ namespace Uniwill_Control_Utility.Services
                 return;
 
             IsLightBarOverridden = false;
-            _ = Task.Run(LightingApplier.RunLightBar);
+            _ = Task.Run(() => LightingApplier.RunLightBar());
             LightBarOverrideChanged?.Invoke(this, false);
         }
 

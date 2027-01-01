@@ -48,17 +48,19 @@ A vendor is an `IVendor` (`UCU.Platform`): `Identify(Machine)` gives the laptop'
 
 | Vendor | Recognises | Supports |
 | --- | --- | --- |
-| `UniwillVendor` | The listed models, and any laptop with Uniwill's controller (ACPI device `INOU0000`) | What `UniwillEc` implements |
-| `GenericVendor` | Every other laptop | Nothing of the EC's. Nothing is written to it, and the stock power limits are not known |
+| `UniwillVendor` | The listed models, and any laptop with Uniwill's controller (ACPI device `INOU0000`) | What `UniwillEc` implements, and the devices of `UniwillDeviceVendor` |
+| `GenericVendor` | Every other laptop | Nothing of the EC's, no lighting and no Performance button. Nothing is written to them, and the stock power limits are not known |
 
 What does not need the vendor works on every laptop: monitoring, the overlay, Curve Optimizer, CPU frequency, the GPU tuner, refresh rate, external coolers, and power limits that a profile sets itself.
 
 To add a vendor:
 
-1. Create `Vendors\UCU.Vendors.<Name>` with its `IVendor` and a `Chassis` per model. List it in `ThisLaptop`.
+1. Create `Vendors\UCU.Vendors.<Name>` with its `IVendor` and a `Chassis` per model.
 2. Create `Vendors\UCU.Vendors.<Name>.Ec` with its `IEcVendor`, whose `CreateEc` returns an `ILaptopEc`. Implement the interfaces of the capabilities the laptop has; the engine refuses the others' verbs with `NotSupported`. List it in the engine's `Laptop`.
 
-They are two projects because the app may load the facts but never the hardware code.
+3. Create `Vendors\UCU.Vendors.<Name>.Devices` with its `IDeviceVendor` (`UCU.Platform\Devices`): the devices the app drives itself, because they need no privilege. Implement the members for what the laptop has; the others stay null. List it in `ThisLaptop`.
+
+They are three projects because each process may load only its own: the engine the EC code, the app the devices, and both the facts.
 
 ### Controls the vendor does not support
 
@@ -108,9 +110,14 @@ The Intel backend loads `IntelMSR.bin` and `IntelMCHBAR.bin` through PawnIO and 
 
 Per-operation admin flows (dGPU PnP hotswap, webcam PnP) elevate through `Scripts/Misc\ElevatedProcess` (`runas`, hidden, exit-code verified) rather than running the whole app elevated.
 
-## ITE keyboard HID (app-side)
+## Lighting and the Performance button (app-side)
 
-`KeyboardHidService` owns the HID transport (discovery, feature reports, per-key direct output reports, settle delays, BGR order, BIOS persistence). The EC-side keyboard/light-bar operations are `keyboard`-domain verbs. See [ITE 8291 keyboard HID protocol](../protocols/ite-8291-keyboard-hid-protocol.md).
+`IDeviceVendor` gives the app the two as interfaces, null where the laptop has none:
+
+- `OpenLighting()` opens an `ILaptopLighting`: the keyboard's backlight, its frame stream and the front light bar. Whoever opens it disposes it. `LightingApplier` is the one place that turns saved settings into calls on it; the startup, resume, the plug, the tray, presets and games all go through it, and only the Keyboard and Light Bar pages write their edits themselves.
+- `WatchPerformanceButton()` reports presses. `QKeyButtonService` turns them into preset switches.
+
+Uniwill's laptops have an ITE 8291 for the lighting (`Ite8291Lighting`, HID; see [the protocol](../protocols/ite-8291-keyboard-hid-protocol.md)). The button arrives as a WMI event of the EC (`PerformanceButtonWatch`). `Ite8291LightingTests` pins the reports byte for byte. The EC-side keyboard and light bar operations are `keyboard`-domain verbs.
 
 ## Flydigi HID devices (app-side)
 

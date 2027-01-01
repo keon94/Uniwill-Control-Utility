@@ -175,10 +175,10 @@ namespace Uniwill_Control_Utility.Services
         public const string FirstName = "Default";
 
         public static LightingProfiles<KeyboardLook> Keyboard { get; } =
-            new(new(KeyboardSettingsService.PageProfile, KeyboardSettingsService.SaveProfile, LightingApplier.RunKeyboard), "keyboard-profiles");
+            new(new(KeyboardSettingsService.PageProfile, KeyboardSettingsService.SaveProfile, () => LightingApplier.RunKeyboard()), "keyboard-profiles");
 
         public static LightingProfiles<LightBarLighting> LightBar { get; } =
-            new(new(LightingApplier.PageLightBar, LightingApplier.SavePageLightBar, LightingApplier.RunLightBar), "light-bar-profiles");
+            new(new(LightingApplier.PageLightBar, LightingApplier.SavePageLightBar, () => LightingApplier.RunLightBar()), "light-bar-profiles");
 
         /// <summary>The keyboard profile the user runs without a preset's or a game's.</summary>
         public static string UserKeyboard =>

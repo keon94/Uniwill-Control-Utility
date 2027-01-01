@@ -21,11 +21,12 @@ CPU/GPU tuning backends that never went through the EC (AMD SMU via PawnIO, Inte
 | `UCU.Core` | net10.0 | Pure domain: EC byte encodings, curve validation, supervision policy. No I/O, no Windows APIs. |
 | `UCU.Contracts` | net10.0 | The wire contract: verb names, request/response envelope, DTOs, frame codec, capability interfaces, source-generated JSON context. |
 | `UCU.Client` | net10.0 | RPC client (`EngineClient`) and the capability-interface proxies the app registers in DI. |
-| `UCU.Platform` | net10.0 | What UCU has to know about a laptop, without vendor names: `IVendor` and the generic one, `Machine` (what the computer reports), `Chassis` (one model's definition), `PowerTable`. |
+| `UCU.Platform` | net10.0 | What UCU has to know about a laptop, without vendor names: `IVendor` and the generic one, `Machine` (what the computer reports), `Chassis` (one model's definition), `PowerTable`, and `Devices`: the interfaces of what the app drives itself. |
 | `UCU.Vendors.Uniwill` | net10.0 | `UniwillVendor` and the facts about Uniwill's laptops: one `Chassis` per model. No hardware access. |
 | `UCU.Storage` | net10.0 | Data access layer: `IConfigStore` and `SqliteConfigStore`, the app's config database (`ucu.db`). |
 | `UCU.Hardware` | net10.0-windows | `IEcVendor` and `ILaptopEc`, which a vendor's EC code implements, and privileged hardware access that fits any laptop (GPU, CPU registers, devices). Loaded only by the engine. |
 | `UCU.Vendors.Uniwill.Ec` | net10.0-windows | EC I/O for Uniwill's laptops: `UniwillEc` over `IEcTransport` (`\\.\ACPIDriver` IOCTL transport; fakes in tests). Loaded only by the engine. |
+| `UCU.Vendors.Uniwill.Devices` | net10.0-windows | Devices in Uniwill's laptops that need no privilege: the lighting controller (HID) and the Performance button (WMI events). Loaded only by the app. |
 | `UCU.Engine` | net10.0-windows | The service: pipe server, dispatcher, per-domain queues, EC gate, watchdog, app supervisor, SCM installer. |
 
 Test projects mirror each layer: `UCU.Core.Tests` (121), `UCU.Contracts.Tests` (22), `UCU.Hardware.Tests` (52), `UCU.Engine.Tests` (34), `Uniwill Control Utility.Tests` (157 + 4 pre-existing UI-composition failures).

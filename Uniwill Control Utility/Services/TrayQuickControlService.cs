@@ -276,64 +276,7 @@ namespace Uniwill_Control_Utility.Services
             settings.PowerOn = enabled;
             KeyboardSettingsService.Save(settings);
 
-            // BetterRGB engine owns the keyboard endpoint — route the tray toggle
-            // through the streamer. A firmware TurnOnWithEffect while the engine
-            // streams puts two consumers on the endpoint and seizes the lighting.
-            var streamer = App.GetService<BetterRgbStreamService>();
-            if (settings.Engine == KeyboardEngine.BetterRGB && streamer != null)
-            {
-                if (enabled)
-                {
-                    streamer.SetParams(settings);
-                    streamer.StartEngine("tray");
-                }
-                else
-                {
-                    streamer.StopEngine("tray");
-                    // StopEngine alone leaves the last streamed frame lit — pair with TurnOff.
-                    var offHid = new KeyboardHidService();
-                    if (offHid.Open())
-                    {
-                        try
-                        {
-                            offHid.TurnOff();
-                        }
-                        finally
-                        {
-                            offHid.Dispose();
-                        }
-                    }
-                }
-                return;
-            }
-
-            // Apply to HID directly
-            var hid = new KeyboardHidService();
-            if (!hid.Open())
-            {
-                hid.Dispose();
-                return;
-            }
-
-            try
-            {
-                if (enabled)
-                {
-                    System.Threading.Thread.Sleep(500); // ITE firmware needs settle time
-                    hid.TurnOnWithEffect(
-                        settings.ColorR, settings.ColorG, settings.ColorB,
-                        (settings.Brightness * 100) / 7,
-                        settings.EffectMode, settings.Speed, settings.Direction);
-                }
-                else
-                {
-                    hid.TurnOff();
-                }
-            }
-            finally
-            {
-                hid.Dispose();
-            }
+            LightingApplier.RunKeyboard(byHand: true);
         }
 
         /// <summary>Toggles Light Bar on/off.</summary>
@@ -349,40 +292,7 @@ namespace Uniwill_Control_Utility.Services
             page.Look.Power = enabled;
             LightingApplier.SavePageLightBar(page);
 
-            var hid = new KeyboardHidService();
-            if (!hid.Open())
-            {
-                hid.Dispose();
-                return;
-            }
-
-            try
-            {
-                if (enabled)
-                {
-                    hid.LightBarTurnOn(
-                        Settings.Default.LightBarR,
-                        Settings.Default.LightBarG,
-                        Settings.Default.LightBarB,
-                        Settings.Default.LightBarBrightness);
-
-                    // Restore saved effect and speed so the light bar returns to its
-                    // previous effect (e.g. Wave) instead of defaulting to Static.
-                    // LightBarEffectIndex is a 0-based index into the LightBar page's Effects array:
-                    //   0=Static(0x01), 1=Breathing(0x02), 2=Wave(0x03), 3=Loading(0x04), 4=Marquee(0x05), 5=Meteor(0x06)
-                    byte effect = (byte)(1 + Settings.Default.LightBarEffectIndex);
-                    byte hidSpeed = (byte)(11 - Settings.Default.LightBarSpeed);
-                    hid.LightBarSetEffect(effect, hidSpeed, Settings.Default.LightBarBrightness);
-                }
-                else
-                {
-                    hid.LightBarTurnOff();
-                }
-            }
-            finally
-            {
-                hid.Dispose();
-            }
+            LightingApplier.RunLightBar(byHand: true);
         }
 
         /// <summary>Toggles Fan Smart Mode on/off.</summary>
