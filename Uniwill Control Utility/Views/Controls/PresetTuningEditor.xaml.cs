@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
+using UCU.Platform;
 using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Properties;
 using Uniwill_Control_Utility.Scripts;
@@ -191,6 +192,8 @@ namespace Uniwill_Control_Utility.Views.Controls
         public bool ShowsWaterCooling => _air is not null
             ? _shown == CoolingVariant.Water
             : App.GetService<HydroUIService>()?.IsConnected == true;
+
+        private CoolingVariant ShownCooling => ShowsWaterCooling ? CoolingVariant.Water : CoolingVariant.Air;
 
         private CustomPreset? ShownHalf => _air is null ? null : _shown == CoolingVariant.Water ? _water : _air;
 
@@ -442,66 +445,18 @@ namespace Uniwill_Control_Utility.Views.Controls
         }
 
         /// <summary>
-        /// Shows a category's Default values: the SKU table's numbers for the shown cooling
-        /// (hardcoded fallbacks when no SKU matched). A half's editor starts from these.
+        /// Shows a category's Default values for the shown cooling. A half's editor starts from these.
         /// </summary>
         private void showDefaultValues(PresetCategory category)
         {
-            var limits = GetPowerLimits();
-            int cpuMax = limits?.CpuPl1Sustained ?? 135;
-            var skuProfile = SkuResolver.GetProfile(category.ToString().ToLowerInvariant());
+            PowerMode stock = ThisLaptop.StockMode(category, ShownCooling);
 
-            if (category == PresetCategory.Office)
-            {
-                if (skuProfile != null)
-                {
-                    setProfileValues(skuProfile.CpuPl1, skuProfile.CpuPl2, 95,
-                        skuProfile.GpuTgp, skuProfile.DynamicBoost, skuProfile.DynamicBoostOffset);
-                }
-                else
-                {
-                    setProfileValues(45, 45, 95, 95, false, 0);
-                }
-                int intelPl1 = skuProfile?.CpuPl1 ?? 25;
-                int intelPl2 = skuProfile?.CpuPl2 ?? 35;
-                _profileIntelPl1 = intelPl1;
-                _profileIntelPl2 = intelPl2;
-                sdIntelPl1.Value = intelPl1;
-                sdIntelPl2.Value = intelPl2;
-            }
-            else if (category == PresetCategory.Gaming)
-            {
-                if (skuProfile != null)
-                {
-                    setProfileValues(skuProfile.CpuPl1, skuProfile.CpuPl2, 95,
-                        skuProfile.GpuTgp, skuProfile.DynamicBoost, skuProfile.DynamicBoostOffset);
-                }
-                else
-                {
-                    setProfileValues(75, 85, 95, 150, false, 0);
-                }
-                int intelPl1 = skuProfile?.CpuPl1 ?? 45;
-                int intelPl2 = skuProfile?.CpuPl2 ?? 60;
-                _profileIntelPl1 = intelPl1;
-                _profileIntelPl2 = intelPl2;
-                sdIntelPl1.Value = intelPl1;
-                sdIntelPl2.Value = intelPl2;
-            }
-            else
-            {
-                int gpuTgp = skuProfile?.GpuTgp ?? 150;
-                bool db = skuProfile?.DynamicBoost ?? true;
-                int dbOffset = skuProfile?.DynamicBoostOffset ?? 25;
-
-                if (Family.TYPE != Family.ProcessorType.Amd_Apu)
-                {
-                    _profileIntelPl1 = cpuMax;
-                    _profileIntelPl2 = cpuMax;
-                    sdIntelPl1.Value = cpuMax;
-                    sdIntelPl2.Value = cpuMax;
-                }
-                setProfileValues(cpuMax, cpuMax, 95, gpuTgp, db, dbOffset);
-            }
+            _profileIntelPl1 = stock.CpuSustained;
+            _profileIntelPl2 = stock.CpuBoost;
+            sdIntelPl1.Value = stock.CpuSustained;
+            sdIntelPl2.Value = stock.CpuBoost;
+            setProfileValues(stock.CpuSustained, stock.CpuBoost, 95,
+                stock.GpuTgp, stock.DynamicBoost > 0, stock.DynamicBoost);
         }
 
         private void setProfileValues(int sustained, int boost, int tjMax, int gpuTgp,
@@ -1072,55 +1027,12 @@ namespace Uniwill_Control_Utility.Views.Controls
         #region Power limits
 
         /// <summary>
-        /// Returns the resolved SKU power limits for the shown cooling, or null if no SKU matched.
-        /// Falls back to hardcoded limits if SKU resolution failed.
-        /// </summary>
-        public SkuPowerLimitsCooling? GetPowerLimits()
-        {
-            bool hydro = ShowsWaterCooling;
-            var limits = SkuResolver.GetPowerLimits(hydro);
-            if (limits != null)
-                return limits;
-
-            // Fallback: hardcoded limits for known hardware
-            if (Family.TYPE == Family.ProcessorType.Amd_Apu)
-            {
-                // AMD Ryzen 9 9955HX/3D
-                return new SkuPowerLimitsCooling
-                {
-                    CpuPl1Sustained = hydro ? 160 : 130,
-                    CpuPl2Boost = hydro ? 160 : 135,
-                    GpuTgpBaseline = 150,
-                    GpuTgpWithDb = 175,
-                    CombinedCpuGpu = hydro ? 280 : 240,
-                    DynamicBoostMax = 25
-                };
-            }
-            else if (Family.TYPE == Family.ProcessorType.Intel)
-            {
-                // Intel Core Ultra 9 275HX
-                return new SkuPowerLimitsCooling
-                {
-                    CpuPl1Sustained = hydro ? 200 : 160,
-                    CpuPl2Boost = hydro ? 200 : 200,
-                    GpuTgpBaseline = 150,
-                    GpuTgpWithDb = 175,
-                    CombinedCpuGpu = hydro ? 280 : 240,
-                    DynamicBoostMax = 25
-                };
-            }
-
-            return null;
-        }
-
-        /// <summary>
         /// The GPU sliders' range. The CPU sliders' range is fixed in the XAML: up to what liquid
         /// cooling allows, whatever the cooling. A value above stock is marked, not refused.
         /// </summary>
         private void applyPowerLimits()
         {
-            if (GetPowerLimits() is not { } limits)
-                return;
+            PowerCeiling limits = ThisLaptop.CeilingFor(ShownCooling);
 
             string gpuName = (NvTuning.GetGpuName() ?? string.Empty).ToLowerInvariant();
             (sdNvPower.Minimum, sdNvPower.Maximum) = gpuName switch
@@ -1128,27 +1040,27 @@ namespace Uniwill_Control_Utility.Views.Controls
                 var n when n.Contains("rtx 5090") => (95, NvTuning.MaxPowerLimitWatts),
                 var n when n.Contains("rtx 5080") => (80, NvTuning.MaxPowerLimitWatts),
                 var n when n.Contains("rtx 5070") => (60, NvTuning.MaxPowerLimitWatts),
-                _ => (50, limits.GpuTgpBaseline)
+                _ => (50, limits.GpuTgp)
             };
-            sdNvDbOffset.Maximum = limits.DynamicBoostMax;
+            sdNvDbOffset.Maximum = limits.DynamicBoost;
         }
 
         /// <summary>Marks each power limit set above what this laptop ships with for the shown cooling.</summary>
         private void MarkLimitsAboveStock()
         {
-            SkuPowerLimitsCooling? stock = GetPowerLimits();
-            Mark(noteSustained, sdSustained, stock?.CpuPl1Sustained);
-            Mark(noteBoost, sdBoost, stock?.CpuPl2Boost);
-            Mark(noteIntelPl1, sdIntelPl1, stock?.CpuPl1Sustained);
-            Mark(noteIntelPl2, sdIntelPl2, stock?.CpuPl2Boost);
-            Mark(noteNvPower, sdNvPower, stock?.GpuTgpBaseline);
+            PowerCeiling stock = ThisLaptop.CeilingFor(ShownCooling);
+            Mark(noteSustained, sdSustained, stock.CpuSustained);
+            Mark(noteBoost, sdBoost, stock.CpuBoost);
+            Mark(noteIntelPl1, sdIntelPl1, stock.CpuSustained);
+            Mark(noteIntelPl2, sdIntelPl2, stock.CpuBoost);
+            Mark(noteNvPower, sdNvPower, stock.GpuTgp);
 
-            static void Mark(TextBlock note, Slider limit, int? stockWatts)
+            static void Mark(TextBlock note, Slider limit, int stockWatts)
             {
                 bool above = limit.Value > stockWatts;
                 note.Visibility = above ? Visibility.Visible : Visibility.Collapsed;
                 if (above)
-                    note.Text = LocalizationService.Format("Above the stock limit of {0} W", stockWatts!);
+                    note.Text = LocalizationService.Format("Above the stock limit of {0} W", stockWatts);
             }
         }
 

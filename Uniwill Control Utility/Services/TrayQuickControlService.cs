@@ -73,7 +73,7 @@ namespace Uniwill_Control_Utility.Services
         public TrayQuickControlSnapshot GetSnapshot()
         {
             bool hasGpu = !string.IsNullOrWhiteSpace(NvTuning.GetGpuName());
-            bool hydroSupported = WaterCoolerHardwareDetector.IsSupportedHardware();
+            bool hydroSupported = ThisLaptop.Chassis.SupportsWaterCooler;
             bool hasMiniLed = App.HasMiniLEDPanel;
             bool flydigiAvailable = FlydigiCoolerHidService.IsDeviceAvailable();
             bool flydigiEnabled = Properties.Settings.Default.EnableFlydigi;

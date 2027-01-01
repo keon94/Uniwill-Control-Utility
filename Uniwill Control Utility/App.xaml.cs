@@ -938,7 +938,7 @@ namespace Uniwill_Control_Utility
             new(() => Task.Run(DetectPlatformIdentity), LazyThreadSafetyMode.ExecutionAndPublication);
 
         /// <summary>
-        /// The CPU family, laptop model and SKU, detected once per process. Every
+        /// The CPU family and the laptop model, detected once per process. Every
         /// caller awaits the same run, and the first one starts it.
         ///
         /// The startup preset restore runs in parallel with hardware detection, so it
@@ -957,8 +957,7 @@ namespace Uniwill_Control_Utility
             try
             {
                 Family.setCpuFamily();
-                LaptopDetector.Initialize();
-                SkuResolver.Initialize();
+                ThisLaptop.Detect();
             }
             catch (Exception ex)
             {
@@ -1036,19 +1035,6 @@ namespace Uniwill_Control_Utility
                 CachedSystemInfo.DeviceModel = GetSystemInfo.Product;
                 CachedSystemInfo.DeviceProducer = GetSystemInfo.Manufacturer;
 
-                // Baseboard product (for System Identity card)
-                try
-                {
-                    using (var bbSearcher = new ManagementObjectSearcher(@"root\CIMV2", "SELECT Product FROM Win32_BaseBoard"))
-                    {
-                        foreach (ManagementBaseObject obj in bbSearcher.Get())
-                        {
-                            CachedSystemInfo.BaseboardProduct = obj["Product"]?.ToString()?.Trim() ?? string.Empty;
-                        }
-                    }
-                }
-                catch (System.Runtime.InteropServices.COMException) { }
-
                 // CPU info
                 using (var searcher = new ManagementObjectSearcher(@"root\CIMV2", "SELECT * FROM Win32_Processor"))
                 {
@@ -1123,7 +1109,7 @@ namespace Uniwill_Control_Utility
             if (Settings.Default.EnableHydroUiNavigation)
             {
                 var hydroUIService = _host?.Services.GetService<HydroUIService>();
-                if (hydroUIService != null && WaterCoolerHardwareDetector.IsSupportedHardware())
+                if (hydroUIService != null && ThisLaptop.Chassis.SupportsWaterCooler)
                 {
                     tasks.Add(Task.Run(async () =>
                     {

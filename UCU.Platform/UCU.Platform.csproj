@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- What UCU needs to know about a laptop, in words that fit any vendor. The facts
+       themselves live in the vendor projects under Vendors\. No vendor names here. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Platforms>AnyCPU;x64</Platforms>
+    <AssemblyName>UCU.Platform</AssemblyName>
+    <RootNamespace>UCU.Platform</RootNamespace>
+    <!-- Version: Directory.Build.props, the single source of truth. -->
+    <Copyright>© 2026 UCU Team</Copyright>
+  </PropertyGroup>
+
+</Project>

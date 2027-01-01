@@ -233,7 +233,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void BtnOpenDrivers_Click(object sender, RoutedEventArgs e)
         {
-            var url = LaptopDetector.GetDriverUrl();
+            var url = ThisLaptop.DriverPage;
             if (url != null)
             {
                 Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
@@ -243,12 +243,12 @@ namespace Uniwill_Control_Utility.Views.Pages
         private void applyDeviceInfo()
         {
             // System Identity card
-            var model = LaptopDetector.Detected;
+            var machine = ThisLaptop.Machine;
 
-            tbDisplayName.Text = model?.DisplayName ?? "Unknown";
-            tbManufacturer.Text = model?.SystemManufacturer ?? _deviceProducer ?? "Unknown";
-            tbBaseboardProduct.Text = string.IsNullOrWhiteSpace(CachedSystemInfo.BaseboardProduct) ? "Unknown" : CachedSystemInfo.BaseboardProduct;
-            tbSystemSku.Text = string.IsNullOrWhiteSpace(LaptopDetector.SystemSkuNumber) ? "N/A" : LaptopDetector.SystemSkuNumber;
+            tbDisplayName.Text = ThisLaptop.Chassis.Name;
+            tbManufacturer.Text = machine.Manufacturer.Length > 0 ? machine.Manufacturer : "Unknown";
+            tbBaseboardProduct.Text = machine.Baseboard.Length > 0 ? machine.Baseboard : "Unknown";
+            tbSystemSku.Text = machine.SystemSku.Length > 0 ? machine.SystemSku : "N/A";
             tbCpuName.Text = _cpuName;
             tbGpuName.Text = GetNvidiaGpuName() ?? "N/A";
 
@@ -269,7 +269,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             }
 
             // Drivers card visibility
-            CardDrivers.Visibility = LaptopDetector.HasDriverPage ? Visibility.Visible : Visibility.Collapsed;
+            CardDrivers.Visibility = ThisLaptop.DriverPage is not null ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void getCPUInfoSync()

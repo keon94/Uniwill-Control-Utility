@@ -98,6 +98,7 @@
     <ProjectReference Include="..\UCU.Engine\UCU.Engine.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\UCU.GpuTuners\UCU.GpuTuners.csproj" />
     <ProjectReference Include="..\UCU.Storage\UCU.Storage.csproj" />
+    <ProjectReference Include="..\Vendors\UCU.Vendors.Uniwill\UCU.Vendors.Uniwill.csproj" />
   </ItemGroup>
 
   <!-- Engine service: staged into Service\ by running the engine project's own
@@ -182,9 +183,6 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="favicon.ico" />
-    <Content Include="SkuData\skus.json">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
   </ItemGroup>
 
   <ItemGroup>

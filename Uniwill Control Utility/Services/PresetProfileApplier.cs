@@ -67,7 +67,7 @@ namespace Uniwill_Control_Utility.Services
                 return string.Empty;
 
             if (PresetProfiles.SettingsFor(selection) is { } preset)
-                return BuildTuningCommand(WithStockPower(preset, selection.Category));
+                return BuildTuningCommand(WithStockPower(preset, selection.Category, PresetProfiles.CurrentVariant));
 
             var parts = new List<string>();
             BuildSkuProfileCommand(selection.Category, parts);
@@ -89,17 +89,17 @@ namespace Uniwill_Control_Utility.Services
 
         /// <summary>
         /// <paramref name="half"/> as it applies: with its power limits off, a copy that carries
-        /// <paramref name="category"/>'s stock limits (the ones its Default writes) in their place.
+        /// <paramref name="category"/>'s stock limits under <paramref name="cooling"/> (the ones its Default writes) in their place.
         /// </summary>
-        internal static CustomPreset WithStockPower(CustomPreset half, PresetCategory category)
+        internal static CustomPreset WithStockPower(CustomPreset half, PresetCategory category, CoolingVariant cooling)
         {
             if (half.CpuPowerEnabled)
                 return half;
 
             CustomPreset stock = JsonSerializer.Deserialize<CustomPreset>(JsonSerializer.Serialize(half))!;
-            (int pl1, int pl2) = StockCpuLimits(category);
-            stock.CpuSustained = stock.IntelPl1 = pl1;
-            stock.CpuBoost = stock.IntelPl2 = pl2;
+            UCU.Platform.PowerMode limits = ThisLaptop.StockMode(category, cooling);
+            stock.CpuSustained = stock.IntelPl1 = limits.CpuSustained;
+            stock.CpuBoost = stock.IntelPl2 = limits.CpuBoost;
             stock.CpuTjMax = StockTjMax;
             return stock;
         }
@@ -113,7 +113,7 @@ namespace Uniwill_Control_Utility.Services
             if (preset.Profile?.For(cooling) is not { } half)
                 return new CustomPreset();
 
-            CustomPreset applied = JsonSerializer.Deserialize<CustomPreset>(JsonSerializer.Serialize(WithStockPower(half, preset.Category)))!;
+            CustomPreset applied = JsonSerializer.Deserialize<CustomPreset>(JsonSerializer.Serialize(WithStockPower(half, preset.Category, cooling)))!;
             if (!half.CpuFrequencyEnabled)
                 applied.CpuMinFrequencyMhz = applied.CpuMaxFrequencyMhz = 0;
             applied.CpuPowerEnabled = applied.CpuFrequencyEnabled = true;
@@ -121,18 +121,6 @@ namespace Uniwill_Control_Utility.Services
         }
 
         private const int StockTjMax = 95;
-
-        /// <summary>The CPU limits a category's Default runs: the SKU table's, else the fallbacks.</summary>
-        private static (int Pl1, int Pl2) StockCpuLimits(PresetCategory category) =>
-            SkuResolver.GetProfile(category.ToString().ToLowerInvariant()) is { } sku
-                ? (sku.CpuPl1, sku.CpuPl2)
-                : category switch
-                {
-                    // GPU power is firmware-owned for stock presets, so only the CPU limits are carried.
-                    PresetCategory.Office => (45, 45),
-                    PresetCategory.Gaming => (75, 85),
-                    _ => (135, 135)
-                };
 
         /// <summary>
         /// The power state this apply is written for, read once before anything is written,
@@ -216,7 +204,7 @@ namespace Uniwill_Control_Utility.Services
 
         private static async Task ApplySelectionAsync(PresetSelection selection, string display)
         {
-            CustomPreset? preset = PresetProfiles.SettingsFor(selection) is { } half ? WithStockPower(half, selection.Category) : null;
+            CustomPreset? preset = PresetProfiles.SettingsFor(selection) is { } half ? WithStockPower(half, selection.Category, PresetProfiles.CurrentVariant) : null;
 
             // 1. The category's firmware mode: all of a Default, the base a profile overrides.
             await ApplyFirmwareModeAsync(selection.Category).ConfigureAwait(false);
@@ -470,11 +458,12 @@ namespace Uniwill_Control_Utility.Services
             parts.Add(CpuFrequencyCap(0));
             parts.Add(CpuFrequencyFloor(0));
 
-            (int cpuPl1, int cpuPl2) = StockCpuLimits(category);
+            // GPU power is firmware-owned for stock presets, so only the CPU limits are carried.
+            UCU.Platform.PowerMode stock = ThisLaptop.StockMode(category, PresetProfiles.CurrentVariant);
             if (Family.TYPE == Family.ProcessorType.Amd_Apu)
             {
-                int slowLimit = cpuPl1 * 1000;
-                int fastLimit = cpuPl2 * 1000;
+                int slowLimit = stock.CpuSustained * 1000;
+                int fastLimit = stock.CpuBoost * 1000;
 
                 parts.Add($"--slow-limit={slowLimit}");
                 parts.Add($"--fast-limit={fastLimit}");
@@ -484,7 +473,7 @@ namespace Uniwill_Control_Utility.Services
             }
             else if (Family.TYPE == Family.ProcessorType.Intel)
             {
-                parts.Add($"--intel-pl={cpuPl1},{cpuPl2}");
+                parts.Add($"--intel-pl={stock.CpuSustained},{stock.CpuBoost}");
             }
 
             // NVIDIA GPU power: stock presets yield GPU power to the firmware's

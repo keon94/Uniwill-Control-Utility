@@ -9,6 +9,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
+using UCU.Platform;
 using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Properties;
 using Uniwill_Control_Utility.Scripts;
@@ -307,73 +308,20 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void setProfileTooltips()
         {
-            bool hydro = tuningEditor.ShowsWaterCooling;
-            string coolingLabel = hydro ? " (water)" : " (air)";
-            var limits = tuningEditor.GetPowerLimits();
+            CoolingVariant cooling = tuningEditor.ShowsWaterCooling ? CoolingVariant.Water : CoolingVariant.Air;
+            (string sustained, string boost) = Family.TYPE == Family.ProcessorType.Intel ? ("PL1", "PL2") : ("Sustained", "Boost");
 
-            // Try to get SKU-specific profile data for tooltips
-            Models.SkuProfileEntry? officeProfile = Services.SkuResolver.GetProfile("office");
-            Models.SkuProfileEntry? gamingProfile = Services.SkuResolver.GetProfile("gaming");
-            Models.SkuProfileEntry? turboProfile = Services.SkuResolver.GetProfile("turbo");
+            btnOffice.ToolTip = Describe(PresetCategory.Office, "Office");
+            btnGaming.ToolTip = Describe(PresetCategory.Gaming, "Gaming");
+            btnTurbo.ToolTip = Describe(PresetCategory.Turbo, cooling == CoolingVariant.Water ? "Turbo (water)" : "Turbo (air)");
 
-            static string GpuTooltip(Models.SkuProfileEntry? profile) =>
-                profile switch
-                {
-                    null => "TGP: 150W",
-                    { DynamicBoost: true } => $"TGP: {profile.GpuTgp}W | Dynamic Boost: On (+{profile.DynamicBoostOffset}W)",
-                    _ => $"TGP: {profile.GpuTgp}W | Dynamic Boost: Off",
-                };
-
-            if (Family.TYPE == Family.ProcessorType.Amd_Apu)
+            string Describe(PresetCategory category, string name)
             {
-                int cpuMax = limits?.CpuPl1Sustained ?? 135;
-
-                string officeCpu = officeProfile != null
-                    ? $"Sustained: {officeProfile.CpuPl1}W | Boost: {officeProfile.CpuPl2}W"
-                    : "Sustained: 45W | Boost: 45W";
-                string officeGpu = GpuTooltip(officeProfile);
-
-                string gamingCpu = gamingProfile != null
-                    ? $"Sustained: {gamingProfile.CpuPl1}W | Boost: {gamingProfile.CpuPl2}W"
-                    : "Sustained: 75W | Boost: 85W";
-                string gamingGpu = GpuTooltip(gamingProfile);
-
-                string turboGpu = GpuTooltip(turboProfile);
-
-                btnOffice.ToolTip = CreateTooltip("Office", "CPU Power Limits", officeCpu, "GPU Power Limits", officeGpu);
-                btnGaming.ToolTip = CreateTooltip("Gaming", "CPU Power Limits", gamingCpu, "GPU Power Limits", gamingGpu);
-                btnTurbo.ToolTip = CreateTooltip("Turbo",
-                    "CPU Power Limits", $"Sustained: {cpuMax}W | Boost: {cpuMax}W{coolingLabel}",
-                    "GPU Power Limits", turboGpu);
-            }
-            else if (Family.TYPE == Family.ProcessorType.Intel)
-            {
-                string officeCpu = officeProfile != null
-                    ? $"PL1: {officeProfile.CpuPl1}W | PL2: {officeProfile.CpuPl2}W"
-                    : "PL1: 25W | PL2: 35W";
-                string officeGpu = GpuTooltip(officeProfile);
-
-                string gamingCpu = gamingProfile != null
-                    ? $"PL1: {gamingProfile.CpuPl1}W | PL2: {gamingProfile.CpuPl2}W"
-                    : "PL1: 45W | PL2: 60W";
-                string gamingGpu = GpuTooltip(gamingProfile);
-
-                string turboCpu = turboProfile != null
-                    ? $"PL1: {turboProfile.CpuPl1}W | PL2: {turboProfile.CpuPl2}W"
-                    : "PL1: 160W | PL2: 200W";
-                string turboGpu = GpuTooltip(turboProfile);
-
-                btnOffice.ToolTip = CreateTooltip("Office", "CPU Power Limits", officeCpu, "GPU Power Limits", officeGpu);
-                btnGaming.ToolTip = CreateTooltip("Gaming", "CPU Power Limits", gamingCpu, "GPU Power Limits", gamingGpu);
-                btnTurbo.ToolTip = CreateTooltip("Turbo",
-                    "CPU Power Limits", turboCpu,
-                    "GPU Power Limits", turboGpu);
-            }
-            else
-            {
-                btnOffice.ToolTip = "Office power profile — low power, quiet operation";
-                btnGaming.ToolTip = "Gaming power profile — balanced performance";
-                btnTurbo.ToolTip = "Turbo power profile — maximum performance";
+                PowerMode stock = ThisLaptop.StockMode(category, cooling);
+                string dynamicBoost = stock.DynamicBoost > 0 ? $"On (+{stock.DynamicBoost}W)" : "Off";
+                return CreateTooltip(name,
+                    "CPU Power Limits", $"{sustained}: {stock.CpuSustained}W | {boost}: {stock.CpuBoost}W",
+                    "GPU Power Limits", $"TGP: {stock.GpuTgp}W | Dynamic Boost: {dynamicBoost}");
             }
         }
 

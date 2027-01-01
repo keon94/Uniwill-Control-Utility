@@ -468,7 +468,7 @@ namespace Uniwill_Control_Utility.Views.Windows
         private void SetupUI()
         {
             ModelNameText.Text = LocalizationService.Get("Uniwill Control Utility");
-            LaptopNameText.Text = LaptopDetector.GetDisplayName().ToUpperInvariant();
+            LaptopNameText.Text = ThisLaptop.Chassis.Name.ToUpperInvariant();
             VersionText.Text = GetVersionString();
 
             tbMain.Title = LocalizationService.Get("Uniwill Control Utility");
@@ -2836,7 +2836,7 @@ namespace Uniwill_Control_Utility.Views.Windows
         /// </summary>
         private void UpdateHydroTrayVisibility()
         {
-            if (!WaterCoolerHardwareDetector.IsSupportedHardware())
+            if (!ThisLaptop.Chassis.SupportsWaterCooler)
             {
                 miSectionHydro.Visibility = Visibility.Collapsed;
                 return;
