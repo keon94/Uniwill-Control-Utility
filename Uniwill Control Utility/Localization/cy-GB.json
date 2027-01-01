@@ -1211,5 +1211,6 @@
   "Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings.": "Fe'i cymhwysir gan bob rhagosodiad nad yw'n enwi proffil, a chan y rhagosodiadau diofyn. Dewiswch yr un â gosodiadau gwreiddiol y GPU.",
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "Y cromliniau mae'r rhagosodiad hwn yn eu rhedeg bob tro y'i cymhwysir. Pan fydd i ffwrdd, y cadarnwedd sy'n rhedeg y gwyntyllau ac mae'r pwmp yn dychwelyd i'ch gosodiad eich hun.",
   "The firmware runs the fans. A curve applied here runs until the next preset.": "Y cadarnwedd sy'n rhedeg y gwyntyllau. Mae cromlin a gymhwysir yma yn rhedeg tan y rhagosodiad nesaf.",
-  "VRAM": "VRAM"
+  "VRAM": "VRAM",
+  "Not supported on this laptop": "Heb ei gefnogi ar y gliniadur hwn"
 }

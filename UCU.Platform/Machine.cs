@@ -17,6 +17,9 @@ namespace UCU.Platform
     {
         public static Machine Unknown { get; } = new("", "", "", "", CpuVendor.Amd, "");
 
+        /// <summary>The ACPI hardware ids of the devices in it. A vendor's own controller shows here whatever the brand.</summary>
+        public IReadOnlySet<string> AcpiDevices { get; init; } = new HashSet<string>();
+
         public bool IsMadeBy(string manufacturer) =>
             Manufacturer.Equals(manufacturer, StringComparison.OrdinalIgnoreCase);
 

@@ -4,7 +4,9 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using UCU.Contracts;
 using Uniwill_Control_Utility.Services;
+using Uniwill_Control_Utility.Views.Controls;
 
 namespace Uniwill_Control_Utility.Views.Windows
 {
@@ -43,7 +45,7 @@ namespace Uniwill_Control_Utility.Views.Windows
             btnCancel.Content = LocalizationService.Get("Cancel");
             btnSave.Content = LocalizationService.Get("Save");
 
-            cbxAction.ItemsSource = ActionNames();
+            cbxAction.ItemsSource = ActionItems();
             cbxPreset.ItemsSource = _presetNames;
 
             if (existing is null)
@@ -67,13 +69,14 @@ namespace Uniwill_Control_Utility.Views.Windows
             UpdatePayloadPanels();
         }
 
-        private static string[] ActionNames() => new[]
+        // In the order of Actions.
+        private static ComboBoxItem[] ActionItems() => new[]
         {
-            LocalizationService.Get("Apply preset"),
-            LocalizationService.Get("Set performance mode"),
-            LocalizationService.Get("Enable fan turbo"),
-            LocalizationService.Get("Pause OEM Control Center"),
-            LocalizationService.Get("Restore OEM Control Center"),
+            Requires.Item(LocalizationService.Get("Apply preset")),
+            Requires.Item(LocalizationService.Get("Set performance mode"), LaptopFeatures.PerformanceModes),
+            Requires.Item(LocalizationService.Get("Enable fan turbo"), LaptopFeatures.FanBoost),
+            Requires.Item(LocalizationService.Get("Pause OEM Control Center")),
+            Requires.Item(LocalizationService.Get("Restore OEM Control Center")),
         };
 
         private int IndexOfDisplayName(string? profileName)

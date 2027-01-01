@@ -14,9 +14,9 @@
 │                             PresetArbiterPolicy, NvramWritePolicy
 ├── UCU.Contracts/            Verbs, envelope, DTOs, frame codec, capability interfaces, JSON context
 ├── UCU.Client/               EngineClient RPC + capability proxies (the app's only EC path)
-├── UCU.Hardware/             ILaptopEc (what the engine needs from an EC) and hardware access that
+├── UCU.Hardware/             IEcVendor, ILaptopEc (what the engine needs from an EC) and access that
 │                             fits any laptop; engine-only assembly
-├── UCU.Platform/             What UCU has to know about a laptop (Machine, Chassis, PowerTable);
+├── UCU.Platform/             IVendor, and what UCU has to know about a laptop (Machine, Chassis);
 │                             no vendor names
 ├── Vendors/                  UCU.Vendors.Uniwill defines each laptop model; UCU.Vendors.Uniwill.Ec
 │                             drives their EC (UniwillEc, \\.\ACPIDriver) and is engine-only
@@ -71,7 +71,7 @@
 | `AppSupervision.cs`, `AppSessionLauncher.cs` | Crash relaunch of the app into the user session. |
 | `EngineInstaller.cs` | `sc` install/uninstall/self-heal passes, service DACL. |
 | `PipeSecurityBuilder.cs` | Pipe DACL SDDL. |
-| `CpuPlatformDetector.cs`, `EnginePaths.cs` | AMD/Intel detection, log/flag paths. |
+| `Laptop.cs`, `EnginePaths.cs` | The laptop and the vendor whose EC code drives it, log/flag paths. |
 
 ## App service groups
 

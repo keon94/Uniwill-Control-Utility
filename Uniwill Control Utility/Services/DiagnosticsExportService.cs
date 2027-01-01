@@ -160,7 +160,7 @@ namespace Uniwill_Control_Utility.Services
             try
             {
                 EngineInfoDto info = await _engine.GetInfoAsync(cancellationToken);
-                engineLine = $"version {info.EngineVersion}, protocol {info.ProtocolVersion}, pid {info.ProcessId}, EC available: {info.EcAvailable}";
+                engineLine = $"version {info.EngineVersion}, protocol {info.ProtocolVersion}, pid {info.ProcessId}, vendor {info.Vendor}, EC available: {info.EcAvailable}";
             }
             catch (Exception ex)
             {

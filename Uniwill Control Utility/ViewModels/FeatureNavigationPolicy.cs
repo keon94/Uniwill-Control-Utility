@@ -28,13 +28,11 @@ namespace Uniwill_Control_Utility.ViewModels
     {
         public static bool IsVisible(
             OptionalNavigationFeature feature,
-            FeatureNavigationPreferences preferences,
-            bool hydroUiAvailable,
-            bool lightBarAvailable) => feature switch
+            FeatureNavigationPreferences preferences) => feature switch
             {
                 OptionalNavigationFeature.Adaptive => preferences.Adaptive,
-                OptionalNavigationFeature.HydroUi => preferences.HydroUi && hydroUiAvailable,
-                OptionalNavigationFeature.LightBar => preferences.LightBar && lightBarAvailable,
+                OptionalNavigationFeature.HydroUi => preferences.HydroUi,
+                OptionalNavigationFeature.LightBar => preferences.LightBar,
                 OptionalNavigationFeature.Overlay => preferences.Overlay,
                 OptionalNavigationFeature.Auto => preferences.Auto,
                 _ => false

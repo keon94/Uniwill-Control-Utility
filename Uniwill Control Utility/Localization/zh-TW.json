@@ -1211,5 +1211,6 @@
   "Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings.": "所有未指定設定檔的預設組以及預設的預設組都會套用它。請選擇包含 GPU 原廠設定的設定檔。",
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "此預設組每次套用時執行的曲線。關閉時，風扇由韌體控制，水泵恢復為您自己的設定。",
   "The firmware runs the fans. A curve applied here runs until the next preset.": "風扇由韌體控制。在此套用的曲線會執行到下一個預設組。",
-  "VRAM": "VRAM"
+  "VRAM": "VRAM",
+  "Not supported on this laptop": "此筆記型電腦不支援"
 }

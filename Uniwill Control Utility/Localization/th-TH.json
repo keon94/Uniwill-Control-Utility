@@ -1211,5 +1211,6 @@
   "Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings.": "ใช้กับทุกพรีเซ็ตที่ไม่ได้ระบุโปรไฟล์ และพรีเซ็ตเริ่มต้น เลือกโปรไฟล์ที่มีการตั้งค่าดั้งเดิมของ GPU",
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "เส้นโค้งที่พรีเซ็ตนี้ใช้ทุกครั้งที่ถูกใช้งาน เมื่อปิด เฟิร์มแวร์จะควบคุมพัดลมและปั๊มจะกลับไปใช้การตั้งค่าของคุณเอง",
   "The firmware runs the fans. A curve applied here runs until the next preset.": "เฟิร์มแวร์ควบคุมพัดลม เส้นโค้งที่ใช้ที่นี่จะทำงานจนถึงพรีเซ็ตถัดไป",
-  "VRAM": "VRAM"
+  "VRAM": "VRAM",
+  "Not supported on this laptop": "ไม่รองรับบนแล็ปท็อปนี้"
 }

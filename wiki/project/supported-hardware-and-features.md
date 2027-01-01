@@ -23,9 +23,11 @@ No stronger claim is made without external run evidence. EC layouts, WMI instanc
 - Tuxedo Stellaris 16 Gen7, AMD and Intel.
 - Mechrevo Dragon 16 Ultra (`X6FR`) and Aurora 16 Ultra (`X6AR`).
 
-Except for the HYDROC-16, a model is recognised by its maker and the mark in its baseboard name. An unlisted laptop shows its own model name and gets the same limits and features as the listed ones, because another brand may sell the same design.
+Except for the HYDROC-16, a model is recognised by its maker and the mark in its baseboard name. An unlisted laptop with Uniwill's controller shows its own model name and gets the same limits and features as the listed ones, because another brand may sell the same design.
 
-To add a model, put its definition in `Models/` and list it in `UniwillLaptops.All`.
+A laptop without that controller is a generic one. UCU writes nothing to its EC, and grays out the options that need the maker's support: fan curves and Fan Turbo, GPU display mode, battery charge mode, keyboard and light bar, the liquid cooler and the keyboard locks. See [Vendors](../architecture/hardware-integration.md#vendors).
+
+To add a model, put its definition in `Models/` and list it in `UniwillVendor.Models`.
 
 The power limits depend on the CPU vendor and the GPU (see [Stock power limits](../architecture/preset-and-adaptive-pipelines.md#stock-power-limits)). A model that ships with others gets its own `PowerTable`.
 

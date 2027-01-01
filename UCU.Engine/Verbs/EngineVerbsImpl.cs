@@ -11,7 +11,7 @@ namespace UCU.Engine
     /// </summary>
     internal static class EngineVerbsImpl
     {
-        public static void Register(Action<string, VerbHandler> add, EcEngineGate gate, AppExitSignal appExit)
+        public static void Register(Action<string, VerbHandler> add, EcEngineGate gate, Laptop laptop, AppExitSignal appExit)
         {
             add(EngineVerbs.Engine.Ping, (p, ct) => Task.FromResult<object?>(true));
 
@@ -25,9 +25,10 @@ namespace UCU.Engine
                 {
                     ProtocolVersion = EngineProtocol.Version,
                     EngineVersion = EngineRuntimeOptions.ReadEngineVersion(),
-                    Platform = available ? gate.Platform : CpuPlatformDetector.Detect(),
+                    Platform = available ? gate.Platform : laptop.Machine.EcPlatform(),
                     EcAvailable = available,
-                    Features = available ? FeaturesOf(gate.Acquire()) : LaptopFeatures.None,
+                    Vendor = laptop.Vendor.Name,
+                    Features = available ? FeaturesOf(gate.Acquire()) : null,
                     ProcessId = Environment.ProcessId,
                 });
             });
@@ -52,10 +53,18 @@ namespace UCU.Engine
         }
 
         private static LaptopFeatures FeaturesOf(ILaptopEc ec) =>
-            (ec.FanCurves is null ? LaptopFeatures.None : LaptopFeatures.FanCurves)
-            | (ec.FanBoost is null ? LaptopFeatures.None : LaptopFeatures.FanBoost)
-            | (ec.GpuMux is null ? LaptopFeatures.None : LaptopFeatures.GpuMux)
-            | (ec.Battery is null ? LaptopFeatures.None : LaptopFeatures.Battery)
-            | (ec.LocalDimming is null ? LaptopFeatures.None : LaptopFeatures.LocalDimming);
+            Offered(ec.FanCurves, LaptopFeatures.FanCurves)
+            | Offered(ec.FanBoost, LaptopFeatures.FanBoost)
+            | Offered(ec.GpuMux, LaptopFeatures.GpuMux)
+            | Offered(ec.Battery, LaptopFeatures.Battery)
+            | Offered(ec.LocalDimming, LaptopFeatures.LocalDimming)
+            | Offered(ec.LiquidCooling, LaptopFeatures.LiquidCooling)
+            | Offered(ec.PerformanceModes, LaptopFeatures.PerformanceModes)
+            | Offered(ec.CpuPower, LaptopFeatures.CpuPower)
+            | Offered(ec.KeyboardLocks, LaptopFeatures.KeyboardLocks)
+            | Offered(ec.AcRecovery, LaptopFeatures.AcRecovery);
+
+        private static LaptopFeatures Offered(object? capability, LaptopFeatures feature) =>
+            capability is null ? LaptopFeatures.None : feature;
     }
 }

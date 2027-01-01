@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
+using UCU.Contracts;
 using UCU.Contracts.Capabilities;
 using UCU.Core.Power;
 using Uniwill_Control_Utility.Models;
@@ -70,7 +71,7 @@ namespace Uniwill_Control_Utility.Services
                 return BuildTuningCommand(WithStockPower(preset, selection.Category, PresetProfiles.CurrentVariant));
 
             var parts = new List<string>();
-            BuildSkuProfileCommand(selection.Category, parts);
+            BuildSkuProfileCommand(selection.Category, parts, Family.TYPE);
             return string.Join(" ", parts) + " ";
         }
 
@@ -90,14 +91,14 @@ namespace Uniwill_Control_Utility.Services
         /// <summary>
         /// <paramref name="half"/> as it applies: with its power limits off, a copy that carries
         /// <paramref name="category"/>'s stock limits under <paramref name="cooling"/> (the ones its Default writes) in their place.
+        /// Where those are not known it stays as it is, and its limits are not written.
         /// </summary>
         internal static CustomPreset WithStockPower(CustomPreset half, PresetCategory category, CoolingVariant cooling)
         {
-            if (half.CpuPowerEnabled)
+            if (half.CpuPowerEnabled || ThisLaptop.StockMode(category, cooling) is not { } limits)
                 return half;
 
             CustomPreset stock = JsonSerializer.Deserialize<CustomPreset>(JsonSerializer.Serialize(half))!;
-            UCU.Platform.PowerMode limits = ThisLaptop.StockMode(category, cooling);
             stock.CpuSustained = stock.IntelPl1 = limits.CpuSustained;
             stock.CpuBoost = stock.IntelPl2 = limits.CpuBoost;
             stock.CpuTjMax = StockTjMax;
@@ -288,7 +289,7 @@ namespace Uniwill_Control_Utility.Services
 
             // 4. EC CPU power limits (AMD APU only). A Default, and a half with its power limits
             //    off, leave them to the firmware mode.
-            if (plan is not null && preset.CpuPowerEnabled)
+            if (plan is not null && preset.CpuPowerEnabled && ThisLaptop.Supports(LaptopFeatures.CpuPower))
                 await ApplyEcCpuLimitsAsync(plan).ConfigureAwait(false);
         }
 
@@ -307,7 +308,8 @@ namespace Uniwill_Control_Utility.Services
                 return;
 
             await GpuTuner.WithdrawApplyAsync().ConfigureAwait(false);
-            await ec.ApplyOemStockModeAsync(OemModeIndexFor(category)).ConfigureAwait(false);
+            if (ThisLaptop.Supports(LaptopFeatures.PerformanceModes))
+                await ec.ApplyOemStockModeAsync(OemModeIndexFor(category)).ConfigureAwait(false);
 
             // The contract yields with the values (U-107): the firmware now owns the power
             // bytes, so the guardian must not "heal" earlier custom values back. A profile's
@@ -400,6 +402,9 @@ namespace Uniwill_Control_Utility.Services
                 parts.Add(CpuFrequencyFloor(preset.CpuFrequencyEnabled ? preset.CpuMinFrequencyMhz : 0));
             }
 
+            // Power limits left to the system are written as the stock ones, where those are known.
+            bool writesLimits = preset.CpuPowerEnabled || ThisLaptop.HasStockPower;
+
             if (skipCpu)
             {
                 // The CPU part stays the running preset's.
@@ -412,10 +417,13 @@ namespace Uniwill_Control_Utility.Services
                 int tjMax = (int)preset.CpuTjMax;
 
                 int limitsAt = parts.Count;
-                parts.Add($"--slow-limit={slowLimit}");
-                parts.Add($"--fast-limit={fastLimit}");
-                parts.Add($"--tctl-temp={tjMax}");
-                parts.Add($"--cHTC-temp={tjMax}");
+                if (writesLimits)
+                {
+                    parts.Add($"--slow-limit={slowLimit}");
+                    parts.Add($"--fast-limit={fastLimit}");
+                    parts.Add($"--tctl-temp={tjMax}");
+                    parts.Add($"--cHTC-temp={tjMax}");
+                }
 
                 int curveAt = parts.Count;
                 if (plan is { UsesStockCurve: true })
@@ -429,7 +437,8 @@ namespace Uniwill_Control_Utility.Services
             else if (Family.TYPE == Family.ProcessorType.Intel)
             {
                 // No voltage control on Intel — undervolt removed
-                parts.Add($"--intel-pl={preset.IntelPl1:F0},{preset.IntelPl2:F0}");
+                if (writesLimits)
+                    parts.Add($"--intel-pl={preset.IntelPl1:F0},{preset.IntelPl2:F0}");
             }
             else
             {
@@ -452,26 +461,27 @@ namespace Uniwill_Control_Utility.Services
         private static string CpuFrequencyFloor(int megahertz) =>
             $"--{Scripts.RyzenAdj_To_UCU.CpuFrequencyFloorCommand}={Math.Max(0, megahertz)}";
 
-        private static void BuildSkuProfileCommand(PresetCategory category, List<string> parts)
+        internal static void BuildSkuProfileCommand(PresetCategory category, List<string> parts, Family.ProcessorType processor)
         {
             // A profile's cap and floor must not outlive it, whatever the processor.
             parts.Add(CpuFrequencyCap(0));
             parts.Add(CpuFrequencyFloor(0));
 
             // GPU power is firmware-owned for stock presets, so only the CPU limits are carried.
-            UCU.Platform.PowerMode stock = ThisLaptop.StockMode(category, PresetProfiles.CurrentVariant);
-            if (Family.TYPE == Family.ProcessorType.Amd_Apu)
+            // Where the stock limits are not known, the system keeps the ones it has.
+            UCU.Platform.PowerMode? stock = ThisLaptop.StockMode(category, PresetProfiles.CurrentVariant);
+            if (processor == Family.ProcessorType.Amd_Apu)
             {
-                int slowLimit = stock.CpuSustained * 1000;
-                int fastLimit = stock.CpuBoost * 1000;
-
-                parts.Add($"--slow-limit={slowLimit}");
-                parts.Add($"--fast-limit={fastLimit}");
-                parts.Add($"--tctl-temp={StockTjMax}");
-                parts.Add($"--cHTC-temp={StockTjMax}");
+                if (stock is not null)
+                {
+                    parts.Add($"--slow-limit={stock.CpuSustained * 1000}");
+                    parts.Add($"--fast-limit={stock.CpuBoost * 1000}");
+                    parts.Add($"--tctl-temp={StockTjMax}");
+                    parts.Add($"--cHTC-temp={StockTjMax}");
+                }
                 AppendSystemCurve(parts, CpuTopologyReader.Read());
             }
-            else if (Family.TYPE == Family.ProcessorType.Intel)
+            else if (processor == Family.ProcessorType.Intel && stock is not null)
             {
                 parts.Add($"--intel-pl={stock.CpuSustained},{stock.CpuBoost}");
             }

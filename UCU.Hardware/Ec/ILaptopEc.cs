@@ -7,10 +7,10 @@ namespace UCU.Hardware.Ec
     /// A laptop's embedded controller, as the engine drives it. Each vendor project implements
     /// it; the engine's verbs know no vendor.
     ///
-    /// What the EC can do is a property per capability, null where this laptop has none. The
-    /// engine refuses a call to a missing one (<see cref="EngineErrorCode.NotSupported"/>), and
-    /// the app hides its controls. Implementations serialise their own access, so calls may come
-    /// from any domain queue.
+    /// What the EC can do is a property per capability, null where this laptop has none. That is
+    /// the default, so a vendor writes only what its laptops have. The engine refuses a call to a
+    /// missing one (<see cref="EngineErrorCode.NotSupported"/>), and the app grays its controls
+    /// out. Implementations serialise their own access, so calls may come from any domain queue.
     /// </summary>
     public interface ILaptopEc : IDisposable
     {
@@ -32,19 +32,19 @@ namespace UCU.Hardware.Ec
         /// <summary>Whether the EC reports manual control on. It drops it when it resets itself.</summary>
         bool IsManualControlOn();
 
-        IEcSensors? Sensors { get; }
-        IEcFanCurves? FanCurves { get; }
-        IEcFanBoost? FanBoost { get; }
-        IEcPerformanceModes? PerformanceModes { get; }
-        IEcCpuPower? CpuPower { get; }
-        IEcGpuPower? GpuPower { get; }
-        IEcGpuMux? GpuMux { get; }
-        IEcBattery? Battery { get; }
-        IEcKeyboardLocks? KeyboardLocks { get; }
-        IEcAcRecovery? AcRecovery { get; }
-        IEcLiquidCooling? LiquidCooling { get; }
-        IEcLocalDimming? LocalDimming { get; }
-        IEcDiagnostics? Diagnostics { get; }
+        IEcSensors? Sensors => null;
+        IEcFanCurves? FanCurves => null;
+        IEcFanBoost? FanBoost => null;
+        IEcPerformanceModes? PerformanceModes => null;
+        IEcCpuPower? CpuPower => null;
+        IEcGpuPower? GpuPower => null;
+        IEcGpuMux? GpuMux => null;
+        IEcBattery? Battery => null;
+        IEcKeyboardLocks? KeyboardLocks => null;
+        IEcAcRecovery? AcRecovery => null;
+        IEcLiquidCooling? LiquidCooling => null;
+        IEcLocalDimming? LocalDimming => null;
+        IEcDiagnostics? Diagnostics => null;
     }
 
     public interface IEcSensors

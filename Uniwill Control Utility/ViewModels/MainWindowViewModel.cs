@@ -46,7 +46,6 @@ namespace Uniwill_Control_Utility.ViewModels
             InitializeViewModel();
             LocalizationService.CultureChanged += OnCultureChanged;
             LastAppliedSettingsService.Changed += OnLastAppliedSettingsChanged;
-            ThisLaptop.FeaturesChanged += () => Application.Current.Dispatcher.InvokeAsync(RefreshNavigationItems);
         }
 
         
@@ -161,8 +160,6 @@ namespace Uniwill_Control_Utility.ViewModels
                 Settings.Default.EnableLightBarNavigation,
                 Settings.Default.EnableOverlayNavigation,
                 Settings.Default.EnableAutoNavigation);
-            bool hydroUiAvailable = ThisLaptop.Chassis.SupportsWaterCooler;
-            bool lightBarAvailable = true; // A HID device, which the engine does not report on.
 
             NavigationItems.Clear();
 
@@ -170,14 +167,14 @@ namespace Uniwill_Control_Utility.ViewModels
 
             createNavItem("Presets", "presets", "\uEF58", typeof(Views.Pages.Presets), false);
 
-            if (FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.Adaptive, preferences, hydroUiAvailable, lightBarAvailable))
+            if (FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.Adaptive, preferences))
             {
                 createNavItem("Adaptive", "adaptive", "\uEB44", typeof(Views.Pages.Adaptive), false);
             }
 
-            if (FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.HydroUi, preferences, hydroUiAvailable, lightBarAvailable))
+            if (FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.HydroUi, preferences))
             {
-                createNavItem("Hydro UI", "watercooler", "\uEB42", typeof(Views.Pages.HydroUI), false);
+                createNavItem("Hydro UI", "watercooler", "\uEB42", typeof(Views.Pages.HydroUI), false, LaptopFeatures.LiquidCooling);
             }
 
             // Flydigi cooler in footer (hidden if user has disabled it in Settings)
@@ -186,31 +183,25 @@ namespace Uniwill_Control_Utility.ViewModels
                 NavigationItems.Add(CreateFlydigiNavItem());
             }
 
-            if (ThisLaptop.Supports(LaptopFeatures.FanCurves))
+            NavigationItems.Add(CreateFanControlNavItem());
+
+            createNavItem("Keyboard", "keyboard", "\uE765", typeof(Views.Pages.Keyboard), false, LaptopFeatures.Lighting);
+
+            if (FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.LightBar, preferences))
             {
-                NavigationItems.Add(CreateFanControlNavItem());
+                createNavItem("Light Bar", "lightbar", "\uED39", typeof(Views.Pages.LightBar), false, LaptopFeatures.Lighting);
             }
 
-            createNavItem("Keyboard", "keyboard", "\uE765", typeof(Views.Pages.Keyboard), false);
-
-            if (FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.LightBar, preferences, hydroUiAvailable, lightBarAvailable))
-            {
-                createNavItem("Light Bar", "lightbar", "\uED39", typeof(Views.Pages.LightBar), false);
-            }
-
-            if (ThisLaptop.Supports(LaptopFeatures.Battery))
-            {
-                createNavItem("Battery", "battery", "\uEBAA", typeof(Views.Pages.Battery), false);
-            }
+            createNavItem("Battery", "battery", "\uEBAA", typeof(Views.Pages.Battery), false, LaptopFeatures.Battery);
 
             createNavItem("Display", "display", "\uE7F8", typeof(Views.Pages.Display), false);
 
-            if (FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.Overlay, preferences, hydroUiAvailable, lightBarAvailable))
+            if (FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.Overlay, preferences))
             {
                 createNavItem("Overlay", "overlay", "\uE81E", typeof(Views.Pages.OverlaySettingsPage), false);
             }
 
-            if (FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.Auto, preferences, hydroUiAvailable, lightBarAvailable))
+            if (FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.Auto, preferences))
             {
                 createNavItem("Auto", "auto", "\uF277", typeof(Views.Pages.Automations), false);
             }
@@ -277,17 +268,22 @@ namespace Uniwill_Control_Utility.ViewModels
         /// </summary>
         public static NavigationViewItem CreateFanControlNavItem()
         {
-            return new NavigationViewItem("Fans", SymbolRegular.Empty, typeof(Views.Pages.FanControl))
+            var item = new NavigationViewItem("Fans", SymbolRegular.Empty, typeof(Views.Pages.FanControl))
             {
                 TargetPageTag = "fancontrol",
                 Icon = new Views.Controls.FanIconElement()
             };
+            Views.Controls.Requires.SetFeature(item, LaptopFeatures.FanCurves);
+            return item;
         }
 
-        private void createNavItem(String title, String tag, String iconGlyph, Type pageType, Boolean isFooterItem)
+        private void createNavItem(String title, String tag, String iconGlyph, Type pageType, Boolean isFooterItem, LaptopFeatures? requires = null)
         {
             var navItem = CreateNavigationItem(title, tag, SymbolRegular.Empty, pageType);
             navItem.Icon = new Wpf.Ui.Controls.FontIcon { FontFamily = new System.Windows.Media.FontFamily("Segoe Fluent Icons"), Glyph = iconGlyph, FontSize = 20 };
+            if (requires is { } feature)
+                Views.Controls.Requires.SetFeature(navItem, feature);
+
             if (isFooterItem)
             {
                 NavigationFooter.Add(navItem);

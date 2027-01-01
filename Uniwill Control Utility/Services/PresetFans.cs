@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using UCU.Contracts.Capabilities;
+using UCU.Contracts;
 using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Scripts;
 using Uniwill_Control_Utility.Scripts.Misc;
@@ -51,6 +52,9 @@ namespace Uniwill_Control_Utility.Services
         {
             if (App.GetService<DeviceApplier>()?.IsEcFanOverridden == true)
                 return Task.CompletedTask; // a game's own fans stay
+
+            if (!ThisLaptop.Supports(LaptopFeatures.FanCurves))
+                return Task.CompletedTask;
 
             return CurveOf(half) is null ? HandToFirmwareAsync(fan) : PresetProfileApplier.ApplyFanPageSettingsAsync(fan);
         }

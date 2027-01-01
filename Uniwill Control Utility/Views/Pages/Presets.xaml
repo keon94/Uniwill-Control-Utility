@@ -515,7 +515,7 @@
 
 
                         <!-- One keyboard and one light bar profile for the preset, the same on Air and Water -->
-                        <ui:CardExpander x:Name="cardLighting" Margin="0,0,0,8" IsExpanded="False">
+                        <ui:CardExpander x:Name="cardLighting" Margin="0,0,0,8" IsExpanded="False" controls:Requires.Feature="Lighting">
                             <ui:CardExpander.Icon>
                                 <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE92E;" FontSize="20" Margin="4,0,6,0" />
                             </ui:CardExpander.Icon>

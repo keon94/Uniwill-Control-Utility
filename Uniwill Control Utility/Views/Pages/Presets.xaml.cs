@@ -316,7 +316,9 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             string Describe(PresetCategory category, string name)
             {
-                PowerMode stock = ThisLaptop.StockMode(category, cooling);
+                if (ThisLaptop.StockMode(category, cooling) is not { } stock)
+                    return name;
+
                 string dynamicBoost = stock.DynamicBoost > 0 ? $"On (+{stock.DynamicBoost}W)" : "Off";
                 return CreateTooltip(name,
                     "CPU Power Limits", $"{sustained}: {stock.CpuSustained}W | {boost}: {stock.CpuBoost}W",
@@ -437,6 +439,11 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             PresetTuningSummary shown = tuningEditor.Summarize();
 
+            // Limits left to the system have a number only where the vendor says what it is.
+            bool stockKnown = ThisLaptop.HasStockPower;
+            string system = LocalizationService.Get("System");
+            string CpuWatts(double watts) => stockKnown || !shown.CpuPowerFromSystem ? $"{watts:F0} W" : system;
+
             // Update GPU clock offset display from slider values
             if (tuningEditor.HasNvidia && GpuTuner.OwnsClocks)
             {
@@ -451,20 +458,20 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             if (Family.TYPE == Family.ProcessorType.Amd_Apu)
             {
-                tbPl1.Text = $"{shown.CpuSustained:F0} W";
-                tbPl2.Text = $"{shown.CpuBoost:F0} W";
+                tbPl1.Text = CpuWatts(shown.CpuSustained);
+                tbPl2.Text = CpuWatts(shown.CpuBoost);
                 tbTjMax.Text = shown.CpuPowerFromSystem ? LocalizationService.Get("System") : $"{shown.CpuTjMax} °C";
                 if (CpuVoltageEnabled)
                     tbCoOffset.Text = shown.CoOffset;
-                tbGpuTgp.Text = $"{shown.GpuTgp:F0} W";
-                tbGpuDb.Text = shown.GpuDynamicBoost ? $"+{shown.GpuDbOffset:F0} W" : "Off";
+                tbGpuTgp.Text = stockKnown ? $"{shown.GpuTgp:F0} W" : system;
+                tbGpuDb.Text = !stockKnown ? system : shown.GpuDynamicBoost ? $"+{shown.GpuDbOffset:F0} W" : "Off";
             }
             else if (Family.TYPE == Family.ProcessorType.Intel)
             {
-                tbPl1.Text = $"{shown.IntelPl1:F0} W";
-                tbPl2.Text = $"{shown.IntelPl2:F0} W";
-                tbGpuTgp.Text = $"{shown.GpuTgp:F0} W";
-                tbGpuDb.Text = shown.GpuDynamicBoost ? $"+{shown.GpuDbOffset:F0} W" : "Off";
+                tbPl1.Text = CpuWatts(shown.IntelPl1);
+                tbPl2.Text = CpuWatts(shown.IntelPl2);
+                tbGpuTgp.Text = stockKnown ? $"{shown.GpuTgp:F0} W" : system;
+                tbGpuDb.Text = !stockKnown ? system : shown.GpuDynamicBoost ? $"+{shown.GpuDbOffset:F0} W" : "Off";
             }
 
             ShowEffectiveBatteryLimits(shown);
@@ -490,7 +497,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         /// </summary>
         private void ShowEffectiveBatteryLimits(PresetTuningSummary shown)
         {
-            if (System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus
+            if (!ThisLaptop.HasStockPower || System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus
                 != System.Windows.Forms.PowerLineStatus.Offline)
             {
                 return;

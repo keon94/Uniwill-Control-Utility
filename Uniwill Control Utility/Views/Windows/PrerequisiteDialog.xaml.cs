@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using UCU.Platform;
 using Uniwill_Control_Utility.Services;
 using Uniwill_Control_Utility.Services.Performance;
 using Wpf.Ui.Controls;
@@ -30,6 +31,16 @@ namespace Uniwill_Control_Utility.Views.Windows
 
         private void UpdateEcDriverStatus()
         {
+            if (ThisLaptop.Vendor is GenericVendor)
+            {
+                // The driver is a vendor's: installing another maker's would not help.
+                EcDriverStatusIcon.Symbol = SymbolRegular.Info20;
+                EcDriverDescription.Text = LocalizationService.Get("Not supported on this laptop");
+                UpdateButtonContent(EcDriverButton, false, "Installed", "Download");
+                CardEcDriver.IsEnabled = false;
+                return;
+            }
+
             bool installed = EcDriverDetectionService.IsInstalled();
 
             EcDriverStatusIcon.Symbol = installed ? SymbolRegular.CheckmarkCircle20 : SymbolRegular.Warning20;

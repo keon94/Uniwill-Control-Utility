@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
+using UCU.Contracts;
 using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Properties;
 using Uniwill_Control_Utility.Scripts;
@@ -86,7 +87,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         {
             // Gate Hydro UI control by hardware support and feature toggle — unsupported hardware
             // never shows, even if connected (won't be on a watercooler laptop).
-            if (!ThisLaptop.Chassis.SupportsWaterCooler || !Settings.Default.EnableHydroUiNavigation)
+            if (!ThisLaptop.Supports(LaptopFeatures.LiquidCooling) || !Settings.Default.EnableHydroUiNavigation)
                 _hydroUi.Visibility = Visibility.Collapsed;
 
             // Gate Flydigi control by user setting — collapsed immediately so it
@@ -406,7 +407,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             // Gate Hydro UI by hardware support and feature toggle.
             // If either condition changes (e.g. user disables the feature in
             // Settings while the Dashboard is open), collapse the card immediately.
-            bool hydroEnabled = ThisLaptop.Chassis.SupportsWaterCooler
+            bool hydroEnabled = ThisLaptop.Supports(LaptopFeatures.LiquidCooling)
                 && Settings.Default.EnableHydroUiNavigation;
 
             if (hydroEnabled)

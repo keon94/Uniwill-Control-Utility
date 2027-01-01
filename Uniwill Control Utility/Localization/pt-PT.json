@@ -1211,5 +1211,6 @@
   "Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings.": "Aplicado por todas as predefinições que não indicam um perfil e pelas predefinições padrão. Escolha o que tem as definições de fábrica da GPU.",
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "Curvas que esta predefinição executa sempre que é aplicada. Desativado, o firmware controla as ventoinhas e a bomba volta à sua própria definição.",
   "The firmware runs the fans. A curve applied here runs until the next preset.": "O firmware controla as ventoinhas. Uma curva aplicada aqui funciona até à próxima predefinição.",
-  "VRAM": "VRAM"
+  "VRAM": "VRAM",
+  "Not supported on this laptop": "Não suportado neste portátil"
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using System.Windows;
+using UCU.Contracts;
 using Uniwill_Control_Utility.Models;
 using Uniwill_Control_Utility.Properties;
 using Uniwill_Control_Utility.Services;
@@ -43,10 +44,14 @@ namespace Uniwill_Control_Utility.Views.Pages
             RefreshPendingActions();
         }
 
-        /// <summary>The row shows where the machine has a light bar and Settings shows its page.</summary>
+        /// <summary>
+        /// The row shows where the machine has a light bar and Settings shows its page. Without
+        /// vendor support the whole card is grayed out, and the row shows with it.
+        /// </summary>
         private async Task ShowLightBarRowAsync()
         {
-            bool shown = Settings.Default.EnableLightBarNavigation && await LightingApplier.HasLightBarAsync();
+            bool shown = Settings.Default.EnableLightBarNavigation
+                && (!ThisLaptop.Supports(LaptopFeatures.Lighting) || await LightingApplier.HasLightBarAsync());
             spLightBar.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
         }
 

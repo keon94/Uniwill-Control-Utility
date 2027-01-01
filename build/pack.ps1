@@ -63,6 +63,7 @@ foreach ($file in @(
     "Service\Uniwill Control Utility Engine.exe", "Service\Uniwill Control Utility Engine.dll",
     "Service\Uniwill Control Utility Engine.deps.json", "Service\Uniwill Control Utility Engine.runtimeconfig.json",
     "Service\UCU.Core.dll", "Service\UCU.Contracts.dll", "Service\UCU.Hardware.dll", "Service\UCU.Vendors.Uniwill.Ec.dll",
+    "Service\UCU.Platform.dll", "Service\UCU.Vendors.Uniwill.dll",
     "Service\Microsoft.Extensions.Hosting.dll", "Service\Serilog.Extensions.Hosting.dll"
 )) {
     if (-not (Test-Path (Join-Path $publishDir $file))) { throw "Service payload '$file' missing from publish dir (staging target broken?)" }

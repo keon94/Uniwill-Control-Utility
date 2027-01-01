@@ -24,6 +24,7 @@
 | Diagnostics bundle | One-click zip from About: report (versions, OS, CPU, engine answer, takeover state) plus the app log, engine log and both takeover journals (U-208). |
 | RTSS | RivaTuner Statistics Server. UCU can read its shared memory as the preferred FPS source. |
 | Chassis | One laptop model's definition: how to recognise it, its stock power limits, picture and driver page. In `Vendors/UCU.Vendors.Uniwill/Models`. |
+| Vendor | The code for one maker's laptops (`IVendor`). A laptop that no vendor recognises gets `GenericVendor`, which supports nothing of the EC's. |
 | SMU | AMD System Management Unit, addressed through mailbox commands for power and Curve Optimizer operations. |
 | SPL / FPL | Sustained and fast power limits used by AMD profile controls. |
 | TCC / TjMax | Processor thermal-control parameters. |

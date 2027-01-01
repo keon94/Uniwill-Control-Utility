@@ -1211,5 +1211,6 @@
   "Applied by every preset that names no profile, and by the Default presets. Choose the one with the GPU's stock settings.": "हर वह प्रीसेट जो कोई प्रोफ़ाइल नहीं बताता और डिफ़ॉल्ट प्रीसेट इसे लागू करते हैं। GPU की मूल सेटिंग्स वाली प्रोफ़ाइल चुनें।",
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "वे कर्व जो यह प्रीसेट हर बार लागू होने पर चलाता है। बंद होने पर फ़र्मवेयर पंखे चलाता है और पंप आपकी अपनी सेटिंग पर लौटता है।",
   "The firmware runs the fans. A curve applied here runs until the next preset.": "फ़र्मवेयर पंखे चला रहा है। यहाँ लागू किया गया कर्व अगले प्रीसेट तक चलता है।",
-  "VRAM": "VRAM"
+  "VRAM": "VRAM",
+  "Not supported on this laptop": "इस लैपटॉप पर समर्थित नहीं है"
 }

@@ -33,7 +33,7 @@ public sealed class FeatureNavigationDisableTests
             Overlay: feature != OptionalNavigationFeature.Overlay,
             Auto: feature != OptionalNavigationFeature.Auto);
 
-        Assert.False(FeatureNavigationPolicy.IsVisible(feature, preferences, hydroUiAvailable: true, lightBarAvailable: true));
+        Assert.False(FeatureNavigationPolicy.IsVisible(feature, preferences));
     }
 
     [Theory]
@@ -58,7 +58,7 @@ public sealed class FeatureNavigationDisableTests
                 continue;
 
             Assert.True(
-                FeatureNavigationPolicy.IsVisible(feature, preferences, hydroUiAvailable: true, lightBarAvailable: true),
+                FeatureNavigationPolicy.IsVisible(feature, preferences),
                 $"{feature} should be visible when only {disabledFeature} is disabled");
         }
     }

@@ -74,7 +74,7 @@ namespace Uniwill_Control_Utility.Services
         public TrayQuickControlSnapshot GetSnapshot()
         {
             bool hasGpu = !string.IsNullOrWhiteSpace(NvTuning.GetGpuName());
-            bool hydroSupported = ThisLaptop.Chassis.SupportsWaterCooler;
+            bool hydroSupported = ThisLaptop.Supports(LaptopFeatures.LiquidCooling);
             bool hasMiniLed = App.HasMiniLEDPanel && ThisLaptop.Supports(LaptopFeatures.LocalDimming);
             bool flydigiAvailable = FlydigiCoolerHidService.IsDeviceAvailable();
             bool flydigiEnabled = Properties.Settings.Default.EnableFlydigi;
@@ -87,9 +87,12 @@ namespace Uniwill_Control_Utility.Services
             bool gpuModeDgpuOnly = false;
             try
             {
-                var muxMode = _mux.GetModeAsync().GetAwaiter().GetResult();
-                gpuModeHybrid = muxMode == GpuMuxMode.Hybrid;
-                gpuModeDgpuOnly = muxMode == GpuMuxMode.DgpuOnly;
+                if (ThisLaptop.Supports(LaptopFeatures.GpuMux))
+                {
+                    var muxMode = _mux.GetModeAsync().GetAwaiter().GetResult();
+                    gpuModeHybrid = muxMode == GpuMuxMode.Hybrid;
+                    gpuModeDgpuOnly = muxMode == GpuMuxMode.DgpuOnly;
+                }
             }
             catch (Exception ex)
             {

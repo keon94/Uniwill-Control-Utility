@@ -5,7 +5,9 @@ using System.Windows;
 using System.Windows.Controls;
 using Uniwill_Control_Utility.Properties;
 using Uniwill_Control_Utility.Services;
+using Uniwill_Control_Utility.Views.Controls;
 using Uniwill_Control_Utility.Views.Pages;
+using UCU.Contracts;
 using UCU.Core.Supervision;
 
 namespace Uniwill_Control_Utility.Views.Windows
@@ -33,6 +35,22 @@ namespace Uniwill_Control_Utility.Views.Windows
 
         private readonly string? _originalName;
 
+        private static LaptopFeatures NeededFor(WatcherValueSource value) => value switch
+        {
+            WatcherValueSource.FanRpm => LaptopFeatures.FanCurves,
+            WatcherValueSource.FanTurbo => LaptopFeatures.FanBoost,
+            WatcherValueSource.PerformanceMode => LaptopFeatures.PerformanceModes,
+            WatcherValueSource.MuxMode => LaptopFeatures.GpuMux,
+            _ => LaptopFeatures.CpuPower, // the power limits are read together
+        };
+
+        private static LaptopFeatures NeededFor(WatcherActionKind action) => action switch
+        {
+            WatcherActionKind.SetPerformanceMode => LaptopFeatures.PerformanceModes,
+            WatcherActionKind.SetFanTurbo => LaptopFeatures.FanBoost,
+            _ => LaptopFeatures.None,
+        };
+
         public WatcherRuleDialog(WatcherRule? rule, IReadOnlyList<string> presetDisplayNames)
         {
             InitializeComponent();
@@ -41,9 +59,9 @@ namespace Uniwill_Control_Utility.Views.Windows
             List<string> powerStateItems = WatcherVocabulary.PowerStateNames.ToList();
             List<string> edgeItems = WatcherVocabulary.EdgeNames.ToList();
             List<string> powerEventItems = WatcherVocabulary.PowerEventNames.ToList();
-            List<string> valueSourceItems = WatcherVocabulary.ValueSourceNames.ToList();
+            List<ComboBoxItem> valueSourceItems = WatcherVocabulary.ValueSourceNames.Select((name, i) => Requires.Item(name, NeededFor((WatcherValueSource)i))).ToList();
             List<string> turboItems = WatcherVocabulary.TurboNames.ToList();
-            List<string> actionItems = WatcherVocabulary.ActionNames.ToList();
+            List<ComboBoxItem> actionItems = WatcherVocabulary.ActionNames.Select((name, i) => Requires.Item(name, NeededFor((WatcherActionKind)i))).ToList();
 
             TitleBar.Title = LocalizationService.Get("Watcher Rule");
             lblName.Text = LocalizationService.Get("Name");

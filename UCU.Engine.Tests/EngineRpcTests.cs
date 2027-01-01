@@ -174,7 +174,7 @@ public sealed class EngineRpcTests
         Assert.Equal(EngineProtocol.Version, info.ProtocolVersion);
         Assert.Equal(EcPlatform.Amd, info.Platform);
         Assert.True(info.EcAvailable);
-        Assert.Equal(LaptopFeatures.All, info.Features);
+        Assert.Equal(LaptopFeatures.All & ~LaptopFeatures.Lighting, info.Features); // the lighting is the app's
         Assert.False(string.IsNullOrEmpty(info.EngineVersion));
         Assert.Equal(Environment.ProcessId, info.ProcessId);
     }

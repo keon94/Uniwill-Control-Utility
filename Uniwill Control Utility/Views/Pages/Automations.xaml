@@ -6,6 +6,7 @@
       xmlns:local="clr-namespace:Uniwill_Control_Utility.Views.Pages"
       xmlns:helpers="clr-namespace:Uniwill_Control_Utility.Helpers"
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      xmlns:controls="clr-namespace:Uniwill_Control_Utility.Views.Controls"
       d:DataContext="{d:DesignInstance local:Automations, IsDesignTimeCreatable=False}"
       d:Background="{DynamicResource ApplicationBackgroundBrush}"
       Foreground="{DynamicResource TextFillColorPrimaryBrush}"
@@ -366,6 +367,7 @@
                      drift-healing of the preset's power limits. Persist-only rows —
                      reflected constructor writes stay behind the setup guard. -->
                 <ui:CardExpander x:Name="ExpanderPowerGuardian"
+                                 controls:Requires.Feature="CpuPower"
                                  Margin="0,0,0,8"
                                  IsExpanded="False">
                     <ui:CardExpander.Icon>

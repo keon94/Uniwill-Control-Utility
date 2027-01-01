@@ -17,6 +17,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
 using System.Windows.Threading;
+using UCU.Contracts;
 using Uniwill_Control_Utility.Properties;
 using Uniwill_Control_Utility.Scripts;
 using Uniwill_Control_Utility.Models;
@@ -73,16 +74,13 @@ namespace Uniwill_Control_Utility.Views.Pages
             nudPolling.Value = 5;
 
             // Probe watercooler connection on a background thread.
-            // Always show the card on supported hardware — the toggle and command
+            // Always show the card (grayed out without vendor support) — the toggle and command
             // paths already guard on _hydroConnected, so a race with TryAutoConnectAsync
             // can't cause spurious writes.  Previously the card was hidden when the
             // probe ran before auto-connect completed, then never re-shown because
             // the ConnectionStateChanged subscription was never established.
             _ = Task.Run(() =>
             {
-                if (!ThisLaptop.Chassis.SupportsWaterCooler)
-                    return;
-
                 var waterCooler = App.GetService<HydroUIService>();
                 bool connected = waterCooler?.IsConnected == true;
 
@@ -134,7 +132,7 @@ namespace Uniwill_Control_Utility.Views.Pages
 
                     Dispatcher.Invoke(() =>
                     {
-                        if (lbAvailable)
+                        if (lbAvailable || !ThisLaptop.Supports(LaptopFeatures.Lighting))
                             sdLightBar.Visibility = Visibility.Visible;
 
                         ApplyFeatureVisibilityGates();
