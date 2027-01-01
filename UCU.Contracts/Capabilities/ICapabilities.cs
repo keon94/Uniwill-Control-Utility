@@ -141,10 +141,7 @@ namespace UCU.Contracts.Capabilities
     }
 
     /// <summary>
-    /// Telemetry reads, including the raw register access the pages that decode
-    /// firmware-specific layouts need (SKU detection, display variant, fan tables).
-    /// Raw access is intentionally narrow: reads, and one single-byte write for the
-    /// paths that have no semantic verb.
+    /// Telemetry reads.
     /// </summary>
     public interface IEcTelemetryCapability
     {
@@ -161,8 +158,6 @@ namespace UCU.Contracts.Capabilities
         /// <see cref="EngineVerbs.Telemetry.GetMetricsSnapshot"/>.
         /// </summary>
         Task<MetricsSnapshotDto> GetMetricsSnapshotAsync(CancellationToken cancellationToken = default);
-
-        Task<byte> ReadRegisterAsync(ushort address, CancellationToken cancellationToken = default);
     }
 
     /// <summary>
@@ -213,9 +208,11 @@ namespace UCU.Contracts.Capabilities
         /// WMI two-step handshake (executing the custom root\WMI method needs
         /// write access an unelevated process lacks — the app-side InvokeMethod
         /// was the silent death). True when both steps answered the firmware's
-        /// expected reply byte; the EC 0x72B readback verify stays app-side on
-        /// the telemetry verb.</summary>
+        /// expected reply byte.</summary>
         Task<bool> SetMiniLedDimmingAsync(bool enabled, CancellationToken cancellationToken = default);
+
+        /// <summary>Whether the EC reports the local dimming on.</summary>
+        Task<bool> GetMiniLedDimmingAsync(CancellationToken cancellationToken = default);
     }
 
     /// <summary>

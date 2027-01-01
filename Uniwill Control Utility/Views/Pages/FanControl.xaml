@@ -496,7 +496,7 @@
                     </StackPanel>
 
                     <!-- Fan Turbo toggle -->
-                    <ui:CardControl Margin="0,0,0,0"
+                    <ui:CardControl x:Name="CardFanTurbo" Margin="0,0,0,0"
                                     Background="{DynamicResource SystemFillColorCautionBackgroundBrush}">
                         <ui:CardControl.Icon>
                             <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xECAD;" FontSize="20" Margin="4,0,6,0" />

@@ -204,12 +204,12 @@ namespace UCU.Engine
 
             public GatedEcGpuPower(EcEngineGate gate) => _gate = gate;
 
-            public UCU.Contracts.GpuPowerInfoDto GetGpuPowerInfo() => _gate.Acquire().GetGpuPowerInfo();
+            public UCU.Contracts.GpuPowerInfoDto GetGpuPowerInfo() => _gate.Acquire(ec => ec.GpuPower).GetGpuPowerInfo();
 
             public void ActivateGpuPowerControl(int ctgpOffset, int dbOffset) =>
-                _gate.Acquire().ActivateGpuPowerControl(ctgpOffset, dbOffset);
+                _gate.Acquire(ec => ec.GpuPower).ActivateGpuPowerControl(ctgpOffset, dbOffset);
 
-            public void DeactivateGpuPowerControl() => _gate.Acquire().DeactivateGpuPowerControl();
+            public void DeactivateGpuPowerControl() => _gate.Acquire(ec => ec.GpuPower).DeactivateGpuPowerControl();
         }
     }
 }

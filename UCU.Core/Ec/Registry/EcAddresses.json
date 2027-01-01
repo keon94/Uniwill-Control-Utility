@@ -80,6 +80,7 @@
     { "name": "REG_CTGP_DB_DB_OFFSET", "value": "0x0746", "domain": "gpu-power", "evidence": "tuxedo-drivers; Dynamic Boost offset" },
 
     { "name": "REG_GPU_STATUS", "value": "0x072A", "domain": "mux", "evidence": "XMG CC GCUService.exe decompile; MUX mode control (MUX_MODE_* values)" },
+    { "name": "REG_LOCAL_DIMMING", "value": "0x072B", "access": "ro", "domain": "display", "evidence": "the Display page's readback after the OEM WMI handshake, in use since before the registry (Display.xaml.cs, EcLocalDimmingRegister)" },
     { "name": "REG_MODULE_ID_GPU", "value": "0x07D2", "access": "ro", "domain": "identity", "evidence": "XMG CC GCUService.exe decompile; 0x1B observed for RTX 5090" },
     { "name": "REG_MUX_STATE_LO", "value": "0x0402", "access": "ro", "domain": "mux", "evidence": "XMG CC GCUService.exe decompile; hardware MUX state low byte. Same byte as REG_BATTERY_DESIGN_CAP_LO" },
     { "name": "REG_MUX_STATE_HI", "value": "0x0403", "access": "ro", "domain": "mux", "evidence": "XMG CC GCUService.exe decompile; hardware MUX state high byte" },
@@ -122,6 +123,7 @@
     { "name": "MODE_INDEX_MASK", "value": "0x0F", "register": "REG_MODE_INDEX", "evidence": "EcPowerCodec.ModeIndexMask: the decoded mode-index field" },
     { "name": "POWER_MGMT_726_ENABLE", "value": "0x80", "register": "REG_POWER_MGMT_726", "evidence": "declared in EcEngine.cs:77 - bit 7, custom power-management gate; stock presets clear it" },
     { "name": "AC_RECOVERY_BIT", "value": "0x08", "register": "REG_POWER_MGMT_726", "evidence": "probe: field-verified U-108, bit 3 = 'turn the machine on when AC is restored' (EcEngine.cs:2005, EcSwitchCodec.cs:37). Bit 7 carries the Q-key LED white / power gate" },
+    { "name": "LOCAL_DIMMING_ON", "value": "0x02", "register": "REG_LOCAL_DIMMING", "evidence": "bit 1 is set while a Mini-LED panel dims locally (Display.xaml.cs, EcLocalDimmingBit)" },
     { "name": "CUSTOM_PROFILE_ENABLE", "value": "0x40", "register": "REG_CUSTOM_PROFILE", "evidence": "declared in EcEngine.cs:104 - bit 6, custom-profile enable; stock presets clear it" },
 
     { "name": "MANUAL_MODE_ENABLE", "value": "0x01", "register": "REG_AP_OEM", "evidence": "declared in EcEngine.cs:99 - bit0: the EC honors custom fan tables + cTGP/DB; probe: SETTING it disarms the OEM Performance-button engine on NB02" },

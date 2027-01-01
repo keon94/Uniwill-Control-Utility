@@ -180,6 +180,9 @@ namespace UCU.Client
 
         public Task<bool> SetMiniLedDimmingAsync(bool enabled, CancellationToken cancellationToken = default) =>
             _client.InvokeAsync<bool>(EngineVerbs.Device.SetMiniLedDimming, EngineSerializer.ToParams(new BoolValueDto { Value = enabled }), cancellationToken);
+
+        public Task<bool> GetMiniLedDimmingAsync(CancellationToken cancellationToken = default) =>
+            _client.InvokeAsync<bool>(EngineVerbs.Device.GetMiniLedDimming, cancellationToken);
     }
 
     /// <summary>AMD SMU verb proxy.</summary>
@@ -284,7 +287,7 @@ namespace UCU.Client
             _client.InvokeAsync<BatteryThresholdsDto>(EngineVerbs.Battery.GetThresholds, cancellationToken);
     }
 
-    /// <summary>Telemetry verb proxies, including raw register access.</summary>
+    /// <summary>Telemetry verb proxies.</summary>
     public sealed class EcTelemetryCapability : IEcTelemetryCapability
     {
         private readonly EngineClient _client;
@@ -302,14 +305,6 @@ namespace UCU.Client
 
         public Task<MetricsSnapshotDto> GetMetricsSnapshotAsync(CancellationToken cancellationToken = default) =>
             _client.InvokeAsync<MetricsSnapshotDto>(EngineVerbs.Telemetry.GetMetricsSnapshot, cancellationToken);
-
-        public async Task<byte> ReadRegisterAsync(ushort address, CancellationToken cancellationToken = default)
-        {
-            // The wire carries the byte as an int (System.Text.Json has no byte in the
-            // registered context); the cast is exact because the EC byte is 0-255.
-            int value = await _client.InvokeAsync<int>(EngineVerbs.Telemetry.ReadRegister, EngineSerializer.ToParams(new WordAddressDto { Address = address }), cancellationToken).ConfigureAwait(false);
-            return (byte)value;
-        }
     }
 
     /// <summary>NVIDIA tuning verb proxies (privileged writes; reads stay app-side).</summary>

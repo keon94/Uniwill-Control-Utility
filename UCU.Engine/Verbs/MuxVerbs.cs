@@ -10,22 +10,22 @@ namespace UCU.Engine
             add(EngineVerbs.Mux.GetMode, (p, ct) =>
                 Task.FromResult<object?>(new MuxModeDto
                 {
-                    Mode = gate.Acquire().GetCurrentGpuMuxMode(),
+                    Mode = gate.Acquire(ec => ec.GpuMux).GetCurrentGpuMuxMode(),
                     Platform = gate.Acquire().Platform,
                 }));
 
             add(EngineVerbs.Mux.SetMode, (p, ct) =>
             {
                 MuxModeDto dto = EngineSerializer.BindParams<MuxModeDto>(p);
-                gate.Acquire().SetGpuMuxMode(dto.Mode);
+                gate.Acquire(ec => ec.GpuMux).SetGpuMuxMode(dto.Mode);
                 return Task.FromResult<object?>(null);
             });
 
             add(EngineVerbs.Mux.GetHardwareState, (p, ct) =>
-                Task.FromResult<object?>((int)gate.Acquire().GetMuxHardwareState()));
+                Task.FromResult<object?>((int)gate.Acquire(ec => ec.GpuMux).GetMuxHardwareState()));
 
             add(EngineVerbs.Mux.GetModuleId, (p, ct) =>
-                Task.FromResult<object?>((int)gate.Acquire().GetGpuModuleId()));
+                Task.FromResult<object?>((int)gate.Acquire(ec => ec.GpuMux).GetGpuModuleId()));
         }
     }
 }

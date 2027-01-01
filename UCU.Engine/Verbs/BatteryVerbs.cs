@@ -12,7 +12,7 @@ namespace UCU.Engine
             {
                 // A null result means the EC block was unreadable; the dashboard keeps
                 // its last known values, which is what the in-process code does today.
-                BatteryTelemetry? telemetry = gate.Acquire().ReadBatteryTelemetry();
+                BatteryTelemetry? telemetry = gate.Acquire(ec => ec.Battery).ReadBatteryTelemetry();
                 if (telemetry == null)
                     return Task.FromResult<object?>(null);
 
@@ -30,15 +30,15 @@ namespace UCU.Engine
             });
 
             add(EngineVerbs.Battery.GetTemperature, (p, ct) =>
-                Task.FromResult<object?>(gate.Acquire().ReadBatteryTemperatureC()));
+                Task.FromResult<object?>(gate.Acquire(ec => ec.Battery).ReadBatteryTemperatureC()));
 
             add(EngineVerbs.Battery.GetMode, (p, ct) =>
-                Task.FromResult<object?>(gate.Acquire().GetBatteryMode()));
+                Task.FromResult<object?>(gate.Acquire(ec => ec.Battery).GetBatteryMode()));
 
             add(EngineVerbs.Battery.SetMode, (p, ct) =>
             {
                 BatteryModeDto dto = EngineSerializer.BindParams<BatteryModeDto>(p);
-                gate.Acquire().SetBatteryMode(dto.Mode);
+                gate.Acquire(ec => ec.Battery).SetBatteryMode(dto.Mode);
                 return Task.FromResult<object?>(null);
             });
 
@@ -49,11 +49,11 @@ namespace UCU.Engine
             // codec, and the gate bit is surfaced as the EC state it is.
             // A refused mode write stays InvalidValue (the codec).
             add(EngineVerbs.Battery.GetGateStatus, (p, ct) =>
-                Task.FromResult<object?>(gate.Acquire().GetBatteryGateStatus()));
+                Task.FromResult<object?>(gate.Acquire(ec => ec.Battery).GetBatteryGateStatus()));
 
             add(EngineVerbs.Battery.GetThresholds, (p, ct) =>
             {
-                (int up, int down) = gate.Acquire().GetBatteryThresholds();
+                (int up, int down) = gate.Acquire(ec => ec.Battery).GetBatteryThresholds();
                 return Task.FromResult<object?>(new BatteryThresholdsDto { UpPercent = up, DownPercent = down });
             });
         }

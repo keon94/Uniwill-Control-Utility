@@ -57,6 +57,14 @@ namespace UCU.Engine
         }
 
         /// <summary>
+        /// One capability of a ready EC, as in <c>Acquire(ec => ec.FanCurves)</c>. Throws
+        /// <see cref="EngineErrorCode.NotSupported"/> when this laptop has none.
+        /// </summary>
+        public T Acquire<T>(Func<ILaptopEc, T?> capability) where T : class =>
+            capability(Acquire())
+                ?? throw new EngineException(EngineErrorCode.NotSupported, $"this laptop's EC has no {typeof(T).Name}");
+
+        /// <summary>
         /// Whether the EC can be reached, without throwing. <c>engine.is_hardware_available</c>
         /// answers from this, and a false here is what the app shows as the degraded
         /// banner instead of an exception per page.

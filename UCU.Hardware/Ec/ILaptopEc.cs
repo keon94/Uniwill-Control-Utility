@@ -5,10 +5,14 @@ namespace UCU.Hardware.Ec
 {
     /// <summary>
     /// A laptop's embedded controller, as the engine drives it. Each vendor project implements
-    /// it; the engine's verbs know no vendor. Implementations serialise their own access, so
-    /// calls may come from any domain queue.
+    /// it; the engine's verbs know no vendor.
+    ///
+    /// What the EC can do is a property per capability, null where this laptop has none. The
+    /// engine refuses a call to a missing one (<see cref="EngineErrorCode.NotSupported"/>), and
+    /// the app hides its controls. Implementations serialise their own access, so calls may come
+    /// from any domain queue.
     /// </summary>
-    public interface ILaptopEc : IEcFans, IEcPower, IEcGpuPowerControl, IEcGpuMux, IEcBattery, IEcKeyboard, IEcRegisters, IDisposable
+    public interface ILaptopEc : IDisposable
     {
         /// <summary>The CPU family the encodings are for.</summary>
         EcPlatform Platform { get; }
@@ -27,15 +31,33 @@ namespace UCU.Hardware.Ec
 
         /// <summary>Whether the EC reports manual control on. It drops it when it resets itself.</summary>
         bool IsManualControlOn();
+
+        IEcSensors? Sensors { get; }
+        IEcFanCurves? FanCurves { get; }
+        IEcFanBoost? FanBoost { get; }
+        IEcPerformanceModes? PerformanceModes { get; }
+        IEcCpuPower? CpuPower { get; }
+        IEcGpuPower? GpuPower { get; }
+        IEcGpuMux? GpuMux { get; }
+        IEcBattery? Battery { get; }
+        IEcKeyboardLocks? KeyboardLocks { get; }
+        IEcAcRecovery? AcRecovery { get; }
+        IEcLiquidCooling? LiquidCooling { get; }
+        IEcLocalDimming? LocalDimming { get; }
+        IEcDiagnostics? Diagnostics { get; }
     }
 
-    public interface IEcFans
+    public interface IEcSensors
     {
-        bool IsFanControlSupported();
         int GetCpuTemperature();
         int GetGpuTemperature();
         int GetMainFanRpm();
         EcFanDutySnapshot ReadFanDutyTelemetry();
+    }
+
+    public interface IEcFanCurves
+    {
+        bool IsFanControlSupported();
 
         void RestoreAutoFanControl();
         void ResetFanState();
@@ -46,17 +68,27 @@ namespace UCU.Hardware.Ec
         void ApplySmartFanCurve(byte[] cpuTempUp, byte[] cpuTempDown, byte[] cpuDuty,
             byte[] gpuTempUp, byte[] gpuTempDown, byte[] gpuDuty);
         void ApplySmartFanDuty(byte[] cpuDuty, byte[] gpuDuty);
+    }
 
+    /// <summary>All fans at full speed, past any curve.</summary>
+    public interface IEcFanBoost
+    {
         bool SetFanBoost(bool enabled);
         void ToggleTurbo();
         bool IsTurboActive();
-
-        /// <summary>Tells the EC that a liquid cooler is attached.</summary>
-        bool SetLiquidCoolerAttached(bool attached);
     }
 
-    /// <summary>The CPU's power limits and the laptop's own performance modes.</summary>
-    public interface IEcPower
+    /// <summary>The laptop's own performance modes.</summary>
+    public interface IEcPerformanceModes
+    {
+        int GetPerformanceMode();
+        void SetPerformanceMode(int mode);
+        void ApplyOemStockMode(int modeCase);
+        void SetOverboostProfile();
+        bool IsCustomProfileActive();
+    }
+
+    public interface IEcCpuPower
     {
         int GetPl1();
         int GetPl2();
@@ -64,22 +96,15 @@ namespace UCU.Hardware.Ec
         void SetPl2(int watts);
         void SetPl4(int watts);
         void ApplyCpuPowerLimits(int pl1Watts, int pl2Watts);
-
-        int GetPerformanceMode();
-        void SetPerformanceMode(int mode);
-        void ApplyOemStockMode(int modeCase);
-        void SetOverboostProfile();
-        bool IsCustomProfileActive();
-
-        /// <summary>The GPU power-control registers as the EC reports them, not decoded.</summary>
-        GpuPowerControlStateBytes GetGpuPowerControlState();
-
-        /// <summary>Whether the laptop switches itself on when power returns.</summary>
-        bool GetAcRecoveryEnabled();
-        bool SetAcRecoveryEnabled(bool enabled);
     }
 
-    /// <summary>See <see cref="IEcPower.GetGpuPowerControlState"/>.</summary>
+    public interface IEcGpuPower : IEcGpuPowerControl
+    {
+        /// <summary>The GPU power-control registers as the EC reports them, not decoded.</summary>
+        GpuPowerControlStateBytes GetGpuPowerControlState();
+    }
+
+    /// <summary>See <see cref="IEcGpuPower.GetGpuPowerControlState"/>.</summary>
     public sealed record GpuPowerControlStateBytes(byte Enable, byte Ctgp, byte Tpp, byte Db, bool CustomProfileActive);
 
     public interface IEcGpuMux
@@ -93,6 +118,7 @@ namespace UCU.Hardware.Ec
         ushort GetMuxHardwareState();
     }
 
+    /// <summary>The battery's readings and its charge limit.</summary>
     public interface IEcBattery
     {
         /// <summary>Null when the EC has no battery data.</summary>
@@ -104,7 +130,7 @@ namespace UCU.Hardware.Ec
         (int UpPercent, int DownPercent) GetBatteryThresholds();
     }
 
-    public interface IEcKeyboard
+    public interface IEcKeyboardLocks
     {
         bool GetFnLockLocked();
         bool SetFnLockLocked(bool locked);
@@ -112,10 +138,28 @@ namespace UCU.Hardware.Ec
         bool SetWinLockLocked(bool locked);
     }
 
-    /// <summary>Raw access for diagnostics. The engine decides which addresses a caller may write.</summary>
-    public interface IEcRegisters
+    /// <summary>Whether the laptop switches itself on when power returns.</summary>
+    public interface IEcAcRecovery
     {
-        byte ReadECRegister(ushort address);
+        bool GetAcRecoveryEnabled();
+        bool SetAcRecoveryEnabled(bool enabled);
+    }
+
+    public interface IEcLiquidCooling
+    {
+        /// <summary>Tells the EC that a liquid cooler is attached. False when it refused.</summary>
+        bool SetLiquidCoolerAttached(bool attached);
+    }
+
+    /// <summary>The state of a Mini-LED panel's local dimming.</summary>
+    public interface IEcLocalDimming
+    {
+        bool IsLocalDimmingOn();
+    }
+
+    public interface IEcDiagnostics
+    {
+        /// <summary>The EC's state for a support report.</summary>
         EcHardwareDumpDto DumpHardwareState();
     }
 }

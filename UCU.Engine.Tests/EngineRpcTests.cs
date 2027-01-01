@@ -174,6 +174,7 @@ public sealed class EngineRpcTests
         Assert.Equal(EngineProtocol.Version, info.ProtocolVersion);
         Assert.Equal(EcPlatform.Amd, info.Platform);
         Assert.True(info.EcAvailable);
+        Assert.Equal(LaptopFeatures.All, info.Features);
         Assert.False(string.IsNullOrEmpty(info.EngineVersion));
         Assert.Equal(Environment.ProcessId, info.ProcessId);
     }
@@ -227,11 +228,9 @@ public sealed class EngineRpcTests
     {
         var transport = new FakeEcTransport();
         transport.Preset(EcVault.REG_CPU_TEMP, 61);
-        transport.Preset(EcVault.REG_PWM_1, 90);
         await using var host = await EngineHostFixture.StartAsync(transport: transport);
 
         Assert.Equal(61, await host.Telemetry.GetCpuTemperatureAsync());
-        Assert.Equal(90, (int)await host.Telemetry.ReadRegisterAsync(EcVault.REG_PWM_1));
     }
 
     [Theory]

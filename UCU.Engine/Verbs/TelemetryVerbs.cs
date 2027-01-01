@@ -5,8 +5,7 @@ using UCU.Hardware.Ec;
 namespace UCU.Engine
 {
     /// <summary>
-    /// Telemetry-domain verbs: the fast reads the tray, overlay and dashboard poll,
-    /// and the raw register access the SKU/display-variant/fan-table decoders need.
+    /// Telemetry-domain verbs: the fast reads the tray, overlay and dashboard poll.
     ///
     /// The metrics snapshot is the one non-EC verb in this domain, and the pivot is
     /// documented: the verb surface was EC-semantics-only (SMU/PawnIO/Intel/NVAPI
@@ -22,7 +21,7 @@ namespace UCU.Engine
         {
             add(EngineVerbs.Telemetry.GetFanDuty, (p, ct) =>
             {
-                EcFanDutySnapshot duty = gate.Acquire().ReadFanDutyTelemetry();
+                EcFanDutySnapshot duty = gate.Acquire(ec => ec.Sensors).ReadFanDutyTelemetry();
                 return Task.FromResult<object?>(new FanDutySnapshotDto
                 {
                     CpuFanDuty = duty.CpuFanDuty,
@@ -33,21 +32,15 @@ namespace UCU.Engine
             });
 
             add(EngineVerbs.Telemetry.GetCpuTemperature, (p, ct) =>
-                Task.FromResult<object?>(EcSensorPlausibility.Temperature(gate.Acquire().GetCpuTemperature())));
+                Task.FromResult<object?>(EcSensorPlausibility.Temperature(gate.Acquire(ec => ec.Sensors).GetCpuTemperature())));
 
             add(EngineVerbs.Telemetry.GetMainFanRpm, (p, ct) =>
-                Task.FromResult<object?>(EcSensorPlausibility.Rpm(gate.Acquire().GetMainFanRpm())));
+                Task.FromResult<object?>(EcSensorPlausibility.Rpm(gate.Acquire(ec => ec.Sensors).GetMainFanRpm())));
 
             // Read-only support snapshot (US-10): identity, limits, cooling flags, sensors
             // and the six fan tables. The app treats a timeout as "busy, skipped".
             add(EngineVerbs.Telemetry.DumpState, (p, ct) =>
-                Task.FromResult<object?>(gate.Acquire().DumpHardwareState()));
-
-            add(EngineVerbs.Telemetry.ReadRegister, (p, ct) =>
-            {
-                WordAddressDto dto = EngineSerializer.BindParams<WordAddressDto>(p);
-                return Task.FromResult<object?>((int)gate.Acquire().ReadECRegister(dto.Address));
-            });
+                Task.FromResult<object?>(gate.Acquire(ec => ec.Diagnostics).DumpHardwareState()));
 
             add(EngineVerbs.Telemetry.GetMetricsSnapshot, (p, ct) =>
                 // The cached kernel-side readings (CPU Ring0 power/clocks, DIMM SPD).

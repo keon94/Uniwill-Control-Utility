@@ -23,7 +23,6 @@ namespace UCU.Contracts
     [JsonSerializable(typeof(List<int>))]
     [JsonSerializable(typeof(BoolValueDto))]
     [JsonSerializable(typeof(AutostartRequestDto))]
-    [JsonSerializable(typeof(WordAddressDto))]
     [JsonSerializable(typeof(FanCurveDto))]
     [JsonSerializable(typeof(ApplyCurveDto))]
     [JsonSerializable(typeof(SmartFanCurveDto))]
