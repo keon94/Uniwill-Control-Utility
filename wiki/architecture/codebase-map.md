@@ -15,6 +15,9 @@
 ├── UCU.Contracts/            Verbs, envelope, DTOs, frame codec, capability interfaces, JSON context
 ├── UCU.Client/               EngineClient RPC + capability proxies (the app's only EC path)
 ├── UCU.Hardware/             EcEngine + IEcTransport (\\.\ACPIDriver); engine-only assembly
+├── UCU.Platform/             What UCU has to know about a laptop (Machine, Chassis, PowerTable);
+│                             no vendor names
+├── Vendors/                  One project per vendor; UCU.Vendors.Uniwill defines each laptop model
 ├── UCU.Storage/              Data access layer: IConfigStore and its SQLite store (ucu.db)
 ├── UCU.Engine/               The UCUEngine service (pipe server, dispatcher, queues, gate,
 │                             raw-write guard, watchdog, AppSupervision, AppSessionLauncher,
@@ -28,7 +31,6 @@
 │   ├── Properties/           Generated settings, kept in the config store
 │   ├── Scripts/              CPU/GPU/system backends, ElevatedProcess, misc helpers
 │   ├── Services/             Device sessions, EC proxies/telemetry, engine lifecycle, profiles
-│   ├── SkuData/              Model-specific profile database
 │   ├── ViewModels/           MVVM state for selected surfaces
 │   ├── Views/                WPF controls, pages, windows and overlay
 │   ├── App.xaml(.cs)         Process composition and lifecycle
@@ -74,7 +76,7 @@
 | Group | Files | Purpose |
 | --- | --- | --- |
 | EC via engine | `EcTelemetryService`, `EngineLifecycle`, `EcPlatformResolver`, `EcDriverDetectionService`, `EcSmartFanControl` | Telemetry cache over RPC proxies, engine install/start, platform identity, driver prerequisite, smart-fan loop (writes via capabilities). |
-| Platform hardware | `HardwareMonitoringService`, `GpuInventoryService`, `SkuResolver`, `LaptopDetector` | Telemetry leases and identity (app-side). |
+| Platform hardware | `HardwareMonitoringService`, `GpuInventoryService`, `ThisLaptop` | Telemetry leases and identity (app-side). |
 | Peripheral sessions | `KeyboardHidService`, `FlydigiCoolerHidService`, `FlydigiCoolerBleService`, `WaterCoolerService`/`HydroUIService` | Transport lifecycle and commands. |
 | Smart control | `EcSmartFanControl`, `FlydigiSmartControl`, `FlydigiBs1SmartControl` | Temperature-driven periodic control. |
 | Profiles | `PresetArbiter`, `PresetProfileApplier`, `AdaptivePresetManager`, `PresetBackupService`, `DeviceApplier`, `PowerContractStore`, `PowerGuardianService` | Intent arbitration (serialization, boot grace, Adaptive ownership, debounce), profile storage, translation, application, override, import/export, and the persisted applied-power contract with its opt-in drift-healing guardian. |
@@ -126,7 +128,7 @@ The app projects contain about 60,800 C# lines and 14,500 XAML lines; the engine
 ## Generated and bundled content
 
 - `Properties/Settings.Designer.cs` is generated from `Settings.settings` (the legacy `GuardianEnabled` entry is kept for schema stability and cleared by `App.RetireGuardianTask`).
-- Localization JSON files are embedded resources; `SkuData/skus.json` is copied to output.
+- Localization JSON files are embedded resources.
 - PawnIO modules, native DLLs, the RTSS bridge and the AVX2 stress helper ship in the app root (the RyzenSmu loader resolves the `.bin` modules there).
 - The engine's payload closure is staged in `Service\` (see [Dependency inventory](dependency-inventory.md)).
 

@@ -80,7 +80,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             // the ConnectionStateChanged subscription was never established.
             _ = Task.Run(() =>
             {
-                if (!WaterCoolerHardwareDetector.IsSupportedHardware())
+                if (!ThisLaptop.Chassis.SupportsWaterCooler)
                     return;
 
                 var waterCooler = App.GetService<HydroUIService>();

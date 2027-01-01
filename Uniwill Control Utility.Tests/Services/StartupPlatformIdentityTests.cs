@@ -23,17 +23,16 @@ public sealed class StartupPlatformIdentityTests
         string app = ReadAppFile("App.xaml.cs");
 
         // One run per process: a second caller must await the first run, not start
-        // its own (SkuResolver.Initialize marks itself done before it has a result).
+        // its own and find the identity half read.
         Assert.Contains("LazyThreadSafetyMode.ExecutionAndPublication", app, StringComparison.Ordinal);
         Assert.Contains("internal static Task PlatformIdentityDetected => _platformIdentity.Value;", app, StringComparison.Ordinal);
 
-        // The family comes first: LaptopDetector and SkuResolver read the vendor.
+        // The family comes first: the laptop's limits depend on the CPU vendor.
         string detect = MethodBody(app, "private static void DetectPlatformIdentity()");
         int family = detect.IndexOf("Family.setCpuFamily();", StringComparison.Ordinal);
-        int laptop = detect.IndexOf("LaptopDetector.Initialize();", StringComparison.Ordinal);
-        int sku = detect.IndexOf("SkuResolver.Initialize();", StringComparison.Ordinal);
-        Assert.True(family >= 0 && laptop > family && sku > family,
-            "DetectPlatformIdentity must set the CPU family before the laptop and SKU lookups.");
+        int laptop = detect.IndexOf("ThisLaptop.Detect();", StringComparison.Ordinal);
+        Assert.True(family >= 0 && laptop > family,
+            "DetectPlatformIdentity must set the CPU family before it looks up the laptop.");
 
         // It must never fault, or the restore awaiting it would be skipped outright.
         Assert.Contains("catch (Exception ex)", detect, StringComparison.Ordinal);

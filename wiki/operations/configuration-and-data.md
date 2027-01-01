@@ -99,7 +99,6 @@ Adaptive presets used to resolve through `Settings.Default.Path` too; they live 
 
 ## Packaged read-only data
 
-- `SkuData/skus.json` is copied beside the application and resolves model-specific profile values.
 - `Localization/*.json` files are embedded resources.
 - Assets contain images plus native modules and helper binaries selected by the project file.
 

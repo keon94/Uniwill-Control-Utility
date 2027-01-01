@@ -6,7 +6,7 @@ UCU has three related but distinct profile systems:
 
 | System | Storage | Trigger | Scope |
 | --- | --- | --- | --- |
-| Category defaults | Firmware + `SkuData/skus.json` | Presets page, tray, automation, resume | The firmware's own Office, Gaming and Turbo modes; read-only, shown as "Office (Default)". |
+| Category defaults | Firmware + the laptop's `Chassis` definition | Presets page, tray, automation, resume | The firmware's own Office, Gaming and Turbo modes; read-only, shown as "Office (Default)". |
 | Custom profiles | `ucu.db`, section `power-profiles` | Presets page, tray, automation, resume | Named profiles inside a category, each with an Air and a Water set of CPU/GPU/V-F values. A set can also name a fan curve and, for Water, a cooling curve (see [Preset curves](#preset-curves)). |
 | Adaptive profiles | `ucu.db`, section `adaptive-games` | Window events and a 5 s apply timer in the Adaptive page | One of the user's presets, or CPU, GPU, EC fans and Hydro UI of its own; Flydigi, keyboard, light bar. |
 
@@ -72,17 +72,18 @@ flowchart TD
     Fans --> Lighting[The preset's keyboard and light bar profiles, or your own back]
 ```
 
-### SKU resolution
+### Stock power limits
 
-`SkuResolver` combines detected processor vendor, CPU/GPU names, and the JSON database to find a profile table. If no entry matches, built-in profiles use fallback values:
+`ThisLaptop.StockMode` gives what a category's Default runs, from the laptop's `Chassis` definition. All models share one table so far (`StockPower` in `Vendors/UCU.Vendors.Uniwill`), in watts:
 
-| Profile | CPU PL1/SPL | CPU PL2/FPL | GPU TGP | Dynamic Boost |
+| Category | AMD: sustained / boost | Intel: PL1 / PL2 | GPU TGP | Dynamic Boost |
 | --- | ---: | ---: | ---: | --- |
-| Office | 45 W | 45 W | 95 W | Off |
-| Gaming | 75 W | 85 W | 150 W | Off |
-| Turbo | 135 W | 135 W | 150 W | 25 W |
+| Office | 45 / 45 | 45 / 45 | 95 | Off |
+| Gaming | 75 / 85 | 75 / 75 | 150 | Off |
+| Turbo, air | 130 / 130 | 160 / 200 | 150 | 25 |
+| Turbo, water | 160 / 160 | 160 / 200 | 150 | 25 |
 
-SKU records override these values for known systems.
+With an RTX 5070 Ti, the TGP is 115 W in Gaming and Turbo.
 
 ### Command translation
 

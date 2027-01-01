@@ -45,7 +45,7 @@ public sealed class PresetSectionSwitchTests
     {
         var half = new CustomPreset { CpuPowerEnabled = false, CpuSustained = 160, CpuBoost = 170, CpuTjMax = 90 };
 
-        CustomPreset applied = PresetProfileApplier.WithStockPower(half, PresetCategory.Office);
+        CustomPreset applied = PresetProfileApplier.WithStockPower(half, PresetCategory.Office, CoolingVariant.Air);
 
         Assert.Equal((160, 170, 90), (half.CpuSustained, half.CpuBoost, half.CpuTjMax));
         Assert.True(applied.CpuSustained < 160);
@@ -54,7 +54,7 @@ public sealed class PresetSectionSwitchTests
         Assert.False(applied.CpuPowerEnabled);
 
         var on = new CustomPreset { CpuSustained = 160 };
-        Assert.Same(on, PresetProfileApplier.WithStockPower(on, PresetCategory.Office));
+        Assert.Same(on, PresetProfileApplier.WithStockPower(on, PresetCategory.Office, CoolingVariant.Air));
     }
 
     [Fact]

@@ -42,14 +42,8 @@ namespace Uniwill_Control_Utility.Views.Windows
             }
             else
             {
-                // Determine what to show based on detected laptop brand
-                var model = LaptopDetector.Detected;
-                string? manufacturer = model?.SystemManufacturer;
-
-                if (manufacturer != null && (manufacturer.Equals("SchenkerTechnologiesGmbH", StringComparison.OrdinalIgnoreCase) ||
-                                            manufacturer.Equals("PCSpecialist", StringComparison.OrdinalIgnoreCase)))
+                if (ThisLaptop.DriverPage is not null)
                 {
-                    // XMG or PCSpecialist — link to official driver page
                     EcDriverDescription.Text = LocalizationService.Get("Kernel driver required for EC communication (fan control, battery, power limits). Install your manufacturer's Control Center, then uninstall it — the driver persists on disk.");
                     UpdateButtonContent(EcDriverButton, false, "Installed", "Driver Page");
                 }
@@ -133,16 +127,7 @@ namespace Uniwill_Control_Utility.Views.Windows
 
         private void EcDriverButton_Click(object sender, RoutedEventArgs e)
         {
-            var model = LaptopDetector.Detected;
-            string? manufacturer = model?.SystemManufacturer;
-
-            string url = manufacturer switch
-            {
-                _ when manufacturer.Equals("SchenkerTechnologiesGmbH", StringComparison.OrdinalIgnoreCase) => LaptopDetector.GetDriverUrl()!,
-                _ when manufacturer.Equals("PCSpecialist", StringComparison.OrdinalIgnoreCase) => LaptopDetector.GetDriverUrl()!,
-                _ => TuxedoControlCenterUrl
-            };
-
+            string url = ThisLaptop.DriverPage ?? TuxedoControlCenterUrl;
             Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
         }
 

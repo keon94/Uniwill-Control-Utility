@@ -162,7 +162,7 @@ namespace Uniwill_Control_Utility.ViewModels
                 Settings.Default.EnableLightBarNavigation,
                 Settings.Default.EnableOverlayNavigation,
                 Settings.Default.EnableAutoNavigation);
-            bool hydroUiAvailable = WaterCoolerHardwareDetector.IsSupportedHardware();
+            bool hydroUiAvailable = ThisLaptop.Chassis.SupportsWaterCooler;
             bool lightBarAvailable = _battery is not null;
 
             NavigationItems.Clear();

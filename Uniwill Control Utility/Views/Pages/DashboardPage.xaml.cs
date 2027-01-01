@@ -86,7 +86,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         {
             // Gate Hydro UI control by hardware support and feature toggle — unsupported hardware
             // never shows, even if connected (won't be on a watercooler laptop).
-            if (!WaterCoolerHardwareDetector.IsSupportedHardware() || !Settings.Default.EnableHydroUiNavigation)
+            if (!ThisLaptop.Chassis.SupportsWaterCooler || !Settings.Default.EnableHydroUiNavigation)
                 _hydroUi.Visibility = Visibility.Collapsed;
 
             // Gate Flydigi control by user setting — collapsed immediately so it
@@ -131,10 +131,8 @@ namespace Uniwill_Control_Utility.Views.Pages
         {
             string cpuName = Family.CPUName;
             string gpuName = Family.GPUName;
-            bool isIntel = Family.TYPE == Scripts.Family.ProcessorType.Intel;
 
-            // Determine laptop image path from the detector catalog
-            string? imagePath = LaptopDetector.GetImagePath(isIntel);
+            string? imagePath = ThisLaptop.PictureUri;
 
             if (!string.IsNullOrEmpty(imagePath))
             {
@@ -161,8 +159,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 _header.SetLaptopImageVisibility(Visibility.Collapsed);
             }
 
-            // Set laptop display name from the detector (or fallback to "DESKTOP SYSTEM")
-            _header.LaptopName = LaptopDetector.GetDisplayName().ToUpperInvariant();
+            _header.LaptopName = ThisLaptop.Chassis.Name.ToUpperInvariant();
             _header.LaptopCPUName = CleanCpuName(cpuName);
             _cpu.HardwareName = CleanCpuName(cpuName);
 
@@ -409,7 +406,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             // Gate Hydro UI by hardware support and feature toggle.
             // If either condition changes (e.g. user disables the feature in
             // Settings while the Dashboard is open), collapse the card immediately.
-            bool hydroEnabled = WaterCoolerHardwareDetector.IsSupportedHardware()
+            bool hydroEnabled = ThisLaptop.Chassis.SupportsWaterCooler
                 && Settings.Default.EnableHydroUiNavigation;
 
             if (hydroEnabled)

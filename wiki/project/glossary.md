@@ -23,7 +23,7 @@
 | Takeover journal | The reversible record of OEM-stack mutations (`oem-takeover-journal.json`, one file per scope). "Mutations not yet undone": restore consumes the entries it reversed, so the file drains as the state returns to Active (U-203). |
 | Diagnostics bundle | One-click zip from About: report (versions, OS, CPU, engine answer, takeover state) plus the app log, engine log and both takeover journals (U-208). |
 | RTSS | RivaTuner Statistics Server. UCU can read its shared memory as the preferred FPS source. |
-| SKU | A resolved laptop CPU/GPU/device combination with model-specific profile values from `SkuData/skus.json`. |
+| Chassis | One laptop model's definition: how to recognise it, its stock power limits, picture and driver page. In `Vendors/UCU.Vendors.Uniwill/Models`. |
 | SMU | AMD System Management Unit, addressed through mailbox commands for power and Curve Optimizer operations. |
 | SPL / FPL | Sustained and fast power limits used by AMD profile controls. |
 | TCC / TjMax | Processor thermal-control parameters. |

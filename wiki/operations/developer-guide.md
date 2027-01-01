@@ -128,7 +128,7 @@ Installing the MSI over an older version upgrades it in place and keeps settings
 | Change type | Start with |
 | --- | --- |
 | Startup/composition | `App.xaml.cs`, `ApplicationHostService.cs`, `MainWindow.xaml.cs` |
-| Built-in/custom presets | `Presets.xaml.cs`, `PresetProfileApplier.cs`, `CustomPreset.cs`, `SkuResolver.cs` |
+| Built-in/custom presets | `Presets.xaml.cs`, `PresetProfileApplier.cs`, `CustomPreset.cs`, `ThisLaptop.cs` |
 | Adaptive Mode | `Adaptive.xaml.cs`, `AdaptivePresetManager.cs`, `DeviceApplier.cs` |
 | EC fan/battery/power | `UniwillECService.cs`, `FanControl.xaml.cs`, protocol docs |
 | Keyboard | `KeyboardHidService.cs`, `Keyboard.xaml.cs`, keyboard protocol doc |

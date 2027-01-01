@@ -12,25 +12,22 @@ The repository does not contain an executable hardware test matrix. Documentatio
 
 No stronger claim is made without external run evidence. EC layouts, WMI instance names, firmware behavior, USB identifiers, and power limits may vary between visually similar systems.
 
-## Laptop identities enumerated by code
+## Laptop models
 
-- XMG NEO 16 (A25), baseboard substring `X6FR`.
-- XMG NEO 16 (E25), baseboard substring `X6AR`.
-- PCSpecialist Recoil III 16 AMD and Intel variants.
-- Mifcom 16 AMD and Intel variants.
-- Tuxedo Stellaris 16 Gen7 AMD and Intel variants.
+`Vendors/UCU.Vendors.Uniwill` holds one `Chassis` definition per model: how to recognise it, its stock power limits, its picture and its driver page.
+
+- Eluktronics HYDROC-16 G2, by its model name.
+- XMG NEO 16: A25 (baseboard `X6FR`), E25 (`X6AR`) and M26 (`XxAF`).
+- PCSpecialist Recoil III 16, AMD and Intel.
+- Mifcom 16, AMD and Intel.
+- Tuxedo Stellaris 16 Gen7, AMD and Intel.
 - Mechrevo Dragon 16 Ultra (`X6FR`) and Aurora 16 Ultra (`X6AR`).
 
-`LaptopDetector` matches case-insensitive manufacturer strings and checks whether the baseboard product contains the chassis marker. An unknown brand whose baseboard contains `X6` is treated as a TongFeng chassis for default imagery, but does not receive a named catalog identity.
+Except for the HYDROC-16, a model is recognised by its maker and the mark in its baseboard name. An unlisted laptop shows its own model name and gets the same limits and features as the listed ones, because another brand may sell the same design.
 
-## SKU parameters present in code
+To add a model, put its definition in `Models/` and list it in `UniwillLaptops.All`.
 
-`SkuData/skus.json` contains six CPU-vendor/GPU combinations:
-
-- Intel + RTX 5070 Ti Laptop, RTX 5080 Laptop, or RTX 5090 Laptop.
-- AMD + RTX 5070 Ti Laptop, RTX 5080 Laptop, or RTX 5090 Laptop.
-
-Although entry IDs use XMG A25/E25 names, `SkuResolver` does not match the laptop catalog, CPU model, or chassis. It filters by detected CPU vendor and matches an NVML GPU-name substring. Rebrands with the same vendor/GPU therefore receive the same profile parameters. Unknown combinations fall back to hard-coded values.
+The power limits depend on the CPU vendor and the GPU (see [Stock power limits](../architecture/preset-and-adaptive-pipelines.md#stock-power-limits)). A model that ships with others gets its own `PowerTable`.
 
 ## Panel identities present in code
 
