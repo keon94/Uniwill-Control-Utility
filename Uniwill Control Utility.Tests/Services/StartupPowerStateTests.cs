@@ -42,7 +42,7 @@ public sealed class StartupPowerStateTests
         Assert.Contains("PowerStateSettings.For(PowerSource.Read()).Preset", choice, StringComparison.Ordinal);
 
         // A BootRestore saves nothing itself, and the saved key names the running preset.
-        Assert.Contains("Settings.Default.presetProfile = automated.Key;", choice, StringComparison.Ordinal);
+        Assert.Contains("PresetProfiles.SaveChoice(preset.Key);", choice, StringComparison.Ordinal);
     }
 
     [Fact]

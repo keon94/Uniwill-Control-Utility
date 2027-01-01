@@ -26,6 +26,9 @@
     <Setting Name="presetProfile" Type="System.String" Scope="User">
       <Value Profile="(Default)">Gaming</Value>
     </Setting>
+    <Setting Name="lastUsedPresets" Type="System.String" Scope="User">
+      <Value Profile="(Default)" />
+    </Setting>
     <Setting Name="customSustained" Type="System.Double" Scope="User">
       <Value Profile="(Default)">75</Value>
     </Setting>

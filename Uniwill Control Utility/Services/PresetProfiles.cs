@@ -54,6 +54,18 @@ namespace Uniwill_Control_Utility.Services
         public static CoolingVariant CurrentVariant =>
             Cooling.LiquidCoolers.VariantFor(App.GetService<IEnumerable<Cooling.ILiquidCooler>>() ?? Array.Empty<Cooling.ILiquidCooler>());
 
+        /// <summary>Saves the user's preset, which startup restores, and remembers it as the last used in its category.</summary>
+        public static void SaveChoice(string key)
+        {
+            Settings.Default.presetProfile = key;
+            Settings.Default.lastUsedPresets = Catalog.WithLastUsed(Settings.Default.lastUsedPresets, key);
+            Settings.Default.Save();
+        }
+
+        /// <summary>The Performance button's next preset: the one last used in the next category.</summary>
+        public static PresetSelection InNextCategory =>
+            Catalog.InNextCategory(Settings.Default.presetProfile, Settings.Default.lastUsedPresets);
+
         /// <summary>Resolves a stored key.</summary>
         public static PresetSelection? Resolve(string? key) => Catalog.Resolve(key);
 
