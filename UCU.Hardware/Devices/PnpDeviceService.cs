@@ -50,6 +50,12 @@ namespace UCU.Hardware.Devices
         /// <summary>True when the mutation ran and the verification re-read sees
         /// the requested state.</summary>
         Task<bool> SetEnabledAsync(PnpDeviceFilter filter, bool enabled, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Restarts the present device, which drops all its driver holds, and returns once it runs
+        /// again. Throws when there is none to restart, or it does not come back.
+        /// </summary>
+        Task RestartAsync(PnpDeviceFilter filter, CancellationToken cancellationToken = default);
     }
 
     /// <summary>
@@ -141,15 +147,28 @@ namespace UCU.Hardware.Devices
             }, cancellationToken).ConfigureAwait(false);
         }
 
+        public Task RestartAsync(PnpDeviceFilter filter, CancellationToken cancellationToken = default) => Task.Run(() =>
+        {
+            MatchedDevice device = EnumerateMatching(filter).FirstOrDefault(d => d.Present)
+                ?? throw new InvalidOperationException("the device is not present");
+            if (device.Status == "Disable")
+                throw new InvalidOperationException("the device is turned off");
+
+            Log.Information("[PnpDevice] restarting {Instance} (status {Status})", device.InstanceId, device.Status);
+            new Gpu.PnputilGpuRestarter().Restart(device.InstanceId);
+            if (!Verify(filter, enabled: true, cancellationToken, attempts: 80))
+                throw new InvalidOperationException("the device did not come back after its restart");
+        }, cancellationToken);
+
         /// <summary>
         /// The PnP restart is asynchronous: a devnode reports the new state a beat
         /// after the CM call returns. Poll briefly, then report the truth; the
         /// caller logs the status string either way, and the field's question is
         /// always "which status did it end in".
         /// </summary>
-        private bool Verify(PnpDeviceFilter filter, bool enabled, CancellationToken cancellationToken)
+        private bool Verify(PnpDeviceFilter filter, bool enabled, CancellationToken cancellationToken, int attempts = 8)
         {
-            for (int attempt = 0; attempt < 8; attempt++)
+            for (int attempt = 0; attempt < attempts; attempt++)
             {
                 MatchedDevice? present = EnumerateMatching(filter).FirstOrDefault(d => d.Present);
                 if (present != null && present.Running == enabled)

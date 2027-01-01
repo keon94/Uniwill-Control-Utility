@@ -1217,5 +1217,16 @@
   "The driver refused the V-F curve.": "Driver menolak kurva V-F.",
   "This processor is not supported, so its limits and Curve Optimizer were not set.": "Prosesor ini tidak didukung, sehingga batasnya dan Curve Optimizer tidak diatur.",
   "The driver refused the clock offsets.": "Driver menolak offset clock.",
-  "The power limit could not be set.": "Batas daya tidak dapat diatur."
+  "The power limit could not be set.": "Batas daya tidak dapat diatur.",
+  "Reset dGPU": "Reset dGPU",
+  "Restarts the NVIDIA GPU, to free it from a stuck state such as a power limit that stays too low. The running preset is applied again after.": "Memulai ulang GPU NVIDIA agar lepas dari keadaan macet, seperti batas daya yang tetap terlalu rendah. Preset yang berjalan diterapkan lagi setelahnya.",
+  "The screen may go black for some seconds, and games and other programs that use the GPU will close. WSL loses the GPU until WSL restarts.": "Layar dapat menjadi hitam selama beberapa detik, dan game serta program lain yang memakai GPU akan ditutup. WSL kehilangan GPU sampai WSL dimulai ulang.",
+  "Resetting the GPU\u2026": "Mereset GPU…",
+  "The GPU is back. Applying the preset again\u2026": "GPU sudah kembali. Menerapkan preset lagi…",
+  "The GPU was reset.": "GPU telah direset.",
+  "The GPU could not be reset: {0}. If it stays stuck, restart Windows.": "GPU tidak dapat direset: {0}. Jika tetap macet, mulai ulang Windows.",
+  "Reset iGPU": "Reset iGPU",
+  "Restarts the processor's own GPU, which drives the laptop's screen, for example when the picture flickers. The running preset is applied again after.": "Memulai ulang GPU milik prosesor, yang menjalankan layar laptop, misalnya saat gambar berkedip. Preset yang berjalan diterapkan lagi setelahnya.",
+  "This GPU drives the laptop's screen, which goes black for some seconds. Save your work first: if the picture does not come back within a minute, hold the power button to turn the laptop off.": "GPU ini menjalankan layar laptop, yang akan hitam selama beberapa detik. Simpan pekerjaan Anda dahulu: jika gambar tidak kembali dalam satu menit, tahan tombol daya untuk mematikan laptop.",
+  "Another reset is still running.": "Reset lain masih berjalan."
 }

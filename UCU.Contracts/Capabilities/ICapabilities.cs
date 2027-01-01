@@ -184,6 +184,18 @@ namespace UCU.Contracts.Capabilities
         Task<bool> SetDgpuEnabledAsync(bool enabled, CancellationToken cancellationToken = default);
 
         /// <summary>
+        /// Restarts the dGPU (see <c>EngineVerbs.Device.RestartDgpu</c>). Hardware monitoring
+        /// must be parked meanwhile.
+        /// </summary>
+        Task<bool> RestartDgpuAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>The processor's own GPU; null without one, or where the laptop runs on the dGPU only.</summary>
+        Task<PnpDeviceStateDto?> GetIgpuStateAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>The same as <see cref="RestartDgpuAsync"/> for the processor's own GPU.</summary>
+        Task<bool> RestartIgpuAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>
         /// UEFI firmware environment variable access (OemMagicVariable and its
         /// offsets). Null when the variable does not exist — on an unelevated
         /// app the read returned null for every variable because

@@ -88,6 +88,10 @@ namespace UCU.Engine
             if (verb == EngineVerbs.Gpu.GetRomOverrideState || verb == EngineVerbs.Gpu.SetRomOverride)
                 return null;
 
+            // Inline for the same reason: they restart a GPU.
+            if (verb == EngineVerbs.Device.RestartDgpu || verb == EngineVerbs.Device.RestartIgpu)
+                return null;
+
             // A tuner profile apply launches the tool in the user's session and waits for
             // it (up to 25 s): no EC hardware, and no business parking the telemetry queue.
             // The app serializes its own applies. The wait before one only reads, for up to

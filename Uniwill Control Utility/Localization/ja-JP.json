@@ -1217,5 +1217,16 @@
   "The driver refused the V-F curve.": "ドライバーが V-F カーブを拒否しました。",
   "This processor is not supported, so its limits and Curve Optimizer were not set.": "このプロセッサはサポートされていないため、制限値と Curve Optimizer は設定されませんでした。",
   "The driver refused the clock offsets.": "ドライバーがクロックオフセットを拒否しました。",
-  "The power limit could not be set.": "電力制限を設定できませんでした。"
+  "The power limit could not be set.": "電力制限を設定できませんでした。",
+  "Reset dGPU": "dGPU をリセット",
+  "Restarts the NVIDIA GPU, to free it from a stuck state such as a power limit that stays too low. The running preset is applied again after.": "NVIDIA GPU を再起動し、電力制限が低すぎるままになるなどの固まった状態を解消します。その後、実行中のプリセットを再適用します。",
+  "The screen may go black for some seconds, and games and other programs that use the GPU will close. WSL loses the GPU until WSL restarts.": "画面が数秒間暗くなることがあり、GPU を使用しているゲームやその他のプログラムは終了します。WSL は再起動するまで GPU を使えなくなります。",
+  "Resetting the GPU\u2026": "GPU をリセットしています…",
+  "The GPU is back. Applying the preset again\u2026": "GPU が復帰しました。プリセットを再適用しています…",
+  "The GPU was reset.": "GPU をリセットしました。",
+  "The GPU could not be reset: {0}. If it stays stuck, restart Windows.": "GPU をリセットできませんでした: {0}。状態が変わらない場合は Windows を再起動してください。",
+  "Reset iGPU": "iGPU をリセット",
+  "Restarts the processor's own GPU, which drives the laptop's screen, for example when the picture flickers. The running preset is applied again after.": "ノートPCの画面を表示しているプロセッサ内蔵の GPU を再起動します。画面がちらつく場合などに使います。その後、実行中のプリセットを再適用します。",
+  "This GPU drives the laptop's screen, which goes black for some seconds. Save your work first: if the picture does not come back within a minute, hold the power button to turn the laptop off.": "この GPU はノートPCの画面を表示しているため、画面が数秒間暗くなります。先に作業内容を保存してください。1 分以内に画面が戻らない場合は、電源ボタンを長押しして電源を切ってください。",
+  "Another reset is still running.": "別のリセットがまだ実行中です。"
 }

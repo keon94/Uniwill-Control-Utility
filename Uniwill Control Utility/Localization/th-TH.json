@@ -1217,5 +1217,16 @@
   "The driver refused the V-F curve.": "ไดรเวอร์ปฏิเสธเส้นโค้ง V-F",
   "This processor is not supported, so its limits and Curve Optimizer were not set.": "ไม่รองรับโปรเซสเซอร์นี้ จึงไม่ได้ตั้งค่าขีดจำกัดและ Curve Optimizer",
   "The driver refused the clock offsets.": "ไดรเวอร์ปฏิเสธค่าออฟเซ็ตสัญญาณนาฬิกา",
-  "The power limit could not be set.": "ตั้งขีดจำกัดพลังงานไม่ได้"
+  "The power limit could not be set.": "ตั้งขีดจำกัดพลังงานไม่ได้",
+  "Reset dGPU": "รีเซ็ต dGPU",
+  "Restarts the NVIDIA GPU, to free it from a stuck state such as a power limit that stays too low. The running preset is applied again after.": "เริ่มการทำงานของ GPU NVIDIA ใหม่ เพื่อให้หลุดจากสถานะค้าง เช่น ขีดจำกัดพลังงานที่ต่ำเกินไปตลอด จากนั้นจะใช้พรีเซ็ตปัจจุบันอีกครั้ง",
+  "The screen may go black for some seconds, and games and other programs that use the GPU will close. WSL loses the GPU until WSL restarts.": "หน้าจออาจดับไปไม่กี่วินาที และเกมกับโปรแกรมอื่นที่ใช้ GPU จะปิดลง WSL จะใช้ GPU ไม่ได้จนกว่า WSL จะเริ่มใหม่",
+  "Resetting the GPU\u2026": "กำลังรีเซ็ต GPU…",
+  "The GPU is back. Applying the preset again\u2026": "GPU กลับมาแล้ว กำลังใช้พรีเซ็ตอีกครั้ง…",
+  "The GPU was reset.": "รีเซ็ต GPU แล้ว",
+  "The GPU could not be reset: {0}. If it stays stuck, restart Windows.": "รีเซ็ต GPU ไม่ได้: {0} หากยังค้างอยู่ ให้รีสตาร์ท Windows",
+  "Reset iGPU": "รีเซ็ต iGPU",
+  "Restarts the processor's own GPU, which drives the laptop's screen, for example when the picture flickers. The running preset is applied again after.": "เริ่มการทำงานของ GPU ในตัวโปรเซสเซอร์ใหม่ ซึ่งเป็นตัวขับหน้าจอแล็ปท็อป เช่น เมื่อภาพกะพริบ จากนั้นจะใช้พรีเซ็ตปัจจุบันอีกครั้ง",
+  "This GPU drives the laptop's screen, which goes black for some seconds. Save your work first: if the picture does not come back within a minute, hold the power button to turn the laptop off.": "GPU นี้ขับหน้าจอแล็ปท็อป หน้าจอจะดับไปไม่กี่วินาที โปรดบันทึกงานก่อน หากภาพไม่กลับมาภายในหนึ่งนาที ให้กดปุ่มเปิดปิดค้างไว้เพื่อปิดแล็ปท็อป",
+  "Another reset is still running.": "การรีเซ็ตอื่นยังทำงานอยู่"
 }

@@ -1217,5 +1217,16 @@
   "The driver refused the V-F curve.": "Het stuurprogramma weigerde de V-F-curve.",
   "This processor is not supported, so its limits and Curve Optimizer were not set.": "Deze processor wordt niet ondersteund, dus de limieten en Curve Optimizer zijn niet ingesteld.",
   "The driver refused the clock offsets.": "Het stuurprogramma weigerde de klokoffsets.",
-  "The power limit could not be set.": "De vermogenslimiet kon niet worden ingesteld."
+  "The power limit could not be set.": "De vermogenslimiet kon niet worden ingesteld.",
+  "Reset dGPU": "dGPU resetten",
+  "Restarts the NVIDIA GPU, to free it from a stuck state such as a power limit that stays too low. The running preset is applied again after.": "Start de NVIDIA-GPU opnieuw om hem uit een vastgelopen toestand te halen, zoals een vermogenslimiet die te laag blijft. Daarna wordt de actieve preset opnieuw toegepast.",
+  "The screen may go black for some seconds, and games and other programs that use the GPU will close. WSL loses the GPU until WSL restarts.": "Het scherm kan enkele seconden zwart worden, en games en andere programma's die de GPU gebruiken worden gesloten. WSL is de GPU kwijt tot WSL opnieuw start.",
+  "Resetting the GPU\u2026": "GPU wordt gereset…",
+  "The GPU is back. Applying the preset again\u2026": "De GPU is terug. Preset wordt opnieuw toegepast…",
+  "The GPU was reset.": "De GPU is gereset.",
+  "The GPU could not be reset: {0}. If it stays stuck, restart Windows.": "De GPU kon niet worden gereset: {0}. Blijft hij vastzitten, start Windows dan opnieuw.",
+  "Reset iGPU": "iGPU resetten",
+  "Restarts the processor's own GPU, which drives the laptop's screen, for example when the picture flickers. The running preset is applied again after.": "Start de GPU van de processor opnieuw, die het scherm van de laptop aanstuurt, bijvoorbeeld als het beeld flikkert. Daarna wordt de actieve preset opnieuw toegepast.",
+  "This GPU drives the laptop's screen, which goes black for some seconds. Save your work first: if the picture does not come back within a minute, hold the power button to turn the laptop off.": "Deze GPU stuurt het scherm van de laptop aan, dat enkele seconden zwart wordt. Sla eerst je werk op: komt het beeld niet binnen een minuut terug, houd dan de aan-uitknop ingedrukt om de laptop uit te zetten.",
+  "Another reset is still running.": "Er loopt nog een andere reset."
 }

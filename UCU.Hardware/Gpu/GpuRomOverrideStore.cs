@@ -2081,7 +2081,11 @@ namespace UCU.Hardware.Gpu
                 ?? throw new InvalidOperationException("pnputil.exe did not start");
 
             if (!process.WaitForExit(RestartTimeoutMilliseconds))
-                throw new TimeoutException("the GPU restart did not finish within 60 s; restart Windows to activate the staged limits");
+                throw new TimeoutException("the GPU restart did not finish within 60 s; restart Windows");
+
+            const int ErrorSuccessRebootRequired = 3010;
+            if (process.ExitCode == ErrorSuccessRebootRequired)
+                throw new InvalidOperationException("the GPU is in use, and only a Windows restart can restart it");
 
             if (process.ExitCode != 0)
                 throw new InvalidOperationException($"pnputil /restart-device exited with {process.ExitCode}");

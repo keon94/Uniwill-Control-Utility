@@ -209,6 +209,20 @@ namespace UCU.Contracts
             public const string SetDgpuEnabled = "device.set_dgpu_enabled";
 
             /// <summary>
+            /// Restarts the NVIDIA display device and answers true once it runs again; the
+            /// fault says why it does not. Programs on the GPU close, and it loses its tuning.
+            /// </summary>
+            public const string RestartDgpu = "device.restart_dgpu";
+
+            public const string GetIgpuStatus = "device.get_igpu_status";
+
+            /// <summary>
+            /// The same for the processor's own GPU. It usually drives the laptop's screen,
+            /// which stays black until the device runs again.
+            /// </summary>
+            public const string RestartIgpu = "device.restart_igpu";
+
+            /// <summary>
             /// UEFI firmware environment variables (the OemMagicVariable NVRAM
             /// entry and its offsets). Reading and writing them demands
             /// SeSystemEnvironmentPrivilege, which an unelevated process cannot

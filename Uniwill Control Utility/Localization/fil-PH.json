@@ -1217,5 +1217,16 @@
   "The driver refused the V-F curve.": "Tinanggihan ng driver ang V-F curve.",
   "This processor is not supported, so its limits and Curve Optimizer were not set.": "Hindi suportado ang processor na ito, kaya hindi naitakda ang mga limitasyon nito at ang Curve Optimizer.",
   "The driver refused the clock offsets.": "Tinanggihan ng driver ang mga clock offset.",
-  "The power limit could not be set.": "Hindi maitakda ang limitasyon sa power."
+  "The power limit could not be set.": "Hindi maitakda ang limitasyon sa power.",
+  "Reset dGPU": "I-reset ang dGPU",
+  "Restarts the NVIDIA GPU, to free it from a stuck state such as a power limit that stays too low. The running preset is applied again after.": "Nire-restart ang NVIDIA GPU para makaalis sa natigil na estado, gaya ng power limit na nananatiling masyadong mababa. Muling ilalapat ang kasalukuyang preset pagkatapos.",
+  "The screen may go black for some seconds, and games and other programs that use the GPU will close. WSL loses the GPU until WSL restarts.": "Maaaring mag-itim ang screen nang ilang segundo, at magsasara ang mga laro at iba pang program na gumagamit ng GPU. Mawawala ang GPU sa WSL hanggang mag-restart ang WSL.",
+  "Resetting the GPU\u2026": "Nire-reset ang GPU…",
+  "The GPU is back. Applying the preset again\u2026": "Bumalik na ang GPU. Muling inilalapat ang preset…",
+  "The GPU was reset.": "Na-reset na ang GPU.",
+  "The GPU could not be reset: {0}. If it stays stuck, restart Windows.": "Hindi ma-reset ang GPU: {0}. Kung natigil pa rin, i-restart ang Windows.",
+  "Reset iGPU": "I-reset ang iGPU",
+  "Restarts the processor's own GPU, which drives the laptop's screen, for example when the picture flickers. The running preset is applied again after.": "Nire-restart ang sariling GPU ng processor na nagpapatakbo sa screen ng laptop, halimbawa kapag kumukurap ang larawan. Muling ilalapat ang kasalukuyang preset pagkatapos.",
+  "This GPU drives the laptop's screen, which goes black for some seconds. Save your work first: if the picture does not come back within a minute, hold the power button to turn the laptop off.": "Ang GPU na ito ang nagpapatakbo sa screen ng laptop, na mag-iitim nang ilang segundo. I-save muna ang iyong gawain: kung hindi bumalik ang larawan sa loob ng isang minuto, pindutin nang matagal ang power button para patayin ang laptop.",
+  "Another reset is still running.": "May isa pang reset na tumatakbo."
 }

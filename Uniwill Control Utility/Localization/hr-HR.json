@@ -1217,5 +1217,16 @@
   "The driver refused the V-F curve.": "Upravljački program odbio je V-F krivulju.",
   "This processor is not supported, so its limits and Curve Optimizer were not set.": "Ovaj procesor nije podržan pa njegova ograničenja i Curve Optimizer nisu postavljeni.",
   "The driver refused the clock offsets.": "Upravljački program odbio je pomake takta.",
-  "The power limit could not be set.": "Ograničenje snage nije moguće postaviti."
+  "The power limit could not be set.": "Ograničenje snage nije moguće postaviti.",
+  "Reset dGPU": "Resetiraj dGPU",
+  "Restarts the NVIDIA GPU, to free it from a stuck state such as a power limit that stays too low. The running preset is applied again after.": "Ponovno pokreće NVIDIA GPU kako bi izašao iz zaglavljenog stanja, poput ograničenja snage koje ostaje prenisko. Aktivni predložak zatim se ponovno primjenjuje.",
+  "The screen may go black for some seconds, and games and other programs that use the GPU will close. WSL loses the GPU until WSL restarts.": "Zaslon može nekoliko sekundi biti crn, a igre i drugi programi koji koriste GPU zatvorit će se. WSL gubi GPU dok se WSL ponovno ne pokrene.",
+  "Resetting the GPU\u2026": "Resetiranje GPU-a…",
+  "The GPU is back. Applying the preset again\u2026": "GPU se vratio. Ponovna primjena predloška…",
+  "The GPU was reset.": "GPU je resetiran.",
+  "The GPU could not be reset: {0}. If it stays stuck, restart Windows.": "GPU nije moguće resetirati: {0}. Ako ostane zaglavljen, ponovno pokrenite Windows.",
+  "Reset iGPU": "Resetiraj iGPU",
+  "Restarts the processor's own GPU, which drives the laptop's screen, for example when the picture flickers. The running preset is applied again after.": "Ponovno pokreće GPU samog procesora, koji pokreće zaslon prijenosnika, na primjer kada slika treperi. Aktivni predložak zatim se ponovno primjenjuje.",
+  "This GPU drives the laptop's screen, which goes black for some seconds. Save your work first: if the picture does not come back within a minute, hold the power button to turn the laptop off.": "Ovaj GPU pokreće zaslon prijenosnika, koji će nekoliko sekundi biti crn. Prvo spremite svoj rad: ako se slika ne vrati unutar minute, držite tipku za uključivanje da isključite prijenosnik.",
+  "Another reset is still running.": "Drugo resetiranje još traje."
 }

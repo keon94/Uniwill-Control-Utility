@@ -1217,5 +1217,16 @@
   "The driver refused the V-F curve.": "El controlador rechazó la curva V-F.",
   "This processor is not supported, so its limits and Curve Optimizer were not set.": "Este procesador no es compatible, por lo que no se establecieron sus límites ni Curve Optimizer.",
   "The driver refused the clock offsets.": "El controlador rechazó los desplazamientos de frecuencia.",
-  "The power limit could not be set.": "No se pudo establecer el límite de potencia."
+  "The power limit could not be set.": "No se pudo establecer el límite de potencia.",
+  "Reset dGPU": "Restablecer la dGPU",
+  "Restarts the NVIDIA GPU, to free it from a stuck state such as a power limit that stays too low. The running preset is applied again after.": "Reinicia la GPU NVIDIA para sacarla de un estado bloqueado, como un límite de potencia que sigue demasiado bajo. Después se vuelve a aplicar el preajuste en uso.",
+  "The screen may go black for some seconds, and games and other programs that use the GPU will close. WSL loses the GPU until WSL restarts.": "La pantalla puede quedarse en negro unos segundos y se cerrarán los juegos y otros programas que usen la GPU. WSL pierde la GPU hasta que se reinicie.",
+  "Resetting the GPU\u2026": "Restableciendo la GPU…",
+  "The GPU is back. Applying the preset again\u2026": "La GPU ha vuelto. Aplicando de nuevo el preajuste…",
+  "The GPU was reset.": "La GPU se ha restablecido.",
+  "The GPU could not be reset: {0}. If it stays stuck, restart Windows.": "No se pudo restablecer la GPU: {0}. Si sigue bloqueada, reinicia Windows.",
+  "Reset iGPU": "Restablecer la iGPU",
+  "Restarts the processor's own GPU, which drives the laptop's screen, for example when the picture flickers. The running preset is applied again after.": "Reinicia la GPU del propio procesador, que controla la pantalla del portátil, por ejemplo cuando la imagen parpadea. Después se vuelve a aplicar el preajuste en uso.",
+  "This GPU drives the laptop's screen, which goes black for some seconds. Save your work first: if the picture does not come back within a minute, hold the power button to turn the laptop off.": "Esta GPU controla la pantalla del portátil, que quedará en negro unos segundos. Guarda antes tu trabajo: si la imagen no vuelve en un minuto, mantén pulsado el botón de encendido para apagar el portátil.",
+  "Another reset is still running.": "Otro restablecimiento sigue en curso."
 }

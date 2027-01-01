@@ -1217,5 +1217,16 @@
   "The driver refused the V-F curve.": "Le pilote a refusé la courbe V-F.",
   "This processor is not supported, so its limits and Curve Optimizer were not set.": "Ce processeur n'est pas pris en charge : ses limites et Curve Optimizer n'ont pas été réglés.",
   "The driver refused the clock offsets.": "Le pilote a refusé les décalages de fréquence.",
-  "The power limit could not be set.": "La limite de puissance n'a pas pu être réglée."
+  "The power limit could not be set.": "La limite de puissance n'a pas pu être réglée.",
+  "Reset dGPU": "Réinitialiser le dGPU",
+  "Restarts the NVIDIA GPU, to free it from a stuck state such as a power limit that stays too low. The running preset is applied again after.": "Redémarre le GPU NVIDIA pour le sortir d'un état bloqué, comme une limite de puissance qui reste trop basse. Le préréglage actif est ensuite appliqué à nouveau.",
+  "The screen may go black for some seconds, and games and other programs that use the GPU will close. WSL loses the GPU until WSL restarts.": "L'écran peut devenir noir quelques secondes, et les jeux et autres programmes qui utilisent le GPU se fermeront. WSL perd le GPU jusqu'à son redémarrage.",
+  "Resetting the GPU\u2026": "Réinitialisation du GPU…",
+  "The GPU is back. Applying the preset again\u2026": "Le GPU est de retour. Nouvelle application du préréglage…",
+  "The GPU was reset.": "Le GPU a été réinitialisé.",
+  "The GPU could not be reset: {0}. If it stays stuck, restart Windows.": "Le GPU n'a pas pu être réinitialisé : {0}. S'il reste bloqué, redémarrez Windows.",
+  "Reset iGPU": "Réinitialiser l'iGPU",
+  "Restarts the processor's own GPU, which drives the laptop's screen, for example when the picture flickers. The running preset is applied again after.": "Redémarre le GPU intégré au processeur, qui pilote l'écran de l'ordinateur, par exemple quand l'image scintille. Le préréglage actif est ensuite appliqué à nouveau.",
+  "This GPU drives the laptop's screen, which goes black for some seconds. Save your work first: if the picture does not come back within a minute, hold the power button to turn the laptop off.": "Ce GPU pilote l'écran de l'ordinateur, qui devient noir quelques secondes. Enregistrez d'abord votre travail : si l'image ne revient pas en une minute, maintenez le bouton d'alimentation pour éteindre l'ordinateur.",
+  "Another reset is still running.": "Une autre réinitialisation est encore en cours."
 }

@@ -1217,5 +1217,16 @@
   "The driver refused the V-F curve.": "Gwrthododd y gyrrwr y gromlin V-F.",
   "This processor is not supported, so its limits and Curve Optimizer were not set.": "Ni chefnogir y prosesydd hwn, felly ni osodwyd ei derfynau na'r Curve Optimizer.",
   "The driver refused the clock offsets.": "Gwrthododd y gyrrwr yr atredau cloc.",
-  "The power limit could not be set.": "Nid oedd modd gosod y terfyn pŵer."
+  "The power limit could not be set.": "Nid oedd modd gosod y terfyn pŵer.",
+  "Reset dGPU": "Ailosod y dGPU",
+  "Restarts the NVIDIA GPU, to free it from a stuck state such as a power limit that stays too low. The running preset is applied again after.": "Yn ailgychwyn y GPU NVIDIA, i'w ryddhau o gyflwr sownd fel terfyn pŵer sy'n aros yn rhy isel. Caiff y rhagosodiad cyfredol ei gymhwyso eto wedyn.",
+  "The screen may go black for some seconds, and games and other programs that use the GPU will close. WSL loses the GPU until WSL restarts.": "Gall y sgrin fynd yn ddu am rai eiliadau, a bydd gemau a rhaglenni eraill sy'n defnyddio'r GPU yn cau. Bydd WSL yn colli'r GPU nes i WSL ailgychwyn.",
+  "Resetting the GPU\u2026": "Yn ailosod y GPU…",
+  "The GPU is back. Applying the preset again\u2026": "Mae'r GPU yn ôl. Yn cymhwyso'r rhagosodiad eto…",
+  "The GPU was reset.": "Ailosodwyd y GPU.",
+  "The GPU could not be reset: {0}. If it stays stuck, restart Windows.": "Nid oedd modd ailosod y GPU: {0}. Os yw'n aros yn sownd, ailgychwynnwch Windows.",
+  "Reset iGPU": "Ailosod yr iGPU",
+  "Restarts the processor's own GPU, which drives the laptop's screen, for example when the picture flickers. The running preset is applied again after.": "Yn ailgychwyn GPU'r prosesydd ei hun, sy'n gyrru sgrin y gliniadur, er enghraifft pan fydd y llun yn fflachio. Caiff y rhagosodiad cyfredol ei gymhwyso eto wedyn.",
+  "This GPU drives the laptop's screen, which goes black for some seconds. Save your work first: if the picture does not come back within a minute, hold the power button to turn the laptop off.": "Y GPU hwn sy'n gyrru sgrin y gliniadur, a fydd yn mynd yn ddu am rai eiliadau. Cadwch eich gwaith yn gyntaf: os na ddaw'r llun yn ôl o fewn munud, daliwch y botwm pŵer i ddiffodd y gliniadur.",
+  "Another reset is still running.": "Mae ailosodiad arall yn dal i redeg."
 }

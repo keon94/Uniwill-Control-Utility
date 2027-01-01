@@ -1217,5 +1217,16 @@
   "The driver refused the V-F curve.": "Il driver ha rifiutato la curva V-F.",
   "This processor is not supported, so its limits and Curve Optimizer were not set.": "Questo processore non è supportato, quindi i suoi limiti e Curve Optimizer non sono stati impostati.",
   "The driver refused the clock offsets.": "Il driver ha rifiutato gli offset di frequenza.",
-  "The power limit could not be set.": "Impossibile impostare il limite di potenza."
+  "The power limit could not be set.": "Impossibile impostare il limite di potenza.",
+  "Reset dGPU": "Reimposta dGPU",
+  "Restarts the NVIDIA GPU, to free it from a stuck state such as a power limit that stays too low. The running preset is applied again after.": "Riavvia la GPU NVIDIA per liberarla da uno stato bloccato, come un limite di potenza che resta troppo basso. Il preset in uso viene poi applicato di nuovo.",
+  "The screen may go black for some seconds, and games and other programs that use the GPU will close. WSL loses the GPU until WSL restarts.": "Lo schermo può diventare nero per alcuni secondi e i giochi e gli altri programmi che usano la GPU verranno chiusi. WSL perde la GPU fino al suo riavvio.",
+  "Resetting the GPU\u2026": "Reimpostazione della GPU…",
+  "The GPU is back. Applying the preset again\u2026": "La GPU è tornata. Nuova applicazione del preset…",
+  "The GPU was reset.": "La GPU è stata reimpostata.",
+  "The GPU could not be reset: {0}. If it stays stuck, restart Windows.": "Impossibile reimpostare la GPU: {0}. Se resta bloccata, riavvia Windows.",
+  "Reset iGPU": "Reimposta iGPU",
+  "Restarts the processor's own GPU, which drives the laptop's screen, for example when the picture flickers. The running preset is applied again after.": "Riavvia la GPU del processore, che gestisce lo schermo del portatile, per esempio quando l'immagine sfarfalla. Il preset in uso viene poi applicato di nuovo.",
+  "This GPU drives the laptop's screen, which goes black for some seconds. Save your work first: if the picture does not come back within a minute, hold the power button to turn the laptop off.": "Questa GPU gestisce lo schermo del portatile, che diventerà nero per alcuni secondi. Salva prima il lavoro: se l'immagine non torna entro un minuto, tieni premuto il pulsante di accensione per spegnere il portatile.",
+  "Another reset is still running.": "Un'altra reimpostazione è ancora in corso."
 }

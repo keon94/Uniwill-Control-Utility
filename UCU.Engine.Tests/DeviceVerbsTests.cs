@@ -80,6 +80,41 @@ public sealed class DeviceVerbsTests
         Assert.Equal("OK", state.Status);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RestartDgpu_RestartsARunningGpu_AndSaysWhyItCannot(bool running)
+    {
+        var devices = new FakePnpDeviceService().With("Display", "PCI\\VEN_10DE&DEV_2C00\\0", running: running);
+
+        await using var host = await EngineHostFixture.StartAsync(
+            configure: o => o with { PnpDeviceOverride = devices });
+
+        if (running)
+        {
+            Assert.True(await host.Device.RestartDgpuAsync());
+            Assert.Equal(new[] { ("*NVIDIA*", "PCI\\VEN_10DE&DEV_2C00\\0") }, devices.Restarted);
+        }
+        else
+        {
+            var fault = await Assert.ThrowsAsync<EngineException>(() => host.Device.RestartDgpuAsync());
+            Assert.Contains("turned off", fault.Message);
+        }
+    }
+
+    [Fact]
+    public async Task RestartIgpu_RestartsTheProcessorsOwnGpu()
+    {
+        var devices = new FakePnpDeviceService().With("Display", "PCI\\VEN_1002\\0");
+
+        await using var host = await EngineHostFixture.StartAsync(
+            configure: o => o with { PnpDeviceOverride = devices });
+
+        Assert.Equal("OK", (await host.Device.GetIgpuStateAsync())?.Status);
+        Assert.True(await host.Device.RestartIgpuAsync());
+        Assert.Equal(new[] { ("*Radeon*", "PCI\\VEN_1002\\0") }, devices.Restarted);
+    }
+
     [Fact]
     public async Task SetDgpuEnabled_SequentialCalls_AreOrderedOnTheDeviceQueue()
     {

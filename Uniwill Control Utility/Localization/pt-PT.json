@@ -1217,5 +1217,16 @@
   "The driver refused the V-F curve.": "O controlador recusou a curva V-F.",
   "This processor is not supported, so its limits and Curve Optimizer were not set.": "Este processador não é suportado, pelo que os seus limites e o Curve Optimizer não foram definidos.",
   "The driver refused the clock offsets.": "O controlador recusou os desvios de frequência.",
-  "The power limit could not be set.": "Não foi possível definir o limite de potência."
+  "The power limit could not be set.": "Não foi possível definir o limite de potência.",
+  "Reset dGPU": "Repor dGPU",
+  "Restarts the NVIDIA GPU, to free it from a stuck state such as a power limit that stays too low. The running preset is applied again after.": "Reinicia a GPU NVIDIA para a libertar de um estado bloqueado, como um limite de potência que continua demasiado baixo. Depois, a predefinição em uso é aplicada novamente.",
+  "The screen may go black for some seconds, and games and other programs that use the GPU will close. WSL loses the GPU until WSL restarts.": "O ecrã pode ficar preto durante alguns segundos, e os jogos e outros programas que usam a GPU serão fechados. O WSL perde a GPU até ser reiniciado.",
+  "Resetting the GPU\u2026": "A repor a GPU…",
+  "The GPU is back. Applying the preset again\u2026": "A GPU está de volta. A aplicar novamente a predefinição…",
+  "The GPU was reset.": "A GPU foi reposta.",
+  "The GPU could not be reset: {0}. If it stays stuck, restart Windows.": "Não foi possível repor a GPU: {0}. Se continuar bloqueada, reinicie o Windows.",
+  "Reset iGPU": "Repor iGPU",
+  "Restarts the processor's own GPU, which drives the laptop's screen, for example when the picture flickers. The running preset is applied again after.": "Reinicia a GPU do próprio processador, que controla o ecrã do portátil, por exemplo quando a imagem pisca. Depois, a predefinição em uso é aplicada novamente.",
+  "This GPU drives the laptop's screen, which goes black for some seconds. Save your work first: if the picture does not come back within a minute, hold the power button to turn the laptop off.": "Esta GPU controla o ecrã do portátil, que ficará preto durante alguns segundos. Guarde primeiro o seu trabalho: se a imagem não voltar dentro de um minuto, mantenha premido o botão de alimentação para desligar o portátil.",
+  "Another reset is still running.": "Ainda está a decorrer outra reposição."
 }

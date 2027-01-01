@@ -1217,5 +1217,16 @@
   "The driver refused the V-F curve.": "O driver recusou a curva V-F.",
   "This processor is not supported, so its limits and Curve Optimizer were not set.": "Este processador não é compatível, então seus limites e o Curve Optimizer não foram definidos.",
   "The driver refused the clock offsets.": "O driver recusou os offsets de clock.",
-  "The power limit could not be set.": "Não foi possível definir o limite de energia."
+  "The power limit could not be set.": "Não foi possível definir o limite de energia.",
+  "Reset dGPU": "Redefinir dGPU",
+  "Restarts the NVIDIA GPU, to free it from a stuck state such as a power limit that stays too low. The running preset is applied again after.": "Reinicia a GPU NVIDIA para tirá-la de um estado travado, como um limite de energia que continua baixo demais. Depois, a predefinição em uso é aplicada de novo.",
+  "The screen may go black for some seconds, and games and other programs that use the GPU will close. WSL loses the GPU until WSL restarts.": "A tela pode ficar preta por alguns segundos, e jogos e outros programas que usam a GPU serão fechados. O WSL perde a GPU até ser reiniciado.",
+  "Resetting the GPU\u2026": "Redefinindo a GPU…",
+  "The GPU is back. Applying the preset again\u2026": "A GPU voltou. Aplicando a predefinição de novo…",
+  "The GPU was reset.": "A GPU foi redefinida.",
+  "The GPU could not be reset: {0}. If it stays stuck, restart Windows.": "Não foi possível redefinir a GPU: {0}. Se ela continuar travada, reinicie o Windows.",
+  "Reset iGPU": "Redefinir iGPU",
+  "Restarts the processor's own GPU, which drives the laptop's screen, for example when the picture flickers. The running preset is applied again after.": "Reinicia a GPU do próprio processador, que controla a tela do notebook, por exemplo quando a imagem pisca. Depois, a predefinição em uso é aplicada de novo.",
+  "This GPU drives the laptop's screen, which goes black for some seconds. Save your work first: if the picture does not come back within a minute, hold the power button to turn the laptop off.": "Esta GPU controla a tela do notebook, que ficará preta por alguns segundos. Salve seu trabalho antes: se a imagem não voltar em um minuto, segure o botão liga/desliga para desligar o notebook.",
+  "Another reset is still running.": "Outra redefinição ainda está em andamento."
 }

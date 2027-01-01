@@ -28,6 +28,13 @@ namespace UCU.Engine
             FriendlyNamePatterns = new[] { "*NVIDIA*" },
         };
 
+        // The processor's own. These laptops' dGPU is NVIDIA's, so no other Radeon or Intel GPU is expected.
+        private static readonly PnpDeviceFilter Igpu = new()
+        {
+            DeviceClass = "Display",
+            FriendlyNamePatterns = new[] { "*Radeon*", "*Intel*" },
+        };
+
         public static void Register(Action<string, VerbHandler> add, EcEngineGate gate, IPnpDeviceService devices, IMiniLedService miniLed)
         {
             add(EngineVerbs.Device.GetWebcamStatus, (p, ct) =>
@@ -46,6 +53,21 @@ namespace UCU.Engine
             {
                 DeviceToggleDto dto = EngineSerializer.BindParams<DeviceToggleDto>(p);
                 return Task.FromResult<object?>(devices.SetEnabledAsync(Dgpu, dto.Enabled, ct).GetAwaiter().GetResult());
+            });
+
+            add(EngineVerbs.Device.RestartDgpu, async (p, ct) =>
+            {
+                await devices.RestartAsync(Dgpu, ct).ConfigureAwait(false);
+                return true;
+            });
+
+            add(EngineVerbs.Device.GetIgpuStatus, (p, ct) =>
+                Task.FromResult<object?>(ToResult(devices.GetStateAsync(Igpu, ct))));
+
+            add(EngineVerbs.Device.RestartIgpu, async (p, ct) =>
+            {
+                await devices.RestartAsync(Igpu, ct).ConfigureAwait(false);
+                return true;
             });
 
             add(EngineVerbs.Device.SetMiniLedDimming, (p, ct) =>
