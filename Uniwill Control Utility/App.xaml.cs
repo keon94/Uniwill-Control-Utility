@@ -530,6 +530,7 @@ namespace Uniwill_Control_Utility
                         services.AddSingleton<Services.Cooling.ILiquidCooler>(provider => provider.GetRequiredService<HydroUIService>());
                         services.AddSingleton<PresetReapplier>();
                         services.AddHostedService(provider => provider.GetRequiredService<PresetReapplier>());
+                        services.AddSingleton<GpuReset>();
 
                         // The watcher/trigger hub (U-201, open-revo watcher_hub.rs
                         // port): user automation rules (the watchers document) evaluated on

@@ -155,6 +155,18 @@ namespace UCU.Client
         public Task<bool> SetDgpuEnabledAsync(bool enabled, CancellationToken cancellationToken = default) =>
             _client.InvokeAsync<bool>(EngineVerbs.Device.SetDgpuEnabled, EngineSerializer.ToParams(new DeviceToggleDto { Enabled = enabled }), cancellationToken);
 
+        // 60 s to restart and 40 s to come back: the engine answers first.
+        private static readonly TimeSpan GpuRestartTimeout = TimeSpan.FromSeconds(120);
+
+        public Task<bool> RestartDgpuAsync(CancellationToken cancellationToken = default) =>
+            _client.InvokeAsync<bool>(EngineVerbs.Device.RestartDgpu, GpuRestartTimeout, cancellationToken);
+
+        public Task<PnpDeviceStateDto?> GetIgpuStateAsync(CancellationToken cancellationToken = default) =>
+            _client.InvokeAsync<PnpDeviceStateDto?>(EngineVerbs.Device.GetIgpuStatus, cancellationToken);
+
+        public Task<bool> RestartIgpuAsync(CancellationToken cancellationToken = default) =>
+            _client.InvokeAsync<bool>(EngineVerbs.Device.RestartIgpu, GpuRestartTimeout, cancellationToken);
+
         public async Task<byte[]?> GetNvramValueAsync(string name, string guid, CancellationToken cancellationToken = default)
         {
             // The result DTO carries the bytes; null data is the firmware's

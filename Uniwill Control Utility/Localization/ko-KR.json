@@ -1217,5 +1217,16 @@
   "The driver refused the V-F curve.": "드라이버가 V-F 곡선을 거부했습니다.",
   "This processor is not supported, so its limits and Curve Optimizer were not set.": "이 프로세서는 지원되지 않아 제한값과 Curve Optimizer가 설정되지 않았습니다.",
   "The driver refused the clock offsets.": "드라이버가 클럭 오프셋을 거부했습니다.",
-  "The power limit could not be set.": "전력 제한을 설정할 수 없습니다."
+  "The power limit could not be set.": "전력 제한을 설정할 수 없습니다.",
+  "Reset dGPU": "dGPU 재설정",
+  "Restarts the NVIDIA GPU, to free it from a stuck state such as a power limit that stays too low. The running preset is applied again after.": "NVIDIA GPU를 다시 시작하여 전력 제한이 너무 낮게 유지되는 것과 같은 멈춘 상태를 해소합니다. 이후 실행 중인 프리셋이 다시 적용됩니다.",
+  "The screen may go black for some seconds, and games and other programs that use the GPU will close. WSL loses the GPU until WSL restarts.": "화면이 몇 초 동안 검게 될 수 있으며 GPU를 사용하는 게임과 다른 프로그램이 종료됩니다. WSL은 다시 시작될 때까지 GPU를 사용할 수 없습니다.",
+  "Resetting the GPU\u2026": "GPU 재설정 중…",
+  "The GPU is back. Applying the preset again\u2026": "GPU가 돌아왔습니다. 프리셋을 다시 적용하는 중…",
+  "The GPU was reset.": "GPU가 재설정되었습니다.",
+  "The GPU could not be reset: {0}. If it stays stuck, restart Windows.": "GPU를 재설정할 수 없습니다: {0}. 계속 멈춰 있으면 Windows를 다시 시작하세요.",
+  "Reset iGPU": "iGPU 재설정",
+  "Restarts the processor's own GPU, which drives the laptop's screen, for example when the picture flickers. The running preset is applied again after.": "노트북 화면을 표시하는 프로세서 내장 GPU를 다시 시작합니다. 화면이 깜박일 때 등에 사용합니다. 이후 실행 중인 프리셋이 다시 적용됩니다.",
+  "This GPU drives the laptop's screen, which goes black for some seconds. Save your work first: if the picture does not come back within a minute, hold the power button to turn the laptop off.": "이 GPU는 노트북 화면을 표시하므로 화면이 몇 초 동안 검게 됩니다. 먼저 작업을 저장하세요. 1분 안에 화면이 돌아오지 않으면 전원 버튼을 길게 눌러 노트북을 끄세요.",
+  "Another reset is still running.": "다른 재설정이 아직 실행 중입니다."
 }

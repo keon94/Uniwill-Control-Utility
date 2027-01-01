@@ -37,6 +37,17 @@ public sealed class FakePnpDeviceService : IPnpDeviceService
         });
     }
 
+    public List<(string Name, string InstanceId)> Restarted { get; } = new();
+
+    public Task RestartAsync(PnpDeviceFilter filter, CancellationToken cancellationToken = default)
+    {
+        if (!_devices.TryGetValue(filter.DeviceClass, out FakeDevice? device) || !device.Running)
+            throw new InvalidOperationException("the device is turned off");
+
+        Restarted.Add((filter.FriendlyNamePatterns[0], device.InstanceId));
+        return Task.CompletedTask;
+    }
+
     public Task<bool> SetEnabledAsync(PnpDeviceFilter filter, bool enabled, CancellationToken cancellationToken = default)
     {
         Mutations.Add((filter.DeviceClass, enabled));

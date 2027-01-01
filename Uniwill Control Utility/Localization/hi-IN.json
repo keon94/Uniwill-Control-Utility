@@ -1217,5 +1217,16 @@
   "The driver refused the V-F curve.": "ड्राइवर ने V-F कर्व अस्वीकार कर दिया।",
   "This processor is not supported, so its limits and Curve Optimizer were not set.": "यह प्रोसेसर समर्थित नहीं है, इसलिए इसकी सीमाएँ और Curve Optimizer सेट नहीं किए गए।",
   "The driver refused the clock offsets.": "ड्राइवर ने क्लॉक ऑफ़सेट अस्वीकार कर दिए।",
-  "The power limit could not be set.": "पावर सीमा सेट नहीं की जा सकी।"
+  "The power limit could not be set.": "पावर सीमा सेट नहीं की जा सकी।",
+  "Reset dGPU": "dGPU रीसेट करें",
+  "Restarts the NVIDIA GPU, to free it from a stuck state such as a power limit that stays too low. The running preset is applied again after.": "NVIDIA GPU को पुनः आरंभ करता है, ताकि वह अटकी हुई स्थिति से निकल सके, जैसे बहुत कम बनी रहने वाली पावर सीमा। इसके बाद चल रहा प्रीसेट फिर से लागू होता है।",
+  "The screen may go black for some seconds, and games and other programs that use the GPU will close. WSL loses the GPU until WSL restarts.": "स्क्रीन कुछ सेकंड के लिए काली हो सकती है, और GPU का उपयोग करने वाले गेम व अन्य प्रोग्राम बंद हो जाएँगे। WSL के पुनः आरंभ होने तक उसे GPU नहीं मिलेगा।",
+  "Resetting the GPU\u2026": "GPU रीसेट हो रहा है…",
+  "The GPU is back. Applying the preset again\u2026": "GPU वापस आ गया है। प्रीसेट फिर से लागू हो रहा है…",
+  "The GPU was reset.": "GPU रीसेट हो गया।",
+  "The GPU could not be reset: {0}. If it stays stuck, restart Windows.": "GPU रीसेट नहीं हो सका: {0}. यदि यह अटका रहे, तो Windows पुनः आरंभ करें।",
+  "Reset iGPU": "iGPU रीसेट करें",
+  "Restarts the processor's own GPU, which drives the laptop's screen, for example when the picture flickers. The running preset is applied again after.": "प्रोसेसर के अपने GPU को पुनः आरंभ करता है, जो लैपटॉप की स्क्रीन चलाता है, जैसे जब चित्र झिलमिलाए। इसके बाद चल रहा प्रीसेट फिर से लागू होता है।",
+  "This GPU drives the laptop's screen, which goes black for some seconds. Save your work first: if the picture does not come back within a minute, hold the power button to turn the laptop off.": "यह GPU लैपटॉप की स्क्रीन चलाता है, जो कुछ सेकंड के लिए काली हो जाएगी। पहले अपना काम सहेजें: यदि एक मिनट में चित्र वापस न आए, तो लैपटॉप बंद करने के लिए पावर बटन दबाए रखें।",
+  "Another reset is still running.": "एक और रीसेट अभी चल रहा है।"
 }

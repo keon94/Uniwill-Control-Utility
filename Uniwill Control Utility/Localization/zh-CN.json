@@ -1217,5 +1217,16 @@
   "The driver refused the V-F curve.": "驱动程序拒绝了 V-F 曲线。",
   "This processor is not supported, so its limits and Curve Optimizer were not set.": "不支持此处理器，因此未设置其限制和 Curve Optimizer。",
   "The driver refused the clock offsets.": "驱动程序拒绝了频率偏移。",
-  "The power limit could not be set.": "无法设置功耗限制。"
+  "The power limit could not be set.": "无法设置功耗限制。",
+  "Reset dGPU": "重置独立显卡",
+  "Restarts the NVIDIA GPU, to free it from a stuck state such as a power limit that stays too low. The running preset is applied again after.": "重启 NVIDIA 显卡，使其脱离卡住的状态，例如功耗限制一直过低。之后会重新应用当前预设。",
+  "The screen may go black for some seconds, and games and other programs that use the GPU will close. WSL loses the GPU until WSL restarts.": "屏幕可能会黑几秒钟，使用显卡的游戏和其他程序将关闭。在 WSL 重启之前，WSL 将无法使用显卡。",
+  "Resetting the GPU\u2026": "正在重置显卡…",
+  "The GPU is back. Applying the preset again\u2026": "显卡已恢复，正在重新应用预设…",
+  "The GPU was reset.": "显卡已重置。",
+  "The GPU could not be reset: {0}. If it stays stuck, restart Windows.": "无法重置显卡：{0}。如果仍然卡住，请重启 Windows。",
+  "Reset iGPU": "重置核显",
+  "Restarts the processor's own GPU, which drives the laptop's screen, for example when the picture flickers. The running preset is applied again after.": "重启处理器自带的显卡，它负责驱动笔记本屏幕，例如在画面闪烁时使用。之后会重新应用当前预设。",
+  "This GPU drives the laptop's screen, which goes black for some seconds. Save your work first: if the picture does not come back within a minute, hold the power button to turn the laptop off.": "此显卡驱动笔记本屏幕，屏幕会黑几秒钟。请先保存工作：如果一分钟内画面没有恢复，请长按电源键关闭笔记本。",
+  "Another reset is still running.": "另一个重置仍在进行。"
 }

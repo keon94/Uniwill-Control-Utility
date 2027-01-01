@@ -1217,5 +1217,16 @@
   "The driver refused the V-F curve.": "Драйвер отклонил кривую V-F.",
   "This processor is not supported, so its limits and Curve Optimizer were not set.": "Этот процессор не поддерживается, поэтому его лимиты и Curve Optimizer не заданы.",
   "The driver refused the clock offsets.": "Драйвер отклонил смещения частот.",
-  "The power limit could not be set.": "Не удалось задать лимит мощности."
+  "The power limit could not be set.": "Не удалось задать лимит мощности.",
+  "Reset dGPU": "Сбросить dGPU",
+  "Restarts the NVIDIA GPU, to free it from a stuck state such as a power limit that stays too low. The running preset is applied again after.": "Перезапускает GPU NVIDIA, чтобы вывести его из зависшего состояния, например при слишком низком лимите мощности. Затем текущий пресет применяется снова.",
+  "The screen may go black for some seconds, and games and other programs that use the GPU will close. WSL loses the GPU until WSL restarts.": "Экран может погаснуть на несколько секунд, а игры и другие программы, использующие GPU, закроются. WSL потеряет GPU до своего перезапуска.",
+  "Resetting the GPU\u2026": "Сброс GPU…",
+  "The GPU is back. Applying the preset again\u2026": "GPU снова работает. Повторное применение пресета…",
+  "The GPU was reset.": "GPU сброшен.",
+  "The GPU could not be reset: {0}. If it stays stuck, restart Windows.": "Не удалось сбросить GPU: {0}. Если он остаётся в зависшем состоянии, перезагрузите Windows.",
+  "Reset iGPU": "Сбросить iGPU",
+  "Restarts the processor's own GPU, which drives the laptop's screen, for example when the picture flickers. The running preset is applied again after.": "Перезапускает встроенный GPU процессора, который выводит изображение на экран ноутбука, например при мерцании. Затем текущий пресет применяется снова.",
+  "This GPU drives the laptop's screen, which goes black for some seconds. Save your work first: if the picture does not come back within a minute, hold the power button to turn the laptop off.": "Этот GPU выводит изображение на экран ноутбука, и экран погаснет на несколько секунд. Сначала сохраните работу: если изображение не вернётся в течение минуты, удерживайте кнопку питания, чтобы выключить ноутбук.",
+  "Another reset is still running.": "Другой сброс ещё выполняется."
 }

@@ -147,6 +147,13 @@ namespace Uniwill_Control_Utility.Services
             _gpuSettled.Change(GpuResetSettle, Timeout.InfiniteTimeSpan);
         }
 
+        /// <summary>Re-applies the preset once the driver has settled after a GPU restart UCU made itself.</summary>
+        public async Task ReapplyAfterGpuResetAsync()
+        {
+            await Task.Delay(GpuResetSettle).ConfigureAwait(false);
+            await RunAsync(PresetIntentSource.GpuDriverReset).ConfigureAwait(false);
+        }
+
         private async Task RunAsync(PresetIntentSource source)
         {
             try

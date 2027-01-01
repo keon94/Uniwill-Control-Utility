@@ -1217,5 +1217,16 @@
   "The driver refused the V-F curve.": "رفض برنامج التشغيل منحنى V-F.",
   "This processor is not supported, so its limits and Curve Optimizer were not set.": "هذا المعالج غير مدعوم، لذا لم تُضبط حدوده ولا Curve Optimizer.",
   "The driver refused the clock offsets.": "رفض برنامج التشغيل إزاحات التردد.",
-  "The power limit could not be set.": "تعذر ضبط حد الطاقة."
+  "The power limit could not be set.": "تعذر ضبط حد الطاقة.",
+  "Reset dGPU": "إعادة ضبط dGPU",
+  "Restarts the NVIDIA GPU, to free it from a stuck state such as a power limit that stays too low. The running preset is applied again after.": "يعيد تشغيل بطاقة NVIDIA لتحريرها من حالة عالقة، مثل حد طاقة يبقى منخفضًا جدًا. يُطبَّق الإعداد المسبق الجاري مرة أخرى بعد ذلك.",
+  "The screen may go black for some seconds, and games and other programs that use the GPU will close. WSL loses the GPU until WSL restarts.": "قد تصبح الشاشة سوداء لبضع ثوانٍ، وستُغلق الألعاب والبرامج الأخرى التي تستخدم بطاقة الرسومات. يفقد WSL بطاقة الرسومات حتى يُعاد تشغيله.",
+  "Resetting the GPU\u2026": "جارٍ إعادة ضبط بطاقة الرسومات…",
+  "The GPU is back. Applying the preset again\u2026": "عادت بطاقة الرسومات. جارٍ تطبيق الإعداد المسبق مرة أخرى…",
+  "The GPU was reset.": "تمت إعادة ضبط بطاقة الرسومات.",
+  "The GPU could not be reset: {0}. If it stays stuck, restart Windows.": "تعذرت إعادة ضبط بطاقة الرسومات: {0}. إذا بقيت عالقة، فأعد تشغيل Windows.",
+  "Reset iGPU": "إعادة ضبط iGPU",
+  "Restarts the processor's own GPU, which drives the laptop's screen, for example when the picture flickers. The running preset is applied again after.": "يعيد تشغيل بطاقة الرسومات المدمجة في المعالج، التي تشغّل شاشة الحاسوب، مثلًا عند وميض الصورة. يُطبَّق الإعداد المسبق الجاري مرة أخرى بعد ذلك.",
+  "This GPU drives the laptop's screen, which goes black for some seconds. Save your work first: if the picture does not come back within a minute, hold the power button to turn the laptop off.": "تشغّل هذه البطاقة شاشة الحاسوب، وستصبح الشاشة سوداء لبضع ثوانٍ. احفظ عملك أولًا: إذا لم تعد الصورة خلال دقيقة، فاضغط مطولًا على زر الطاقة لإيقاف الحاسوب.",
+  "Another reset is still running.": "لا تزال إعادة ضبط أخرى قيد التشغيل."
 }

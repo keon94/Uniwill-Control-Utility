@@ -1217,5 +1217,16 @@
   "The driver refused the V-F curve.": "Драйвер відхилив криву V-F.",
   "This processor is not supported, so its limits and Curve Optimizer were not set.": "Цей процесор не підтримується, тому його ліміти й Curve Optimizer не встановлено.",
   "The driver refused the clock offsets.": "Драйвер відхилив зміщення частот.",
-  "The power limit could not be set.": "Не вдалося встановити ліміт потужності."
+  "The power limit could not be set.": "Не вдалося встановити ліміт потужності.",
+  "Reset dGPU": "Скинути dGPU",
+  "Restarts the NVIDIA GPU, to free it from a stuck state such as a power limit that stays too low. The running preset is applied again after.": "Перезапускає GPU NVIDIA, щоб вивести його із завислого стану, наприклад занадто низького ліміту потужності. Потім поточний пресет застосовується знову.",
+  "The screen may go black for some seconds, and games and other programs that use the GPU will close. WSL loses the GPU until WSL restarts.": "Екран може згаснути на кілька секунд, а ігри та інші програми, що використовують GPU, закриються. WSL втратить GPU до свого перезапуску.",
+  "Resetting the GPU\u2026": "Скидання GPU…",
+  "The GPU is back. Applying the preset again\u2026": "GPU знову працює. Повторне застосування пресета…",
+  "The GPU was reset.": "GPU скинуто.",
+  "The GPU could not be reset: {0}. If it stays stuck, restart Windows.": "Не вдалося скинути GPU: {0}. Якщо він лишається завислим, перезавантажте Windows.",
+  "Reset iGPU": "Скинути iGPU",
+  "Restarts the processor's own GPU, which drives the laptop's screen, for example when the picture flickers. The running preset is applied again after.": "Перезапускає вбудований GPU процесора, який виводить зображення на екран ноутбука, наприклад у разі мерехтіння. Потім поточний пресет застосовується знову.",
+  "This GPU drives the laptop's screen, which goes black for some seconds. Save your work first: if the picture does not come back within a minute, hold the power button to turn the laptop off.": "Цей GPU виводить зображення на екран ноутбука, і екран згасне на кілька секунд. Спершу збережіть роботу: якщо зображення не повернеться протягом хвилини, утримуйте кнопку живлення, щоб вимкнути ноутбук.",
+  "Another reset is still running.": "Інше скидання ще триває."
 }

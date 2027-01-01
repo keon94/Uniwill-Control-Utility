@@ -1217,5 +1217,16 @@
   "The driver refused the V-F curve.": "Sterownik odrzucił krzywą V-F.",
   "This processor is not supported, so its limits and Curve Optimizer were not set.": "Ten procesor nie jest obsługiwany, więc jego limity i Curve Optimizer nie zostały ustawione.",
   "The driver refused the clock offsets.": "Sterownik odrzucił przesunięcia taktowania.",
-  "The power limit could not be set.": "Nie udało się ustawić limitu mocy."
+  "The power limit could not be set.": "Nie udało się ustawić limitu mocy.",
+  "Reset dGPU": "Zresetuj dGPU",
+  "Restarts the NVIDIA GPU, to free it from a stuck state such as a power limit that stays too low. The running preset is applied again after.": "Uruchamia ponownie GPU NVIDIA, aby wyprowadzić go z zablokowanego stanu, na przykład zbyt niskiego limitu mocy. Następnie ponownie stosowany jest bieżący preset.",
+  "The screen may go black for some seconds, and games and other programs that use the GPU will close. WSL loses the GPU until WSL restarts.": "Ekran może na kilka sekund zgasnąć, a gry i inne programy korzystające z GPU zostaną zamknięte. WSL utraci GPU do czasu ponownego uruchomienia WSL.",
+  "Resetting the GPU\u2026": "Resetowanie GPU…",
+  "The GPU is back. Applying the preset again\u2026": "GPU działa ponownie. Ponowne stosowanie presetu…",
+  "The GPU was reset.": "GPU zostało zresetowane.",
+  "The GPU could not be reset: {0}. If it stays stuck, restart Windows.": "Nie udało się zresetować GPU: {0}. Jeśli nadal jest zablokowane, uruchom ponownie Windows.",
+  "Reset iGPU": "Zresetuj iGPU",
+  "Restarts the processor's own GPU, which drives the laptop's screen, for example when the picture flickers. The running preset is applied again after.": "Uruchamia ponownie GPU procesora, które steruje ekranem laptopa, na przykład gdy obraz migocze. Następnie ponownie stosowany jest bieżący preset.",
+  "This GPU drives the laptop's screen, which goes black for some seconds. Save your work first: if the picture does not come back within a minute, hold the power button to turn the laptop off.": "To GPU steruje ekranem laptopa, który zgaśnie na kilka sekund. Najpierw zapisz pracę: jeśli obraz nie wróci w ciągu minuty, przytrzymaj przycisk zasilania, aby wyłączyć laptopa.",
+  "Another reset is still running.": "Trwa jeszcze inny reset."
 }

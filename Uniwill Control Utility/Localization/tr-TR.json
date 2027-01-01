@@ -1217,5 +1217,16 @@
   "The driver refused the V-F curve.": "Sürücü V-F eğrisini reddetti.",
   "This processor is not supported, so its limits and Curve Optimizer were not set.": "Bu işlemci desteklenmiyor; sınırları ve Curve Optimizer ayarlanmadı.",
   "The driver refused the clock offsets.": "Sürücü saat ofsetlerini reddetti.",
-  "The power limit could not be set.": "Güç sınırı ayarlanamadı."
+  "The power limit could not be set.": "Güç sınırı ayarlanamadı.",
+  "Reset dGPU": "dGPU'yu sıfırla",
+  "Restarts the NVIDIA GPU, to free it from a stuck state such as a power limit that stays too low. The running preset is applied again after.": "Çok düşük kalan bir güç sınırı gibi takılı bir durumdan kurtarmak için NVIDIA GPU'yu yeniden başlatır. Ardından çalışan ön ayar yeniden uygulanır.",
+  "The screen may go black for some seconds, and games and other programs that use the GPU will close. WSL loses the GPU until WSL restarts.": "Ekran birkaç saniye kararabilir; GPU'yu kullanan oyunlar ve diğer programlar kapanır. WSL, yeniden başlayana kadar GPU'yu kaybeder.",
+  "Resetting the GPU\u2026": "GPU sıfırlanıyor…",
+  "The GPU is back. Applying the preset again\u2026": "GPU geri geldi. Ön ayar yeniden uygulanıyor…",
+  "The GPU was reset.": "GPU sıfırlandı.",
+  "The GPU could not be reset: {0}. If it stays stuck, restart Windows.": "GPU sıfırlanamadı: {0}. Takılı kalırsa Windows'u yeniden başlatın.",
+  "Reset iGPU": "iGPU'yu sıfırla",
+  "Restarts the processor's own GPU, which drives the laptop's screen, for example when the picture flickers. The running preset is applied again after.": "Dizüstü ekranını süren, işlemcinin kendi GPU'sunu yeniden başlatır; örneğin görüntü titrediğinde. Ardından çalışan ön ayar yeniden uygulanır.",
+  "This GPU drives the laptop's screen, which goes black for some seconds. Save your work first: if the picture does not come back within a minute, hold the power button to turn the laptop off.": "Bu GPU dizüstü ekranını sürer; ekran birkaç saniye kararır. Önce çalışmanızı kaydedin: görüntü bir dakika içinde geri gelmezse dizüstünü kapatmak için güç düğmesini basılı tutun.",
+  "Another reset is still running.": "Başka bir sıfırlama hâlâ sürüyor."
 }

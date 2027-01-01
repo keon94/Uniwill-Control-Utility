@@ -105,3 +105,13 @@ F7 is the laptop's GPU power budget in the NVIDIA driver. The EC can republish i
 The 5, 10 and 60 s are estimates. The engine log lines tagged `[PowerSettle]` give the time of every F7 change after the mode write. At the first measured startup (2026-12-23) F7 did not move at all, so the wait is a precaution: it has not been shown to prevent the failure. The firmware's own mode event (`AcpiTest_EventULong` 168) is not used, because it did not come for the mode writes seen.
 
 Known failure: mVolt+ refuses every profile that sets a power cap with "A previous power-cap operation is incomplete" when its own power-cap lease (`Data\power-cap-<GPU>.txt`) was left unfinished. No UCU retry clears it. The user presses Reset in mVolt+'s Power cap (watts) tile.
+
+## Resetting a GPU (`Services/GpuReset`, engine verbs `device.restart_dgpu` and `device.restart_igpu`)
+
+A GPU can stay in a state its driver does not leave by itself, such as a power limit stuck at 95 W after a driver reset. **Settings → Advanced features** has **Reset dGPU** and **Reset iGPU** (`GpuResetRow`), which restart the device by hand. For the dGPU this has cleared that state without a Windows restart. UCU never does it on its own.
+
+1. A GPU tuner apply that still waits is dropped, and hardware monitoring is parked: a poll on a handle from before the restart kills the process.
+2. The engine runs `pnputil /restart-device` on that display device only, and waits up to 40 s for it to run again.
+3. After 20 s for the driver to settle, the running preset is applied again, because the restart drops the GPU's tuning. What fails then shows on the title bar's warning sign.
+
+Only one reset runs at a time. Programs on the dGPU close, and WSL loses it until WSL restarts. The iGPU usually drives the laptop's screen, so its confirmation says what to do if the picture stays black. A row is gray without that GPU, or while it is turned off. If a GPU does not come back, Windows must be restarted.

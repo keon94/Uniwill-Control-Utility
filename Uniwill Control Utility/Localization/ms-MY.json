@@ -1217,5 +1217,16 @@
   "The driver refused the V-F curve.": "Pemacu menolak lengkung V-F.",
   "This processor is not supported, so its limits and Curve Optimizer were not set.": "Pemproses ini tidak disokong, jadi hadnya dan Curve Optimizer tidak ditetapkan.",
   "The driver refused the clock offsets.": "Pemacu menolak ofset jam.",
-  "The power limit could not be set.": "Had kuasa tidak dapat ditetapkan."
+  "The power limit could not be set.": "Had kuasa tidak dapat ditetapkan.",
+  "Reset dGPU": "Set semula dGPU",
+  "Restarts the NVIDIA GPU, to free it from a stuck state such as a power limit that stays too low. The running preset is applied again after.": "Memulakan semula GPU NVIDIA untuk membebaskannya daripada keadaan tersekat, seperti had kuasa yang kekal terlalu rendah. Praset yang berjalan digunakan semula selepas itu.",
+  "The screen may go black for some seconds, and games and other programs that use the GPU will close. WSL loses the GPU until WSL restarts.": "Skrin mungkin menjadi hitam selama beberapa saat, dan permainan serta program lain yang menggunakan GPU akan ditutup. WSL kehilangan GPU sehingga WSL dimulakan semula.",
+  "Resetting the GPU\u2026": "Menetapkan semula GPU…",
+  "The GPU is back. Applying the preset again\u2026": "GPU telah kembali. Menggunakan praset semula…",
+  "The GPU was reset.": "GPU telah ditetapkan semula.",
+  "The GPU could not be reset: {0}. If it stays stuck, restart Windows.": "GPU tidak dapat ditetapkan semula: {0}. Jika masih tersekat, mulakan semula Windows.",
+  "Reset iGPU": "Set semula iGPU",
+  "Restarts the processor's own GPU, which drives the laptop's screen, for example when the picture flickers. The running preset is applied again after.": "Memulakan semula GPU pemproses sendiri, yang memacu skrin komputer riba, contohnya apabila gambar berkelip. Praset yang berjalan digunakan semula selepas itu.",
+  "This GPU drives the laptop's screen, which goes black for some seconds. Save your work first: if the picture does not come back within a minute, hold the power button to turn the laptop off.": "GPU ini memacu skrin komputer riba, yang akan menjadi hitam selama beberapa saat. Simpan kerja anda dahulu: jika gambar tidak kembali dalam seminit, tahan butang kuasa untuk mematikan komputer riba.",
+  "Another reset is still running.": "Satu lagi set semula masih berjalan."
 }
