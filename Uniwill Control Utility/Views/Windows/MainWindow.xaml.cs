@@ -1391,20 +1391,21 @@ namespace Uniwill_Control_Utility.Views.Windows
         private void HandleSuspending(object? sender, EventArgs e) =>
             App.GetService<BetterRgbStreamService>()?.SuspendForSleep();
 
-        private void HandleResumed(object? sender, EventArgs e) => _ = ReapplyAfterWakeAsync();
+        private void HandleResumed(object? sender, CancellationToken sleptAgain) => _ = ReapplyAfterWakeAsync(sleptAgain);
 
         /// <summary>
         /// Re-applies the running preset and the devices' settings after every wake: the CPU, EC
-        /// and GPU fall back to BIOS defaults during sleep and hibernation.
+        /// and GPU fall back to BIOS defaults during sleep and hibernation. It stops when the
+        /// computer sleeps again: only the latest wake counts.
         /// </summary>
-        private async Task ReapplyAfterWakeAsync()
+        private async Task ReapplyAfterWakeAsync(CancellationToken sleptAgain)
         {
             try
             {
                 // Give the system a moment to reinitialize after resume
-                await Task.Delay(1500);
-                if (App.GetService<SleepMonitor>() is { IsAsleep: true })
-                    return; // asleep again: the next wake does this
+                await Task.Delay(1500, sleptAgain).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                if (sleptAgain.IsCancellationRequested)
+                    return;
 
                 // Reset LibreHardwareMonitor Computer to get fresh NVML/ADL handles.
                 // GPU driver state is stale after hibernation/sleep resume, causing
@@ -1460,7 +1461,7 @@ namespace Uniwill_Control_Utility.Views.Windows
                         var resumeArbiter = App.GetService<PresetArbiter>();
                         if (resumeArbiter is not null)
                         {
-                            var r = await resumeArbiter.RequestAsync(PresetIntentSource.ResumeFromSleep, () => PresetProfiles.RunningKey);
+                            var r = await resumeArbiter.RequestAsync(PresetIntentSource.ResumeFromSleep, () => PresetProfiles.RunningKey, sleptAgain);
                             resumeApplied = r.Applied;
                         }
                         else
@@ -1480,6 +1481,9 @@ namespace Uniwill_Control_Utility.Views.Windows
                         Debug.WriteLine($"[Resume] Preset re-apply failed: {ex.Message}");
                     }
                 }
+
+                if (sleptAgain.IsCancellationRequested)
+                    return;
 
                 // Re-apply Keyboard RGB
                 try

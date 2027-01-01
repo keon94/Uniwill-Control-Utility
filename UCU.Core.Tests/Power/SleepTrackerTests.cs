@@ -13,11 +13,8 @@ public class SleepTrackerTests
         for (int sleep = 0; sleep < 2; sleep++)
         {
             Assert.Equal(SleepChange.Suspending, _tracker.Observe(SleepTracker.Suspend));
-            Assert.True(_tracker.IsAsleep);
-
             Assert.Equal(SleepChange.Resumed, _tracker.Observe(SleepTracker.ResumeAutomatic));
             Assert.Equal(SleepChange.None, _tracker.Observe(SleepTracker.ResumeSuspend));
-            Assert.False(_tracker.IsAsleep);
         }
     }
 
@@ -38,6 +35,5 @@ public class SleepTrackerTests
         _tracker.Observe(SleepTracker.Suspend);
 
         Assert.Equal(SleepChange.None, _tracker.Observe(powerStatusChange));
-        Assert.True(_tracker.IsAsleep);
     }
 }

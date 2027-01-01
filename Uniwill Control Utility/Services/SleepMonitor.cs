@@ -20,17 +20,18 @@ namespace Uniwill_Control_Utility.Services
         private readonly SleepTracker _tracker = new();
         private readonly NoticeCallback _callback; // kept here: Windows holds only the pointer
         private nint _registration;
+        private CancellationTokenSource _awake = new();
 
         public SleepMonitor() => _callback = OnNotice;
 
         /// <summary>Raised before the computer sleeps, which waits for the handlers.</summary>
         public event EventHandler? Suspending;
 
-        /// <summary>Raised once per wake, on a pool thread.</summary>
-        public event EventHandler? Resumed;
-
-        /// <summary>The computer went back to sleep, or has not woken yet.</summary>
-        public bool IsAsleep => _tracker.IsAsleep;
+        /// <summary>
+        /// Raised once per wake, on a pool thread. The token is cancelled when the computer sleeps
+        /// again: Windows can wake it for a moment, and work begun then belongs to the next wake.
+        /// </summary>
+        public event EventHandler<CancellationToken>? Resumed;
 
         public Task StartAsync(CancellationToken cancellationToken)
         {
@@ -55,22 +56,33 @@ namespace Uniwill_Control_Utility.Services
 
         private uint OnNotice(nint context, uint notice, nint setting)
         {
+            Handle(notice);
+            return 0;
+        }
+
+        internal void Handle(uint notice)
+        {
             SleepChange change = _tracker.Observe(notice);
             Log.Information("[Sleep] Windows notice 0x{Notice:X}: {Change}", notice, change);
 
             if (change == SleepChange.Suspending)
-                Raise(Suspending);
+            {
+                _awake.Cancel();
+                Raise(() => Suspending?.Invoke(this, EventArgs.Empty));
+            }
             else if (change == SleepChange.Resumed)
-                _ = Task.Run(() => Raise(Resumed));
-
-            return 0;
+            {
+                _awake = new CancellationTokenSource();
+                CancellationToken sleptAgain = _awake.Token;
+                _ = Task.Run(() => Raise(() => Resumed?.Invoke(this, sleptAgain)));
+            }
         }
 
-        private void Raise(EventHandler? handlers)
+        private static void Raise(Action handlers)
         {
             try
             {
-                handlers?.Invoke(this, EventArgs.Empty);
+                handlers();
             }
             catch (Exception ex)
             {
