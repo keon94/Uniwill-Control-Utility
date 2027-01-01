@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Hosting;
-using Microsoft.Win32;
 using Serilog;
 using System;
 using System.Threading;
@@ -44,6 +43,7 @@ namespace Uniwill_Control_Utility.Services
 
         private readonly HydroUIService _hydro;
         private readonly IPowerCapability _power;
+        private readonly SleepMonitor _sleep;
 
         /// <summary>
         /// Serializes the writes. The startup clear is enqueued before any connection
@@ -56,16 +56,17 @@ namespace Uniwill_Control_Utility.Services
         private Task? _reconcileLoop;
         private bool _disposed;
 
-        public LiquidCoolerEcLink(HydroUIService hydro, IPowerCapability power)
+        public LiquidCoolerEcLink(HydroUIService hydro, IPowerCapability power, SleepMonitor sleep)
         {
             _hydro = hydro;
             _power = power;
+            _sleep = sleep;
         }
 
         public Task StartAsync(CancellationToken cancellationToken)
         {
             _hydro.ConnectionStateChanged += OnConnectionStateChanged;
-            SystemEvents.PowerModeChanged += OnPowerModeChanged;
+            _sleep.Resumed += OnResumed;
 
             // Clear first: a flag left by a previous session would raise ceilings with
             // no cooler present. Auto-connect re-sets it if the cooler is really there.
@@ -131,7 +132,7 @@ namespace Uniwill_Control_Utility.Services
         private void Unsubscribe()
         {
             _hydro.ConnectionStateChanged -= OnConnectionStateChanged;
-            SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+            _sleep.Resumed -= OnResumed;
         }
 
         private void OnConnectionStateChanged(object? sender, HydroUIService.WatercoolerConnectionState state)
@@ -148,11 +149,8 @@ namespace Uniwill_Control_Utility.Services
             }
         }
 
-        private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
-        {
-            if (e.Mode == PowerModes.Resume)
-                _ = ApplyAsync(attached: _hydro.IsConnected, reason: "resume");
-        }
+        private void OnResumed(object? sender, EventArgs e) =>
+            _ = ApplyAsync(attached: _hydro.IsConnected, reason: "resume");
 
         private async Task ApplyAsync(bool attached, string reason)
         {

@@ -1,6 +1,5 @@
 using GameLib.Plugin.RiotGames.Model;
 using Gma.System.MouseKeyHook;
-using Microsoft.Win32;
 using RyzenSmu;
 using Serilog;
 using System;
@@ -92,7 +91,11 @@ namespace Uniwill_Control_Utility.Views.Windows
             // Title-bar Active Preset box, redrawn on apply / selection / game events.
             SetupActivePresetBox();
 
-            SystemEvents.PowerModeChanged += HandlePowerModeChange;
+            if (App.GetService<SleepMonitor>() is { } sleepMonitor)
+            {
+                sleepMonitor.Suspending += HandleSuspending;
+                sleepMonitor.Resumed += HandleResumed;
+            }
             if (App.GetService<PowerSourceMonitor>() is { } powerSourceMonitor)
                 powerSourceMonitor.Changed += HandlePowerSourceChange;
 
@@ -1378,291 +1381,285 @@ namespace Uniwill_Control_Utility.Views.Windows
                 Log.Warning("[Automations] Internal panel refresh rate apply for {Source} failed: {Message}", change.Source, ex.Message);
             }
             return true;
-        }      private async void HandlePowerModeChange(object sender, PowerModeChangedEventArgs e)
+        }
+
+        /// <summary>
+        /// Stops the keyboard stream BEFORE the MCU's wake-time reset: while suspended the HID
+        /// device is gone, and a running loop would fail its sends and burn the reconnect ladder
+        /// (handshake blinks) throughout the sleep. ResumeAfterWake settles and restarts it.
+        /// </summary>
+        private void HandleSuspending(object? sender, EventArgs e) =>
+            App.GetService<BetterRgbStreamService>()?.SuspendForSleep();
+
+        private void HandleResumed(object? sender, EventArgs e) => _ = ReapplyAfterWakeAsync();
+
+        /// <summary>
+        /// Re-applies the running preset and the devices' settings after every wake: the CPU, EC
+        /// and GPU fall back to BIOS defaults during sleep and hibernation.
+        /// </summary>
+        private async Task ReapplyAfterWakeAsync()
         {
             try
             {
-                // Throw the blanket BEFORE the MCU's wake-time reset: while suspended the
-                // HID device is gone, and a running StreamLoop would fail sends and burn
-                // the reconnect ladder (handshake blinks) throughout the sleep/wake window.
-                // ResumeAfterWake (PowerModes.Resume below) settles and restarts the stream.
-                if (e.Mode == PowerModes.Suspend)
+                // Give the system a moment to reinitialize after resume
+                await Task.Delay(1500);
+                if (App.GetService<SleepMonitor>() is { IsAsleep: true })
+                    return; // asleep again: the next wake does this
+
+                // Reset LibreHardwareMonitor Computer to get fresh NVML/ADL handles.
+                // GPU driver state is stale after hibernation/sleep resume, causing
+                // ExecutionEngineException when LHM tries to use old handles.
+                try
                 {
-                    App.GetService<BetterRgbStreamService>()?.SuspendForSleep();
+                    var monitoring = App.GetService<IHardwareMonitoringService>();
+                    monitoring?.ResetComputer();
+                    Debug.WriteLine("[Resume] LHM Computer reset with fresh handles");
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[Resume] LHM reset failed: {ex.Message}");
                 }
 
-                if (e.Mode == PowerModes.Resume)
+                // Also reset the NvTuning NVML state — it uses a separate NVML
+                // context from LHM and has its own stale handles after resume.
+                try
                 {
-                    // Always re-apply the current active preset after sleep/hibernation.
-                    // The EC and GPU revert to BIOS defaults (low power state) on suspend.
-                    _ = Task.Run(async () =>
+                    Scripts.GPUs.NVIDIA.Nvml.Reset();
+                    Debug.WriteLine("[Resume] NVML reset for NvTuning");
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[Resume] NVML reset failed: {ex.Message}");
+                }
+
+                // Invalidate Adaptive page diff-tracking so next timer tick
+                // force-applies everything (hardware reverted to BIOS defaults).
+                try
+                {
+                    var adaptivePage = App.GetService<Views.Pages.Adaptive>();
+                    adaptivePage.InvalidateAllLastValues();
+                    Debug.WriteLine("[Resume] Adaptive page diff-tracking invalidated");
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[Resume] Adaptive invalidate failed: {ex.Message}");
+                }
+
+                // Re-apply the current active preset (power limits, V-F curve, etc.)
+                // This covers regular preset mode and a game's own preset.
+                string activeProfile = PresetProfiles.RunningKey;
+                if (!string.IsNullOrEmpty(activeProfile))
+                {
+                    try
+                    {
+                        // Resume is an intent like any other: the arbiter's gate
+                        // serializes it against a user apply that raced the wake,
+                        // and its debounce drops a re-apply of a profile that was
+                        // just applied by hand seconds before the wake.
+                        bool resumeApplied;
+                        var resumeArbiter = App.GetService<PresetArbiter>();
+                        if (resumeArbiter is not null)
+                        {
+                            var r = await resumeArbiter.RequestAsync(PresetIntentSource.ResumeFromSleep, () => PresetProfiles.RunningKey);
+                            resumeApplied = r.Applied;
+                        }
+                        else
+                        {
+                            await PresetProfileApplier.ApplyProfileAsync(activeProfile, PresetProfileApplier.DisplayName(activeProfile));
+                            resumeApplied = true;
+                        }
+
+                        if (resumeApplied)
+                        {
+                            Debug.WriteLine($"[Resume] Preset '{activeProfile}' re-applied");
+                            ToastNotification.ShowToastNotification("Resume Applied");
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine($"[Resume] Preset re-apply failed: {ex.Message}");
+                    }
+                }
+
+                // Re-apply Keyboard RGB
+                try
+                {
+                    ApplyKeyboardOnResume();
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[Resume] Keyboard re-apply failed: {ex.Message}");
+                }
+
+                // Re-apply Light Bar
+                try
+                {
+                    ApplyLightBarOnResume();
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[Resume] Light Bar re-apply failed: {ex.Message}");
+                }
+
+                // Auto-power lighting: the resume re-applies above turned the
+                // lights back on per saved settings — if the auto-power option
+                // is enabled and the laptop is on battery, suppress them again.
+                try
+                {
+                    GetBatteryStatus();
+                    bool acPluggedNow = statuscode == BatteryStatusAc || statuscode == BatteryStatusCritical
+                        || statuscode == BatteryStatusCharging || statuscode == BatteryStatusNoSystemBattery;
+                    if (!acPluggedNow)
+                        ApplyLightingAutoPowerPolicy(false);
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[Resume] Auto-power lighting suppression failed: {ex.Message}");
+                }
+
+                // Re-apply Battery charge limit
+                try
+                {
+                    var battery = App.GetService<IBatteryCapability>();
+                    var engine = App.GetService<IEngineCapability>();
+                    if (battery != null && engine != null && await engine.IsHardwareAvailableAsync())
+                    {
+                        int savedMode = Settings.Default.BatteryMode;
+                        int currentMode = await battery.GetModeAsync();
+                        if (savedMode != currentMode)
+                        {
+                            await battery.SetModeAsync(savedMode).ConfigureAwait(false);
+                            Debug.WriteLine($"[Resume] Battery mode reverted from {currentMode} to saved {savedMode}");
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[Resume] Battery re-apply failed: {ex.Message}");
+                }
+
+                // Re-apply GPU power saving and the panel rate for the current source
+                PowerStateSettings resumeChoices = PowerStateSettings.For(PowerSource.Read());
+                await ApplyGpuPowerSavingNowAsync(resumeChoices.GpuPowerSaving, "[Resume]");
+                await ApplyRefreshRateNowAsync(resumeChoices.RefreshRateHz, "[Resume]");
+
+                // Re-apply Fan Control EC duties or restart Smart Fan Mode, unless
+                // the firmware runs the fans: the engine keeps them there.
+                try
+                {
+                    var fan = App.GetService<IFanCapability>();
+                    if (fan != null && (PresetFans.OnFirmware || !IsFanCustomizationAllowed()))
+                    {
+                        Debug.WriteLine("[Resume] Stock preset active — EC fan duties not re-applied");
+                    }
+                    else if (fan != null)
+                    {
+                        var fanSettings = FanControlSettingsService.Load();
+                        (EcFanCurve cpuCurve, EcFanCurve gpuCurve, int[] cpuTemps, int[] gpuTemps) = fanSettings.ActiveCurves();
+
+                        if (fanSettings.EcSmartFanMode)
+                        {
+                            // Restart Smart Fan Mode after resume
+                            var tempProvider = new Models.FlydigiTemperatureProvider();
+                            var smartFan = Uniwill_Control_Utility.Services.EcSmartFanControl.Recreate(
+                                fan,
+                                tempProvider,
+                                fanSettings,
+                                cpuCurve,
+                                cpuTemps);
+                            smartFan.Start();
+                            Debug.WriteLine("[Resume] Smart Fan Mode re-started");
+                        }
+                        else
+                        {
+                            await fan.ApplyCurveAsync(cpuCurve.ToCurveDto(), gpuCurve.ToCurveDto(), cpuTemps, gpuTemps).ConfigureAwait(false);
+                            Debug.WriteLine("[Resume] Fan Control EC duties re-applied");
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[Resume] Fan Control re-apply failed: {ex.Message}");
+                }
+
+                // Auto-reconnect Hydro UI watercooler.
+                if (Properties.Settings.Default.EnableHydroUiNavigation)
+                {
+                    var hydroUIService = App.GetService<HydroUIService>();
+                    if (hydroUIService != null)
+                    {
+                        // If the service still thinks it's connected, the BLE link is a
+                        // zombie - force a disconnect before attempting reconnect.
+                        if (hydroUIService.IsConnected)
+                        {
+                            Log.Information("[WaterCooler] Resume: disconnecting zombie BLE link");
+                            await hydroUIService.DisconnectAsync();
+                            await Task.Delay(500);
+                        }
+
+                        bool connected = await hydroUIService.TryAutoConnectAsync();
+                        if (connected)
+                            Log.Information("[WaterCooler] Auto-reconnected after system resume");
+                        else
+                            Log.Warning("[WaterCooler] Resume auto-connect failed; pending watcher will retry as the cooler advertises");
+                    }
+                }
+
+                // Resume Flydigi cooler (HID) background services.
+                if (Properties.Settings.Default.EnableFlydigi)
+                {
+                    var flydigiService = App.GetService<FlydigiCoolerHidService>();
+                    if (flydigiService != null)
                     {
                         try
                         {
-                            // Give the system a moment to reinitialize after resume
-                            await Task.Delay(1500);
-
-                            // Reset LibreHardwareMonitor Computer to get fresh NVML/ADL handles.
-                            // GPU driver state is stale after hibernation/sleep resume, causing
-                            // ExecutionEngineException when LHM tries to use old handles.
-                            try
+                            // If the service still thinks it's connected, the HID link
+                            // may be stale after hibernate — reconnect.
+                            if (flydigiService.IsConnected)
                             {
-                                var monitoring = App.GetService<IHardwareMonitoringService>();
-                                monitoring?.ResetComputer();
-                                Debug.WriteLine("[Resume] LHM Computer reset with fresh handles");
-                            }
-                            catch (Exception ex)
-                            {
-                                Debug.WriteLine($"[Resume] LHM reset failed: {ex.Message}");
+                                Debug.WriteLine("[Flydigi] Resuming from sleep - disconnecting stale HID link");
+                                flydigiService.DisconnectAsync();
+                                await Task.Delay(500);
                             }
 
-                            // Also reset the NvTuning NVML state â€” it uses a separate NVML
-                            // context from LHM and has its own stale handles after resume.
-                            try
-                            {
-                                Scripts.GPUs.NVIDIA.Nvml.Reset();
-                                Debug.WriteLine("[Resume] NVML reset for NvTuning");
-                            }
-                            catch (Exception ex)
-                            {
-                                Debug.WriteLine($"[Resume] NVML reset failed: {ex.Message}");
-                            }
-
-                            // Invalidate Adaptive page diff-tracking so next timer tick
-                            // force-applies everything (hardware reverted to BIOS defaults).
-                            try
-                            {
-                                var adaptivePage = App.GetService<Views.Pages.Adaptive>();
-                                adaptivePage.InvalidateAllLastValues();
-                                Debug.WriteLine("[Resume] Adaptive page diff-tracking invalidated");
-                            }
-                            catch (Exception ex)
-                            {
-                                Debug.WriteLine($"[Resume] Adaptive invalidate failed: {ex.Message}");
-                            }
-
-                            // Re-apply the current active preset (power limits, V-F curve, etc.)
-                            // This covers regular preset mode and a game's own preset.
-                            string activeProfile = PresetProfiles.RunningKey;
-                            if (!string.IsNullOrEmpty(activeProfile))
-                            {
-                                try
-                                {
-                                    // Resume is an intent like any other: the arbiter's gate
-                                    // serializes it against a user apply that raced the wake,
-                                    // and its debounce drops a re-apply of a profile that was
-                                    // just applied by hand seconds before the wake.
-                                    bool resumeApplied;
-                                    var resumeArbiter = App.GetService<PresetArbiter>();
-                                    if (resumeArbiter is not null)
-                                    {
-                                        var r = await resumeArbiter.RequestAsync(PresetIntentSource.ResumeFromSleep, () => PresetProfiles.RunningKey);
-                                        resumeApplied = r.Applied;
-                                    }
-                                    else
-                                    {
-                                        await PresetProfileApplier.ApplyProfileAsync(activeProfile, PresetProfileApplier.DisplayName(activeProfile));
-                                        resumeApplied = true;
-                                    }
-
-                                    if (resumeApplied)
-                                    {
-                                        Debug.WriteLine($"[Resume] Preset '{activeProfile}' re-applied");
-                                        ToastNotification.ShowToastNotification("Resume Applied");
-                                    }
-                                }
-                                catch (Exception ex)
-                                {
-                                    Debug.WriteLine($"[Resume] Preset re-apply failed: {ex.Message}");
-                                }
-                            }
-
-                            // Re-apply Keyboard RGB
-                            try
-                            {
-                                ApplyKeyboardOnResume();
-                            }
-                            catch (Exception ex)
-                            {
-                                Debug.WriteLine($"[Resume] Keyboard re-apply failed: {ex.Message}");
-                            }
-
-                            // Re-apply Light Bar
-                            try
-                            {
-                                ApplyLightBarOnResume();
-                            }
-                            catch (Exception ex)
-                            {
-                                Debug.WriteLine($"[Resume] Light Bar re-apply failed: {ex.Message}");
-                            }
-
-                            // Auto-power lighting: the resume re-applies above turned the
-                            // lights back on per saved settings â€” if the auto-power option
-                            // is enabled and the laptop is on battery, suppress them again.
-                            try
-                            {
-                                GetBatteryStatus();
-                                bool acPluggedNow = statuscode == BatteryStatusAc || statuscode == BatteryStatusCritical
-                                    || statuscode == BatteryStatusCharging || statuscode == BatteryStatusNoSystemBattery;
-                                if (!acPluggedNow)
-                                    ApplyLightingAutoPowerPolicy(false);
-                            }
-                            catch (Exception ex)
-                            {
-                                Debug.WriteLine($"[Resume] Auto-power lighting suppression failed: {ex.Message}");
-                            }
-
-                            // Re-apply Battery charge limit
-                            try
-                            {
-                                var battery = App.GetService<IBatteryCapability>();
-                                var engine = App.GetService<IEngineCapability>();
-                                if (battery != null && engine != null && await engine.IsHardwareAvailableAsync())
-                                {
-                                    int savedMode = Settings.Default.BatteryMode;
-                                    int currentMode = await battery.GetModeAsync();
-                                    if (savedMode != currentMode)
-                                    {
-                                        await battery.SetModeAsync(savedMode).ConfigureAwait(false);
-                                        Debug.WriteLine($"[Resume] Battery mode reverted from {currentMode} to saved {savedMode}");
-                                    }
-                                }
-                            }
-                            catch (Exception ex)
-                            {
-                                Debug.WriteLine($"[Resume] Battery re-apply failed: {ex.Message}");
-                            }
-
-                            // Re-apply GPU power saving and the panel rate for the current source
-                            PowerStateSettings resumeChoices = PowerStateSettings.For(PowerSource.Read());
-                            await ApplyGpuPowerSavingNowAsync(resumeChoices.GpuPowerSaving, "[Resume]");
-                            await ApplyRefreshRateNowAsync(resumeChoices.RefreshRateHz, "[Resume]");
-
-                            // Re-apply Fan Control EC duties or restart Smart Fan Mode, unless
-                            // the firmware runs the fans: the engine keeps them there.
-                            try
-                            {
-                                var fan = App.GetService<IFanCapability>();
-                                if (fan != null && (PresetFans.OnFirmware || !IsFanCustomizationAllowed()))
-                                {
-                                    Debug.WriteLine("[Resume] Stock preset active â€” EC fan duties not re-applied");
-                                }
-                                else if (fan != null)
-                                {
-                                    var fanSettings = FanControlSettingsService.Load();
-                                    (EcFanCurve cpuCurve, EcFanCurve gpuCurve, int[] cpuTemps, int[] gpuTemps) = fanSettings.ActiveCurves();
-
-                                    if (fanSettings.EcSmartFanMode)
-                                    {
-                                        // Restart Smart Fan Mode after resume
-                                        var tempProvider = new Models.FlydigiTemperatureProvider();
-                                        var smartFan = Uniwill_Control_Utility.Services.EcSmartFanControl.Recreate(
-                                            fan,
-                                            tempProvider,
-                                            fanSettings,
-                                            cpuCurve,
-                                            cpuTemps);
-                                        smartFan.Start();
-                                        Debug.WriteLine("[Resume] Smart Fan Mode re-started");
-                                    }
-                                    else
-                                    {
-                                        await fan.ApplyCurveAsync(cpuCurve.ToCurveDto(), gpuCurve.ToCurveDto(), cpuTemps, gpuTemps).ConfigureAwait(false);
-                                        Debug.WriteLine("[Resume] Fan Control EC duties re-applied");
-                                    }
-                                }
-                            }
-                            catch (Exception ex)
-                            {
-                                Debug.WriteLine($"[Resume] Fan Control re-apply failed: {ex.Message}");
-                            }
-
-                            // Auto-reconnect Hydro UI watercooler.
-                            if (Properties.Settings.Default.EnableHydroUiNavigation)
-                            {
-                                var hydroUIService = App.GetService<HydroUIService>();
-                                if (hydroUIService != null)
-                                {
-                                    // If the service still thinks it's connected, the BLE link is a
-                                    // zombie - force a disconnect before attempting reconnect.
-                                    if (hydroUIService.IsConnected)
-                                    {
-                                        Log.Information("[WaterCooler] Resume: disconnecting zombie BLE link");
-                                        await hydroUIService.DisconnectAsync();
-                                        await Task.Delay(500);
-                                    }
-
-                                    bool connected = await hydroUIService.TryAutoConnectAsync();
-                                    if (connected)
-                                        Log.Information("[WaterCooler] Auto-reconnected after system resume");
-                                    else
-                                        Log.Warning("[WaterCooler] Resume auto-connect failed; pending watcher will retry as the cooler advertises");
-                                }
-                            }
-
-                            // Resume Flydigi cooler (HID) background services.
-                            if (Properties.Settings.Default.EnableFlydigi)
-                            {
-                                var flydigiService = App.GetService<FlydigiCoolerHidService>();
-                                if (flydigiService != null)
-                                {
-                                    try
-                                    {
-                                        // If the service still thinks it's connected, the HID link
-                                        // may be stale after hibernate â€” reconnect.
-                                        if (flydigiService.IsConnected)
-                                        {
-                                            Debug.WriteLine("[Flydigi] Resuming from sleep - disconnecting stale HID link");
-                                            flydigiService.DisconnectAsync();
-                                            await Task.Delay(500);
-                                        }
-
-                                        flydigiService.ResumeBackgroundServices();
-                                        Debug.WriteLine("[Flydigi] Background services resumed after system resume");
-                                    }
-                                    catch (Exception ex)
-                                    {
-                                        Debug.WriteLine($"[Flydigi] Resume failed: {ex.Message}");
-                                    }
-                                }
-                            }
-
-                            // Resume BS1 cooler (BLE) background services.
-                            if (Properties.Settings.Default.EnableFlydigi)
-                            {
-                                var bs1Service = App.GetService<FlydigiCoolerBleService>();
-                                if (bs1Service != null)
-                                {
-                                    try
-                                    {
-                                        if (bs1Service.IsConnected)
-                                        {
-                                            Debug.WriteLine("[BS1] Resuming from sleep - disconnecting zombie BLE link");
-                                            bs1Service.DisconnectAsync();
-                                            await Task.Delay(500);
-                                        }
-
-                                        bs1Service.ResumeBackgroundServices();
-                                        Debug.WriteLine("[BS1] Background services resumed after system resume");
-                                    }
-                                    catch (Exception ex)
-                                    {
-                                        Debug.WriteLine($"[BS1] Resume failed: {ex.Message}");
-                                    }
-                                }
-                            }
+                            flydigiService.ResumeBackgroundServices();
+                            Debug.WriteLine("[Flydigi] Background services resumed after system resume");
                         }
                         catch (Exception ex)
                         {
-                            Debug.WriteLine($"[Resume] Auto-reapply failed: {ex.Message}");
+                            Debug.WriteLine($"[Flydigi] Resume failed: {ex.Message}");
                         }
-                    });
+                    }
+                }
+
+                // Resume BS1 cooler (BLE) background services.
+                if (Properties.Settings.Default.EnableFlydigi)
+                {
+                    var bs1Service = App.GetService<FlydigiCoolerBleService>();
+                    if (bs1Service != null)
+                    {
+                        try
+                        {
+                            if (bs1Service.IsConnected)
+                            {
+                                Debug.WriteLine("[BS1] Resuming from sleep - disconnecting zombie BLE link");
+                                bs1Service.DisconnectAsync();
+                                await Task.Delay(500);
+                            }
+
+                            bs1Service.ResumeBackgroundServices();
+                            Debug.WriteLine("[BS1] Background services resumed after system resume");
+                        }
+                        catch (Exception ex)
+                        {
+                            Debug.WriteLine($"[BS1] Resume failed: {ex.Message}");
+                        }
+                    }
                 }
             }
             catch (Exception ex)
             {
-                DiagnosticLogger.LogError(ex, "Failed during power mode change handling");
+                Debug.WriteLine($"[Resume] Auto-reapply failed: {ex.Message}");
             }
         }
 
@@ -1864,7 +1861,11 @@ namespace Uniwill_Control_Utility.Views.Windows
             var source = PresentationSource.FromVisual(this) as HwndSource;
             source?.RemoveHook(_hwndHook);
 
-            SystemEvents.PowerModeChanged -= HandlePowerModeChange;
+            if (App.GetService<SleepMonitor>() is { } sleepMonitor)
+            {
+                sleepMonitor.Suspending -= HandleSuspending;
+                sleepMonitor.Resumed -= HandleResumed;
+            }
             if (App.GetService<PowerSourceMonitor>() is { } powerSourceMonitor)
                 powerSourceMonitor.Changed -= HandlePowerSourceChange;
 
