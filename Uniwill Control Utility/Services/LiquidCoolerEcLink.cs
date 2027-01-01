@@ -149,7 +149,7 @@ namespace Uniwill_Control_Utility.Services
             }
         }
 
-        private void OnResumed(object? sender, EventArgs e) =>
+        private void OnResumed(object? sender, CancellationToken sleptAgain) =>
             _ = ApplyAsync(attached: _hydro.IsConnected, reason: "resume");
 
         private async Task ApplyAsync(bool attached, string reason)

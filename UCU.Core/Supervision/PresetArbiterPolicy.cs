@@ -164,7 +164,7 @@ namespace UCU.Core.Supervision
         {
             if (superseded)
                 return new PresetArbiterDecision(PresetArbiterAction.SuppressSuperseded,
-                    "a newer power-source change superseded the one that asked for it");
+                    "a newer power change or a sleep superseded the one that asked for it");
 
             if (ShouldSuppressByBootGrace(source, uptime))
                 return new PresetArbiterDecision(PresetArbiterAction.SuppressBootGrace,

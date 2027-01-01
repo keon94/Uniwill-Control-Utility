@@ -22,8 +22,6 @@ namespace UCU.Core.Power
         private readonly object _lock = new();
         private bool _resumeReported;
 
-        /// <summary>True from a suspend notice to the next resume.</summary>
-        public bool IsAsleep { get; private set; }
 
         public SleepChange Observe(uint notice)
         {
@@ -32,13 +30,11 @@ namespace UCU.Core.Power
                 switch (notice)
                 {
                     case Suspend:
-                        IsAsleep = true;
                         _resumeReported = false;
                         return SleepChange.Suspending;
 
                     case ResumeAutomatic:
                     case ResumeSuspend when !_resumeReported:
-                        IsAsleep = false;
                         _resumeReported = true;
                         return SleepChange.Resumed;
 

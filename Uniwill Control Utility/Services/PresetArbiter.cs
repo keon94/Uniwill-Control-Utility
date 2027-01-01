@@ -84,7 +84,7 @@ namespace Uniwill_Control_Utility.Services
         /// check <see cref="PresetArbiterResult.Applied"/> first.
         ///
         /// <paramref name="superseded"/> is the token of the power-source change that asked
-        /// (<see cref="UCU.Core.Power.PowerSourceTicket.Token"/>); other sources pass none.
+        /// (<see cref="UCU.Core.Power.PowerSourceTicket.Token"/>) or of the wake; other sources pass none.
         /// Cancelled before the intent reaches the gate, the intent is dropped. Cancelled
         /// while the apply runs, the apply finishes (a half-written preset would be worse)
         /// but is not remembered for the debounce, so the newer change's preset is never
@@ -151,7 +151,7 @@ namespace Uniwill_Control_Utility.Services
                     // a safer state than the profile (the battery clamp with the stock
                     // curve), so this apply vouches for nothing the debounce could lean on.
                     _lastAppliedProfile = null;
-                    Log.Information("[Arbiter] Preset intent {Source}:'{Profile}' raced a newer power-source change; not remembered for the debounce",
+                    Log.Information("[Arbiter] Preset intent {Source}:'{Profile}' raced a newer power change or a sleep; not remembered for the debounce",
                         source, profile);
                 }
                 else
