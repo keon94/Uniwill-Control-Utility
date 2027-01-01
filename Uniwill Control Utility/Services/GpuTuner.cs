@@ -5,6 +5,7 @@ using UCU.Contracts;
 using UCU.Contracts.Capabilities;
 using UCU.GpuTuners;
 using Uniwill_Control_Utility.Properties;
+using Uniwill_Control_Utility.Scripts.GPUs.NVIDIA;
 using Uniwill_Control_Utility.Scripts.Misc;
 
 namespace Uniwill_Control_Utility.Services
@@ -138,7 +139,7 @@ namespace Uniwill_Control_Utility.Services
             GpuTunerApplyResult result = unsettled is null
                 ? await tuner.ApplyAsync(profileId).ConfigureAwait(false)
                 : new GpuTunerApplyResult(GpuTunerApplyStatus.Failed, unsettled);
-            Report(tuner, presetName, result);
+            await ReportAsync(tuner, presetName, result).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -166,13 +167,19 @@ namespace Uniwill_Control_Utility.Services
             }
         }
 
-        private static void Report(IExternalGpuTuner tuner, string presetName, GpuTunerApplyResult result)
+        internal static async Task ReportAsync(IExternalGpuTuner tuner, string presetName, GpuTunerApplyResult result)
         {
             string tag = $"[{tuner.DisplayName}]";
             if (result.Succeeded)
             {
                 DiagnosticLogger.LogInfo($"{tag} {presetName}: applied '{result.Detail}'");
                 PresetApplyReport.Clear(PresetPart.Gpu);
+                return;
+            }
+
+            if (await GpuPowerSaving.IsDgpuOffAsync().ConfigureAwait(false))
+            {
+                DiagnosticLogger.LogInfo($"{tag} {presetName}: the NVIDIA GPU is turned off, so it gets no profile");
                 return;
             }
 

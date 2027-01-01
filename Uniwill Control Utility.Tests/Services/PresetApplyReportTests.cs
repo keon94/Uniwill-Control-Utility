@@ -1,5 +1,10 @@
 using System.Linq;
+using System.Reflection;
 using System.Threading.Tasks;
+using UCU.Contracts;
+using UCU.Contracts.Capabilities;
+using UCU.GpuTuners;
+using Uniwill_Control_Utility.Scripts.GPUs.NVIDIA;
 using Uniwill_Control_Utility.Services;
 using Uniwill_Control_Utility.Views.Controls;
 
@@ -69,6 +74,31 @@ public sealed class PresetApplyReportTests
 
         await Switch("Office", () => Task.CompletedTask);
         Assert.Null(PresetWarningSign.For(PresetApplyReport.Latest));
+    }
+
+    /// <summary>On battery UCU may turn the dGPU off itself, and a tuner then finds no GPU.</summary>
+    [Fact]
+    public async Task ATunerThatFindsNoGpu_IsNoProblem_WhileTheGpuIsTurnedOff()
+    {
+        IDeviceCapability? before = GpuPowerSaving.Devices;
+        GpuPowerSaving.Devices = DispatchProxy.Create<IDeviceCapability, GpuTurnedOff>();
+        try
+        {
+            await await Switch("Office (Low Power)", () => GpuTuner.ReportAsync(
+                ExternalGpuTuners.Find("mvolt")!, "Office (Low Power)", new GpuTunerApplyResult(GpuTunerApplyStatus.Failed, "no GPU")));
+        }
+        finally
+        {
+            GpuPowerSaving.Devices = before;
+        }
+
+        Assert.Empty(PresetApplyReport.Latest.Problems);
+    }
+
+    public class GpuTurnedOff : DispatchProxy
+    {
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) =>
+            Task.FromResult<PnpDeviceStateDto?>(new PnpDeviceStateDto { Present = true, Status = "Disable" });
     }
 
     /// <summary>A switch as the applier runs it: what it starts may outlive it.</summary>
