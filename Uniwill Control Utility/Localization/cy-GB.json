@@ -1212,5 +1212,10 @@
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "Y cromliniau mae'r rhagosodiad hwn yn eu rhedeg bob tro y'i cymhwysir. Pan fydd i ffwrdd, y cadarnwedd sy'n rhedeg y gwyntyllau ac mae'r pwmp yn dychwelyd i'ch gosodiad eich hun.",
   "The firmware runs the fans. A curve applied here runs until the next preset.": "Y cadarnwedd sy'n rhedeg y gwyntyllau. Mae cromlin a gymhwysir yma yn rhedeg tan y rhagosodiad nesaf.",
   "VRAM": "VRAM",
-  "Not supported on this laptop": "Heb ei gefnogi ar y gliniadur hwn"
+  "Not supported on this laptop": "Heb ei gefnogi ar y gliniadur hwn",
+  "{0}: not everything was applied": "{0}: ni chymhwyswyd popeth",
+  "The driver refused the V-F curve.": "Gwrthododd y gyrrwr y gromlin V-F.",
+  "This processor is not supported, so its limits and Curve Optimizer were not set.": "Ni chefnogir y prosesydd hwn, felly ni osodwyd ei derfynau na'r Curve Optimizer.",
+  "The driver refused the clock offsets.": "Gwrthododd y gyrrwr yr atredau cloc.",
+  "The power limit could not be set.": "Nid oedd modd gosod y terfyn pŵer."
 }

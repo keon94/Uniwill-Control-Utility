@@ -1212,5 +1212,10 @@
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "Curven die deze voorinstelling bij elke toepassing gebruikt. Uit: de firmware regelt de ventilatoren en de pomp keert terug naar uw eigen instelling.",
   "The firmware runs the fans. A curve applied here runs until the next preset.": "De firmware regelt de ventilatoren. Een hier toegepaste curve werkt tot de volgende voorinstelling.",
   "VRAM": "VRAM",
-  "Not supported on this laptop": "Niet ondersteund op deze laptop"
+  "Not supported on this laptop": "Niet ondersteund op deze laptop",
+  "{0}: not everything was applied": "{0}: niet alles is toegepast",
+  "The driver refused the V-F curve.": "Het stuurprogramma weigerde de V-F-curve.",
+  "This processor is not supported, so its limits and Curve Optimizer were not set.": "Deze processor wordt niet ondersteund, dus de limieten en Curve Optimizer zijn niet ingesteld.",
+  "The driver refused the clock offsets.": "Het stuurprogramma weigerde de klokoffsets.",
+  "The power limit could not be set.": "De vermogenslimiet kon niet worden ingesteld."
 }

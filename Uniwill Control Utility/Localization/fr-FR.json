@@ -1212,5 +1212,10 @@
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "Courbes que ce préréglage exécute à chaque application. Désactivé, le micrologiciel gère les ventilateurs et la pompe revient à votre propre réglage.",
   "The firmware runs the fans. A curve applied here runs until the next preset.": "Le micrologiciel gère les ventilateurs. Une courbe appliquée ici reste active jusqu'au prochain préréglage.",
   "VRAM": "VRAM",
-  "Not supported on this laptop": "Non pris en charge sur cet ordinateur portable"
+  "Not supported on this laptop": "Non pris en charge sur cet ordinateur portable",
+  "{0}: not everything was applied": "{0} : tout n'a pas été appliqué",
+  "The driver refused the V-F curve.": "Le pilote a refusé la courbe V-F.",
+  "This processor is not supported, so its limits and Curve Optimizer were not set.": "Ce processeur n'est pas pris en charge : ses limites et Curve Optimizer n'ont pas été réglés.",
+  "The driver refused the clock offsets.": "Le pilote a refusé les décalages de fréquence.",
+  "The power limit could not be set.": "La limite de puissance n'a pas pu être réglée."
 }

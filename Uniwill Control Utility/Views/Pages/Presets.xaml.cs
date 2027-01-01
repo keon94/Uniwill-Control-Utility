@@ -76,6 +76,7 @@ namespace Uniwill_Control_Utility.Views.Pages
                 DiagnosticLogger.OnMessage += DiagnosticLogger_OnMessage;
                 GpuTuner.Changed += OnGpuTunerChanged;
                 PresetProfileApplier.Applied += OnPresetApplied;
+                PresetApplyReport.LatestChanged += OnPresetApplied;
                 AdaptiveGame.Changed += OnAdaptiveGameChanged;
                 _ = ShowLightBarRowAsync();
 
@@ -142,6 +143,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             DiagnosticLogger.OnMessage -= DiagnosticLogger_OnMessage;
             GpuTuner.Changed -= OnGpuTunerChanged;
             PresetProfileApplier.Applied -= OnPresetApplied;
+            PresetApplyReport.LatestChanged -= OnPresetApplied;
             AdaptiveGame.Changed -= OnAdaptiveGameChanged;
             return Task.CompletedTask;
         }

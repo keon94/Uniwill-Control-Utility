@@ -1212,5 +1212,10 @@
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "このプリセットを適用するたびに実行されるカーブ。オフの場合、ファンはファームウェアが制御し、ポンプはご自身の設定に戻ります。",
   "The firmware runs the fans. A curve applied here runs until the next preset.": "ファンはファームウェアが制御しています。ここで適用したカーブは次のプリセットまで有効です。",
   "VRAM": "VRAM",
-  "Not supported on this laptop": "このノートPCではサポートされていません"
+  "Not supported on this laptop": "このノートPCではサポートされていません",
+  "{0}: not everything was applied": "{0}: 一部が適用されませんでした",
+  "The driver refused the V-F curve.": "ドライバーが V-F カーブを拒否しました。",
+  "This processor is not supported, so its limits and Curve Optimizer were not set.": "このプロセッサはサポートされていないため、制限値と Curve Optimizer は設定されませんでした。",
+  "The driver refused the clock offsets.": "ドライバーがクロックオフセットを拒否しました。",
+  "The power limit could not be set.": "電力制限を設定できませんでした。"
 }

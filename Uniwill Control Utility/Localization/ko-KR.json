@@ -1212,5 +1212,10 @@
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "이 프리셋을 적용할 때마다 실행되는 곡선입니다. 끄면 펌웨어가 팬을 제어하고 펌프는 사용자 설정으로 돌아갑니다.",
   "The firmware runs the fans. A curve applied here runs until the next preset.": "펌웨어가 팬을 제어합니다. 여기서 적용한 곡선은 다음 프리셋까지 유지됩니다.",
   "VRAM": "VRAM",
-  "Not supported on this laptop": "이 노트북에서는 지원되지 않습니다"
+  "Not supported on this laptop": "이 노트북에서는 지원되지 않습니다",
+  "{0}: not everything was applied": "{0}: 일부가 적용되지 않았습니다",
+  "The driver refused the V-F curve.": "드라이버가 V-F 곡선을 거부했습니다.",
+  "This processor is not supported, so its limits and Curve Optimizer were not set.": "이 프로세서는 지원되지 않아 제한값과 Curve Optimizer가 설정되지 않았습니다.",
+  "The driver refused the clock offsets.": "드라이버가 클럭 오프셋을 거부했습니다.",
+  "The power limit could not be set.": "전력 제한을 설정할 수 없습니다."
 }

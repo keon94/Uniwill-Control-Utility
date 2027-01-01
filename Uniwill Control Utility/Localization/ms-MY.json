@@ -1212,5 +1212,10 @@
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "Lengkung yang dijalankan pratetap ini setiap kali digunakan. Jika dimatikan, perisian tegar mengawal kipas dan pam kembali kepada tetapan anda sendiri.",
   "The firmware runs the fans. A curve applied here runs until the next preset.": "Perisian tegar mengawal kipas. Lengkung yang digunakan di sini berjalan sehingga pratetap seterusnya.",
   "VRAM": "VRAM",
-  "Not supported on this laptop": "Tidak disokong pada komputer riba ini"
+  "Not supported on this laptop": "Tidak disokong pada komputer riba ini",
+  "{0}: not everything was applied": "{0}: tidak semuanya digunakan",
+  "The driver refused the V-F curve.": "Pemacu menolak lengkung V-F.",
+  "This processor is not supported, so its limits and Curve Optimizer were not set.": "Pemproses ini tidak disokong, jadi hadnya dan Curve Optimizer tidak ditetapkan.",
+  "The driver refused the clock offsets.": "Pemacu menolak ofset jam.",
+  "The power limit could not be set.": "Had kuasa tidak dapat ditetapkan."
 }

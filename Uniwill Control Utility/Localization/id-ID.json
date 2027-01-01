@@ -1212,5 +1212,10 @@
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "Kurva yang dijalankan preset ini setiap kali diterapkan. Jika mati, firmware menjalankan kipas dan pompa kembali ke setelan Anda sendiri.",
   "The firmware runs the fans. A curve applied here runs until the next preset.": "Firmware menjalankan kipas. Kurva yang diterapkan di sini berjalan sampai preset berikutnya.",
   "VRAM": "VRAM",
-  "Not supported on this laptop": "Tidak didukung di laptop ini"
+  "Not supported on this laptop": "Tidak didukung di laptop ini",
+  "{0}: not everything was applied": "{0}: tidak semuanya diterapkan",
+  "The driver refused the V-F curve.": "Driver menolak kurva V-F.",
+  "This processor is not supported, so its limits and Curve Optimizer were not set.": "Prosesor ini tidak didukung, sehingga batasnya dan Curve Optimizer tidak diatur.",
+  "The driver refused the clock offsets.": "Driver menolak offset clock.",
+  "The power limit could not be set.": "Batas daya tidak dapat diatur."
 }

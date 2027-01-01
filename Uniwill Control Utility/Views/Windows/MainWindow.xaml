@@ -211,26 +211,27 @@ VerticalAlignment="Center"/>
             </ui:TitleBar.TrailingContent>
         </ui:TitleBar>
 
-        <!-- Active Preset: centred over the title bar. Not hit-testable, so the title bar
-             still drags the window through it. Filled by MainWindow.ActivePreset.cs. -->
-        <Border Grid.Row="0"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center"
-                Padding="12,4"
-                CornerRadius="6"
-                BorderThickness="1"
-                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{DynamicResource AccentFillColorDefaultBrush}"
-                IsHitTestVisible="False">
-            <StackPanel Orientation="Horizontal">
+        <!-- Active Preset: centred over the title bar. Only the warning sign is hit-testable, so
+             the title bar still drags the window through the rest. Filled by MainWindow.ActivePreset.cs. -->
+        <Grid Grid.Row="0"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+            <Border CornerRadius="6"
+                    BorderThickness="1"
+                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{DynamicResource AccentFillColorDefaultBrush}"
+                    IsHitTestVisible="False" />
+            <StackPanel Orientation="Horizontal" Margin="13,5">
                 <TextBlock Text="Active Preset:"
                            FontSize="12"
                            Margin="0,0,6,0"
                            VerticalAlignment="Center"
+                           IsHitTestVisible="False"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                <controls:RunningPresetLabel FontSize="12" />
+                <controls:RunningPresetLabel FontSize="12" IsHitTestVisible="False" />
+                <controls:PresetWarningSign />
             </StackPanel>
-        </Border>
+        </Grid>
 
         <ui:NavigationView x:Name="RootNavigation"
                    Grid.Row="1"

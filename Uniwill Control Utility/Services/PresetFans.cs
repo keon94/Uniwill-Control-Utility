@@ -75,6 +75,7 @@ namespace Uniwill_Control_Utility.Services
             catch (Exception ex)
             {
                 DiagnosticLogger.LogWarning($"[Fan] could not be handed to the firmware: {ex.Message}");
+                PresetApplyReport.Fail(PresetPart.Fans, ex.Message);
             }
         }
 

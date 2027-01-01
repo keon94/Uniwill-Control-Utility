@@ -262,11 +262,14 @@ namespace Uniwill_Control_Utility.Scripts
 
                 process.WaitForExit(5000);
                 var err = process.HasExited ? process.StandardError.ReadToEnd() : string.Empty;
+                if (process.HasExited && process.ExitCode != 0)
+                    Services.PresetApplyReport.Fail(Services.PresetPart.Cpu, $"powercfg {string.Join(" ", arguments)}: {(err.Trim() is { Length: > 0 } why ? why : $"exit code {process.ExitCode}")}");
                 DiagnosticLogger.LogDebug($"[WinPower] powercfg {string.Join(" ", arguments)} → exitCode={process.ExitCode}{(!string.IsNullOrEmpty(err) ? $" err={err.Trim()}" : "")}");
             }
             catch (Exception ex)
             {
                 DiagnosticLogger.LogError(ex, "Failed to apply Windows processor power settings");
+                Services.PresetApplyReport.Fail(Services.PresetPart.Cpu, $"powercfg: {ex.Message}");
             }
         }
     }

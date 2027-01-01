@@ -1212,5 +1212,10 @@
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "Кривые, которые этот пресет запускает при каждом применении. Если выключено, вентиляторами управляет прошивка, а помпа возвращается к вашей настройке.",
   "The firmware runs the fans. A curve applied here runs until the next preset.": "Вентиляторами управляет прошивка. Кривая, применённая здесь, действует до следующего пресета.",
   "VRAM": "VRAM",
-  "Not supported on this laptop": "Не поддерживается на этом ноутбуке"
+  "Not supported on this laptop": "Не поддерживается на этом ноутбуке",
+  "{0}: not everything was applied": "{0}: применено не всё",
+  "The driver refused the V-F curve.": "Драйвер отклонил кривую V-F.",
+  "This processor is not supported, so its limits and Curve Optimizer were not set.": "Этот процессор не поддерживается, поэтому его лимиты и Curve Optimizer не заданы.",
+  "The driver refused the clock offsets.": "Драйвер отклонил смещения частот.",
+  "The power limit could not be set.": "Не удалось задать лимит мощности."
 }

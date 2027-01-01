@@ -333,6 +333,7 @@ namespace Uniwill_Control_Utility.Scripts
                             if (ryzenAdjCommand.Contains("ec-", StringComparison.Ordinal))
                             {
                                 ecBatchStopped = true;
+                                PresetApplyReport.Fail(PresetPart.Cpu, ex.Message);
                                 DiagnosticLogger.LogDebug($"EC commands stopped for this batch: engine {ex.Code} at {ryzenAdjCommand}");
                             }
                             else
@@ -351,6 +352,7 @@ namespace Uniwill_Control_Utility.Scripts
             catch (Exception ex)
             {
                 DiagnosticLogger.LogError(ex, "Failed to translate RyzenAdj command string");
+                PresetApplyReport.Fail(PresetPart.Cpu, ex.Message);
             }
         }
         /// <summary>
@@ -384,6 +386,7 @@ namespace Uniwill_Control_Utility.Scripts
         private static void LogCommandFailureOnce(Exception ex, string command)
         {
             string key = command.Split('=')[0];
+            PresetApplyReport.Fail(key.Contains("NVIDIA") ? PresetPart.Gpu : PresetPart.Cpu, $"{key.TrimStart('-')}: {ex.Message}");
             if (_loggedCommandFailures.Add(key))
             {
                 DiagnosticLogger.LogError(ex, $"Failed to process command: {command} (further failures of '{key}' log at Debug)");
@@ -417,7 +420,7 @@ namespace Uniwill_Control_Utility.Scripts
                         return;
                     }
                     DiagnosticLogger.LogInfo($"NVIDIA: SetClocks({variables[0]}, {variables[1]})");
-                    NvTuning.SetClocks(int.Parse(variables[0]), int.Parse(variables[1]));
+                    SetClocks(int.Parse(variables[0]), int.Parse(variables[1]));
                 }
                 else if (command == "NVIDIA-Clocks" && variables.Length == 3)
                 {
@@ -428,7 +431,7 @@ namespace Uniwill_Control_Utility.Scripts
                     }
                     DiagnosticLogger.LogInfo($"NVIDIA: SetMaxGPUClock({variables[0]}), SetClocks({variables[1]}, {variables[2]})");
                     NvTuning.SetMaxGPUClock(int.Parse(variables[0]));
-                    NvTuning.SetClocks(int.Parse(variables[1]), int.Parse(variables[2]));
+                    SetClocks(int.Parse(variables[1]), int.Parse(variables[2]));
                 }
                 else if (command == "NVIDIA-Clocks" && variables.Length == 4)
                 {
@@ -441,9 +444,9 @@ namespace Uniwill_Control_Utility.Scripts
                     {
                         DiagnosticLogger.LogInfo($"NVIDIA: SetMaxGPUClock({variables[0]}), SetClocks({variables[1]}, {variables[2]}), SetPowerLimit({variables[3]}, dbOffset=0)");
                         NvTuning.SetMaxGPUClock(int.Parse(variables[0]));
-                        NvTuning.SetClocks(int.Parse(variables[1]), int.Parse(variables[2]));
+                        SetClocks(int.Parse(variables[1]), int.Parse(variables[2]));
                     }
-                    NvTuning.SetPowerLimit(int.Parse(variables[3]), 0);
+                    SetPowerLimit(int.Parse(variables[3]), 0);
                     DiagnosticLogger.LogInfo($"NVIDIA: SetPowerLimit returned");
                 }
                 else if (command == "NVIDIA-Clocks" && variables.Length == 5)
@@ -457,16 +460,29 @@ namespace Uniwill_Control_Utility.Scripts
                     {
                         DiagnosticLogger.LogInfo($"NVIDIA: SetMaxGPUClock({variables[0]}), SetClocks({variables[1]}, {variables[2]}), SetPowerLimit({variables[3]}, dbOffset={variables[4]})");
                         NvTuning.SetMaxGPUClock(int.Parse(variables[0]));
-                        NvTuning.SetClocks(int.Parse(variables[1]), int.Parse(variables[2]));
+                        SetClocks(int.Parse(variables[1]), int.Parse(variables[2]));
                     }
-                    NvTuning.SetPowerLimit(int.Parse(variables[3]), int.Parse(variables[4]));
+                    SetPowerLimit(int.Parse(variables[3]), int.Parse(variables[4]));
                     DiagnosticLogger.LogInfo($"NVIDIA: SetPowerLimit returned");
                 }
             }
             catch (Exception ex)
             {
                 DiagnosticLogger.LogError(ex, "Failed to apply NVIDIA clocks");
+                PresetApplyReport.Fail(PresetPart.Gpu, ex.Message);
             }
+        }
+
+        private static void SetClocks(int core, int memory)
+        {
+            if (NvTuning.SetClocks(core, memory) < 0)
+                PresetApplyReport.Fail(PresetPart.Gpu, LocalizationService.Get("The driver refused the clock offsets."));
+        }
+
+        private static void SetPowerLimit(int totalWatts, int dbOffset)
+        {
+            if (NvTuning.SetPowerLimit(totalWatts, dbOffset) < 0)
+                PresetApplyReport.Fail(PresetPart.Gpu, LocalizationService.Get("The power limit could not be set."));
         }
 
         /// <summary>

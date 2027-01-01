@@ -143,10 +143,12 @@ namespace Uniwill_Control_Utility.Services
 
         /// <summary>
         /// The <see cref="StampOf"/> of what the last apply wrote in full. Null before the first
-        /// one, after one that failed or skipped part of the preset, and once Adaptive Mode's
+        /// one, after one that failed in any part, also later in the GPU tuner, and once Adaptive Mode's
         /// tuning ran over it: then nothing vouches for what runs.
         /// </summary>
-        public static string? LastAppliedStamp { get; private set; }
+        public static string? LastAppliedStamp => PresetApplyReport.Latest.Problems.Count == 0 ? _lastAppliedStamp : null;
+
+        private static string? _lastAppliedStamp;
 
         /// <summary>
         /// What applying <paramref name="selection"/> would write now: its key, the cooling half
@@ -181,13 +183,19 @@ namespace Uniwill_Control_Utility.Services
             await Task.Run(SystemSettings.Current.EnsureCaptured).ConfigureAwait(false);
 
             LastAppliedVariant = PresetProfiles.CurrentVariant;
-            LastAppliedStamp = null;
+            _lastAppliedStamp = null;
             string stamp = StampOf(selection);
             string display = string.IsNullOrEmpty(displayName) ? selection.DisplayName : displayName;
+            PresetApplyReport.Begin(display);
             try
             {
                 await ApplySelectionAsync(selection, display).ConfigureAwait(false);
-                LastAppliedStamp = stamp;
+                _lastAppliedStamp = stamp;
+            }
+            catch (Exception ex)
+            {
+                PresetApplyReport.Fail(PresetPart.Preset, ex.Message);
+                throw;
             }
             finally
             {
@@ -233,11 +241,20 @@ namespace Uniwill_Control_Utility.Services
         /// the fans stay the running preset's. Adaptive Mode's per-game tuning ends here; it
         /// may write only some <paramref name="parts"/>, the others keeping the running preset's.
         /// </summary>
-        public static Task ApplyTuningAsync(CustomPreset half, string display, TuningParts parts = TuningParts.All)
+        public static async Task ApplyTuningAsync(CustomPreset half, string display, TuningParts parts = TuningParts.All)
         {
-            LastAppliedStamp = null;
-            return ApplyTuningCoreAsync(half, display,
-                half.GpuTunerProfileId ?? GpuTunerProfileOf(PresetProfiles.RunningKey), announce: false, parts);
+            _lastAppliedStamp = null;
+            PresetApplyReport.BeginAgain(RewrittenBy(parts).ToArray());
+            await ApplyTuningCoreAsync(half, display,
+                half.GpuTunerProfileId ?? GpuTunerProfileOf(PresetProfiles.RunningKey), announce: false, parts).ConfigureAwait(false);
+        }
+
+        private static IEnumerable<PresetPart> RewrittenBy(TuningParts parts)
+        {
+            if (parts.HasFlag(TuningParts.Cpu))
+                yield return PresetPart.Cpu;
+            if (parts.HasFlag(TuningParts.Gpu))
+                yield return PresetPart.Gpu;
         }
 
         private static async Task ApplyTuningCoreAsync(CustomPreset preset, string display, string? tunerProfileId, bool announce,
@@ -369,7 +386,8 @@ namespace Uniwill_Control_Utility.Services
 
             int result = NvTuning.ApplyVfCurveOffsets_ClockBoostTable(
                 offsets, GpuTuner.OwnsClocks ? (int)preset.GpuMemOffset : 0);
-            Debug.WriteLine($"[PresetProfileApplier] V-F curve applied from preset: {(result > 0 ? "OK" : "failed")}");
+            if (result < 0)
+                PresetApplyReport.Fail(PresetPart.Gpu, LocalizationService.Get("The driver refused the V-F curve."));
 
             NvTuning.SetPowerLimit(totalWatts, dbOffset);
         }
@@ -436,6 +454,7 @@ namespace Uniwill_Control_Utility.Services
             {
                 Scripts.Misc.DiagnosticLogger.LogWarning(
                     $"[Presets] CPU part skipped: processor family is {Family.TYPE}, so the profile's power limits and Curve Optimizer were not sent");
+                PresetApplyReport.Fail(PresetPart.Cpu, LocalizationService.Get("This processor is not supported, so its limits and Curve Optimizer were not set."));
             }
 
             if (!skipGpu && !string.IsNullOrEmpty(NvTuning.GetGpuName()))
@@ -652,6 +671,7 @@ namespace Uniwill_Control_Utility.Services
             catch (Exception ex)
             {
                 Scripts.Misc.DiagnosticLogger.LogWarning($"[Fan] {settings.Cooling} fan profile apply failed: {ex.Message}");
+                PresetApplyReport.Fail(PresetPart.Fans, ex.Message);
             }
         }
 

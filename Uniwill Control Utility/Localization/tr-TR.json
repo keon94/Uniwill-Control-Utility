@@ -1212,5 +1212,10 @@
   "Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting.": "Bu ön ayarın her uygulandığında çalıştırdığı eğriler. Kapalıyken fanları donanım yazılımı yönetir ve pompa kendi ayarınıza döner.",
   "The firmware runs the fans. A curve applied here runs until the next preset.": "Fanları donanım yazılımı yönetiyor. Burada uygulanan eğri bir sonraki ön ayara kadar çalışır.",
   "VRAM": "VRAM",
-  "Not supported on this laptop": "Bu dizüstü bilgisayarda desteklenmiyor"
+  "Not supported on this laptop": "Bu dizüstü bilgisayarda desteklenmiyor",
+  "{0}: not everything was applied": "{0}: her şey uygulanmadı",
+  "The driver refused the V-F curve.": "Sürücü V-F eğrisini reddetti.",
+  "This processor is not supported, so its limits and Curve Optimizer were not set.": "Bu işlemci desteklenmiyor; sınırları ve Curve Optimizer ayarlanmadı.",
+  "The driver refused the clock offsets.": "Sürücü saat ofsetlerini reddetti.",
+  "The power limit could not be set.": "Güç sınırı ayarlanamadı."
 }
