@@ -176,6 +176,8 @@ public sealed class EcVaultRegistryTests
                 ["FAN_TABLE_DUTY_OFFSET"] = 0x20, // HEAD EcEngine.cs:1201 baseAddr + 0x20
                 ["FAN_OVERBOOST_CLEAR_MASK"] = 0xB0, // HEAD EcEngine.cs:1992 ~(0xa0 | 0x10)
                 ["BATTERY_AC_CONNECTED_BIT"] = 0x01, // HEAD UCU.Core\Ec\EcWordCodec.cs:36 (powerSourceRegister & 1)
+            ["REG_LOCAL_DIMMING"] = 0x072B,      // Display.xaml.cs EcLocalDimmingRegister
+            ["LOCAL_DIMMING_ON"] = 0x02,         // Display.xaml.cs EcLocalDimmingBit
             ["REG_LIQUID_COOLING_SUPPORT"] = 0x07A4, // probe 2026-11-10: 0x80 on X6FR5xxY and X6AR558Y
             ["COOLING_MODE_LC_ACTIVE"] = 0x02,       // 0x07C7 bit 1 (LCSE)
             ["REG_EC_VERSION_MAJOR"] = 0x0454,   // probe 2026-11-10 (116 on X6FR5xxY, 90 on X6AR558Y)

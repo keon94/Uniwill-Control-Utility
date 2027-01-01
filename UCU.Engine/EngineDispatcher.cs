@@ -121,7 +121,7 @@ namespace UCU.Engine
             MuxVerbs.Register(Add, gate);
             KeyboardVerbs.Register(Add, gate);
             BatteryVerbs.Register(Add, gate);
-            DeviceVerbs.Register(Add, devices, miniLed);
+            DeviceVerbs.Register(Add, gate, devices, miniLed);
             NvramVerbs.Register(Add, nvram, nvramWriteGuard);
             CpuVerbs.Register(Add, smu, msr);
             TelemetryVerbs.Register(Add, gate, metrics);

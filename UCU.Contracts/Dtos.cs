@@ -38,11 +38,6 @@ namespace UCU.Contracts
         public int DelaySeconds { get; init; }
     }
 
-    public sealed record WordAddressDto
-    {
-        public ushort Address { get; init; }
-    }
-
     public sealed record FanCurveDto
     {
         /// <summary>Curve name, for the engine's write-sequence log.</summary>
@@ -552,7 +547,23 @@ namespace UCU.Contracts
 
         public bool EcAvailable { get; init; }
 
+        /// <summary>None when the EC is not available.</summary>
+        public LaptopFeatures Features { get; init; }
+
         public int ProcessId { get; init; }
+    }
+
+    /// <summary>What a laptop's EC offers, as far as pages of the app depend on it.</summary>
+    [Flags]
+    public enum LaptopFeatures
+    {
+        None = 0,
+        FanCurves = 1,
+        FanBoost = 2,
+        GpuMux = 4,
+        Battery = 8,
+        LocalDimming = 16,
+        All = FanCurves | FanBoost | GpuMux | Battery | LocalDimming,
     }
 
     /// <summary>

@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Management;
+using UCU.Contracts;
 using UCU.Platform;
 using UCU.Vendors.Uniwill;
 using Uniwill_Control_Utility.Models;
@@ -55,6 +56,28 @@ namespace Uniwill_Control_Utility.Services
 
             DiagnosticLogger.LogInfo(
                 $"[Laptop] {Chassis.Name} (maker '{Machine.Manufacturer}', model '{Machine.Model}', board '{Machine.Baseboard}')");
+        }
+
+        /// <summary>
+        /// What the laptop's EC offers. Everything until the engine has said so: an engine that is
+        /// down must not hide a page, and the pages tell the user themselves what they cannot reach.
+        /// </summary>
+        public static LaptopFeatures Features { get; private set; } = LaptopFeatures.All;
+
+        /// <summary>May come from any thread.</summary>
+        public static event Action? FeaturesChanged;
+
+        public static bool Supports(LaptopFeatures feature) => Features.HasFlag(feature);
+
+        /// <summary>Takes the features from the engine's report. One without any comes from an older engine.</summary>
+        public static void Learn(EngineInfoDto engine)
+        {
+            if (!engine.EcAvailable || engine.Features == LaptopFeatures.None || engine.Features == Features)
+                return;
+
+            Features = engine.Features;
+            DiagnosticLogger.LogInfo($"[Laptop] the EC offers {Features}");
+            FeaturesChanged?.Invoke();
         }
 
         private static string ReadWmi(string wmiClass, string property)

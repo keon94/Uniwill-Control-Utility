@@ -9,6 +9,7 @@ using Uniwill_Control_Utility.Scripts;
 using Uniwill_Control_Utility.Scripts.GPUs.NVIDIA;
 using Uniwill_Control_Utility.Scripts.Misc;
 using Uniwill_Control_Utility.ViewModels;
+using UCU.Contracts;
 using UCU.Contracts.Capabilities;
 using UCU.Core.Ec;
 
@@ -74,7 +75,7 @@ namespace Uniwill_Control_Utility.Services
         {
             bool hasGpu = !string.IsNullOrWhiteSpace(NvTuning.GetGpuName());
             bool hydroSupported = ThisLaptop.Chassis.SupportsWaterCooler;
-            bool hasMiniLed = App.HasMiniLEDPanel;
+            bool hasMiniLed = App.HasMiniLEDPanel && ThisLaptop.Supports(LaptopFeatures.LocalDimming);
             bool flydigiAvailable = FlydigiCoolerHidService.IsDeviceAvailable();
             bool flydigiEnabled = Properties.Settings.Default.EnableFlydigi;
 

@@ -57,7 +57,7 @@ public sealed class MiniLedRelocationTests
     }
 
     [Fact]
-    public void DisplayPage_LocalDimming_Delegates_WmiCodeIsGone_EcReadbackStays()
+    public void DisplayPage_LocalDimming_Delegates_WmiCodeIsGone_EcHasTheLastWord()
     {
         string source = Read("Views", "Pages", "Display.xaml.cs");
 
@@ -65,9 +65,8 @@ public sealed class MiniLedRelocationTests
         Assert.DoesNotContain("ManagementObject", source, StringComparison.Ordinal);
         Assert.DoesNotContain("GetSetULong", source, StringComparison.Ordinal);
 
-        // The EC 0x72B readback verify stays page-side: it rides the
-        // telemetry verb, which is already engine-routed.
-        Assert.Contains("EcLocalDimmingRegister", source, StringComparison.Ordinal);
+        // The page believes the EC, which the engine asks for it.
+        Assert.Contains("GetMiniLedDimmingAsync", source, StringComparison.Ordinal);
 
         // The restart button's inert runas decoration is gone: the console
         // user holds SeShutdownPrivilege, the verb only bought a UAC prompt.

@@ -261,9 +261,11 @@ namespace UCU.Contracts
             /// the guarded field machines (the InvokeMethod threw access
             /// denied into a catch that returned a bare false). The engine
             /// performs the handshake as LocalSystem and the verb answers
-            /// "the handshake verified". The EC 0x72B bit-0x02 readback stays
-            /// app-side on the existing telemetry verb.</summary>
+            /// "the handshake verified".</summary>
             public const string SetMiniLedDimming = "device.set_mini_led_dimming";
+
+            /// <summary>What the EC reports after <see cref="SetMiniLedDimming"/>.</summary>
+            public const string GetMiniLedDimming = "device.get_mini_led_dimming";
         }
 
         /// <summary>
@@ -316,7 +318,6 @@ namespace UCU.Contracts
             public const string GetCpuTemperature = "telemetry.get_cpu_temperature";
             public const string GetMainFanRpm = "telemetry.get_main_fan_rpm";
             public const string DumpState = "telemetry.dump_state";
-            public const string ReadRegister = "telemetry.read_register";
 
             /// <summary>
             /// The engine's cached kernel-side sensor readings (CPU package power and

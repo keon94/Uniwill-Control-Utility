@@ -10,21 +10,21 @@ namespace UCU.Engine
             // The EC keeps the locks while the app restarts, so the app reads them and never
             // re-applies them (U-108).
             add(EngineVerbs.Keyboard.GetWinLock, (p, ct) =>
-                Task.FromResult<object?>(gate.Acquire().GetWinLockLocked()));
+                Task.FromResult<object?>(gate.Acquire(ec => ec.KeyboardLocks).GetWinLockLocked()));
 
             add(EngineVerbs.Keyboard.SetWinLock, (p, ct) =>
             {
                 DeviceToggleDto dto = EngineSerializer.BindParams<DeviceToggleDto>(p);
-                return Task.FromResult<object?>(gate.Acquire().SetWinLockLocked(dto.Enabled));
+                return Task.FromResult<object?>(gate.Acquire(ec => ec.KeyboardLocks).SetWinLockLocked(dto.Enabled));
             });
 
             add(EngineVerbs.Keyboard.GetFnLock, (p, ct) =>
-                Task.FromResult<object?>(gate.Acquire().GetFnLockLocked()));
+                Task.FromResult<object?>(gate.Acquire(ec => ec.KeyboardLocks).GetFnLockLocked()));
 
             add(EngineVerbs.Keyboard.SetFnLock, (p, ct) =>
             {
                 DeviceToggleDto dto = EngineSerializer.BindParams<DeviceToggleDto>(p);
-                return Task.FromResult<object?>(gate.Acquire().SetFnLockLocked(dto.Enabled));
+                return Task.FromResult<object?>(gate.Acquire(ec => ec.KeyboardLocks).SetFnLockLocked(dto.Enabled));
             });
         }
     }

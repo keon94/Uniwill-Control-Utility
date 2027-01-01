@@ -15,6 +15,7 @@ using Uniwill_Control_Utility.Properties;
 using Uniwill_Control_Utility.Scripts.Misc;
 using Uniwill_Control_Utility.Services;
 using Uniwill_Control_Utility.Views.Controls;
+using UCU.Contracts;
 using UCU.Contracts.Capabilities;
 
 namespace Uniwill_Control_Utility.Views.Pages
@@ -1324,6 +1325,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             SetStatusText(LocalizationService.Get("Ready"));
             UniwillAvailable.Visibility = Visibility.Visible;
             UniwillUnavailable.Visibility = Visibility.Collapsed;
+            CardFanTurbo.Visibility = ThisLaptop.Supports(LaptopFeatures.FanBoost) ? Visibility.Visible : Visibility.Collapsed;
 
             // Reload settings from disk — the Presets page may have changed
             // the fan curve while we were unloaded (e.g., applying a power

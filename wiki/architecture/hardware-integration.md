@@ -32,7 +32,7 @@ flowchart LR
 
 ## Embedded controller (engine-owned)
 
-`UCU.Hardware\Ec\ILaptopEc.cs` is what the engine needs from a laptop's EC, without vendor names. `UniwillEc` in `Vendors\UCU.Vendors.Uniwill.Ec` implements it for Uniwill's laptops, one file per topic: the activation handshake, fan tables and PWM, turbo/boost fields, GPU power control and Dynamic Boost fields, platform power values, keyboard/light-bar operations, battery charge mode, and telemetry reads. It talks to `UWACPIDriver.sys` through the `\\.\ACPIDriver` device IOCTLs via `EcDriverTransport` (`IEcTransport`), which the hardware test suite replaces with a fake.
+`UCU.Hardware\Ec\ILaptopEc.cs` is what the engine needs from a laptop's EC, without vendor names: a property per capability (fan curves, fan boost, performance modes, CPU power, GPU power, GPU MUX, battery, ...), null where the laptop has none. `UniwillEc` in `Vendors\UCU.Vendors.Uniwill.Ec` implements it for Uniwill's laptops, one file per topic: the activation handshake, fan tables and PWM, turbo/boost fields, GPU power control and Dynamic Boost fields, platform power values, keyboard/light-bar operations, battery charge mode, and telemetry reads. It talks to `UWACPIDriver.sys` through the `\\.\ACPIDriver` device IOCTLs via `EcDriverTransport` (`IEcTransport`), which the hardware test suite replaces with a fake.
 
 The engine exposes the EC as a **verb surface** — the domain verbs `fan`, `power`, `mux`, `keyboard`, `battery`, `telemetry` and the engine-management verbs — and the UI consumes it through the capability interfaces (`IFanCapability`, `IPowerCapability`, `IGpuMuxCapability`, `IKeyboardCapability`, `IBatteryCapability`, `IEcTelemetryCapability`, `IEngineCapability`) implemented as RPC proxies. The scope started EC-only, with SMU, Intel MSR and NVAPI left app-side; the privilege-gated rows have since moved one at a time, each for a documented reason: the sensor snapshot, the PnP device rows, NVRAM, the SMU/Intel mailboxes, MiniLED, the OEM takeover, and now the NVAPI **writes** (`gpu.apply_vf_curve`, `gpu.set_drs_preference` — an unelevated NVAPI clock/voltage write is refused with `NVAPI_INVALID_USER_PRIVILEGE`, so only the reads stay app-side, where they work unelevated and feed the curve editor).
 
@@ -44,8 +44,10 @@ Ordering and fault isolation are structural:
 
 ### Adding another vendor
 
-1. Create `Vendors\UCU.Vendors.<Name>` with a `Chassis` per model, and `Vendors\UCU.Vendors.<Name>.Ec` with a class that implements `ILaptopEc`. They are two projects because the app may load the facts but never the hardware code.
+1. Create `Vendors\UCU.Vendors.<Name>` with a `Chassis` per model, and `Vendors\UCU.Vendors.<Name>.Ec` with a class that implements `ILaptopEc` and the interfaces of the capabilities the laptop has. Return null for the others: the engine then refuses their verbs with `NotSupported`. They are two projects because the app may load the facts but never the hardware code.
 2. Choose the EC in `EngineHostFactory`, the only place in the engine that names a vendor.
+
+The app learns the capabilities its pages depend on from `engine.get_info` (`LaptopFeatures`) and hides what the laptop lacks: the Fans and Battery pages, the GPU mode and local dimming cards, Fan Turbo. Ask `ThisLaptop.Supports(...)` before you show a control for one. Until the engine has answered, everything counts as there, and a page without its EC says so itself.
 
 UCU does not refuse a model it has no definition for. The EC's driver is the check: it opens only on a laptop that has the device. Still shared, and still Uniwill's: the EC codecs, the register map and the firmware-variable allowlist in `UCU.Core\Ec`.
 

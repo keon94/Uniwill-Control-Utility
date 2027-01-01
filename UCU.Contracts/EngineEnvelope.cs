@@ -44,6 +44,9 @@ namespace UCU.Contracts
 
         /// <summary>Unexpected engine fault; the details are in the engine log.</summary>
         Internal = 10,
+
+        /// <summary>This laptop's hardware does not have what the verb drives.</summary>
+        NotSupported = 11,
     }
 
     /// <summary>Client-side exception carrying an <see cref="EngineErrorCode"/>.</summary>

@@ -16,6 +16,7 @@ using Uniwill_Control_Utility.Scripts.GPUs.NVIDIA;
 using Uniwill_Control_Utility.Scripts.Misc;
 using Uniwill_Control_Utility.Services;
 using Wpf.Ui.Abstractions.Controls;
+using UCU.Contracts;
 using UCU.Contracts.Capabilities;
 using UCU.Core.Ec;
 
@@ -34,7 +35,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         private const int OffsetOemDisplayMode = 98; // OpenRevo probe confirmed offset 98 (not 99)
 
         private readonly IGpuMuxCapability? _mux;
-        private readonly IEcTelemetryCapability? _telemetry;
+        private readonly IDeviceCapability? _devices;
         private readonly IEngineCapability? _engine;
         private EcPlatform? _ecPlatform;
 
@@ -65,11 +66,7 @@ namespace Uniwill_Control_Utility.Views.Pages
         // --- MiniLED Local Dimming ---
         // The WMI handshake (class, instance, command words, expected reply
         // bytes) lives in MiniLedAccess now: the engine's device verb runs it
-        // as LocalSystem, the app's WMI code as that route's fallback. The
-        // page keeps only the EC readback pair (0x72B bit 0x02), which rides
-        // the telemetry verb.
-        private const ushort EcLocalDimmingRegister = 0x072B;
-        private const byte EcLocalDimmingBit = 0x02;
+        // as LocalSystem, the app's WMI code as that route's fallback.
         private DispatcherTimer? _delayTimer;
         private DispatcherTimer? _cooldownTimer;
         private DispatcherTimer? _statusTimer;
@@ -94,7 +91,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             Instance = this;
 
             _mux = App.GetService<IGpuMuxCapability>();
-            _telemetry = App.GetService<IEcTelemetryCapability>();
+            _devices = App.GetService<IDeviceCapability>();
             _engine = App.GetService<IEngineCapability>();
 
             // No engine round trip here: a constructor runs on the UI thread and the probe
@@ -121,7 +118,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             Debug.WriteLine($"[Display] NVRAM available: {_isNvramAvailable}");
 
             // Show MiniLED card only on MiniLED panels
-            CardLocalDimming.Visibility = App.HasMiniLEDPanel ? Visibility.Visible : Visibility.Collapsed;
+            CardLocalDimming.Visibility = App.HasMiniLEDPanel && ThisLaptop.Supports(LaptopFeatures.LocalDimming) ? Visibility.Visible : Visibility.Collapsed;
 
             // Show the refresh-rate card only when the panel offers more than one rate
             CardRefreshRate.Visibility = AvailableRefreshRates().Count > 1 ? Visibility.Visible : Visibility.Collapsed;
@@ -202,8 +199,14 @@ namespace Uniwill_Control_Utility.Views.Pages
             DisplayUnavailable.Visibility = Visibility.Collapsed;
 
             // Read NVRAM mode (authoritative source for persisted GPU mode)
+            bool hasMux = ThisLaptop.Supports(LaptopFeatures.GpuMux);
+            CardGpuMode.Visibility = hasMux ? Visibility.Visible : Visibility.Collapsed;
             int mode;
-            if (_isNvramAvailable)
+            if (!hasMux)
+            {
+                mode = 0; // Without a MUX the display always runs through the iGPU: Hybrid.
+            }
+            else if (_isNvramAvailable)
             {
                 try
                 {
@@ -1098,7 +1101,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             // Skip syncing the buttons if the user recently changed the setting
             bool withinGrace = (DateTime.UtcNow - _lastUserApplyTime).TotalMilliseconds < ApplyGraceMs;
 
-            if (!withinGrace)
+            if (!withinGrace && ThisLaptop.Supports(LaptopFeatures.GpuMux))
             {
                 try
                 {
@@ -1315,22 +1318,9 @@ namespace Uniwill_Control_Utility.Views.Pages
 
             await Task.Delay(100).ConfigureAwait(false);
 
-            // Verify via EC readback (the telemetry verb, already engine-routed).
-            if (_telemetry != null && _isEcAvailable)
-            {
-                byte ecValue = await _telemetry.ReadRegisterAsync(EcLocalDimmingRegister).ConfigureAwait(false);
-                bool actualState = (ecValue & EcLocalDimmingBit) != 0;
-
-                if (actualState != enable)
-                {
-                    Debug.WriteLine($"[Display] EC 0x72B readback 0x{ecValue:X2} shows {(actualState ? "ON" : "OFF")}, expected {(enable ? "ON" : "OFF")} — mismatch");
-                    return false;
-                }
-
-                Debug.WriteLine($"[Display] EC 0x72B readback 0x{ecValue:X2} confirms Local Dimming {(enable ? "ON" : "OFF")}");
-            }
-
-            return true;
+            // The EC has the last word.
+            return _devices is null || !_isEcAvailable
+                || await _devices.GetMiniLedDimmingAsync().ConfigureAwait(false) == enable;
         }
 
         #endregion

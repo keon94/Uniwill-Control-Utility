@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using UCU.Contracts;
 using UCU.Core.Ec;
+using UCU.Hardware.Ec;
 
 namespace UCU.Engine
 {
@@ -26,6 +27,7 @@ namespace UCU.Engine
                     EngineVersion = EngineRuntimeOptions.ReadEngineVersion(),
                     Platform = available ? gate.Platform : CpuPlatformDetector.Detect(),
                     EcAvailable = available,
+                    Features = available ? FeaturesOf(gate.Acquire()) : LaptopFeatures.None,
                     ProcessId = Environment.ProcessId,
                 });
             });
@@ -48,5 +50,12 @@ namespace UCU.Engine
                 return Task.FromResult<object?>(AutostartTask.Apply(request.Enabled, request.DelaySeconds));
             });
         }
+
+        private static LaptopFeatures FeaturesOf(ILaptopEc ec) =>
+            (ec.FanCurves is null ? LaptopFeatures.None : LaptopFeatures.FanCurves)
+            | (ec.FanBoost is null ? LaptopFeatures.None : LaptopFeatures.FanBoost)
+            | (ec.GpuMux is null ? LaptopFeatures.None : LaptopFeatures.GpuMux)
+            | (ec.Battery is null ? LaptopFeatures.None : LaptopFeatures.Battery)
+            | (ec.LocalDimming is null ? LaptopFeatures.None : LaptopFeatures.LocalDimming);
     }
 }

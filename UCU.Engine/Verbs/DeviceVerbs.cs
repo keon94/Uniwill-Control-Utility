@@ -28,7 +28,7 @@ namespace UCU.Engine
             FriendlyNamePatterns = new[] { "*NVIDIA*" },
         };
 
-        public static void Register(Action<string, VerbHandler> add, IPnpDeviceService devices, IMiniLedService miniLed)
+        public static void Register(Action<string, VerbHandler> add, EcEngineGate gate, IPnpDeviceService devices, IMiniLedService miniLed)
         {
             add(EngineVerbs.Device.GetWebcamStatus, (p, ct) =>
                 Task.FromResult<object?>(ToResult(devices.GetStateAsync(Webcam, ct))));
@@ -53,6 +53,9 @@ namespace UCU.Engine
                 BoolValueDto dto = EngineSerializer.BindParams<BoolValueDto>(p);
                 return Task.FromResult<object?>(miniLed.SetLocalDimming(dto.Value));
             });
+
+            add(EngineVerbs.Device.GetMiniLedDimming, (p, ct) =>
+                Task.FromResult<object?>(gate.Acquire(ec => ec.LocalDimming).IsLocalDimmingOn()));
         }
 
         /// <summary>The dispatcher runs handlers synchronously on the domain queue;

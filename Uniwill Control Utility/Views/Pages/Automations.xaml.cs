@@ -15,6 +15,7 @@ using Uniwill_Control_Utility.Scripts;
 using Uniwill_Control_Utility.Scripts.GPUs.NVIDIA;
 using Uniwill_Control_Utility.Services;
 using Uniwill_Control_Utility.Views.Windows;
+using UCU.Contracts;
 using UCU.Contracts.Capabilities;
 using UCU.Core.Ec;
 using UCU.Core.Supervision;
@@ -346,11 +347,12 @@ namespace Uniwill_Control_Utility.Views.Pages
 
         private void UpdateGpuPowerSavingVisibility()
         {
-            bool isHybrid = false;
+            bool hasMux = ThisLaptop.Supports(LaptopFeatures.GpuMux);
+            bool isHybrid = !hasMux;
 
             try
             {
-                if (_mux is not null)
+                if (_mux is not null && hasMux)
                 {
                     var mode = _mux.GetModeAsync().GetAwaiter().GetResult();
                     isHybrid = mode == GpuMuxMode.Hybrid;

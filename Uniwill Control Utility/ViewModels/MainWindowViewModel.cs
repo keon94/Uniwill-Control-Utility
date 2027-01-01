@@ -10,6 +10,7 @@ using Uniwill_Control_Utility.Services;
 using Uniwill_Control_Utility.Views.Controls;
 using Wpf.Ui;
 using Wpf.Ui.Controls;
+using UCU.Contracts;
 using UCU.Contracts.Capabilities;
 
 namespace Uniwill_Control_Utility.ViewModels
@@ -34,11 +35,8 @@ namespace Uniwill_Control_Utility.ViewModels
         [ObservableProperty]
         private string _lastAppliedSettingsToolTip = string.Empty;
 
-        private readonly IBatteryCapability? _battery;
-
-        public MainWindowViewModel(INavigationService navigationService, IPowerCapability? power = null, IFanCapability? fan = null, IBatteryCapability? battery = null, IDeviceCapability? devices = null)
+        public MainWindowViewModel(INavigationService navigationService, IPowerCapability? power = null, IFanCapability? fan = null, IDeviceCapability? devices = null)
         {
-            _battery = battery;
             RyzenAdj_To_UCU.EcService = power;
             RyzenAdj_To_UCU.FanService = fan;
             // The dGPU PnP mutation (GPU power saving) runs as the engine's device
@@ -48,6 +46,7 @@ namespace Uniwill_Control_Utility.ViewModels
             InitializeViewModel();
             LocalizationService.CultureChanged += OnCultureChanged;
             LastAppliedSettingsService.Changed += OnLastAppliedSettingsChanged;
+            ThisLaptop.FeaturesChanged += () => Application.Current.Dispatcher.InvokeAsync(RefreshNavigationItems);
         }
 
         
@@ -163,7 +162,7 @@ namespace Uniwill_Control_Utility.ViewModels
                 Settings.Default.EnableOverlayNavigation,
                 Settings.Default.EnableAutoNavigation);
             bool hydroUiAvailable = ThisLaptop.Chassis.SupportsWaterCooler;
-            bool lightBarAvailable = _battery is not null;
+            bool lightBarAvailable = true; // A HID device, which the engine does not report on.
 
             NavigationItems.Clear();
 
@@ -187,23 +186,24 @@ namespace Uniwill_Control_Utility.ViewModels
                 NavigationItems.Add(CreateFlydigiNavItem());
             }
 
-            // Fan Control, Keyboard, Light Bar, Battery in nav for Uniwill EC hardware (XMG / TUXEDO).
-            // EC initialization runs asynchronously in DashboardViewModel.OnNavigatedToAsync(),
-            // so we don't block MainWindow construction waiting for the EC handshake.
-            if (_battery is not null)
+            if (ThisLaptop.Supports(LaptopFeatures.FanCurves))
             {
                 NavigationItems.Add(CreateFanControlNavItem());
-
-                createNavItem("Keyboard", "keyboard", "\uE765", typeof(Views.Pages.Keyboard), false);
-
-                if (FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.LightBar, preferences, hydroUiAvailable, lightBarAvailable))
-                {
-                    createNavItem("Light Bar", "lightbar", "\uED39", typeof(Views.Pages.LightBar), false);
-                }
-
-                createNavItem("Battery", "battery", "\uEBAA", typeof(Views.Pages.Battery), false);
-                createNavItem("Display", "display", "\uE7F8", typeof(Views.Pages.Display), false);
             }
+
+            createNavItem("Keyboard", "keyboard", "\uE765", typeof(Views.Pages.Keyboard), false);
+
+            if (FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.LightBar, preferences, hydroUiAvailable, lightBarAvailable))
+            {
+                createNavItem("Light Bar", "lightbar", "\uED39", typeof(Views.Pages.LightBar), false);
+            }
+
+            if (ThisLaptop.Supports(LaptopFeatures.Battery))
+            {
+                createNavItem("Battery", "battery", "\uEBAA", typeof(Views.Pages.Battery), false);
+            }
+
+            createNavItem("Display", "display", "\uE7F8", typeof(Views.Pages.Display), false);
 
             if (FeatureNavigationPolicy.IsVisible(OptionalNavigationFeature.Overlay, preferences, hydroUiAvailable, lightBarAvailable))
             {

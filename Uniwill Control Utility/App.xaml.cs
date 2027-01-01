@@ -1223,11 +1223,16 @@ namespace Uniwill_Control_Utility
             if (!_engineStartedHooked)
             {
                 _engineStartedHooked = true;
-                availability.Started += () => SafeFireAndForget(ApplyDeferredEcSettingsIfPendingAsync());
+                availability.Started += () =>
+                {
+                    SafeFireAndForget(LearnLaptopFeaturesAsync());
+                    SafeFireAndForget(ApplyDeferredEcSettingsIfPendingAsync());
+                };
             }
 
             EngineEnsureOutcome outcome = await EngineLifecycle.EnsureAsync(availability, EngineRpcReachableAsync);
 
+            SafeFireAndForget(LearnLaptopFeaturesAsync());
             await ApplyDeferredEcSettingsIfPendingAsync(outcome);
 
             // The saved toggle is the user's intent; the task is only the machine's state, and
@@ -1237,6 +1242,23 @@ namespace Uniwill_Control_Utility
             ReconcileAutostartTask();
 
             return outcome;
+        }
+
+        /// <summary>Asks the engine what this laptop's EC offers, which the pages follow.</summary>
+        private static async Task LearnLaptopFeaturesAsync()
+        {
+            if (GetService<IEngineCapability>() is not { } engine
+                || GetService<EngineAvailability>() is not { IsRunning: true })
+                return;
+
+            try
+            {
+                ThisLaptop.Learn(await engine.GetInfoAsync().ConfigureAwait(false));
+            }
+            catch (EngineException ex)
+            {
+                _logger?.LogWarning(ex, "The engine did not say what this laptop offers; every page stays");
+            }
         }
 
         /// <summary>

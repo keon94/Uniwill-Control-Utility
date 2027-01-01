@@ -11,30 +11,30 @@ namespace UCU.Engine
         {
             // The gate first: opening the EC can take seconds, and the settle clock starts at
             // the write.
-            ILaptopEc AcquireForModeWrite(string what)
+            IEcPerformanceModes AcquireForModeWrite(string what)
             {
-                ILaptopEc ec = gate.Acquire();
+                IEcPerformanceModes modes = gate.Acquire(ec => ec.PerformanceModes);
                 settle.NoteModeWrite(what);
-                return ec;
+                return modes;
             }
 
             add(EngineVerbs.Power.SetPowerLimit, (p, ct) =>
             {
                 PowerLimitDto dto = EngineSerializer.BindParams<PowerLimitDto>(p);
-                var ec = gate.Acquire();
+                IEcCpuPower cpu = gate.Acquire(ec => ec.CpuPower);
 
                 // The engine has one method per limit; the wire has one verb with a
                 // discriminator, so the client does not need four verbs to set one value.
                 switch (dto.Kind)
                 {
                     case PowerLimitKind.Pl1:
-                        ec.SetPl1(dto.Watts);
+                        cpu.SetPl1(dto.Watts);
                         break;
                     case PowerLimitKind.Pl2:
-                        ec.SetPl2(dto.Watts);
+                        cpu.SetPl2(dto.Watts);
                         break;
                     case PowerLimitKind.Pl4:
-                        ec.SetPl4(dto.Watts);
+                        cpu.SetPl4(dto.Watts);
                         break;
                     case PowerLimitKind.Pl5:
                         // 0x0788 is the EC's cTGP offset (EC-produced), not a limit.
@@ -52,7 +52,7 @@ namespace UCU.Engine
             add(EngineVerbs.Power.ApplyCpuPowerLimits, (p, ct) =>
             {
                 CpuPowerLimitsDto dto = EngineSerializer.BindParams<CpuPowerLimitsDto>(p);
-                gate.Acquire().ApplyCpuPowerLimits(dto.Pl1Watts, dto.Pl2Watts);
+                gate.Acquire(ec => ec.CpuPower).ApplyCpuPowerLimits(dto.Pl1Watts, dto.Pl2Watts);
                 return Task.FromResult<object?>(null);
             });
 
@@ -84,22 +84,22 @@ namespace UCU.Engine
             add(EngineVerbs.Power.ActivateGpuPowerControl, (p, ct) =>
             {
                 GpuPowerControlDto dto = EngineSerializer.BindParams<GpuPowerControlDto>(p);
-                var ec = gate.Acquire();
-                ec.ActivateGpuPowerControl(dto.CtgpOffset, dto.DbOffset);
-                ClampUnlockToEcCeiling(romOverrides, ec, dto.CtgpOffset);
+                IEcGpuPower gpu = gate.Acquire(ec => ec.GpuPower);
+                gpu.ActivateGpuPowerControl(dto.CtgpOffset, dto.DbOffset);
+                ClampUnlockToEcCeiling(romOverrides, gpu, dto.CtgpOffset);
                 return Task.FromResult<object?>(null);
             });
 
             add(EngineVerbs.Power.GetGpuPowerInfo, (p, ct) =>
-                Task.FromResult<object?>(gate.Acquire().GetGpuPowerInfo()));
+                Task.FromResult<object?>(gate.Acquire(ec => ec.GpuPower).GetGpuPowerInfo()));
 
             add(EngineVerbs.Power.GetContractTruth, (p, ct) =>
             {
                 // The drift oracle (U-107): the GPU cTGP/DB bytes and the CPU
                 // PL wattage pair in one serialized power-domain pass, so a
                 // heal decision never races a half-updated register set.
-                var ec = gate.Acquire();
-                GpuPowerControlStateBytes gpu = ec.GetGpuPowerControlState();
+                GpuPowerControlStateBytes gpu = gate.Acquire(ec => ec.GpuPower).GetGpuPowerControlState();
+                IEcCpuPower cpu = gate.Acquire(ec => ec.CpuPower);
 
                 return Task.FromResult<object?>(new PowerContractTruthDto
                 {
@@ -108,8 +108,8 @@ namespace UCU.Engine
                     GpuTpp = gpu.Tpp,
                     GpuDb = gpu.Db,
                     GpuCustomProfileActive = gpu.CustomProfileActive,
-                    Pl1 = ec.GetPl1(),
-                    Pl2 = ec.GetPl2(),
+                    Pl1 = cpu.GetPl1(),
+                    Pl2 = cpu.GetPl2(),
                 });
             });
 
@@ -121,16 +121,16 @@ namespace UCU.Engine
                 // ApplyCpuPowerLimits validate their ranges exactly as the
                 // preset path does (out-of-range → InvalidValue, EC untouched).
                 HealContractDto dto = EngineSerializer.BindParams<HealContractDto>(p);
-                var ec = gate.Acquire();
 
                 if (dto.ApplyGpu)
                 {
-                    ec.ActivateGpuPowerControl(dto.GpuCtgpOffset, dto.GpuDbOffset);
-                    ClampUnlockToEcCeiling(romOverrides, ec, dto.GpuCtgpOffset);
+                    IEcGpuPower gpu = gate.Acquire(ec => ec.GpuPower);
+                    gpu.ActivateGpuPowerControl(dto.GpuCtgpOffset, dto.GpuDbOffset);
+                    ClampUnlockToEcCeiling(romOverrides, gpu, dto.GpuCtgpOffset);
                 }
 
                 if (dto.ApplyCpu)
-                    ec.ApplyCpuPowerLimits(dto.Pl1Watts, dto.Pl2Watts);
+                    gate.Acquire(ec => ec.CpuPower).ApplyCpuPowerLimits(dto.Pl1Watts, dto.Pl2Watts);
 
                 return Task.FromResult<object?>(null);
             });
@@ -140,12 +140,12 @@ namespace UCU.Engine
             // 0x0726 writer (the activation handshake's bit-7 gates, the
             // stock-mode clear) — one queue, no interleaved RMW race.
             add(EngineVerbs.Power.GetAcRecovery, (p, ct) =>
-                Task.FromResult<object?>(gate.Acquire().GetAcRecoveryEnabled()));
+                Task.FromResult<object?>(gate.Acquire(ec => ec.AcRecovery).GetAcRecoveryEnabled()));
 
             add(EngineVerbs.Power.SetAcRecovery, (p, ct) =>
             {
                 DeviceToggleDto dto = EngineSerializer.BindParams<DeviceToggleDto>(p);
-                return Task.FromResult<object?>(gate.Acquire().SetAcRecoveryEnabled(dto.Enabled));
+                return Task.FromResult<object?>(gate.Acquire(ec => ec.AcRecovery).SetAcRecoveryEnabled(dto.Enabled));
             });
 
             // Liquid-cooler EC flag (US-04): bit 1 of 0x07C7. Rides the POWER domain so
@@ -155,7 +155,7 @@ namespace UCU.Engine
             add(EngineVerbs.Power.SetLiquidCooler, (p, ct) =>
             {
                 DeviceToggleDto dto = EngineSerializer.BindParams<DeviceToggleDto>(p);
-                return Task.FromResult<object?>(gate.Acquire().SetLiquidCoolerAttached(dto.Enabled));
+                return Task.FromResult<object?>(gate.Acquire(ec => ec.LiquidCooling).SetLiquidCoolerAttached(dto.Enabled));
             });
         }
 
@@ -166,9 +166,9 @@ namespace UCU.Engine
         /// the target (and with it the driver request and the laptop budget) to it. A ceiling
         /// the EC did not answer a DefaultTGP for is skipped: the offset alone is not watts.
         /// </summary>
-        private static void ClampUnlockToEcCeiling(IGpuRomOverrideService romOverrides, ILaptopEc ec, int ctgpOffset)
+        private static void ClampUnlockToEcCeiling(IGpuRomOverrideService romOverrides, IEcGpuPowerControl gpu, int ctgpOffset)
         {
-            GpuPowerInfoDto info = ec.GetGpuPowerInfo();
+            GpuPowerInfoDto info = gpu.GetGpuPowerInfo();
             if (info.Supported)
                 romOverrides.ClampTargetToEcCeiling((ctgpOffset + info.DefaultTgpWatts) * 1000);
         }
