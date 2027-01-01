@@ -47,6 +47,32 @@ public sealed class PowerProfileStoreTests
     }
 
     [Fact]
+    public void NextCategory_BringsBackThePresetLastUsedThere()
+    {
+        var normal = new PowerProfile { Category = PresetCategory.Office, Name = "Normal" };
+        var low = new PowerProfile { Category = PresetCategory.Office, Name = "Low Power" };
+        var quiet = new PowerProfile { Category = PresetCategory.Turbo, Name = "Quiet" };
+        var catalog = new PowerProfileCatalog(new[] { normal, low, quiet });
+
+        string lastUsed = new[] { low.Key, quiet.Key, normal.Key }.Aggregate("", catalog.WithLastUsed);
+
+        Assert.Equal("Gaming (Default)", catalog.InNextCategory(normal.Key, lastUsed).DisplayName);
+        Assert.Equal("Turbo (Quiet)", catalog.InNextCategory("Gaming", lastUsed).DisplayName);
+        Assert.Equal("Office (Normal)", catalog.InNextCategory(quiet.Key, lastUsed).DisplayName);
+    }
+
+    [Fact]
+    public void NextCategory_FallsBackToTheDefault_WhenThePresetIsGone()
+    {
+        var gone = new PowerProfile { Category = PresetCategory.Turbo, Name = "Gone" };
+        string lastUsed = new PowerProfileCatalog(new[] { gone }).WithLastUsed("", gone.Key);
+        var catalog = new PowerProfileCatalog(Array.Empty<PowerProfile>());
+
+        Assert.Equal("Turbo (Default)", catalog.InNextCategory("Gaming", lastUsed).DisplayName);
+        Assert.Equal("Office (Default)", catalog.InNextCategory(gone.Key, lastUsed).DisplayName);
+    }
+
+    [Fact]
     public void ProfileKeys_RoundTrip()
     {
         var id = Guid.NewGuid();

@@ -121,6 +121,18 @@ namespace Uniwill_Control_Utility.Properties {
         
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string lastUsedPresets {
+            get {
+                return ((string)(this["lastUsedPresets"]));
+            }
+            set {
+                this["lastUsedPresets"] = value;
+            }
+        }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("75")]
         public double customSustained {
             get {

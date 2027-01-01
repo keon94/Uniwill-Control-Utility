@@ -47,5 +47,35 @@ namespace Uniwill_Control_Utility.Models
 
             return profile is null ? null : new PresetSelection(profile.Category, profile);
         }
+
+        /// <summary>
+        /// Adds <paramref name="key"/> to <paramref name="lastUsed"/>, the last preset used in each
+        /// category as a comma-separated list of keys. It replaces the one of its own category.
+        /// </summary>
+        public string WithLastUsed(string lastUsed, string key)
+        {
+            if (Resolve(key) is not { } used)
+                return lastUsed;
+
+            IEnumerable<string> others = Selections(lastUsed).Where(s => s.Category != used.Category).Select(s => s.Key);
+            return string.Join(',', others.Append(used.Key));
+        }
+
+        /// <summary>
+        /// The category after the current preset's, wrapping, with the preset last used in it, or
+        /// its Default when there is none. A current key that names nothing starts at the first.
+        /// </summary>
+        public PresetSelection InNextCategory(string? currentKey, string lastUsed)
+        {
+            PresetCategory[] categories = Enum.GetValues<PresetCategory>();
+            int current = Resolve(currentKey) is { } running ? Array.IndexOf(categories, running.Category) : -1;
+            PresetCategory next = categories[(current + 1) % categories.Length];
+
+            return Selections(lastUsed).FirstOrDefault(s => s.Category == next) ?? new PresetSelection(next, null);
+        }
+
+        /// <summary>The listed presets that still exist.</summary>
+        private IEnumerable<PresetSelection> Selections(string keys) =>
+            keys.Split(',').Select(Resolve).OfType<PresetSelection>();
     }
 }

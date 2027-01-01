@@ -2,7 +2,6 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Serilog;
-using Uniwill_Control_Utility.Properties;
 using UCU.Core.Supervision;
 
 namespace Uniwill_Control_Utility.Services
@@ -55,11 +54,7 @@ namespace Uniwill_Control_Utility.Services
                 (profile, display) => PresetProfileApplier.ApplyProfileAsync(
                     profile, display ?? PresetProfileApplier.DisplayName(profile)),
                 () => AdaptiveGame.ReplacesPreset,
-                profile =>
-                {
-                    Settings.Default.presetProfile = profile;
-                    Settings.Default.Save();
-                })
+                PresetProfiles.SaveChoice)
         {
         }
 

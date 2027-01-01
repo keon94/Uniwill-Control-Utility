@@ -15,9 +15,9 @@ using UCU.Core.Supervision;
 namespace Uniwill_Control_Utility.Services
 {
     /// <summary>
-    /// The laptop's Performance button switches UCU's presets: each press runs the next one of
-    /// <see cref="PresetProfileApplier.GetCycleProfileNames"/>, the same way a click on the Presets
-    /// page does, and says so in a toast. Hearing the button is the vendor's part
+    /// The laptop's Performance button switches between Office, Gaming and Turbo: each press runs
+    /// <see cref="PresetProfiles.InNextCategory"/>, the same way a click on the Presets page does,
+    /// and says so in a toast. Hearing the button is the vendor's part
     /// (<see cref="UCU.Platform.Devices.IDeviceVendor.WatchPerformanceButton"/>).
     /// </summary>
     public sealed class QKeyButtonService : IHostedService, IDisposable
@@ -119,22 +119,14 @@ namespace Uniwill_Control_Utility.Services
                     return;
                 }
 
-                // Every preset, category by category, wrapping: the press comes from the
-                // EC event rather than a firmware latch, so a profile never takes the
-                // button dead and can sit in the cycle. The running preset is resolved,
-                // so an older build's key still finds its place.
-                string[] names = PresetProfileApplier.GetCycleProfileNames();
-                string? current = PresetProfiles.Resolve(Settings.Default.presetProfile)?.Key;
-                int idx = Array.FindIndex(names, name => string.Equals(name, current, StringComparison.OrdinalIgnoreCase));
-                string next = names[(idx + 1) % names.Length];
-
-                string displayName = PresetProfileApplier.DisplayName(next);
+                PresetSelection next = PresetProfiles.InNextCategory;
+                string displayName = next.DisplayName;
 
                 // The press is an intent, not a direct apply: the arbiter serializes it
                 // against UI/automation/boot applies, enforces the Adaptive-ownership rule
                 // (the local check above stays for the site-specific log), and persists the
                 // selection per the policy's persistence rules.
-                var pressResult = await _arbiter.RequestAsync(PresetIntentSource.HardwarePhysicalButton, next);
+                var pressResult = await _arbiter.RequestAsync(PresetIntentSource.HardwarePhysicalButton, next.Key);
                 if (!pressResult.Applied)
                     return;
 

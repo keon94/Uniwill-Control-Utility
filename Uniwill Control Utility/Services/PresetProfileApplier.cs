@@ -24,14 +24,6 @@ namespace Uniwill_Control_Utility.Services
     /// </summary>
     public static class PresetProfileApplier
     {
-        /// <summary>Every preset key the user can pick, category by category, Default first.</summary>
-        public static string[] GetProfileNames() =>
-            PresetProfiles.Catalog.All().Select(s => s.Key).ToArray();
-
-        /// <summary>The presets the Performance button cycles through: all of them.</summary>
-        public static string[] GetCycleProfileNames() => GetProfileNames();
-
-
         /// <summary>
         /// True for a category's Default profile, which hands CPU limits, GPU power and the
         /// fans to the firmware's own per-mode table. The stored key is the bare category name.

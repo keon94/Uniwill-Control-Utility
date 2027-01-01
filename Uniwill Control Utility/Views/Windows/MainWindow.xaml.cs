@@ -531,14 +531,14 @@ namespace Uniwill_Control_Utility.Views.Windows
             PresetSelection? automated = Settings.Default.EnableAutoNavigation && !afterCrash
                 ? PresetProfiles.Resolve(Views.Pages.Automations.ResolveProfileName(PowerStateSettings.For(PowerSource.Read()).Preset))
                 : null;
-            if (automated is null)
-                return PresetProfiles.Resolve(Settings.Default.presetProfile);
+            PresetSelection? preset = automated ?? PresetProfiles.Resolve(Settings.Default.presetProfile);
 
             // Saved, because the saved key is also the running preset's: the window shows it,
             // and a resume or a cooler change applies it again. A BootRestore saves nothing.
-            Settings.Default.presetProfile = automated.Key;
-            Settings.Default.Save();
-            return automated;
+            // The safe preset after a crash is not one the user used.
+            if (preset is not null && !afterCrash)
+                PresetProfiles.SaveChoice(preset.Key);
+            return preset;
         }
 
         private static async Task ApplyOnStartCore()
