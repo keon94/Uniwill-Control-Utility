@@ -28,7 +28,7 @@
                     <ui:TextBlock Margin="0,2,0,2"
                                   FontTypography="Caption"
                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                  Text="For AMD processors on charger power, in presets that set their own power limits."
+                                  Text="For AMD processors, in presets that set their own power limits."
                                   TextWrapping="Wrap" />
                 </StackPanel>
                 <ui:ToggleSwitch x:Name="togEnabled"
@@ -40,6 +40,29 @@
                                  Click="togEnabled_Click" />
             </Grid>
             <StackPanel x:Name="panelNumbers">
+                <Border Height="1" Margin="-58,12,-46,12"
+                        Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,16,0">
+                        <ui:TextBlock FontTypography="Body" Text="Also on battery" />
+                        <ui:TextBlock Margin="0,2,0,2"
+                                      FontTypography="Caption"
+                                      Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                      Text="TjMax and the CPU fan only. The power limit stays as it is."
+                                      TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ui:ToggleSwitch x:Name="togOnBattery"
+                                     Grid.Column="1"
+                                     LabelPosition="Left"
+                                     OnContent="On"
+                                     OffContent="Off"
+                                     VerticalAlignment="Center"
+                                     Click="togOnBattery_Click" />
+                </Grid>
                 <controls:SettingNumberRow Setting="CpuThrottlingClockMhz" Minimum="600" Maximum="3000" Step="100"
                                            Header="CPU clock to act below (MHz)"
                                            Message="Below this clock the CPU counts as choked, if it has work to do and is at its power or temperature limit" />

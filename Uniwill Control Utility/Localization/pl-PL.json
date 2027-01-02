@@ -1247,7 +1247,6 @@
   "Sustained power: {0} W instead of {1} W": "Moc ciągła: {0} W zamiast {1} W",
   "TjMax: {0} °C instead of {1} °C": "TjMax: {0} °C zamiast {1} °C",
   "CPU Throttling Prevention is at work": "Zapobieganie dławieniu CPU działa",
-  "For AMD processors on charger power, in presets that set their own power limits.": "Dla procesorów AMD na zasilaczu, w presetach z własnymi limitami mocy.",
   "Added to the CPU fan's curve while the CPU is too hot, up to the temporary maximum drawn in Fan Control. 0 leaves the fan alone.": "Dodawane do krzywej wentylatora CPU, gdy CPU jest zbyt gorący, do tymczasowego maksimum narysowanego w sterowaniu wentylatorami. 0 nie zmienia wentylatora.",
   "CPU fan: up to {0} % above its curve": "Wentylator CPU: do {0} % powyżej krzywej",
   "Order against heat": "Kolejność przeciw ciepłu",
@@ -1255,5 +1254,8 @@
   "TjMax, then CPU fan": "TjMax, potem wentylator CPU",
   "CPU fan, then TjMax": "Wentylator CPU, potem TjMax",
   "Edit the temporary maximum": "Edytuj tymczasowe maksimum",
-  "How fast the CPU fan may run for a while at each temperature, when CPU Throttling Prevention needs it. The dashed line.": "Jak szybko wentylator CPU może przez pewien czas pracować w każdej temperaturze, gdy wymaga tego zapobieganie dławieniu CPU. Linia przerywana."
+  "How fast the CPU fan may run for a while at each temperature, when CPU Throttling Prevention needs it. The dashed line.": "Jak szybko wentylator CPU może przez pewien czas pracować w każdej temperaturze, gdy wymaga tego zapobieganie dławieniu CPU. Linia przerywana.",
+  "For AMD processors, in presets that set their own power limits.": "Dla procesorów AMD, w presetach z własnymi limitami mocy.",
+  "Also on battery": "Także na baterii",
+  "TjMax and the CPU fan only. The power limit stays as it is.": "Tylko TjMax i wentylator CPU. Limit mocy pozostaje bez zmian."
 }

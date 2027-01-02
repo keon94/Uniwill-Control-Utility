@@ -1247,7 +1247,6 @@
   "Sustained power: {0} W instead of {1} W": "持續功率：{0} W，而非 {1} W",
   "TjMax: {0} °C instead of {1} °C": "TjMax：{0} °C，而非 {1} °C",
   "CPU Throttling Prevention is at work": "CPU 降頻防護正在運作",
-  "For AMD processors on charger power, in presets that set their own power limits.": "適用於接駁充電器的 AMD 處理器，以及自行設定功率限制的預設。",
   "Added to the CPU fan's curve while the CPU is too hot, up to the temporary maximum drawn in Fan Control. 0 leaves the fan alone.": "CPU 過熱時加到 CPU 風扇曲線上，最高至風扇控制中繪製的臨時最大值。0 表示不改變風扇。",
   "CPU fan: up to {0} % above its curve": "CPU 風扇：最多高於曲線 {0} %",
   "Order against heat": "應對過熱的次序",
@@ -1255,5 +1254,8 @@
   "TjMax, then CPU fan": "先 TjMax，後 CPU 風扇",
   "CPU fan, then TjMax": "先 CPU 風扇，後 TjMax",
   "Edit the temporary maximum": "編輯臨時最大值",
-  "How fast the CPU fan may run for a while at each temperature, when CPU Throttling Prevention needs it. The dashed line.": "CPU 降頻防護需要時，CPU 風扇在各溫度下可以暫時達到的轉速。以虛線顯示。"
+  "How fast the CPU fan may run for a while at each temperature, when CPU Throttling Prevention needs it. The dashed line.": "CPU 降頻防護需要時，CPU 風扇在各溫度下可以暫時達到的轉速。以虛線顯示。",
+  "For AMD processors, in presets that set their own power limits.": "適用於 AMD 處理器，以及自行設定功率限制的預設。",
+  "Also on battery": "使用電池時亦啟用",
+  "TjMax and the CPU fan only. The power limit stays as it is.": "僅限 TjMax 和 CPU 風扇。功率限制維持不變。"
 }

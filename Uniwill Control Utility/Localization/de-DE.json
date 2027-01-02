@@ -1247,7 +1247,6 @@
   "Sustained power: {0} W instead of {1} W": "Dauerleistung: {0} W statt {1} W",
   "TjMax: {0} °C instead of {1} °C": "TjMax: {0} °C statt {1} °C",
   "CPU Throttling Prevention is at work": "Der CPU-Drosselungsschutz greift ein",
-  "For AMD processors on charger power, in presets that set their own power limits.": "Für AMD-Prozessoren im Netzbetrieb, in Presets mit eigenen Leistungslimits.",
   "Added to the CPU fan's curve while the CPU is too hot, up to the temporary maximum drawn in Fan Control. 0 leaves the fan alone.": "Kommt zur Kurve des CPU-Lüfters hinzu, solange die CPU zu heiß ist, bis zum vorübergehenden Maximum, das in der Lüftersteuerung eingezeichnet ist. 0 lässt den Lüfter unverändert.",
   "CPU fan: up to {0} % above its curve": "CPU-Lüfter: bis zu {0} % über seiner Kurve",
   "Order against heat": "Reihenfolge gegen Hitze",
@@ -1255,5 +1254,8 @@
   "TjMax, then CPU fan": "TjMax, dann CPU-Lüfter",
   "CPU fan, then TjMax": "CPU-Lüfter, dann TjMax",
   "Edit the temporary maximum": "Vorübergehendes Maximum bearbeiten",
-  "How fast the CPU fan may run for a while at each temperature, when CPU Throttling Prevention needs it. The dashed line.": "Wie schnell der CPU-Lüfter bei jeder Temperatur vorübergehend laufen darf, wenn der CPU-Drosselungsschutz es braucht. Die gestrichelte Linie."
+  "How fast the CPU fan may run for a while at each temperature, when CPU Throttling Prevention needs it. The dashed line.": "Wie schnell der CPU-Lüfter bei jeder Temperatur vorübergehend laufen darf, wenn der CPU-Drosselungsschutz es braucht. Die gestrichelte Linie.",
+  "For AMD processors, in presets that set their own power limits.": "Für AMD-Prozessoren, in Presets mit eigenen Leistungslimits.",
+  "Also on battery": "Auch im Akkubetrieb",
+  "TjMax and the CPU fan only. The power limit stays as it is.": "Nur TjMax und der CPU-Lüfter. Das Leistungslimit bleibt, wie es ist."
 }

@@ -1247,7 +1247,6 @@
   "Sustained power: {0} W instead of {1} W": "Aanhoudend vermogen: {0} W in plaats van {1} W",
   "TjMax: {0} °C instead of {1} °C": "TjMax: {0} °C in plaats van {1} °C",
   "CPU Throttling Prevention is at work": "CPU-throttling voorkomen is aan het werk",
-  "For AMD processors on charger power, in presets that set their own power limits.": "Voor AMD-processors op netstroom, in presets die hun eigen vermogenslimieten instellen.",
   "Added to the CPU fan's curve while the CPU is too hot, up to the temporary maximum drawn in Fan Control. 0 leaves the fan alone.": "Komt bij de curve van de CPU-ventilator zolang de CPU te heet is, tot het tijdelijke maximum dat in Ventilatorregeling is getekend. 0 laat de ventilator met rust.",
   "CPU fan: up to {0} % above its curve": "CPU-ventilator: tot {0} % boven zijn curve",
   "Order against heat": "Volgorde tegen hitte",
@@ -1255,5 +1254,8 @@
   "TjMax, then CPU fan": "TjMax, daarna CPU-ventilator",
   "CPU fan, then TjMax": "CPU-ventilator, daarna TjMax",
   "Edit the temporary maximum": "Tijdelijk maximum bewerken",
-  "How fast the CPU fan may run for a while at each temperature, when CPU Throttling Prevention needs it. The dashed line.": "Hoe snel de CPU-ventilator bij elke temperatuur tijdelijk mag draaien, als het voorkomen van CPU-throttling dat nodig heeft. De stippellijn."
+  "How fast the CPU fan may run for a while at each temperature, when CPU Throttling Prevention needs it. The dashed line.": "Hoe snel de CPU-ventilator bij elke temperatuur tijdelijk mag draaien, als het voorkomen van CPU-throttling dat nodig heeft. De stippellijn.",
+  "For AMD processors, in presets that set their own power limits.": "Voor AMD-processors, in presets die hun eigen vermogenslimieten instellen.",
+  "Also on battery": "Ook op de accu",
+  "TjMax and the CPU fan only. The power limit stays as it is.": "Alleen TjMax en de CPU-ventilator. De vermogenslimiet blijft zoals die is."
 }

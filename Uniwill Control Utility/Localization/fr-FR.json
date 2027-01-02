@@ -1247,7 +1247,6 @@
   "Sustained power: {0} W instead of {1} W": "Puissance soutenue : {0} W au lieu de {1} W",
   "TjMax: {0} °C instead of {1} °C": "TjMax : {0} °C au lieu de {1} °C",
   "CPU Throttling Prevention is at work": "La prévention du bridage CPU est à l'œuvre",
-  "For AMD processors on charger power, in presets that set their own power limits.": "Pour les processeurs AMD sur secteur, dans les préréglages qui fixent leurs propres limites de puissance.",
   "Added to the CPU fan's curve while the CPU is too hot, up to the temporary maximum drawn in Fan Control. 0 leaves the fan alone.": "S'ajoute à la courbe du ventilateur du CPU tant que le CPU est trop chaud, jusqu'au maximum temporaire tracé dans le contrôle des ventilateurs. 0 ne touche pas au ventilateur.",
   "CPU fan: up to {0} % above its curve": "Ventilateur du CPU : jusqu'à {0} % au-dessus de sa courbe",
   "Order against heat": "Ordre contre la chaleur",
@@ -1255,5 +1254,8 @@
   "TjMax, then CPU fan": "TjMax, puis ventilateur du CPU",
   "CPU fan, then TjMax": "Ventilateur du CPU, puis TjMax",
   "Edit the temporary maximum": "Modifier le maximum temporaire",
-  "How fast the CPU fan may run for a while at each temperature, when CPU Throttling Prevention needs it. The dashed line.": "La vitesse à laquelle le ventilateur du CPU peut tourner temporairement à chaque température, quand la prévention du bridage en a besoin. La ligne en pointillés."
+  "How fast the CPU fan may run for a while at each temperature, when CPU Throttling Prevention needs it. The dashed line.": "La vitesse à laquelle le ventilateur du CPU peut tourner temporairement à chaque température, quand la prévention du bridage en a besoin. La ligne en pointillés.",
+  "For AMD processors, in presets that set their own power limits.": "Pour les processeurs AMD, dans les préréglages qui fixent leurs propres limites de puissance.",
+  "Also on battery": "Aussi sur batterie",
+  "TjMax and the CPU fan only. The power limit stays as it is.": "Seulement TjMax et le ventilateur du CPU. La limite de puissance ne change pas."
 }
