@@ -74,6 +74,8 @@ namespace Uniwill_Control_Utility.Views.Controls
         {
             InitializeComponent();
             ConfigureFrequency();
+            cardGpuUnlock.PresetTgp = () => ShownHalf is null ? null : sdNvPower.Value;
+            cardGpuUnlock.UnlockedAt += ShowUnlockTarget;
             _ready = true;
             Loaded += OnLoaded;
             Loaded += (_, _) => tbTwoThumbs.Visibility = RaisableLimit.IsRaisable ? Visibility.Visible : Visibility.Collapsed;
@@ -100,6 +102,25 @@ namespace Uniwill_Control_Utility.Views.Controls
             get => cardCurves.Visibility == Visibility.Visible;
             set => cardCurves.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
         }
+
+        /// <summary>
+        /// Shows Extra GPU power among the App-based GPU settings. Adaptive Mode leaves this off:
+        /// it is one setting for the whole machine, not a game's.
+        /// </summary>
+        public bool ShowGpuUnlock
+        {
+            get => _showGpuUnlock;
+            set
+            {
+                _showGpuUnlock = value;
+                applyGpuTuningState();
+            }
+        }
+
+        private bool _showGpuUnlock;
+
+        /// <summary>The Extra GPU power card; its host refreshes it and shows its numbers.</summary>
+        public GpuUnlockCard GpuUnlock => cardGpuUnlock;
 
         /// <summary>
         /// The parts this editor shows and writes: Adaptive Mode has a card per part, each with
@@ -182,9 +203,6 @@ namespace Uniwill_Control_Utility.Views.Controls
 
         /// <summary>Whether the NVIDIA card is shown: assumed until <see cref="RefreshAsync"/> looked.</summary>
         public bool HasNvidia => _hasNvidia;
-
-        /// <summary>The TGP slider's value in watts, as it stands.</summary>
-        public double GpuTgp => sdNvPower.Value;
 
         /// <summary>
         /// Whether the shown values are for liquid cooling: the shown half, or for a Default the
@@ -936,10 +954,10 @@ namespace Uniwill_Control_Utility.Views.Controls
         }
 
         /// <summary>
-        /// Who tunes the GPU, on the card. App-based shows all of UCU's controls: power,
-        /// Dynamic Boost, the clock offsets and the V-F curve. External collapses them to the tool's
-        /// profile picker: nothing UCU would write reaches the GPU. The App-based | External
-        /// switch shows only when Settings names an external tuner.
+        /// Who tunes the GPU, on the card. Off, UCU does, and the card shows all App-based
+        /// controls: power, Dynamic Boost, the clock offsets, the V-F curve and Extra GPU power.
+        /// On, only the tool's profile picker is left: nothing UCU would write reaches the GPU.
+        /// The switch shows only when Settings names an external tuner.
         /// </summary>
         private void applyGpuTuningState()
         {
@@ -947,12 +965,12 @@ namespace Uniwill_Control_Utility.Views.Controls
             bool external = GpuTuner.IsExternal;
 
             GpuTuningRow.Visibility = choice is null ? Visibility.Collapsed : Visibility.Visible;
-            rbGpuExternal.IsEnabled = GpuTuner.ExternalAvailable;
+            togGpuExternal.IsEnabled = GpuTuner.ExternalAvailable;
             tbGpuTuningCaption.Text = choice is null ? ""
                 : GpuTuner.ExternalAvailable ? LocalizationService.Format("External hands the GPU's clocks and power to {0}.", choice.DisplayName)
                 : LocalizationService.Format("{0} was not found on this PC.", choice.DisplayName);
             _syncingGpuTuning = true;
-            try { (external ? rbGpuExternal : rbGpuAppBased).IsChecked = true; }
+            try { togGpuExternal.IsChecked = external; }
             finally { _syncingGpuTuning = false; }
 
             GpuPowerControlsPanel.Visibility = external ? Visibility.Collapsed : Visibility.Visible;
@@ -961,12 +979,13 @@ namespace Uniwill_Control_Utility.Views.Controls
                 ShowTunerProfile(ShownHalf?.GpuTunerProfileId);
 
             GpuClockControlsPanel.Visibility = external ? Visibility.Collapsed : Visibility.Visible;
+            cardGpuUnlock.Visibility = ShowGpuUnlock && !external ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        private void rbGpuTuning_Checked(object sender, RoutedEventArgs e)
+        private void togGpuExternal_Changed(object sender, RoutedEventArgs e)
         {
             if (!_syncingGpuTuning)
-                GpuTuner.UseExternal(sender == rbGpuExternal);
+                GpuTuner.UseExternal(togGpuExternal.IsChecked == true);
         }
 
         /// <summary>

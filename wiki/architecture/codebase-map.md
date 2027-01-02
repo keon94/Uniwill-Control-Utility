@@ -124,7 +124,6 @@ The app projects contain about 60,800 C# lines and 14,500 XAML lines; the engine
 | `Views/Pages/Keyboard.xaml.cs` | 2,731 |
 | `Services/FlydigiCoolerHidService.cs` | 2,439 |
 | `Views/Pages/Adaptive.xaml.cs` | 1,975 |
-| `Views/Pages/Presets.xaml.cs` | 1,488 |
 | `Views/Pages/FanControl.xaml.cs` | 1,397 |
 
 ## Generated and bundled content

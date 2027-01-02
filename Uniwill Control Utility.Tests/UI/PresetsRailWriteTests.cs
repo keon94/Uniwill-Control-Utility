@@ -28,7 +28,7 @@ public sealed class PresetsRailWriteTests
 
         // The card is only re-read, so a preset that moved the EC's GPU ceiling still shows the
         // driver's numbers.
-        Assert.Contains("await RefreshRomOverrideAsync()", body, StringComparison.Ordinal);
+        Assert.Contains("await tuningEditor.GpuUnlock.RefreshRomOverrideAsync()", body, StringComparison.Ordinal);
 
         // The same holds on the boot / tray / watcher path, which has one apply for all of them.
         string applier = ReadApplier();
@@ -40,7 +40,7 @@ public sealed class PresetsRailWriteTests
     [Fact]
     public void TheRailsApplyWritesAndPersistsWithoutAPreset()
     {
-        string body = MethodBody(ReadPresetsPage(), "private async Task ApplyRailLimitsAsync()");
+        string body = MethodBody(ReadCard(), "private async Task ApplyRailLimitsAsync()");
 
         // The same capability call the write has always been: three slider values, the verb that
         // saves a successful selection beside the originals for the next boot.
@@ -61,8 +61,8 @@ public sealed class PresetsRailWriteTests
         Assert.Contains("_railLimitsError = ex.Message;", body, StringComparison.Ordinal);
 
         // The button that fires it, and the handler behind it.
-        string xaml = ReadPresetsXaml();
-        string tag = Handler(xaml, "<ui:Button x:Name=\"btnRailApply\"", "</ui:Button>");
+        string xaml = ReadCardXaml();
+        string tag = Handler(xaml, "<ui:Button x:Name=\"btnRailApply\"", "/>");
         Assert.Contains("Content=\"Apply limits\"", tag, StringComparison.Ordinal);
         Assert.Contains("Appearance=\"Primary\"", tag, StringComparison.Ordinal);
         Assert.Contains("Click=\"btnRailApply_Click\"", tag, StringComparison.Ordinal);
@@ -75,28 +75,28 @@ public sealed class PresetsRailWriteTests
         Assert.True(sliders >= 0 && row > sliders && button > row,
             "Apply limits follows the sliders in one row under them.");
 
-        string render = MethodBody(ReadPresetsPage(), "private void RenderRailLimits()");
+        string render = MethodBody(ReadCard(), "private void RenderRailLimits()");
         Assert.Contains("bool usable = applied && bounded && !_railLimitsBusy;", render, StringComparison.Ordinal);
         Assert.Contains("spRailControls.IsEnabled = usable;", render, StringComparison.Ordinal);
         Assert.Contains("RefreshRailApply();", render, StringComparison.Ordinal);
 
         // Lit only while the rows are usable and a slider stands off the driver's value.
         Assert.Contains("btnRailApply.IsEnabled = spRailControls.IsEnabled && RailSlidersMoved();",
-            ReadPresetsPage(), StringComparison.Ordinal);
+            ReadCard(), StringComparison.Ordinal);
 
-        Assert.Contains("private async void btnRailApply_Click(", ReadPresetsPage(), StringComparison.Ordinal);
+        Assert.Contains("private async void btnRailApply_Click(", ReadCard(), StringComparison.Ordinal);
     }
 
     [Fact]
     public void TheSlidersSayTheyStandOnTheirOwn()
     {
-        string xaml = ReadPresetsXaml();
+        string xaml = ReadCardXaml();
         Assert.Contains("Text=\"Standalone: these currents are not saved with a preset.\"",
             xaml, StringComparison.Ordinal);
 
         // The gating note stays as it was; the board input is still settable up to the driver's
         // policy maximum, and the card carries no adapter warning about it.
-        string page = ReadPresetsPage();
+        string page = ReadCard();
         Assert.Contains("Available once Extra GPU power is unlocked.", page, StringComparison.Ordinal);
         Assert.DoesNotContain("tbRailCaution", page, StringComparison.Ordinal);
 
@@ -110,7 +110,7 @@ public sealed class PresetsRailWriteTests
     {
         // The sliders and the row under them - the quick sets and Apply limits - are separated by
         // exactly one rule: no trailing rule on the sliders plus another on the row.
-        string xaml = ReadPresetsXaml();
+        string xaml = ReadCardXaml();
         int start = xaml.IndexOf("x:Name=\"sdRailBoardInput\"", StringComparison.Ordinal);
         int end = xaml.IndexOf("x:Name=\"spRomActionRow\"", StringComparison.Ordinal);
 
@@ -146,8 +146,11 @@ public sealed class PresetsRailWriteTests
     private static string ReadPresetsPage() =>
         File.ReadAllText(Path.Combine(RepositoryRoot(), "Uniwill Control Utility", "Views", "Pages", "Presets.xaml.cs"));
 
-    private static string ReadPresetsXaml() =>
-        File.ReadAllText(Path.Combine(RepositoryRoot(), "Uniwill Control Utility", "Views", "Pages", "Presets.xaml"));
+    private static string ReadCard() =>
+        File.ReadAllText(Path.Combine(RepositoryRoot(), "Uniwill Control Utility", "Views", "Controls", "GpuUnlockCard.xaml.cs"));
+
+    private static string ReadCardXaml() =>
+        File.ReadAllText(Path.Combine(RepositoryRoot(), "Uniwill Control Utility", "Views", "Controls", "GpuUnlockCard.xaml"));
 
     private static string ReadApplier() =>
         File.ReadAllText(Path.Combine(RepositoryRoot(), "Uniwill Control Utility", "Services", "PresetProfileApplier.cs"));
