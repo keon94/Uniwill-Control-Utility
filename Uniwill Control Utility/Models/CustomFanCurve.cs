@@ -11,12 +11,16 @@ namespace Uniwill_Control_Utility.Models
 
         public int[] Duties { get; set; } = Array.Empty<int>();
 
+        /// <summary>See <see cref="EcFanCurve.MaxDuties"/>.</summary>
+        public int[]? MaxDuties { get; set; }
+
         public CustomFanCurve() { }
 
-        public CustomFanCurve(string name, IEnumerable<int> duties)
+        public CustomFanCurve(string name, IEnumerable<int> duties, IEnumerable<int>? maxDuties = null)
         {
             Name = name;
             Duties = duties.ToArray();
+            MaxDuties = maxDuties?.ToArray();
         }
     }
 }

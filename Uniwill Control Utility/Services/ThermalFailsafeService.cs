@@ -52,6 +52,7 @@ namespace Uniwill_Control_Utility.Services
         private readonly IAmdSmuCapability _amd;
         private readonly IIntelMsrCapability _intel;
         private readonly IEngineCapability _engine;
+        private readonly CpuThrottlingPreventionService _throttlingPrevention;
 
         private bool _gpuTripped;
         private bool _cpuTripped;
@@ -67,13 +68,15 @@ namespace Uniwill_Control_Utility.Services
             IPowerCapability power,
             IAmdSmuCapability amd,
             IIntelMsrCapability intel,
-            IEngineCapability engine)
+            IEngineCapability engine,
+            CpuThrottlingPreventionService throttlingPrevention)
         {
             _fan = fan;
             _power = power;
             _amd = amd;
             _intel = intel;
             _engine = engine;
+            _throttlingPrevention = throttlingPrevention;
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -229,6 +232,9 @@ namespace Uniwill_Control_Utility.Services
 
             if (firstHold)
             {
+                // Raised limits go back before anything is captured, and stay there for the hold.
+                await _throttlingPrevention.PauseAsync().ConfigureAwait(false);
+
                 // Capture, persist, then write: the original values must survive a crash.
                 FailsafeState state = new();
                 try
@@ -391,6 +397,7 @@ namespace Uniwill_Control_Utility.Services
 
                 _fanBoostSetByUs = false;
                 DeleteState();
+                _throttlingPrevention.Resume();
             }
         }
 

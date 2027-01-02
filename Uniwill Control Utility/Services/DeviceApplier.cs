@@ -387,7 +387,8 @@ namespace Uniwill_Control_Utility.Services
             int[]? cpuPresetDuties,
             int[]? gpuPresetDuties,
             int[]? cpuTemps = null,
-            int[]? gpuTemps = null)
+            int[]? gpuTemps = null,
+            int[]? customMaxDuties = null)
         {
             if (_fan is null)
                 return;
@@ -402,7 +403,7 @@ namespace Uniwill_Control_Utility.Services
                 if (unifiedMode)
                 {
                     cpuCurve = customDuties?.Length == 11
-                        ? EcFanCurve.FromDuties(presetName, customDuties)
+                        ? EcFanCurve.FromDuties(presetName, customDuties, customMaxDuties)
                         : EcFanCurve.CreateDefault(presetName);
                     gpuCurve = cpuCurve;
                     finalGpuTemps = cpuTemps ?? finalGpuTemps;

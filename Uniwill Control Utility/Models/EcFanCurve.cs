@@ -34,6 +34,12 @@ namespace Uniwill_Control_Utility.Models
         /// <summary>Duty percentage (0-100) for each zone index 0-10. Index 0 is always 0.</summary>
         public List<int> Duties { get; set; } = new();
 
+        /// <summary>
+        /// How fast the CPU fan may run for a while at each zone, never below <see cref="Duties"/>
+        /// (<see cref="Services.CpuThrottlingPreventionService"/>). Null: no faster than the curve.
+        /// </summary>
+        public List<int>? MaxDuties { get; set; }
+
         /// <summary>Human-readable name.</summary>
         public string Name { get; set; } = string.Empty;
 
@@ -91,17 +97,27 @@ namespace Uniwill_Control_Utility.Models
         /// (UCU.Core's <c>EcDutyCodec</c>), so the hardware layer receives plain data
         /// and never depends on this UI/persistence model.
         /// </summary>
-        public FanCurveDto ToCurveDto() => new FanCurveDto { Name = Name, DutyPercentByZone = Duties };
+        public FanCurveDto ToCurveDto() => new FanCurveDto
+        {
+            Name = Name,
+            DutyPercentByZone = Duties,
+            MaxDutyPercentByZone = MaxDuties ?? new List<int>(),
+        };
 
         /// <summary>Number of zones a curve sets, zone 0 (off) included.</summary>
         public const int ZoneCount = 11;
 
         /// <summary>A curve from stored duties, each brought into 0-100 %.</summary>
-        public static EcFanCurve FromDuties(string name, IEnumerable<int> duties) => new()
+        public static EcFanCurve FromDuties(string name, IEnumerable<int> duties, IEnumerable<int>? maxDuties = null)
         {
-            Name = name,
-            Duties = duties.Select(d => Math.Clamp(d, 0, 100)).ToList(),
-        };
+            List<int> normal = duties.Select(d => Math.Clamp(d, 0, 100)).ToList();
+            return new EcFanCurve
+            {
+                Name = name,
+                Duties = normal,
+                MaxDuties = maxDuties?.Zip(normal, (max, duty) => Math.Clamp(max, duty, 100)).ToList(),
+            };
+        }
 
         #region Presets
 

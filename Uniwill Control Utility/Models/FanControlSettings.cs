@@ -80,6 +80,8 @@ namespace Uniwill_Control_Utility.Models
         public void Normalize()
         {
             CustomCurves.RemoveAll(c => c.Duties?.Length != EcFanCurve.ZoneCount);
+            foreach (CustomFanCurve curve in CustomCurves.Where(c => c.MaxDuties?.Length != EcFanCurve.ZoneCount))
+                curve.MaxDuties = null;
             DropMissingSelections();
         }
 
@@ -90,7 +92,7 @@ namespace Uniwill_Control_Utility.Models
         /// <summary>The curve a name stands for; Balanced for a name this profile does not have.</summary>
         public EcFanCurve CurveOf(string? name) =>
             FindCustom(name) is { } custom
-                ? EcFanCurve.FromDuties(custom.Name, custom.Duties)
+                ? EcFanCurve.FromDuties(custom.Name, custom.Duties, custom.MaxDuties)
                 : EcFanCurve.CreateDefault(name);
 
         /// <summary>Whether a name is a default or one of this profile's own curves.</summary>
@@ -113,10 +115,10 @@ namespace Uniwill_Control_Utility.Models
         }
 
         /// <summary>Stores an edited custom curve; a default's name changes nothing.</summary>
-        public void StoreCustomDuties(string name, IEnumerable<int> duties)
+        public void StoreCustomCurve(string name, EcFanCurve curve)
         {
             if (FindCustom(name) is { } custom)
-                custom.Duties = duties.ToArray();
+                (custom.Duties, custom.MaxDuties) = (curve.Duties.ToArray(), curve.MaxDuties?.ToArray());
         }
 
         /// <summary>Gives a custom curve a new, free name; every picker that had it selected keeps it.</summary>

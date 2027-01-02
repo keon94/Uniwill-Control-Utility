@@ -114,6 +114,30 @@
     <Setting Name="ThermalFailsafeThreshold" Type="System.Int32" Scope="User">
       <Value Profile="(Default)">88</Value>
     </Setting>
+    <Setting Name="CpuThrottlingPrevention" Type="System.Boolean" Scope="User">
+      <Value Profile="(Default)">False</Value>
+    </Setting>
+    <Setting Name="CpuThrottlingClockMhz" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">1500</Value>
+    </Setting>
+    <Setting Name="CpuThrottlingStepWatts" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">5</Value>
+    </Setting>
+    <Setting Name="CpuThrottlingStepCelsius" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">5</Value>
+    </Setting>
+    <Setting Name="CpuThrottlingStepFanPercent" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">10</Value>
+    </Setting>
+    <Setting Name="CpuThrottlingFanFirst" Type="System.Boolean" Scope="User">
+      <Value Profile="(Default)">False</Value>
+    </Setting>
+    <Setting Name="CpuThrottlingStepSeconds" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">5</Value>
+    </Setting>
+    <Setting Name="CpuThrottlingHoldSeconds" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">30</Value>
+    </Setting>
     <Setting Name="ThermalFailsafeCpuThreshold" Type="System.Int32" Scope="User">
       <Value Profile="(Default)">95</Value>
     </Setting>

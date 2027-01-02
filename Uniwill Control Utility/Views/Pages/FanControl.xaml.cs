@@ -762,7 +762,7 @@ namespace Uniwill_Control_Utility.Views.Pages
             foreach (CurveSlot other in ActiveSlots.Where(s => s != slot && s.Shown == name))
                 other.Editor.SetCurve(slot.Editor.GetCurve());
 
-            ChangeDraft(draft => draft.StoreCustomDuties(name, slot.Editor.GetCurve().Duties));
+            ChangeDraft(draft => draft.StoreCustomCurve(name, slot.Editor.GetCurve()));
         }
 
         private void SelectProfile(CurveSlot slot, string name) =>
@@ -772,7 +772,8 @@ namespace Uniwill_Control_Utility.Views.Pages
         private void AddProfile(CurveSlot slot, string name) =>
             ChangeCurves(draft =>
             {
-                draft.CustomCurves.Add(new CustomFanCurve(name, slot.Editor.GetCurve().Duties));
+                EcFanCurve shown = slot.Editor.GetCurve();
+                draft.CustomCurves.Add(new CustomFanCurve(name, shown.Duties, shown.MaxDuties));
                 slot.SelectIn(draft, name);
             });
 

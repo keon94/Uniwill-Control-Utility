@@ -155,5 +155,16 @@
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
         </Grid>
+
+        <!-- The CPU fan's temporary maximum: the dashed line, and what the dots move -->
+        <StackPanel x:Name="_maximumPanel" Grid.Row="2" Grid.Column="1" Margin="0,10,0,0"
+                    HorizontalAlignment="Right" Orientation="Horizontal"
+                    Background="Transparent"
+                    ToolTip="How fast the CPU fan may run for a while at each temperature, when CPU Throttling Prevention needs it. The dashed line.">
+            <Line X2="28" VerticalAlignment="Center" Margin="0,0,8,0"
+                  Stroke="{DynamicResource SystemFillColorCautionBrush}" StrokeThickness="2" StrokeDashArray="3 2" />
+            <ui:TextBlock Text="Edit the temporary maximum" FontTypography="Caption" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <ui:ToggleSwitch x:Name="_maximumSwitch" VerticalAlignment="Center" Click="MaximumSwitch_Click" />
+        </StackPanel>
     </Grid>
 </UserControl>

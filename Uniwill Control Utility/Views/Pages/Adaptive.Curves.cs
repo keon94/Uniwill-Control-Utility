@@ -65,12 +65,12 @@ namespace Uniwill_Control_Utility.Views.Pages
             string name = running.TuningFor(cooling).FanCurveProfile is { } own && fans.HasCurve(own) ? own : fans.UnifiedPreset;
             EcFanCurve curve = fans.CurveOf(name);
             int[] temps = fans.UnifiedTempThresholds ?? EcFanCurve.CpuTemperatures;
-            string key = $"{cooling}|{name}|{string.Join(',', curve.Duties)}|{string.Join(',', temps)}";
+            string key = $"{cooling}|{name}|{string.Join(',', curve.Duties)}|{string.Join(',', curve.MaxDuties ?? new())}|{string.Join(',', temps)}";
             if (key == _lastFanCurve)
                 return;
 
             _lastFanCurve = key;
-            await devices.ApplyEcFanFromPresetAsync(true, name, curve.Duties.ToArray(), null, null, temps, temps).ConfigureAwait(true);
+            await devices.ApplyEcFanFromPresetAsync(true, name, curve.Duties.ToArray(), null, null, temps, temps, curve.MaxDuties?.ToArray()).ConfigureAwait(true);
             DiagnosticLogger.LogInfo($"[Adaptive] Fan Control: {cooling} fan curve '{name}'");
         }
 

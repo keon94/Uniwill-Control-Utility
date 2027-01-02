@@ -85,6 +85,18 @@ flowchart TD
 
 With an RTX 5070 Ti, the TGP is 115 W in Gaming and Turbo.
 
+### CPU Throttling Prevention
+
+An AMD CPU above its TjMax, or on a power limit far too small for its load, does not slow a little: its clock collapses, to 0.6 GHz on a 9955HX3D. `CpuThrottlingPreventionService` lifts such a choke for a while (Settings, Advanced features; off by default, on charger power only).
+
+- **When:** the clock is below the set threshold, the CPU has work to do, and it is at its TjMax or at its sustained power limit. Being at a limit with a healthy clock is normal and changes nothing.
+- **What:** each step time the limit in question goes up one step, to the preset's maximum at most (`CustomPreset.CpuSustainedCeiling`, `CpuTjMaxCeiling`: the second thumb of both sliders; 0 means none). Against heat the CPU fan is the other means. TjMax and the fan take turns, in the order set: the second starts when the first has no room left.
+- **The fan's maximum** is a second curve of each custom fan curve (`CustomFanCurve.MaxDuties`), drawn dashed on the CPU graph. `RaisedFanCapability` wraps the app's `IFanCapability`, remembers the last curve written and writes it again with the increase, each zone to its own maximum. The firmware's table and the read-only curves have no maximum and are never raised.
+- **Back:** after the hold time everything steps down in reverse order. A step down that chokes the CPU again is undone at once, and the next try waits twice as long, 10 minutes at most.
+- **Ownership:** whoever writes CPU limits owns them. The preset pipeline calls `ReleaseAsync` before it writes, which puts the preset's own limits back, and `Watch` with the new ones after. Going on battery, switching the feature off, closing UCU and the thermal failsafe (`PauseAsync`) put them back too. After a crash of UCU they stay raised until the next preset apply.
+- The rule is `CpuChokeGuard` in `UCU.Core`, without hardware or clock. The binding temperature limit is `cHTC-temp`; `tctl-temp` alone changes nothing on a 9955HX3D, so both are written.
+- While something is raised, `CpuRaisedSign` shows in the title bar, with the values in its tooltip. The log lines start with `[CpuChoke]`.
+
 ### Command translation
 
 Profiles are converted to a space-separated internal command language. `RyzenAdj_To_UCU.TranslateAsync` interprets this language and routes individual options to AMD, Intel, NVIDIA, display, affinity, and Windows processor-power implementations. The command string is also persisted as last-applied state for automation and restoration.

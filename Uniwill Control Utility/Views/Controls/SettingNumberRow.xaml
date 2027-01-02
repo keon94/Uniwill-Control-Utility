@@ -1,0 +1,31 @@
+<UserControl x:Class="Uniwill_Control_Utility.Views.Controls.SettingNumberRow"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             x:Name="self">
+    <StackPanel>
+        <Border Height="1" Margin="-58,12,-46,12"
+                Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Margin="0,0,16,0">
+                <ui:TextBlock FontTypography="Body" Text="{Binding Header, ElementName=self}" />
+                <ui:TextBlock Margin="0,2,0,2"
+                              FontTypography="Caption"
+                              Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                              Text="{Binding Message, ElementName=self}"
+                              TextWrapping="Wrap" />
+            </StackPanel>
+            <ui:NumberBox x:Name="box"
+                          Grid.Column="1"
+                          MinWidth="130"
+                          VerticalAlignment="Center"
+                          MaxDecimalPlaces="0"
+                          AutomationProperties.Name="{Binding Header, ElementName=self}"
+                          ValueChanged="box_ValueChanged" />
+        </Grid>
+    </StackPanel>
+</UserControl>

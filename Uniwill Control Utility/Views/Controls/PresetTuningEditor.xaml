@@ -59,6 +59,12 @@
                     <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
                 </StackPanel>
                 <StackPanel x:Name="panelPowerLimits">
+                <ui:TextBlock x:Name="tbTwoThumbs"
+                              Margin="0,0,0,12"
+                              FontTypography="Caption"
+                              Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                              Text="Sustained power and TjMax have two thumbs: the limit itself, and how far CPU Throttling Prevention may raise it for a while."
+                              TextWrapping="Wrap" />
                 <!-- Sustained Power Limit (SPL) -->
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -76,18 +82,7 @@
                                        Text="Sustained power limit (SMU slow-limit)" />
                         <TextBlock x:Name="noteSustained" Style="{StaticResource AboveStockNote}" />
                     </StackPanel>
-                    <StackPanel Grid.Column="1"
-                                Orientation="Horizontal"
-                                HorizontalAlignment="Right"
-                                VerticalAlignment="Center">
-                        <TextBlock x:Name="lblSustained"
-                                   Width="48"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"
-                                   Margin="0,0,8,0"
-                                   Text="75 W" />
-                        <Slider x:Name="sdSustained" Width="140" Maximum="160" Minimum="35" TickFrequency="5" IsSnapToTickEnabled="True" TickPlacement="Both" VerticalAlignment="Center" TouchDown="SizeSlider_TouchDown" ValueChanged="Slider_ValueChanged" />
-                    </StackPanel>
+                    <controls:RaisableLimit x:Name="sdSustained" Grid.Column="1" Minimum="35" Maximum="160" Unit="W" Edited="RaisableLimit_Edited" />
                 </Grid>
                 <!-- Divider -->
                 <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
@@ -139,18 +134,7 @@
                                        Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                        Text="Thermal throttle temperature" />
                     </StackPanel>
-                    <StackPanel Grid.Column="1"
-                                Orientation="Horizontal"
-                                HorizontalAlignment="Right"
-                                VerticalAlignment="Center">
-                        <TextBlock x:Name="lblTjMax"
-                                   Width="42"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"
-                                   Margin="0,0,8,0"
-                                   Text="95 °C" />
-                        <Slider x:Name="sdTjMax" Width="140" Maximum="105" Minimum="70" TickFrequency="5" IsSnapToTickEnabled="True" TickPlacement="Both" VerticalAlignment="Center" TouchDown="SizeSlider_TouchDown" ValueChanged="Slider_ValueChanged" />
-                    </StackPanel>
+                    <controls:RaisableLimit x:Name="sdTjMax" Grid.Column="1" Minimum="70" Maximum="100" Unit="°C" Edited="RaisableLimit_Edited" />
                 </Grid>
                 </StackPanel>
                 <!-- CPU frequency window: collapsed when the CPU's clock range is unknown -->

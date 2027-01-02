@@ -727,6 +727,8 @@
                             <controls:GpuResetRow Gpu="Integrated"
                                                   Header="Reset iGPU"
                                                   Message="Restarts the processor's own GPU, which drives the laptop's screen, for example when the picture flickers. The running preset is applied again after." />
+
+                            <controls:CpuThrottlingPreventionCard Margin="-40,12,-28,0" controls:Requires.Feature="CpuPower" />
                         </StackPanel>
                     </ui:CardExpander>
 

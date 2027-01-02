@@ -35,6 +35,15 @@ namespace Uniwill_Control_Utility.Models
         public double CpuTjMax { get; set; } = 95;
 
         /// <summary>
+        /// How far CPU Throttling Prevention may raise <see cref="CpuSustained"/> for a while, in watts;
+        /// at or below it, not at all.
+        /// </summary>
+        public double CpuSustainedCeiling { get; set; } = 0;
+
+        /// <summary>The same for <see cref="CpuTjMax"/>, in degrees Celsius.</summary>
+        public double CpuTjMaxCeiling { get; set; } = 0;
+
+        /// <summary>
         /// Whether this half sets the CPU power and thermal limits above. Off, the profile runs its
         /// category's stock limits and leaves the EC limits to the firmware mode, as its Default does;
         /// the values above are kept for when it is on again.
@@ -191,6 +200,7 @@ namespace Uniwill_Control_Utility.Models
             if (parts.HasFlag(TuningParts.Cpu))
             {
                 (CpuPowerEnabled, CpuSustained, CpuBoost, CpuTjMax) = (from.CpuPowerEnabled, from.CpuSustained, from.CpuBoost, from.CpuTjMax);
+                (CpuSustainedCeiling, CpuTjMaxCeiling) = (from.CpuSustainedCeiling, from.CpuTjMaxCeiling);
                 (CpuCoMode, CpuCoUnifiedValue, CpuCoCcd0, CpuCoCcd1) = (from.CpuCoMode, from.CpuCoUnifiedValue, from.CpuCoCcd0, from.CpuCoCcd1);
                 CpuCoPerCore = (int[])from.CpuCoPerCore.Clone();
                 (IntelPl1, IntelPl2, IntelVolt) = (from.IntelPl1, from.IntelPl2, from.IntelVolt);
@@ -222,6 +232,7 @@ namespace Uniwill_Control_Utility.Models
         // System mode is the stock curve, the default, so it is no change on its own.
         private bool HasCpuChanges => !CpuPowerEnabled ||
             Differs(CpuSustained, 75) || Differs(CpuBoost, 85) || Differs(CpuTjMax, 95) ||
+            Differs(CpuSustainedCeiling, 0) || Differs(CpuTjMaxCeiling, 0) ||
             Differs(CpuCoCcd0, 0) || Differs(CpuCoCcd1, 0) || Differs(CpuCoUnifiedValue, 0) ||
             (CpuCoPerCore is not null && CpuCoPerCore.Any(value => value != 0)) ||
             Differs(IntelPl1, 45) || Differs(IntelPl2, 60) || Differs(IntelVolt, 0);
