@@ -27,9 +27,10 @@ namespace UCU.Core.Supervision
 
     /// <summary>
     /// The next move if the phase lasts: to <paramref name="Next"/>, which is the relief of now when
-    /// there is no room left, in <paramref name="DueIn"/>.
+    /// there is no room left, in <paramref name="DueIn"/>. With <paramref name="IsTooHot"/> it waits
+    /// until the CPU is cooler than the next TjMax.
     /// </summary>
-    public sealed record CpuChokeOutlook(CpuChokePhase Phase, CpuRelief Next, TimeSpan DueIn);
+    public sealed record CpuChokeOutlook(CpuChokePhase Phase, CpuRelief Next, TimeSpan DueIn, bool IsTooHot = false);
 
     /// <summary>
     /// Lifts a CPU choke. A CPU held above its TjMax, or on too small a power limit, falls to a
@@ -38,7 +39,8 @@ namespace UCU.Core.Supervision
     /// Against heat there are two means, TjMax and the CPU fan: the second starts when the first is
     /// used up. Once the clock has held for the hold time, everything goes back down step by step,
     /// the second means first. A step down that brings the collapse back is undone, and the next try
-    /// waits twice as long.
+    /// waits twice as long. TjMax does not go below a temperature the CPU still has: that would only
+    /// choke it again.
     ///
     /// Being at a limit is normal under load, so it never counts on its own. Nor does one second: the
     /// CPU is choked when it was for more than half of the last step time, so a clock that jumps
@@ -59,7 +61,7 @@ namespace UCU.Core.Supervision
         private readonly int _maxWatts;
         private readonly int _maxTjMax;
 
-        private readonly Queue<(DateTime At, bool Choked)> _recent = new(); // the last step time
+        private readonly Queue<(DateTime At, bool Choked, int Celsius)> _recent = new(); // the last step time
         private bool _isChoked;
         private (bool TooHot, bool AtPower) _cause; // of the last choked second
         private DateTime _lastChoked;
@@ -109,7 +111,9 @@ namespace UCU.Core.Supervision
                 return null;
 
             CpuChokePhase phase = IsOnTheWayDown ? CpuChokePhase.CoolingOff : CpuChokePhase.Stabilizing;
-            return new CpuChokeOutlook(phase, StepDown(options), NextStepDown(options) - now);
+            CpuRelief next = StepDown(options);
+            bool isTooHot = next == Current;
+            return new CpuChokeOutlook(phase, isTooHot ? Current with { TjMaxCelsius = LowerTjMax(options) } : next, NextStepDown(options) - now, isTooHot);
         }
 
         private bool MoveIfDue(CpuLoadSample sample, CpuChokeOptions options, DateTime now)
@@ -122,7 +126,7 @@ namespace UCU.Core.Supervision
             if (chokedNow)
                 _cause = (tooHot, atPower);
             bool wasChoked = _isChoked;
-            _isChoked = IsTrend(chokedNow, options.StepTime, now);
+            _isChoked = IsTrend(chokedNow, sample.TemperatureCelsius, options.StepTime, now);
             if (_isChoked)
                 _lastChoked = now;
             if (chokedNow != _isChoked)
@@ -137,9 +141,9 @@ namespace UCU.Core.Supervision
         }
 
         /// <summary>Whether more than half of the last <paramref name="window"/> was choked, at one sample a second.</summary>
-        private bool IsTrend(bool chokedNow, TimeSpan window, DateTime now)
+        private bool IsTrend(bool chokedNow, int celsius, TimeSpan window, DateTime now)
         {
-            _recent.Enqueue((now, chokedNow));
+            _recent.Enqueue((now, chokedNow, celsius));
             while (now - _recent.Peek().At >= window && _recent.Count > 1)
                 _recent.Dequeue();
             return _recent.Count(sample => sample.Choked) > window.TotalSeconds / 2;
@@ -165,13 +169,18 @@ namespace UCU.Core.Supervision
             return useFan ? next with { FanPercent = fan } : next with { TjMaxCelsius = tjMax };
         }
 
+        private int LowerTjMax(CpuChokeOptions options) => Math.Max(Current.TjMaxCelsius - options.StepCelsius, Normal.TjMaxCelsius);
+
+        /// <summary>The relief of now while only TjMax is left to lower and the CPU is too hot for it.</summary>
         private CpuRelief StepDown(CpuChokeOptions options)
         {
             CpuRelief next = Current with { SustainedWatts = Math.Max(Current.SustainedWatts - options.StepWatts, Normal.SustainedWatts) };
             bool tjMaxIsRaised = Current.TjMaxCelsius > Normal.TjMaxCelsius;
-            return Current.FanPercent > 0 && !(options.FanFirst && tjMaxIsRaised)
-                ? next with { FanPercent = options.StepFanPercent > 0 ? Math.Max(Current.FanPercent - options.StepFanPercent, 0) : 0 }
-                : next with { TjMaxCelsius = Math.Max(Current.TjMaxCelsius - options.StepCelsius, Normal.TjMaxCelsius) };
+            if (Current.FanPercent > 0 && !(options.FanFirst && tjMaxIsRaised))
+                return next with { FanPercent = options.StepFanPercent > 0 ? Math.Max(Current.FanPercent - options.StepFanPercent, 0) : 0 };
+
+            int tjMax = LowerTjMax(options);
+            return _recent.All(sample => sample.Celsius < tjMax) ? next with { TjMaxCelsius = tjMax } : next;
         }
 
         private bool MoveTo(CpuRelief next, bool down, DateTime now)

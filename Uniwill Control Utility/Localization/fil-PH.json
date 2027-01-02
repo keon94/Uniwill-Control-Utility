@@ -1254,6 +1254,7 @@
   "TjMax to {0} °C": "TjMax sa {0} °C",
   "CPU fan to {0} %": "CPU fan sa {0} %",
   "Sustained power to {0} W": "Sustained power sa {0} W",
+  "Next, once the CPU is below {0} °C: {1}": "Susunod, kapag mas mababa na sa {0} °C ang CPU: {1}",
   "No room left to raise": "Wala nang maitataas pa",
   "Added to the CPU fan's curve while the CPU is too hot, up to the TjMax Fan Boost curve in Fan Control. 0 leaves the fan alone.": "Idinaragdag sa curve ng CPU fan habang masyadong mainit ang CPU, hanggang sa TjMax Fan Boost curve sa Fan Control. Hindi ginagalaw ng 0 ang fan.",
   "CPU fan: up to {0} % above its curve": "CPU fan: hanggang {0} % na mas mataas sa curve nito",

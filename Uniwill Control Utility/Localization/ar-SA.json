@@ -1254,6 +1254,7 @@
   "TjMax to {0} °C": "TjMax إلى {0} °C",
   "CPU fan to {0} %": "مروحة المعالج إلى {0} %",
   "Sustained power to {0} W": "الطاقة المستمرة إلى {0} W",
+  "Next, once the CPU is below {0} °C: {1}": "التالي عندما تنخفض حرارة المعالج عن {0} °C: {1}",
   "No room left to raise": "لا يوجد مجال لمزيد من الرفع",
   "Added to the CPU fan's curve while the CPU is too hot, up to the TjMax Fan Boost curve in Fan Control. 0 leaves the fan alone.": "يُضاف إلى منحنى مروحة المعالج عندما يكون المعالج ساخنًا جدًا، حتى منحنى TjMax Fan Boost في التحكم بالمراوح. القيمة 0 تترك المروحة كما هي.",
   "CPU fan: up to {0} % above its curve": "مروحة المعالج: حتى {0} % فوق منحناها",
