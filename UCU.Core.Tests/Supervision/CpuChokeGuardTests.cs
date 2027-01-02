@@ -34,25 +34,28 @@ public sealed class CpuChokeGuardTests
     public void AHotChoke_RaisesTjMaxToItsMaximum_ThenTheFan_AndGoesBackInReverse()
     {
         CpuLoadSample veryHot = TooHot with { TemperatureCelsius = 99 };
-        Assert.Equal(new CpuRelief(95, 85), After(5, veryHot));
-        Assert.Equal(new CpuRelief(95, 90), After(1, veryHot));
+        Assert.Equal(new CpuRelief(95, 85), After(2, veryHot));
+        Assert.Equal(new CpuRelief(95, 90), After(1, veryHot)); // choked for most of 5 s
         Assert.Equal(new CpuRelief(95, 95), After(5, veryHot));
         Assert.Equal(new CpuRelief(95, 95, 10), After(5, veryHot));
         Assert.Equal(new CpuRelief(95, 95, 30), After(60, veryHot));
 
-        After(60, Fine);
-        Assert.Equal(new CpuRelief(95, 85), After(30, Fine));
+        // However long ago the last raise was, the hold time starts with the healthy clock.
+        Assert.Equal(new CpuRelief(95, 95, 30), After(30, Fine));
+        Assert.Equal(new CpuRelief(95, 95, 20), After(2, Fine));
+        Assert.Equal(new CpuRelief(95, 95), After(10, Fine));
+        Assert.Equal(new CpuRelief(95, 85), After(10, Fine));
     }
 
     [Fact]
     public void WithTheFanFirst_TjMaxWaitsUntilTheFanHasNoMoreRoom()
     {
         CpuChokeOptions fanFirst = Options with { FanFirst = true, MaxFanPercent = 15 };
-        Assert.Equal(new CpuRelief(95, 85, 10), After(6, TooHot, fanFirst));
+        Assert.Equal(new CpuRelief(95, 85, 10), After(3, TooHot, fanFirst));
         Assert.Equal(new CpuRelief(95, 85, 15), After(5, TooHot, fanFirst));
         Assert.Equal(new CpuRelief(95, 90, 15), After(5, TooHot, fanFirst));
 
-        Assert.Equal(new CpuRelief(95, 85, 15), After(30, Fine, fanFirst));
+        Assert.Equal(new CpuRelief(95, 85, 15), After(32, Fine, fanFirst));
         Assert.Equal(new CpuRelief(95, 85, 5), After(5, Fine, fanFirst));
         Assert.Equal(new CpuRelief(95, 85), After(5, Fine, fanFirst));
     }
@@ -60,7 +63,31 @@ public sealed class CpuChokeGuardTests
     [Fact]
     public void APowerChoke_RaisesThePowerOnly()
     {
-        Assert.Equal(new CpuRelief(100, 85), After(6, OutOfPower));
+        Assert.Equal(new CpuRelief(100, 85), After(3, OutOfPower));
+    }
+
+    [Fact]
+    public void AClockThatJumpsAround_IsJudgedByWhatItDoesMostOfTheTime()
+    {
+        for (int i = 0; i < 4; i++) // two seconds choked, one fine
+        {
+            After(2, TooHot);
+            After(1, Fine);
+        }
+        Assert.True(_guard.IsRaised);
+    }
+
+    [Fact]
+    public void ShortDips_NeitherRaiseAnything_NorKeepItRaised()
+    {
+        After(3, TooHot);
+        CpuRelief raised = _guard.Current;
+        for (int i = 0; i < 12; i++) // one second in five
+        {
+            After(4, Fine);
+            Assert.True(After(1, TooHot).TjMaxCelsius <= raised.TjMaxCelsius);
+        }
+        Assert.False(_guard.IsRaised);
     }
 
     [Theory]
@@ -75,24 +102,13 @@ public sealed class CpuChokeGuardTests
     }
 
     [Fact]
-    public void OnceTheClockHasHeld_ItStepsBackToNormal()
+    public void AStepDownThatChokesAgain_IsUndone_AndTheNextTryWaitsTwiceAsLong()
     {
-        After(6, TooHot);
-        After(5, TooHot with { TemperatureCelsius = 91 });
-        Assert.Equal(new CpuRelief(95, 95), After(29, Fine));
-        Assert.Equal(new CpuRelief(95, 90), After(1, Fine));
-        Assert.Equal(new CpuRelief(95, 85), After(5, Fine));
-        Assert.False(_guard.IsRaised);
-    }
+        After(3, TooHot);
+        Assert.Equal(new CpuRelief(95, 85), After(32, Fine));
 
-    [Fact]
-    public void AStepDownThatChokesAgain_IsUndoneAtOnce_AndTheNextTryWaitsTwiceAsLong()
-    {
-        After(6, TooHot);
-        Assert.Equal(new CpuRelief(95, 85), After(30, Fine));
-
-        Assert.Equal(new CpuRelief(95, 90), After(1, TooHot));
-        Assert.Equal(new CpuRelief(95, 90), After(59, Fine));
+        Assert.Equal(new CpuRelief(95, 90), After(3, TooHot));
+        Assert.Equal(new CpuRelief(95, 90), After(61, Fine));
         Assert.Equal(new CpuRelief(95, 85), After(1, Fine));
     }
 
