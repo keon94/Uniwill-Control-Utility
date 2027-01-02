@@ -449,7 +449,7 @@ namespace Uniwill_Control_Utility.Properties {
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("5")]
+        [global::System.Configuration.DefaultSettingValueAttribute("1")]
         public int CpuThrottlingStepWatts {
             get { return ((int)(this["CpuThrottlingStepWatts"])); }
             set { this["CpuThrottlingStepWatts"] = value; }
@@ -457,7 +457,7 @@ namespace Uniwill_Control_Utility.Properties {
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("5")]
+        [global::System.Configuration.DefaultSettingValueAttribute("1")]
         public int CpuThrottlingStepCelsius {
             get { return ((int)(this["CpuThrottlingStepCelsius"])); }
             set { this["CpuThrottlingStepCelsius"] = value; }
@@ -501,6 +501,14 @@ namespace Uniwill_Control_Utility.Properties {
         public int CpuThrottlingHoldSeconds {
             get { return ((int)(this["CpuThrottlingHoldSeconds"])); }
             set { this["CpuThrottlingHoldSeconds"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("4")]
+        public int CpuThrottlingLongestHoldFactor {
+            get { return ((int)(this["CpuThrottlingLongestHoldFactor"])); }
+            set { this["CpuThrottlingLongestHoldFactor"] = value; }
         }
 
         [global::System.Configuration.UserScopedSettingAttribute()]

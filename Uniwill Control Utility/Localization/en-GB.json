@@ -1242,6 +1242,8 @@
   "Step time (seconds)": "Step time (seconds)",
   "Time between two steps, up or down": "Time between two steps, up or down",
   "Hold time (seconds)": "Hold time (seconds)",
+  "Longest hold time (× hold time)": "Longest hold time (× hold time)",
+  "The doubling stops at this many times the hold time. 1 means it never doubles.": "The doubling stops at this many times the hold time. 1 means it never doubles.",
   "How long the clock must hold before the steps are taken back. Doubles each time that chokes the CPU again.": "How long the clock must hold before the steps are taken back. Doubles each time that chokes the CPU again.",
   "Sustained power and TjMax have two thumbs: the limit itself, and how far CPU Throttling Prevention may raise it for a while.": "Sustained power and TjMax have two thumbs: the limit itself, and how far CPU Throttling Prevention may raise it for a while.",
   "Sustained power: {0} W instead of {1} W": "Sustained power: {0} W instead of {1} W",

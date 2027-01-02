@@ -1242,6 +1242,8 @@
   "Step time (seconds)": "단계 시간 (초)",
   "Time between two steps, up or down": "올리거나 내리는 두 단계 사이의 시간",
   "Hold time (seconds)": "유지 시간 (초)",
+  "Longest hold time (× hold time)": "최대 유지 시간 (× 유지 시간)",
+  "The doubling stops at this many times the hold time. 1 means it never doubles.": "유지 시간의 이 배수에서 두 배 증가가 멈춥니다. 1이면 늘어나지 않습니다.",
   "How long the clock must hold before the steps are taken back. Doubles each time that chokes the CPU again.": "단계를 되돌리기 전에 클럭이 유지되어야 하는 시간입니다. 되돌려서 CPU가 다시 억눌릴 때마다 두 배가 됩니다.",
   "Sustained power and TjMax have two thumbs: the limit itself, and how far CPU Throttling Prevention may raise it for a while.": "지속 전력과 TjMax에는 손잡이가 두 개 있습니다. 제한 자체와, CPU 스로틀링 방지가 잠시 올릴 수 있는 한도입니다.",
   "Sustained power: {0} W instead of {1} W": "지속 전력: {1} W 대신 {0} W",

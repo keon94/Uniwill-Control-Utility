@@ -1242,6 +1242,8 @@
   "Step time (seconds)": "चरण समय (सेकंड)",
   "Time between two steps, up or down": "दो चरणों के बीच का समय, ऊपर या नीचे",
   "Hold time (seconds)": "ठहराव समय (सेकंड)",
+  "Longest hold time (× hold time)": "सबसे लंबा होल्ड समय (× होल्ड समय)",
+  "The doubling stops at this many times the hold time. 1 means it never doubles.": "होल्ड समय के इतने गुना पर दोगुना होना रुक जाता है। 1 का अर्थ है कि यह कभी दोगुना नहीं होता।",
   "How long the clock must hold before the steps are taken back. Doubles each time that chokes the CPU again.": "चरण वापस लेने से पहले क्लॉक को कितनी देर टिकना चाहिए। हर बार जब इससे CPU फिर दबता है, यह दोगुना हो जाता है।",
   "Sustained power and TjMax have two thumbs: the limit itself, and how far CPU Throttling Prevention may raise it for a while.": "निरंतर पावर और TjMax में दो हैंडल हैं: स्वयं सीमा, और CPU थ्रॉटलिंग रोकथाम उसे कुछ समय के लिए कहाँ तक बढ़ा सकती है।",
   "Sustained power: {0} W instead of {1} W": "निरंतर पावर: {1} W के बजाय {0} W",

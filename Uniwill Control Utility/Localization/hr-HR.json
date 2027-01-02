@@ -1242,6 +1242,8 @@
   "Step time (seconds)": "Trajanje koraka (sekunde)",
   "Time between two steps, up or down": "Vrijeme između dva koraka, gore ili dolje",
   "Hold time (seconds)": "Vrijeme zadržavanja (sekunde)",
+  "Longest hold time (× hold time)": "Najdulje vrijeme držanja (× vrijeme držanja)",
+  "The doubling stops at this many times the hold time. 1 means it never doubles.": "Udvostručavanje staje na ovom višekratniku vremena držanja. 1 znači da se nikad ne udvostručuje.",
   "How long the clock must hold before the steps are taken back. Doubles each time that chokes the CPU again.": "Koliko dugo takt mora izdržati prije poništavanja koraka. Udvostručuje se svaki put kad to ponovno uguši CPU.",
   "Sustained power and TjMax have two thumbs: the limit itself, and how far CPU Throttling Prevention may raise it for a while.": "Trajna snaga i TjMax imaju dva klizača: samo ograničenje i dokle ga sprječavanje prigušivanja CPU-a smije privremeno podići.",
   "Sustained power: {0} W instead of {1} W": "Trajna snaga: {0} W umjesto {1} W",

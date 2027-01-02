@@ -1242,6 +1242,8 @@
   "Step time (seconds)": "Amser cam (eiliadau)",
   "Time between two steps, up or down": "Amser rhwng dau gam, i fyny neu i lawr",
   "Hold time (seconds)": "Amser dal (eiliadau)",
+  "Longest hold time (× hold time)": "Amser dal hiraf (× amser dal)",
+  "The doubling stops at this many times the hold time. 1 means it never doubles.": "Mae'r dyblu'n stopio ar y nifer hwn o weithiau'r amser dal. Mae 1 yn golygu nad yw byth yn dyblu.",
   "How long the clock must hold before the steps are taken back. Doubles each time that chokes the CPU again.": "Pa mor hir y mae'n rhaid i'r cloc ddal cyn dadwneud y camau. Mae'n dyblu bob tro y mae hynny'n tagu'r CPU eto.",
   "Sustained power and TjMax have two thumbs: the limit itself, and how far CPU Throttling Prevention may raise it for a while.": "Mae dau fawd i bŵer parhaus a TjMax: y terfyn ei hun, a pha mor bell y caiff Atal Tagu'r CPU ei godi am gyfnod.",
   "Sustained power: {0} W instead of {1} W": "Pŵer parhaus: {0} W yn lle {1} W",

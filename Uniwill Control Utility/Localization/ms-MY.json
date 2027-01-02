@@ -1242,6 +1242,8 @@
   "Step time (seconds)": "Masa langkah (saat)",
   "Time between two steps, up or down": "Masa antara dua langkah, naik atau turun",
   "Hold time (seconds)": "Masa tahan (saat)",
+  "Longest hold time (× hold time)": "Masa tahan terpanjang (× masa tahan)",
+  "The doubling stops at this many times the hold time. 1 means it never doubles.": "Penggandaan berhenti pada gandaan masa tahan ini. 1 bermaksud ia tidak pernah berganda.",
   "How long the clock must hold before the steps are taken back. Doubles each time that chokes the CPU again.": "Berapa lama jam mesti bertahan sebelum langkah ditarik balik. Berganda setiap kali itu mencekik CPU semula.",
   "Sustained power and TjMax have two thumbs: the limit itself, and how far CPU Throttling Prevention may raise it for a while.": "Kuasa berterusan dan TjMax mempunyai dua pemegang: had itu sendiri, dan sejauh mana Pencegahan Pendikitan CPU boleh menaikkannya buat sementara.",
   "Sustained power: {0} W instead of {1} W": "Kuasa berterusan: {0} W, bukan {1} W",

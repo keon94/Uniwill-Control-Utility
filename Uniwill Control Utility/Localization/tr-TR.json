@@ -1242,6 +1242,8 @@
   "Step time (seconds)": "Adım süresi (saniye)",
   "Time between two steps, up or down": "Yukarı ya da aşağı iki adım arasındaki süre",
   "Hold time (seconds)": "Bekleme süresi (saniye)",
+  "Longest hold time (× hold time)": "En uzun bekleme süresi (× bekleme süresi)",
+  "The doubling stops at this many times the hold time. 1 means it never doubles.": "İkiye katlama, bekleme süresinin bu katında durur. 1, hiç katlanmadığı anlamına gelir.",
   "How long the clock must hold before the steps are taken back. Doubles each time that chokes the CPU again.": "Adımlar geri alınmadan önce hızın ne kadar korunması gerektiği. Bu CPU'yu her yeniden boğduğunda iki katına çıkar.",
   "Sustained power and TjMax have two thumbs: the limit itself, and how far CPU Throttling Prevention may raise it for a while.": "Sürekli güç ve TjMax'ın iki tutamacı vardır: sınırın kendisi ve CPU Kısılmasını Önleme'nin onu bir süreliğine ne kadar yükseltebileceği.",
   "Sustained power: {0} W instead of {1} W": "Sürekli güç: {1} W yerine {0} W",

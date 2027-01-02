@@ -1242,6 +1242,8 @@
   "Step time (seconds)": "Время шага (секунды)",
   "Time between two steps, up or down": "Время между двумя шагами, вверх или вниз",
   "Hold time (seconds)": "Время удержания (секунды)",
+  "Longest hold time (× hold time)": "Наибольшее время удержания (× время удержания)",
+  "The doubling stops at this many times the hold time. 1 means it never doubles.": "Удвоение прекращается на этом кратном времени удержания. 1 означает, что оно никогда не удваивается.",
   "How long the clock must hold before the steps are taken back. Doubles each time that chokes the CPU again.": "Сколько частота должна продержаться, прежде чем шаги отменяются. Удваивается каждый раз, когда это снова душит CPU.",
   "Sustained power and TjMax have two thumbs: the limit itself, and how far CPU Throttling Prevention may raise it for a while.": "У длительной мощности и TjMax два ползунка: сам лимит и то, насколько защита от троттлинга CPU может поднять его на время.",
   "Sustained power: {0} W instead of {1} W": "Длительная мощность: {0} Вт вместо {1} Вт",

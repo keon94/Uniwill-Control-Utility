@@ -121,10 +121,10 @@
       <Value Profile="(Default)">1500</Value>
     </Setting>
     <Setting Name="CpuThrottlingStepWatts" Type="System.Int32" Scope="User">
-      <Value Profile="(Default)">5</Value>
+      <Value Profile="(Default)">1</Value>
     </Setting>
     <Setting Name="CpuThrottlingStepCelsius" Type="System.Int32" Scope="User">
-      <Value Profile="(Default)">5</Value>
+      <Value Profile="(Default)">1</Value>
     </Setting>
     <Setting Name="CpuThrottlingStepFanPercent" Type="System.Int32" Scope="User">
       <Value Profile="(Default)">10</Value>
@@ -140,6 +140,9 @@
     </Setting>
     <Setting Name="CpuThrottlingHoldSeconds" Type="System.Int32" Scope="User">
       <Value Profile="(Default)">30</Value>
+    </Setting>
+    <Setting Name="CpuThrottlingLongestHoldFactor" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">4</Value>
     </Setting>
     <Setting Name="ThermalFailsafeCpuThreshold" Type="System.Int32" Scope="User">
       <Value Profile="(Default)">95</Value>

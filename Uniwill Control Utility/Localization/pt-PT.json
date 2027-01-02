@@ -1242,6 +1242,8 @@
   "Step time (seconds)": "Tempo do passo (segundos)",
   "Time between two steps, up or down": "Tempo entre dois passos, para cima ou para baixo",
   "Hold time (seconds)": "Tempo de espera (segundos)",
+  "Longest hold time (× hold time)": "Maior tempo de espera (× tempo de espera)",
+  "The doubling stops at this many times the hold time. 1 means it never doubles.": "A duplicação para neste múltiplo do tempo de espera. 1 significa que nunca duplica.",
   "How long the clock must hold before the steps are taken back. Doubles each time that chokes the CPU again.": "Quanto tempo o relógio tem de se manter antes de desfazer os passos. Duplica sempre que isso volta a sufocar a CPU.",
   "Sustained power and TjMax have two thumbs: the limit itself, and how far CPU Throttling Prevention may raise it for a while.": "A energia sustentada e o TjMax têm dois controlos: o próprio limite e até onde a prevenção de throttling da CPU o pode aumentar durante algum tempo.",
   "Sustained power: {0} W instead of {1} W": "Energia sustentada: {0} W em vez de {1} W",

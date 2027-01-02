@@ -10,7 +10,7 @@ public sealed class CpuChokeGuardTests
 {
     private static readonly CpuChokeOptions Options = new(
         ClockMhz: 1500, StepWatts: 5, StepCelsius: 5, StepFanPercent: 10, MaxFanPercent: 30, FanFirst: false,
-        StepTime: TimeSpan.FromSeconds(5), HoldTime: TimeSpan.FromSeconds(30));
+        StepTime: TimeSpan.FromSeconds(5), HoldTime: TimeSpan.FromSeconds(30), LongestHoldFactor: 4);
 
     private static readonly CpuLoadSample Fine = new(4000, 30, 84, 90);
     private static readonly CpuLoadSample TooHot = new(603, 30, 89, 20);
@@ -111,14 +111,15 @@ public sealed class CpuChokeGuardTests
     }
 
     [Fact]
-    public void AStepDownThatChokesAgain_IsUndone_AndTheNextTryWaitsTwiceAsLong()
+    public void AStepDownThatChokesAgain_IsUndone_AndTheNextTryWaitsTwiceAsLong_UpToTheLongestHold()
     {
         After(3, TooHot);
-        Assert.Equal(new CpuRelief(95, 85), After(32, Fine));
-
-        Assert.Equal(new CpuRelief(95, 90), After(3, TooHot));
-        Assert.Equal(new CpuRelief(95, 90), After(61, Fine));
-        Assert.Equal(new CpuRelief(95, 85), After(1, Fine));
+        foreach (int hold in new[] { 30, 60, 120, 120 })
+        {
+            Assert.Equal(new CpuRelief(95, 90), After(hold + 1, Fine));
+            Assert.Equal(new CpuRelief(95, 85), After(1, Fine));
+            Assert.Equal(new CpuRelief(95, 90), After(3, TooHot));
+        }
     }
 
     [Fact]

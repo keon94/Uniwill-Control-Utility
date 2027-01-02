@@ -1242,6 +1242,8 @@
   "Step time (seconds)": "ステップの間隔 (秒)",
   "Time between two steps, up or down": "上げ下げする 2 つのステップの間の時間",
   "Hold time (seconds)": "保持時間 (秒)",
+  "Longest hold time (× hold time)": "最長保持時間 (× 保持時間)",
+  "The doubling stops at this many times the hold time. 1 means it never doubles.": "保持時間のこの倍数で倍増が止まります。1 の場合は倍増しません。",
   "How long the clock must hold before the steps are taken back. Doubles each time that chokes the CPU again.": "ステップを戻すまでにクロックが保たれるべき時間。戻して CPU が再び抑え込まれるたびに 2 倍になります。",
   "Sustained power and TjMax have two thumbs: the limit itself, and how far CPU Throttling Prevention may raise it for a while.": "持続電力と TjMax にはつまみが 2 つあります。制限そのものと、CPU スロットリング防止が一時的に引き上げてよい上限です。",
   "Sustained power: {0} W instead of {1} W": "持続電力: {1} W ではなく {0} W",
