@@ -1,0 +1,2511 @@
+using GameLib.Plugin.RiotGames.Model;
+using Gma.System.MouseKeyHook;
+using RyzenSmu;
+using Serilog;
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Management;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Reflection;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Forms;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+using MenuItem = System.Windows.Controls.MenuItem;
+using OpenChassis.Contracts;
+using OpenChassis.Models;
+using OpenChassis.Properties;
+using OpenChassis.Scripts;
+using OpenChassis.Scripts.GPUs.NVIDIA;
+using OpenChassis.Scripts.Intel_Backend;
+using OpenChassis.Scripts.Misc;
+using OpenChassis.Services;
+using Wpf.Ui.Controls;
+using Wpf.Ui;
+using Wpf.Ui.Abstractions;
+using static OpenChassis.Scripts.Game_Manager;
+using Application = System.Windows.Application;
+using MessageBox = System.Windows.Forms.MessageBox;
+using Settings = OpenChassis.Properties.Settings;
+using OpenChassis.Contracts.Capabilities;
+using OpenChassis.Core.Supervision;
+using OpenChassis.Core.Power;
+using OpenChassis.Platform.Devices;
+
+namespace OpenChassis.Views.Windows
+{
+    public partial class MainWindow : INavigationWindow
+    {
+        public ViewModels.MainWindowViewModel ViewModel { get; set; }
+
+        DispatcherTimer Misc = new DispatcherTimer();
+
+        public static bool isMini { get; private set; }
+
+        private DispatcherTimer? _hiddenTrimTimer;
+        public static NavigationView _mainWindowNav;
+        public static MainWindow? Instance { get; private set; }
+        private static INavigationService _navigationService;
+        private bool _isTrayPresetApplying;
+        private readonly TrayWidgetController _trayWidget;
+        // Debounce for the tray-icon left click â€” the shell can send the LBUTTONDOWN
+        // message twice per click (press + release).
+        private DateTime _lastTrayIconClick;
+        private readonly Services.TaskbarRestartWatcher _taskbarWatcher = new();
+        public static bool IsPageSelected(Type pageType) =>
+            _mainWindowNav?.SelectedItem is INavigationViewItem item && item.TargetPageType == pageType;
+
+        public MainWindow(ViewModels.MainWindowViewModel viewModel, INavigationViewPageProvider pageProvider, INavigationService navigationService, TrayWidgetController trayWidget)
+        {
+            ViewModel = viewModel;
+            _trayWidget = trayWidget;
+            DataContext = this;
+            InitializeComponent();
+
+            _navigationService = navigationService;
+            _mainWindowNav = RootNavigation;
+
+            Misc.Interval = TimeSpan.FromSeconds(1);
+            Misc.Tick += Misc_Tick;
+            Misc.Start();
+
+            SetupNavigationService(pageProvider);
+            SetupUI();
+
+            // Title-bar OEM warning chip (U-203): lights up while the OEM
+            // Control Center stack is live, i.e. while it can override this
+            // app's fan and power writes. The Settings card stays the full
+            // view; this chip is the discoverable path to it.
+            _oemTakeover = App.GetService<Services.OemTakeoverService>();
+            _ = RefreshOemWarningAsync();
+
+            // Title-bar Active Preset box, redrawn on apply / selection / game events.
+            SetupActivePresetBox();
+
+            if (App.GetService<SleepMonitor>() is { } sleepMonitor)
+            {
+                sleepMonitor.Suspending += HandleSuspending;
+                sleepMonitor.Resumed += HandleResumed;
+            }
+            if (App.GetService<PowerSourceMonitor>() is { } powerSourceMonitor)
+                powerSourceMonitor.Changed += HandlePowerSourceChange;
+
+            // Subscribe to window messages for display change detection.
+            // We reset LHM Computer proactively when the display topology changes
+            // (monitor hotplug) to prevent ExecutionEngineException from stale NVML handles.
+            this.SourceInitialized += OnSourceInitialized;
+
+            Instance = this;
+
+            // Ensure tray icon is visible, and put it back whenever Explorer starts again.
+            niTray.Visibility = Visibility.Visible;
+            _taskbarWatcher.TaskbarCreated += (_, _) => RegisterTrayIconAgain();
+
+            // The title-bar hand-over button belongs to the mini-tray; drop it before the
+            // window is ever shown when the quick-controls pop-up is switched off.
+            ApplyTrayHandoverVisibility();
+
+        }
+
+        /// <summary>
+        /// A new Explorer has an empty notification area: drop the icon's stale registration
+        /// and add it again, or a tray-only OpenChassis has no way back to its window.
+        /// </summary>
+        private void RegisterTrayIconAgain()
+        {
+            try
+            {
+                if (niTray.IsRegistered)
+                    niTray.Unregister();
+                niTray.Register();
+                // A warning on purpose: an Explorer restart is rare, and the default log level drops Info.
+                Scripts.Misc.DiagnosticLogger.LogWarning($"[Tray] Explorer restarted: tray icon added again (registered={niTray.IsRegistered})");
+            }
+            catch (Exception ex)
+            {
+                Scripts.Misc.DiagnosticLogger.LogError(ex, "[Tray] could not add the tray icon again after an Explorer restart");
+            }
+        }
+
+        /// <summary>Toggles the compact quick-control widget when the tray icon is left-clicked.</summary>
+        private void NotifyIcon_LeftClick(Wpf.Ui.Tray.Controls.NotifyIcon sender, RoutedEventArgs e)
+        {
+            // The shell can deliver the tray LBUTTONDOWN message twice (press and release);
+            // debounce so the second arrival doesn't re-show a tray we just hid.
+            var now = DateTime.Now;
+            if ((now - _lastTrayIconClick).TotalMilliseconds < 300)
+                return;
+            _lastTrayIconClick = now;
+
+            // If the main window is open on the desktop, just hide the tray widget
+            // instead of toggling it open (main window takes priority).
+            // WindowState, not IsActive: a window minimized right after startup keeps a
+            // stale active flag (minimizing sends no WM_CLEARFOCUS), which used to swallow
+            // the first left-click until a right-click forced the focus change.
+            if (this.WindowState != WindowState.Minimized && this.IsVisible)
+            {
+                // Open but not in focus (another window owns the desktop) â€” the click
+                // brings the main window back to the front instead of doing nothing.
+                if (!this.IsActive)
+                {
+                    this.Activate();
+                    _ = this.Focus();
+                }
+
+                _trayWidget.HideIfVisible();
+                return;
+            }
+
+            // Quick-controls pop-up switched off: the click brings the main window back
+            // instead of opening the flyout.
+            if (Settings.Default.DisableMiniTrayWindow)
+            {
+                RestoreMainWindow();
+                return;
+            }
+
+            _ = _trayWidget.ToggleAsync();
+        }
+
+        /// <summary>When the main window is activated, hide the tray widget (mutual exclusivity).</summary>
+        private void MainWindow_Activated(object? sender, EventArgs e)
+        {
+            _trayWidget.HideIfVisible();
+        }
+
+        /// <summary>
+        /// Shows the title-bar hand-over button only while there is a mini-tray to hand over
+        /// to: with the quick-controls pop-up switched off it would only minimise, which reads
+        /// as a broken control. Called at startup and whenever the Settings switch changes.
+        /// </summary>
+        internal void ApplyTrayHandoverVisibility() =>
+            BtnMinimizeToTray.Visibility = Settings.Default.DisableMiniTrayWindow
+                ? Visibility.Collapsed
+                : Visibility.Visible;
+
+        /// <summary>Title-bar hand-over: minimize the main window and open the mini-tray widget.</summary>
+        private void BtnMinimizeToTray_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Wpf.Ui.Controls.Button)
+                return;
+
+            // Minimize first so the tray-icon left-click guard sees a minimized window,
+            // then show the mini-tray near the tray icon â€” the cursor sits on the title
+            // bar here, so anchoring on it would drop the tray at the button's axis.
+            this.WindowState = WindowState.Minimized;
+
+            // Quick-controls pop-up switched off: hand over to nothing, just stay in the
+            // tray - the tray icon brings the window back.
+            if (Settings.Default.DisableMiniTrayWindow)
+                return;
+
+            _ = _trayWidget.ToggleAsync();
+        }
+
+        /// <summary>
+        /// Brings the main window back to the desktop and to the front: the same restore the
+        /// single-instance handoff runs (App.BringMainWindowToFront), without its re-centring -
+        /// a window minimised from wherever the user put it comes back where it was.
+        /// </summary>
+        private void RestoreMainWindow()
+        {
+            if (!this.IsVisible)
+                this.ShowWindow();
+
+            if (this.WindowState == WindowState.Minimized)
+                this.WindowState = WindowState.Normal;
+
+            this.Activate();
+            _ = this.Focus();
+        }
+
+        private void TrayMenu_Opened(object sender, RoutedEventArgs e)
+        {
+            // The tray ContextMenu lives outside the window's visual tree, so the
+            // Loaded/SetCulture localization passes never reach it â€” refresh it on
+            // every open (the deferred dispatch also covers items added below).
+            LocalizationService.RefreshElement(cmTrayMenu);
+
+            // Sync all tray sections with current page state
+            PopulateTrayPresets();
+            SyncTrayHydroChecks();
+            SyncTrayFlydigiChecks();
+            SyncTrayFanControlChecks();
+            SyncTrayFlydigiCurveChecks();
+            UpdateTrayFanProfileVisibility();
+
+            // Hide Flydigi section if disabled in Settings
+            miSectionFlydigi.Visibility = Settings.Default.EnableFlydigi ? Visibility.Visible : Visibility.Collapsed;
+
+            // Hide Hydro UI section if no supported hardware or no cooler connected
+            UpdateHydroTrayVisibility();
+
+            // Disable/hide tray controls when Adaptive overrides are active
+            UpdateTrayAdaptiveOverrideState();
+
+            // Elevate tray menu above the auto-hiding taskbar.
+            // WPF's ContextMenu uses a Popup that doesn't inherit WS_EX_TOPMOST,
+            // so the menu can appear behind the taskbar when it auto-shows.
+            // We find the menu's HWND and call SetWindowPos with HWND_TOPMOST.
+            try
+            {
+                // Use a small delay to ensure the Popup's HWND is created
+                Dispatcher.BeginInvoke(
+                    DispatcherPriority.ContextIdle,
+                    new Action(() =>
+                    {
+                        try
+                        {
+                            var hwnd = GetContextMenuHwnd(cmTrayMenu);
+                            if (hwnd != IntPtr.Zero)
+                            {
+                                const int HWND_TOPMOST = -1;
+                                const int SWP_NOMOVE = 0x0002;
+                                const int SWP_NOSIZE = 0x0001;
+                                const int SWP_NOACTIVATE = 0x0010;
+                                NativeSetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                            }
+                        }
+                        catch { /* Non-critical: SetWindowPos failure does not affect tray menu functionality */ }
+                    }));
+            }
+            catch { /* Non-critical: BeginInvoke failure does not affect tray menu functionality */ }
+        }
+
+        /// <summary>
+        /// Finds the HWND of a WPF ContextMenu by walking the visual tree for a Popup.
+        /// </summary>
+        private static IntPtr GetContextMenuHwnd(System.Windows.Controls.ContextMenu menu)
+        {
+            if (menu == null) return IntPtr.Zero;
+
+            // The ContextMenu's Popup is created as a child of the menu in the logical tree.
+            // We use HwndSource to find the window handle.
+            var popup = menu.Template?.FindName("PART_Popup", menu) as System.Windows.Controls.Primitives.Popup;
+            if (popup == null)
+            {
+                // Fallback: try to find the Popup via the visual tree
+                for (int i = 0; i < VisualTreeHelper.GetChildrenCount(menu); i++)
+                {
+                    var child = VisualTreeHelper.GetChild(menu, i);
+                    if (child is System.Windows.Controls.Primitives.Popup p)
+                    {
+                        popup = p;
+                        break;
+                    }
+                }
+            }
+
+            if (popup != null && popup.Child != null)
+            {
+                var source = PresentationSource.FromVisual(popup.Child) as HwndSource;
+                if (source != null)
+                    return source.Handle;
+            }
+
+            // Alternative: the ContextMenu itself might have a PresentationSource
+            var source2 = PresentationSource.FromVisual(menu) as HwndSource;
+            return source2?.Handle ?? IntPtr.Zero;
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool NativeSetWindowPos(IntPtr hWnd, int hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+        private void SetupNavigationService(INavigationViewPageProvider pageProvider)
+        {
+            _navigationService.SetNavigationControl(RootNavigation);
+            RootNavigation.SetPageProviderService(pageProvider);
+            RootNavigation.SelectionChanged += OnNavigationSelectionChanged;
+            RootNavigation.Navigated += OnNavigationNavigated;
+        }
+
+        // Pages hosted by wpfui's Frame-based NavigationViewContentPresenter never fire
+        // Loaded events, so LocalizationService must walk every navigated page explicitly.
+        private void OnNavigationNavigated(NavigationView sender, NavigatedEventArgs e)
+        {
+            LocalizationService.RefreshElement(e.Page);
+        }
+
+        private void OnNavigationSelectionChanged(INavigationView sender, RoutedEventArgs e)
+        {
+            bool isDashboard = IsPageSelected(typeof(Views.Pages.DashboardPage));
+            Visibility visibility = isDashboard ? Visibility.Collapsed : Visibility.Visible;
+            ModelNameText.Visibility = visibility;
+            VersionCard.Visibility = visibility;
+            LaptopNameCard.Visibility = visibility;
+        }
+
+        // ---- OEM takeover warning chip (U-203) --------------------------------
+
+        private Services.OemTakeoverService? _oemTakeover;
+        private DateTime _oemLastProbeUtc = DateTime.MinValue;
+        private bool _oemProbeBusy;
+        private bool _oemWarnDismissed;
+
+        /// <summary>
+        /// Probes the merged takeover state and lights the warning chip while
+        /// the OEM stack is live. Throttled (Misc tick, 60 s) because the probe
+        /// walks services, processes, tasks and both registry scopes; the chip
+        /// is a status indicator, not a live meter.
+        /// </summary>
+        private async System.Threading.Tasks.Task RefreshOemWarningAsync()
+        {
+            Services.OemTakeoverService? service = _oemTakeover;
+            if (service is null || _oemProbeBusy)
+                return;
+
+            _oemProbeBusy = true;
+            try
+            {
+                Services.OemOverview overview = await service.GetOverviewAsync();
+                _oemLastProbeUtc = DateTime.UtcNow;
+
+                bool warn = Services.OemTakeoverService.ShouldWarn(overview) && !_oemWarnDismissed;
+
+                OemWarningCard.Visibility = warn ? Visibility.Visible : Visibility.Collapsed;
+                if (!warn)
+                    OemWarnPopup.IsOpen = false;
+
+                OemWarnDetail.Text = LocalizationService.Format(
+                    "Services running: {0} of {1} Â· OEM processes: {2} Â· journal: {3} Â· autostart neutralized: {4}",
+                    overview.ServicesRunning, overview.ServicesInstalled,
+                    overview.OemProcessesRunning, overview.JournalCount, overview.AutostartNeutralized);
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.LogError(ex, "OEM takeover warning probe failed");
+            }
+            finally
+            {
+                _oemProbeBusy = false;
+            }
+        }
+
+        private void OemWarningCard_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            if (OemWarningCard.Visibility == Visibility.Visible)
+                OemWarnPopup.IsOpen = true;
+        }
+
+        private static string AppendOemFailures(string body, Services.OemMergeReport report)
+        {
+            IReadOnlyList<string> failures = Services.OemTakeoverService.Failures(report);
+            return failures.Count == 0 ? body : body + "\n" + string.Join("\n", failures);
+        }
+
+        private void OemWarnNotNow_Click(object sender, System.Windows.RoutedEventArgs e)
+        {
+            // Session-only dismissal: the next launch re-checks, so a machine
+            // whose stack came back after a reboot is warned again.
+            _oemWarnDismissed = true;
+            OemWarnPopup.IsOpen = false;
+            OemWarningCard.Visibility = Visibility.Collapsed;
+        }
+
+        private void OemWarnSettings_Click(object sender, System.Windows.RoutedEventArgs e)
+        {
+            OemWarnPopup.IsOpen = false;
+            _navigationService.Navigate(typeof(Views.Pages.SettingsPage));
+        }
+
+        private async void OemWarnPause_Click(object sender, System.Windows.RoutedEventArgs e)        {
+            Services.OemTakeoverService? service = _oemTakeover;
+            if (service is null)
+                return;
+
+            OemWarnPauseButton.IsEnabled = false;
+            try
+            {
+                Services.OemMergeReport report = await service.PauseAsync();
+                OemWarnPopup.IsOpen = false;
+
+                // The action just measured the claim: if the engine answered and
+                // paused nothing, there is nothing live to fight us, and leaving
+                // the chip up would keep asserting the opposite of what the
+                // button reported (field, 2026-11-02). Dismiss for the session;
+                // the next launch re-probes, so a stack that comes back re-warns.
+                if (report.EngineReachable && report.State != "Busy" && report.MutationsApplied == 0)
+                {
+                    _oemWarnDismissed = true;
+                    DiagnosticLogger.LogInfo(
+                        "[OEM] pause found nothing to do - the title-bar warning is dismissed for this session");
+                }
+
+                string body = report.State == "Busy"
+                    ? LocalizationService.Get("A takeover action is already running.")
+                    : !report.EngineReachable
+                        ? LocalizationService.Get("The engine service is not running; the machine scope (services, tasks, machine run keys) was not paused.")
+                        : report.MutationsApplied == 0
+                            ? LocalizationService.Get("Nothing to pause: the OEM Control Center stack is not installed on this machine.")
+                            : LocalizationService.Format("Paused the OEM Control Center stack ({0} mutations applied).", report.MutationsApplied);
+
+                OpenChassis.Scripts.Misc.ToastNotification.ShowToastNotification(
+                    LocalizationService.Get("OEM Control Center"), AppendOemFailures(body, report));
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.LogError(ex, "OEM takeover pause from the title bar failed");
+                OpenChassis.Scripts.Misc.ToastNotification.ShowToastNotification(
+                    LocalizationService.Get("OEM Control Center"),
+                    LocalizationService.Get("The pause action failed; see the log."));
+            }
+            finally
+            {
+                OemWarnPauseButton.IsEnabled = true;
+                await RefreshOemWarningAsync();
+            }
+        }
+
+        private void SetupUI()
+        {
+            ModelNameText.Text = LocalizationService.Get("OpenChassis");
+            LaptopNameText.Text = ThisLaptop.Chassis.Name.ToUpperInvariant();
+            VersionText.Text = GetVersionString();
+
+            tbMain.Title = LocalizationService.Get("OpenChassis");
+
+
+             Wpf.Ui.Appearance.SystemThemeWatcher.Watch(this, WindowBackdropType.Mica, true);
+        }
+
+        private static string GetVersionString()
+        {
+            var version = Assembly.GetEntryAssembly()?.GetName().Version;
+            // Three parts on purpose: the product version is a.b.c, and the SDK's
+            // fourth (revision) digit is always 0 - showing it implies a precision
+            // the release line does not have.
+            return version != null ? $"v{version.ToString(3)}" : string.Empty;
+        }
+
+        internal static async Task ApplyOnStart()
+        {
+            await ApplyOnStartCore();
+
+            // Bounded clock settle: a clock write issued seconds after boot is accepted and
+            // does not take (field, 2026-11-17), so if the apply's own memory readback says
+            // the offset is NOT in force, re-issue the same write at +5/+15/+30/+60 s.
+            Services.GpuClockSettle.ScheduleAfterStartup();
+        }
+
+        /// <summary>
+        /// After an unclean shutdown (<see cref="Services.CrashRecovery"/>), makes the saved
+        /// preset Office (Default) before the restore applies it, and drops any power values
+        /// the guardian would heal back. Returns the preset it replaced, or null when this
+        /// start is not a crash recovery.
+        /// </summary>
+        private static string? FallBackToSafePresetAfterCrash()
+        {
+            if (!Services.CrashRecovery.Begin())
+                return null;
+
+            string saved = Settings.Default.presetProfile;
+            string savedName = PresetProfiles.Resolve(saved)?.DisplayName ?? saved;
+            Settings.Default.presetProfile = Services.CrashRecovery.SafePresetKey;
+            Settings.Default.Save();
+            Services.PowerContractStore.ClearAll();
+
+            Scripts.Misc.DiagnosticLogger.LogWarning(
+                $"[CrashRecovery] Windows did not shut down cleanly: starting in {Services.CrashRecovery.SafePresetKey} instead of '{savedName}', no game tuning until another preset is picked");
+            return savedName;
+        }
+
+        /// <summary>
+        /// The preset a start applies: the Automations page's for the power source the machine
+        /// is on, else the saved one. The charger may have moved while OpenChassis was closed, and no
+        /// power edge reports that (2026-12-29: on battery with the plugged-in preset). After
+        /// a crash only the saved one counts: it is the safe preset.
+        /// </summary>
+        private static PresetSelection? ChooseStartupPreset(bool afterCrash)
+        {
+            PresetSelection? automated = Settings.Default.EnableAutoNavigation && !afterCrash
+                ? PresetProfiles.Resolve(Views.Pages.Automations.ResolveProfileName(PowerStateSettings.For(PowerSource.Read()).Preset))
+                : null;
+            PresetSelection? preset = automated ?? PresetProfiles.Resolve(Settings.Default.presetProfile);
+
+            // Saved, because the saved key is also the running preset's: the window shows it,
+            // and a resume or a cooler change applies it again. A BootRestore saves nothing.
+            // The safe preset after a crash is not one the user used.
+            if (preset is not null && !afterCrash)
+                PresetProfiles.SaveChoice(preset.Key);
+            return preset;
+        }
+
+        private static async Task ApplyOnStartCore()
+        {
+            try
+            {
+                string? interruptedPreset = FallBackToSafePresetAfterCrash();
+
+                // Hardware detection runs in parallel with this restore. The command
+                // builders read the CPU family and SKU, so wait for them: an Unknown
+                // family sends only the firmware mode, with no limits and no CO.
+                await App.PlatformIdentityDetected;
+
+                await Task.Run(() => GetBatteryStatus());
+
+                // Every start applies a preset (the "Apply on startup" option is gone): a
+                // relaunch must never leave the EC running the previous session's values
+                // while the UI claims the saved preset. Defaults, profiles and an older
+                // build's Custom keys all resolve through the one pipeline.
+                if (ChooseStartupPreset(afterCrash: interruptedPreset is not null) is { } startupPreset)
+                {
+                    // Route through the arbiter as BootRestore: the startup restore is
+                    // never suppressed, and taking the arbiter's gate here marks the
+                    // pipeline busy so a startup automation edge queues behind it
+                    // instead of racing it.
+                    var bootArbiter = App.GetService<PresetArbiter>();
+                    if (bootArbiter is not null)
+                        await bootArbiter.RequestAsync(PresetIntentSource.BootRestore, startupPreset.Key);
+                    else
+                        await PresetProfileApplier.ApplyProfileAsync(startupPreset.Key, startupPreset.DisplayName);
+                    ToastNotification.ShowToastNotification(
+                        interruptedPreset is null
+                            ? LocalizationService.Format("{0} Applied", startupPreset.DisplayName)
+                            : LocalizationService.Format("Windows did not shut down cleanly, so OpenChassis started in {0} instead of {1}.", startupPreset.DisplayName, interruptedPreset),
+                        accent: startupPreset.DisplayName);
+
+                    // The per-power-state choices apply on this path too. Returning before
+                    // them left the panel and the dGPU as Windows restored them until the
+                    // next charger change or resume (2026-12-10: 60 Hz on AC after a launch
+                    // with "plugged in" set to 240 Hz). Not awaited: it waits for the shell.
+                    _ = ApplyPowerStateSettingsOnStartAsync();
+                    return;
+                }
+
+                // Legacy path: CommandString from Automations / tray menu
+                if (!string.IsNullOrEmpty(Settings.Default.CommandString))
+                {
+                    await RyzenAdjCommands.TranslateAsync(Settings.Default.CommandString);
+                    ToastNotification.ShowToastNotification("Settings Reapplied");
+                }
+
+                // Keyboard RGB startup apply moved to mainWindow_Loaded (AsyncApplyKeyboardOnStart)
+                // so it fires regardless of whether the app starts minimized to tray.
+
+                _ = ApplyPowerStateSettingsOnStartAsync();
+            }
+            catch (Exception ex)
+            {
+                Log.Logger.Error(ex, "Failed to apply settings on start");
+            }
+        }
+
+        /// <summary>
+        /// The Automations page's choices for the source the machine starts on: GPU power
+        /// saving and the internal panel's refresh rate ("No change" skips either). Every
+        /// startup path ends here, the saved-preset restore included. One reading of the
+        /// source serves both, so they cannot be applied for two different sources.
+        /// Both touch the display stack, so they wait until Explorer's taskbar answers
+        /// (<see cref="Services.ShellReady"/>); the source is read after that wait. Callers
+        /// do not await it, so the startup restore and its clock settle are not held up.
+        /// </summary>
+        private static async Task ApplyPowerStateSettingsOnStartAsync()
+        {
+            await Services.ShellReady.WaitAsync(
+                Instance?._taskbarWatcher.NextTaskbarCreatedAsync() ?? Task.CompletedTask);
+
+            PowerStateSettings choices = PowerStateSettings.For(PowerSource.Read());
+            await ApplyGpuPowerSavingNowAsync(choices.GpuPowerSaving, "[Startup]");
+            await ApplyRefreshRateNowAsync(choices.RefreshRateHz, "[Startup]");
+        }
+
+        /// <summary>
+        /// GPU power saving outside a charger change (startup, resume). "No change" skips it,
+        /// and so does a mode already in effect: nothing is written and LHM is not reset.
+        /// After the PnP swap LHM is reset so it re-probes which GPU is live.
+        /// </summary>
+        private static async Task ApplyGpuPowerSavingNowAsync(int mode, string logTag)
+        {
+            if (mode == (int)GpuPowerSavingMode.NoChange)
+                return;
+
+            try
+            {
+                if (await Task.Run(() => GpuPowerSaving.IsInEffect((GpuPowerSavingMode)mode)).ConfigureAwait(false))
+                {
+                    Log.Warning("{Tag} GPU Power Saving {Mode} already in effect, nothing written", logTag, (GpuPowerSavingMode)mode);
+                    return;
+                }
+
+                await GpuPowerSaving.ApplyAsync((GpuPowerSavingMode)mode).ConfigureAwait(false);
+                Log.Information("{Tag} GPU Power Saving applied: {Mode}", logTag, (GpuPowerSavingMode)mode);
+
+                try
+                {
+                    App.GetService<IHardwareMonitoringService>()?.ResetComputer();
+                }
+                catch { /* non-critical */ }
+            }
+            catch (Exception ex)
+            {
+                Log.Information("{Tag} GPU Power Saving apply failed: {Message}", logTag, ex.Message);
+            }
+        }
+
+        /// <summary>The internal panel's refresh rate outside a charger change (startup, resume); 0 skips it.</summary>
+        private static async Task ApplyRefreshRateNowAsync(int hz, string logTag)
+        {
+            if (hz <= 0)
+                return;
+
+            try
+            {
+                int applied = await Task.Run(() => OpenChassis.Scripts.Misc.Display.ApplyInternalRefreshRate(hz));
+                if (applied == hz)
+                    Log.Information("{Tag} Internal panel refresh rate applied: {Hz} Hz", logTag, applied);
+                else if (applied == 0)
+                    Log.Information("{Tag} Internal panel detached; refresh rate {Hz} Hz not applied", logTag, hz);
+                else
+                    Log.Warning("{Tag} Internal panel refresh rate {Hz} Hz did not take: the panel reads {Applied} Hz", logTag, hz, applied);
+            }
+            catch (Exception ex)
+            {
+                Log.Warning("{Tag} Internal panel refresh rate apply failed: {Message}", logTag, ex.Message);
+            }
+        }
+
+        /// <summary>Runs the keyboard's lighting again after sleep, which the controller does not remember.</summary>
+        private static void ApplyKeyboardOnResume()
+        {
+            if (KeyboardSettingsService.Load().Engine == KeyboardEngine.BetterRGB)
+                App.GetService<BetterRgbStreamService>()?.ResumeAfterWake();
+            else
+                LightingApplier.RunKeyboard();
+        }
+
+        /// <summary>The same for the light bar, once the controller has settled.</summary>
+        private static void ApplyLightBarOnResume()
+        {
+            Thread.Sleep(200);
+            LightingApplier.RunLightBar();
+        }
+
+        /// <summary>
+        /// Lights whose page says "auto off when unplugged" follow the plug: dark on battery, and
+        /// as the page has them once it is back.
+        /// </summary>
+        private static void ApplyLightingAutoPowerPolicy()
+        {
+            if (KeyboardSettingsService.Load().AutoPowerOffOnBattery)
+                LightingApplier.RunKeyboard();
+            if (Settings.Default.LightBarAutoPowerOffOnBattery)
+                LightingApplier.RunLightBar();
+        }
+
+        /// <summary>Runs both pages' lighting at startup, also when the app starts into the tray.</summary>
+        internal static async Task AsyncApplyKeyboardOnStart()
+        {
+            await Task.Delay(1000); // the controller needs a moment after a cold boot
+            using (ILaptopLighting? lighting = await LightingApplier.OpenWhenReadyAsync())
+            {
+                if (lighting is null)
+                    return;
+            }
+
+            LightingApplier.RunKeyboard();
+
+            // A light bar the user never switched on here keeps whatever it shows.
+            if (Settings.Default.LightBarEnabled)
+                LightingApplier.RunLightBar();
+        }
+
+        /// <summary>
+        /// Applies EC fan curve and battery charge limit at app startup, as a
+        /// phase-1 startup task (not on every Dashboard navigation). Skipped and
+        /// marked pending when the engine service is not running, then applied once
+        /// when it reaches Running.
+        /// </summary>
+        internal static async Task ApplyEcSettingsOnStartAsync()
+        {
+            // Availability gate. Every EC call below is a pipe connect, and a connect
+            // to the missing pipe of a stopped engine costs the full 5 s connect
+            // timeout - here on the splash path, where the fan curve, the smart-fan
+            // start and the battery re-read add up to the "Initializing stalls" report.
+            // With the engine down these writes cannot succeed, so the apply is marked
+            // pending and the engine's Running transition performs it (App ensures the
+            // service right after the splash).
+            var availability = App.GetService<OpenChassis.Services.EngineAvailability>();
+            if (availability is not null && !availability.IsRunning)
+            {
+                App.GetService<OpenChassis.Services.EngineStartupApply>()?.MarkPending();
+                Serilog.Log.Debug(
+                    "[Engine] EC startup apply skipped: the engine service is not running (state {State})",
+                    availability.Query());
+                return;
+            }
+
+            var fan = App.GetService<IFanCapability>();
+            var battery = App.GetService<IBatteryCapability>();
+            if (fan is null || battery is null)
+                return;
+
+            // Auto-apply the saved fan curve on startup - unless the active preset
+            // hands the fans to the firmware: this write must not fight it (field,
+            // 2026-11-02). The preset's own apply follows and settles the fans either way.
+            bool fansOwnedByPreset = PresetFans.FirmwareRunsUnder(PresetProfiles.RunningKey);
+            DiagnosticLogger.LogInfo(
+                $"[Fan] startup fan owner: {(fansOwnedByPreset ? "firmware" : "Fan Control page")} (profile '{Properties.Settings.Default.presetProfile}')");
+
+            // Auto-apply the saved fan curve on startup.
+            try
+            {
+                PresetCurves.Select(PresetProfiles.RunningKey);
+                var settings = FanControlSettingsService.Load();
+                (Models.EcFanCurve cpuCurve, Models.EcFanCurve gpuCurve, int[] cpuTemps, int[] gpuTemps) = settings.ActiveCurves();
+
+                // If Smart Fan Mode is enabled, start it instead of applying
+                // the normal curve.
+                if (settings.EcSmartFanMode && !fansOwnedByPreset)
+                {
+                    try
+                    {
+                        var tempProvider = new Models.FlydigiTemperatureProvider();
+                        var smartFan = OpenChassis.Services.EcSmartFanControl.GetOrCreate(
+                            fan,
+                            tempProvider,
+                            settings,
+                            cpuCurve,
+                            cpuTemps);
+                        smartFan.Start();
+                        System.Diagnostics.Debug.WriteLine("INFO | MainWindow: Smart Fan Mode auto-started on startup");
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"WARN | MainWindow: Smart Fan Mode auto-start failed: {ex.Message}");
+                        await fan.ApplyCurveAsync(cpuCurve.ToCurveDto(), gpuCurve.ToCurveDto(), cpuTemps, gpuTemps).ConfigureAwait(false);
+                    }
+                }
+                else if (!fansOwnedByPreset)
+                {
+                    await fan.ApplyCurveAsync(cpuCurve.ToCurveDto(), gpuCurve.ToCurveDto(), cpuTemps, gpuTemps).ConfigureAwait(false);
+                    System.Diagnostics.Debug.WriteLine("INFO | MainWindow: Fan curve auto-applied on startup");
+                }
+                else
+                {
+                    System.Diagnostics.Debug.WriteLine("INFO | MainWindow: Fan curve auto-apply skipped - the stock preset owns the fans");
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"WARN | MainWindow: Fan curve auto-apply failed: {ex.Message}");
+            }
+
+            // Re-apply the saved battery charge limit on startup. The EC resets
+            // to BIOS default (100%) on every cold boot.
+            try
+            {
+                int savedMode = Properties.Settings.Default.BatteryMode;
+                int currentMode = await battery.GetModeAsync();
+                if (savedMode != currentMode)
+                {
+                    await battery.SetModeAsync(savedMode).ConfigureAwait(false);
+                    System.Diagnostics.Debug.WriteLine($"INFO | MainWindow: Restored battery charge limit to mode {savedMode} (was {currentMode})");
+                }
+            }
+            catch { /* EC read failed */ }
+        }
+
+        private async void Misc_Tick(object sender, EventArgs e)
+        {
+            try
+            {
+                // Throttled status probe for the title-bar OEM warning chip.
+                if ((DateTime.UtcNow - _oemLastProbeUtc).TotalSeconds >= 60)
+                    await RefreshOemWarningAsync();
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.LogError(ex, "Failed during misc monitoring tick");
+            }
+        }
+
+        private static ushort statuscode;
+
+        // Win32_Battery.BatteryStatus values that indicate AC-powered state
+        private const ushort BatteryStatusAc = 2;
+
+        /// <summary>Win32_Battery's "on battery" code; the value the WMI route used
+        /// to supply, kept so the AC/DC branches below keep reading one variable.</summary>
+        private const ushort BatteryStatusDischarging = 1;
+
+        private const ushort BatteryStatusCritical = 6;
+        private const ushort BatteryStatusCharging = 7;
+        private const ushort BatteryStatusNoSystemBattery = 8;
+
+        public static void GetBatteryStatus()
+        {
+            if (ReadBatteryStatus() is ushort status)
+                statuscode = status;
+        }
+
+        /// <summary>
+        /// The battery status code for the line as it reads now; null when it cannot be read.
+        /// A return value, not the shared <see cref="statuscode"/>: two charger handlers in
+        /// flight each need their own reading.
+        /// </summary>
+        private static ushort? ReadBatteryStatus()
+        {
+            try
+            {
+                // The AC/DC decision comes from the OS power status, not from WMI's
+                // Win32_Battery: on the tester laptop (2026-11-02) a launch while
+                // unplugged was classified as AC until the charger was physically
+                // moved, i.e. the WMI class answered nothing usable and `statuscode`
+                // kept its default. PowerLineStatus is a kernel read with no filter
+                // driver or device query in the path - the same reason the battery
+                // envelope clamp uses it.
+                System.Windows.Forms.PowerStatus power = System.Windows.Forms.SystemInformation.PowerStatus;
+
+                if ((power.BatteryChargeStatus & System.Windows.Forms.BatteryChargeStatus.NoSystemBattery) != 0)
+                    return BatteryStatusNoSystemBattery;
+
+                if (power.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Offline)
+                    return BatteryStatusDischarging;
+
+                return (power.BatteryChargeStatus & System.Windows.Forms.BatteryChargeStatus.Charging) != 0
+                    ? BatteryStatusCharging
+                    : BatteryStatusAc;
+            }
+            catch (Exception ex)
+            {
+                // Handle exceptions if necessary
+                DiagnosticLogger.LogError(ex, "Failed to get battery status");
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// The AC/DC automation: applies the Automations page's choices for the source the
+        /// machine moved to. It runs for every Windows status change, as it always has.
+        /// </summary>
+        private async void HandlePowerSourceChange(object? sender, PowerSourceChange e)
+        {
+            try
+            {
+                // One ticket per change, from the monitor's one reading. On a quick replug
+                // (2026-12-10 22:57) the battery handler was still running when the AC one
+                // started: it re-read the shared statuscode after its awaits, and its dGPU
+                // disable landed 3.5 s after the AC preset. Every step below asks
+                // PowerSource.StillHolds first, and the handler stops as soon as a newer
+                // change superseded it.
+                statuscode = await Task.Run(() => ReadBatteryStatus()) ?? statuscode;
+                OpenChassis.Core.Power.PowerSourceTicket change = e.Ticket;
+                bool onAc = change.OnAc;
+                PowerStateSettings choices = PowerStateSettings.For(change.Source);
+
+                if (!await ApplyAutomationPresetAsync(choices, change))
+                    return;
+                if (!await ApplyGpuPowerSavingAsync(choices.GpuPowerSaving, change))
+                    return;
+                if (!await ApplyRefreshRateAsync(choices.RefreshRateHz, change))
+                    return;
+
+                // BetterRGB streamer AC policy (OpenRevo's auto-policy):
+                // plugged in â†’ restore the 60FPS streamer; battery â†’ hardware
+                // firmware effects at the same params (0% CPU).
+                if (!PowerSource.StillHolds(change, "lighting power policy"))
+                    return;
+
+                // A game's own lighting stays; its end brings the user's back.
+                if (App.GetService<DeviceApplier>() is { } devices && (devices.IsKeyboardOverridden || devices.IsLightBarOverridden))
+                    return;
+
+                try
+                {
+                    bool acPlugged = onAc;
+
+                    // Auto-power lighting policy (Keyboard/Light Bar pages): when a page's
+                    // "auto off when unplugged" option is enabled, battery turns the lights
+                    // OFF and plugged restores the saved lighting. It supersedes the BetterRGB
+                    // AC fallback (which would leave hardware effects ON on battery), so skip
+                    // that policy when the keyboard auto-power is enabled.
+                    if (!KeyboardSettingsService.Load().AutoPowerOffOnBattery)
+                        App.GetService<BetterRgbStreamService>()?.ApplyAcPolicy(acPlugged);
+                    ApplyLightingAutoPowerPolicy();
+                }
+                catch (Exception ex)
+                {
+                    Log.Information("[Lighting] AC policy apply failed: {Message}", ex.Message);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "[Power] the power-source handler failed");
+            }
+        }
+
+        static string lastAppliedState = "";
+
+        /// <summary>
+        /// The source's preset, when automation is on and the row names one. False when a
+        /// newer power-source change superseded this one.
+        /// </summary>
+        private static async Task<bool> ApplyAutomationPresetAsync(PowerStateSettings choices, OpenChassis.Core.Power.PowerSourceTicket change)
+        {
+            if (!Settings.Default.EnableAutoNavigation || !choices.HasPreset)
+                return true;
+            if (!PowerSource.StillHolds(change, "automation preset"))
+                return false;
+
+            Settings.Default.CommandString = PresetProfileApplier.BuildCommandString(
+                Views.Pages.Automations.ResolveProfileName(choices.Preset));
+            Settings.Default.Save();
+            PresetIntentSource intent = change.OnAc ? PresetIntentSource.AutomationAc : PresetIntentSource.AutomationBattery;
+            var result = await TranslatePresetAsync(Settings.Default.CommandString, choices.Preset, intent, change.Token);
+
+            // Silence on suppression: a boot-grace drop of an uncalibrated startup edge
+            // must not announce "Charge Applied".
+            string state = change.Source.ToString();
+            if (result.Applied && lastAppliedState != state)
+                ToastNotification.ShowToastNotification(change.OnAc ? "Charge Applied" : "Discharge Applied");
+            lastAppliedState = state;
+            return true;
+        }
+
+        /// <summary>
+        /// The source's GPU preference ("No change" skips it). The guard is asked again
+        /// inside, right before the PnP mutation: the status reads before it take seconds.
+        /// False when a newer power-source change superseded this one.
+        /// </summary>
+        private static async Task<bool> ApplyGpuPowerSavingAsync(int mode, OpenChassis.Core.Power.PowerSourceTicket change)
+        {
+            if (mode == (int)GpuPowerSavingMode.NoChange)
+                return true;
+
+            try
+            {
+                await GpuPowerSaving.ApplyAsync((GpuPowerSavingMode)mode,
+                    stillWanted: () => PowerSource.StillHolds(change, "GPU power saving"));
+                Log.Information("[Automations] GPU Power Saving applied for {Source}: {Mode}", change.Source, (GpuPowerSavingMode)mode);
+            }
+            catch (OperationCanceledException)
+            {
+                return false; // a newer power-source change owns the rest
+            }
+            catch (Exception ex)
+            {
+                Log.Information("[Automations] GPU Power Saving apply for {Source} failed: {Message}", change.Source, ex.Message);
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// The source's internal-panel refresh rate (0 skips it). False when a newer
+        /// power-source change superseded this one.
+        /// </summary>
+        private static async Task<bool> ApplyRefreshRateAsync(int hz, OpenChassis.Core.Power.PowerSourceTicket change)
+        {
+            if (hz <= 0)
+                return true;
+            if (!PowerSource.StillHolds(change, "panel refresh rate"))
+                return false;
+
+            try
+            {
+                int applied = await Task.Run(() => OpenChassis.Scripts.Misc.Display.ApplyInternalRefreshRate(hz));
+                Log.Information("[Automations] Internal panel refresh rate applied for {Source}: {Hz} Hz", change.Source, applied);
+            }
+            catch (Exception ex)
+            {
+                Log.Warning("[Automations] Internal panel refresh rate apply for {Source} failed: {Message}", change.Source, ex.Message);
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Stops the keyboard stream BEFORE the MCU's wake-time reset: while suspended the HID
+        /// device is gone, and a running loop would fail its sends and burn the reconnect ladder
+        /// (handshake blinks) throughout the sleep. ResumeAfterWake settles and restarts it.
+        /// </summary>
+        private void HandleSuspending(object? sender, EventArgs e) =>
+            App.GetService<BetterRgbStreamService>()?.SuspendForSleep();
+
+        private void HandleResumed(object? sender, CancellationToken sleptAgain) => _ = ReapplyAfterWakeAsync(sleptAgain);
+
+        /// <summary>
+        /// Re-applies the running preset and the devices' settings after every wake: the CPU, EC
+        /// and GPU fall back to BIOS defaults during sleep and hibernation. It stops when the
+        /// computer sleeps again: only the latest wake counts.
+        /// </summary>
+        private async Task ReapplyAfterWakeAsync(CancellationToken sleptAgain)
+        {
+            try
+            {
+                // Give the system a moment to reinitialize after resume
+                await Task.Delay(1500, sleptAgain).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                if (sleptAgain.IsCancellationRequested)
+                    return;
+
+                // Reset LibreHardwareMonitor Computer to get fresh NVML/ADL handles.
+                // GPU driver state is stale after hibernation/sleep resume, causing
+                // ExecutionEngineException when LHM tries to use old handles.
+                try
+                {
+                    var monitoring = App.GetService<IHardwareMonitoringService>();
+                    monitoring?.ResetComputer();
+                    Debug.WriteLine("[Resume] LHM Computer reset with fresh handles");
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[Resume] LHM reset failed: {ex.Message}");
+                }
+
+                // Also reset the NvTuning NVML state — it uses a separate NVML
+                // context from LHM and has its own stale handles after resume.
+                try
+                {
+                    Scripts.GPUs.NVIDIA.Nvml.Reset();
+                    Debug.WriteLine("[Resume] NVML reset for NvTuning");
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[Resume] NVML reset failed: {ex.Message}");
+                }
+
+                // Invalidate Adaptive page diff-tracking so next timer tick
+                // force-applies everything (hardware reverted to BIOS defaults).
+                try
+                {
+                    var adaptivePage = App.GetService<Views.Pages.Adaptive>();
+                    adaptivePage.InvalidateAllLastValues();
+                    Debug.WriteLine("[Resume] Adaptive page diff-tracking invalidated");
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[Resume] Adaptive invalidate failed: {ex.Message}");
+                }
+
+                // Re-apply the current active preset (power limits, V-F curve, etc.)
+                // This covers regular preset mode and a game's own preset.
+                string activeProfile = PresetProfiles.RunningKey;
+                if (!string.IsNullOrEmpty(activeProfile))
+                {
+                    try
+                    {
+                        // Resume is an intent like any other: the arbiter's gate
+                        // serializes it against a user apply that raced the wake,
+                        // and its debounce drops a re-apply of a profile that was
+                        // just applied by hand seconds before the wake.
+                        bool resumeApplied;
+                        var resumeArbiter = App.GetService<PresetArbiter>();
+                        if (resumeArbiter is not null)
+                        {
+                            var r = await resumeArbiter.RequestAsync(PresetIntentSource.ResumeFromSleep, () => PresetProfiles.RunningKey, sleptAgain);
+                            resumeApplied = r.Applied;
+                        }
+                        else
+                        {
+                            await PresetProfileApplier.ApplyProfileAsync(activeProfile, PresetProfileApplier.DisplayName(activeProfile));
+                            resumeApplied = true;
+                        }
+
+                        if (resumeApplied)
+                        {
+                            Debug.WriteLine($"[Resume] Preset '{activeProfile}' re-applied");
+                            ToastNotification.ShowToastNotification("Resume Applied");
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine($"[Resume] Preset re-apply failed: {ex.Message}");
+                    }
+                }
+
+                if (sleptAgain.IsCancellationRequested)
+                    return;
+
+                // Re-apply Keyboard RGB
+                try
+                {
+                    ApplyKeyboardOnResume();
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[Resume] Keyboard re-apply failed: {ex.Message}");
+                }
+
+                // Re-apply Light Bar
+                try
+                {
+                    ApplyLightBarOnResume();
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[Resume] Light Bar re-apply failed: {ex.Message}");
+                }
+
+                // Auto-power lighting: the resume re-applies above turned the
+                // lights back on per saved settings — if the auto-power option
+                // is enabled and the laptop is on battery, suppress them again.
+                try
+                {
+                    GetBatteryStatus();
+                    bool acPluggedNow = statuscode == BatteryStatusAc || statuscode == BatteryStatusCritical
+                        || statuscode == BatteryStatusCharging || statuscode == BatteryStatusNoSystemBattery;
+                    if (!acPluggedNow)
+                        ApplyLightingAutoPowerPolicy();
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[Resume] Auto-power lighting suppression failed: {ex.Message}");
+                }
+
+                // Re-apply Battery charge limit
+                try
+                {
+                    var battery = App.GetService<IBatteryCapability>();
+                    var engine = App.GetService<IEngineCapability>();
+                    if (battery != null && engine != null && await engine.IsHardwareAvailableAsync())
+                    {
+                        int savedMode = Settings.Default.BatteryMode;
+                        int currentMode = await battery.GetModeAsync();
+                        if (savedMode != currentMode)
+                        {
+                            await battery.SetModeAsync(savedMode).ConfigureAwait(false);
+                            Debug.WriteLine($"[Resume] Battery mode reverted from {currentMode} to saved {savedMode}");
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[Resume] Battery re-apply failed: {ex.Message}");
+                }
+
+                // Re-apply GPU power saving and the panel rate for the current source
+                PowerStateSettings resumeChoices = PowerStateSettings.For(PowerSource.Read());
+                await ApplyGpuPowerSavingNowAsync(resumeChoices.GpuPowerSaving, "[Resume]");
+                await ApplyRefreshRateNowAsync(resumeChoices.RefreshRateHz, "[Resume]");
+
+                // Re-apply Fan Control EC duties or restart Smart Fan Mode, unless
+                // the firmware runs the fans: the engine keeps them there.
+                try
+                {
+                    var fan = App.GetService<IFanCapability>();
+                    if (fan != null && (PresetFans.OnFirmware || !IsFanCustomizationAllowed()))
+                    {
+                        Debug.WriteLine("[Resume] Stock preset active — EC fan duties not re-applied");
+                    }
+                    else if (fan != null)
+                    {
+                        var fanSettings = FanControlSettingsService.Load();
+                        (EcFanCurve cpuCurve, EcFanCurve gpuCurve, int[] cpuTemps, int[] gpuTemps) = fanSettings.ActiveCurves();
+
+                        if (fanSettings.EcSmartFanMode)
+                        {
+                            // Restart Smart Fan Mode after resume
+                            var tempProvider = new Models.FlydigiTemperatureProvider();
+                            var smartFan = OpenChassis.Services.EcSmartFanControl.Recreate(
+                                fan,
+                                tempProvider,
+                                fanSettings,
+                                cpuCurve,
+                                cpuTemps);
+                            smartFan.Start();
+                            Debug.WriteLine("[Resume] Smart Fan Mode re-started");
+                        }
+                        else
+                        {
+                            await fan.ApplyCurveAsync(cpuCurve.ToCurveDto(), gpuCurve.ToCurveDto(), cpuTemps, gpuTemps).ConfigureAwait(false);
+                            Debug.WriteLine("[Resume] Fan Control EC duties re-applied");
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[Resume] Fan Control re-apply failed: {ex.Message}");
+                }
+
+                // Auto-reconnect Hydro UI watercooler.
+                if (Properties.Settings.Default.EnableHydroUiNavigation)
+                {
+                    var hydroUIService = App.GetService<HydroUIService>();
+                    if (hydroUIService != null)
+                    {
+                        // If the service still thinks it's connected, the BLE link is a
+                        // zombie - force a disconnect before attempting reconnect.
+                        if (hydroUIService.IsConnected)
+                        {
+                            Log.Information("[WaterCooler] Resume: disconnecting zombie BLE link");
+                            await hydroUIService.DisconnectAsync();
+                            await Task.Delay(500);
+                        }
+
+                        bool connected = await hydroUIService.TryAutoConnectAsync();
+                        if (connected)
+                            Log.Information("[WaterCooler] Auto-reconnected after system resume");
+                        else
+                            Log.Warning("[WaterCooler] Resume auto-connect failed; pending watcher will retry as the cooler advertises");
+                    }
+                }
+
+                // Resume Flydigi cooler (HID) background services.
+                if (Properties.Settings.Default.EnableFlydigi)
+                {
+                    var flydigiService = App.GetService<FlydigiCoolerHidService>();
+                    if (flydigiService != null)
+                    {
+                        try
+                        {
+                            // If the service still thinks it's connected, the HID link
+                            // may be stale after hibernate — reconnect.
+                            if (flydigiService.IsConnected)
+                            {
+                                Debug.WriteLine("[Flydigi] Resuming from sleep - disconnecting stale HID link");
+                                flydigiService.DisconnectAsync();
+                                await Task.Delay(500);
+                            }
+
+                            flydigiService.ResumeBackgroundServices();
+                            Debug.WriteLine("[Flydigi] Background services resumed after system resume");
+                        }
+                        catch (Exception ex)
+                        {
+                            Debug.WriteLine($"[Flydigi] Resume failed: {ex.Message}");
+                        }
+                    }
+                }
+
+                // Resume BS1 cooler (BLE) background services.
+                if (Properties.Settings.Default.EnableFlydigi)
+                {
+                    var bs1Service = App.GetService<FlydigiCoolerBleService>();
+                    if (bs1Service != null)
+                    {
+                        try
+                        {
+                            if (bs1Service.IsConnected)
+                            {
+                                Debug.WriteLine("[BS1] Resuming from sleep - disconnecting zombie BLE link");
+                                bs1Service.DisconnectAsync();
+                                await Task.Delay(500);
+                            }
+
+                            bs1Service.ResumeBackgroundServices();
+                            Debug.WriteLine("[BS1] Background services resumed after system resume");
+                        }
+                        catch (Exception ex)
+                        {
+                            Debug.WriteLine($"[BS1] Resume failed: {ex.Message}");
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[Resume] Auto-reapply failed: {ex.Message}");
+            }
+        }
+
+        #region Display Change Detection
+
+        private HwndSourceHook? _hwndHook;
+
+        private void OnSourceInitialized(object? sender, EventArgs e)
+        {
+            SourceInitialized -= OnSourceInitialized;
+
+            var source = PresentationSource.FromVisual(this) as HwndSource;
+            if (source is null)
+                return;
+
+            _hwndHook = OnWindowMessage;
+            source.AddHook(_hwndHook);
+        }
+
+        /// <summary>
+        /// WM_DISPLAYCHANGE (0x007E) fires when the display topology changes
+        /// (monitor added/removed, resolution change, orientation change).
+        /// We use this to proactively reset LHM Computer before stale NVML handles cause crashes.
+        /// </summary>
+        private const int WM_DISPLAYCHANGE = 0x007E;
+
+        // SM_CMONITORS for GetSystemMetrics â€” tracks how many displays are active
+        // so we only reset GPU driver state on real topology changes, not fullscreen alt-tabs.
+        private const int SM_CMONITORS = 80;
+        private int _lastMonitorCount = -1;
+
+        [System.Runtime.InteropServices.LibraryImport("user32.dll")]
+        private static partial int GetSystemMetrics(int nIndex);
+
+        private IntPtr OnWindowMessage(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            if (msg == WM_DISPLAYCHANGE)
+            {
+                int currentMonitorCount = GetSystemMetrics(SM_CMONITORS);
+                bool topologyChanged = _lastMonitorCount < 0 || currentMonitorCount != _lastMonitorCount;
+                _lastMonitorCount = currentMonitorCount;
+
+                // Don't mark as handled â€” other WPF code may need this message.
+                // Only reset GPU driver state when the monitor count actually changes.
+                // Fullscreen alt-tabs fire WM_DISPLAYCHANGE but don't change the
+                // monitor count â€” resetting on those causes a 15-second NVML
+                // blackout (GpuInteropGuard cooldown) and metrics show zeros.
+                if (topologyChanged)
+                {
+                    try
+                    {
+                        var monitoring = App.GetService<IHardwareMonitoringService>();
+                        monitoring?.ResetComputer();
+                        Debug.WriteLine($"[Display] LHM Computer reset after display topology change ({_lastMonitorCount} monitors)");
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine($"[Display] LHM reset failed: {ex.Message}");
+                    }
+
+                    // Also reset NvTuning's NVML context â€” separate from LHM.
+                    try
+                    {
+                        Scripts.GPUs.NVIDIA.Nvml.Reset();
+                        Debug.WriteLine("[Display] NVML reset for NvTuning");
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine($"[Display] NVML reset failed: {ex.Message}");
+                    }
+
+                    // Re-assert AppUserModelID to restore taskbar icon after display
+                    // topology change (dGPU disable/enable invalidates DWM composition).
+                    try
+                    {
+                        App.ReassertAppUserModelID();
+                        Debug.WriteLine("[Display] AppUserModelID re-asserted after display change");
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine($"[Display] AppUserModelID reassert failed: {ex.Message}");
+                    }
+                }
+            }
+
+            return IntPtr.Zero;
+        }
+
+        #endregion
+
+        #region INavigationWindow Methods
+
+        public INavigationView GetNavigation() => RootNavigation;
+
+        public bool Navigate(Type pageType)
+        {
+            bool result = RootNavigation.Navigate(pageType);
+            Visibility visibility = pageType == typeof(Views.Pages.DashboardPage)
+                ? Visibility.Collapsed : Visibility.Visible;
+            ModelNameText.Visibility = visibility;
+            LaptopNameCard.Visibility = visibility;
+            return result;
+        }
+
+        public void SetPageService(INavigationViewPageProvider pageProvider) => RootNavigation.SetPageProviderService(pageProvider);
+
+        public void SetServiceProvider(IServiceProvider serviceProvider)
+        {
+            if (serviceProvider.GetService(typeof(INavigationViewPageProvider)) is INavigationViewPageProvider pageProvider)
+                SetPageService(pageProvider);
+        }
+
+        /// <summary>
+        /// Startup splash gate: while set, the host's first ShowWindow()
+        /// initializes the window without it EVER painting on-screen (the
+        /// dashboard's metrics timers need a shown window to start, and the
+        /// first tick fills it 1-2 s healthy / up to ~6 s guarded after that -
+        /// showing it then is the empty-dashboard flash the splash exists to
+        /// cover). App clears the gate, closes the splash, and Shows when the
+        /// first data frame lands (Services.DashboardFirstFrameSignal).
+        /// </summary>
+        public static bool GateFirstShowWindow { get; set; }
+
+        /// <summary>The park used while gated: WPF accepts offsets far outside
+        /// every monitor's bounds, so the window composites off-screen.</summary>
+        private const double GatedParkOffset = -32000;
+
+        /// <summary>True while the window is parked off-screen waiting for the
+        /// dashboard's first data frame (gate active, splash still up).</summary>
+        private bool _startupGateParked;
+
+        public void ShowWindow()
+        {
+            if (GateFirstShowWindow)
+            {
+                // Park BEFORE the first Show, then Show. The order is the fix:
+                // the baseline sequence (Show at the CenterScreen position,
+                // park afterwards) painted one visible frame of the window at
+                // screen center. WPF's Opacity=0 hides the WPF-composited
+                // content, but this window's backdrop (WindowBackdropType=Mica)
+                // is composited by DWM, so a 1080x1080 rounded panel appeared
+                // for exactly one frame behind the splash - the splash is a
+                // 320x290 card, so the whole screen around it is exposed (field
+                // report: "the main window blips at 92% of the pre-loader").
+                // Manual startup location + an off-screen Left/Top before Show
+                // means the window's very first composition is off every
+                // monitor edge. Show is still required: the host navigates
+                // right after this call, and NavigationView's template only
+                // applies through a real Show (the EnsureHandle/hidden-window
+                // variants threw NavigationView NREs, field-proven). The
+                // CenterScreen landing position is computed on release.
+                _startupGateParked = true;
+                WindowStartupLocation = WindowStartupLocation.Manual;
+                Left = GatedParkOffset;
+                Top = GatedParkOffset;
+                Opacity = 0;
+                Show();
+                return;
+            }
+
+            Show();
+        }
+
+        /// <summary>
+        /// Undo the startup gate: land at the work-area center (the primary
+        /// screen's, in DIPs - the same place WindowStartupLocation=CenterScreen
+        /// puts it), become opaque, then apply the app's work-area fit and
+        /// activate. Called by App after the splash has closed and the
+        /// dashboard's first data frame has landed, so the window's first
+        /// visible presentation is populated and nothing is ever painted
+        /// beside the splash card.
+        /// </summary>
+        public void ReleaseStartupGate()
+        {
+            if (_startupGateParked)
+            {
+                _startupGateParked = false;
+
+                // Position BEFORE raising the opacity: the first composited
+                // frame on-screen is the final one (a move and an opacity
+                // raise in the same dispatcher turn paint once).
+                Rect workArea = SystemParameters.WorkArea;
+                Left = workArea.Left + (workArea.Width - Width) / 2.0;
+                Top = workArea.Top + (workArea.Height - Height) / 2.0;
+                Opacity = 1;
+            }
+
+            App.FitWindowToWorkArea(this);
+            Activate();
+        }
+
+        public void CloseWindow() => Close();
+
+        #endregion
+
+        protected override void OnClosed(EventArgs e)
+        {
+            // Remove the window hook to avoid keeping the HwndSource alive
+            var source = PresentationSource.FromVisual(this) as HwndSource;
+            source?.RemoveHook(_hwndHook);
+
+            if (App.GetService<SleepMonitor>() is { } sleepMonitor)
+            {
+                sleepMonitor.Suspending -= HandleSuspending;
+                sleepMonitor.Resumed -= HandleResumed;
+            }
+            if (App.GetService<PowerSourceMonitor>() is { } powerSourceMonitor)
+                powerSourceMonitor.Changed -= HandlePowerSourceChange;
+
+            UnwireDeviceConnectionWatcher();
+            TearDownActivePresetBox();
+
+            base.OnClosed(e);
+            Application.Current.Shutdown();
+        }
+
+        private void UiWindow_StateChanged(object sender, EventArgs e)
+        {
+            if (this.WindowState == WindowState.Minimized)
+            {
+                isMini = true;
+                this.WindowStyle = WindowStyle.ToolWindow;
+                this.ShowInTaskbar = false;
+                ScheduleHiddenTrim();
+            }
+            else
+            {
+                isMini = false;
+                this.WindowStyle = WindowStyle.SingleBorderWindow;
+                this.ShowInTaskbar = true;
+                _hiddenTrimTimer?.Stop();
+            }
+
+        }
+
+        /// <summary>
+        /// Asks Windows to release the resident pages of a hidden tray app, after a delay so
+        /// an alt-tab out and back does not page the whole process out and straight in again.
+        ///
+        /// WPF and the hardware tree keep their pages for the life of the process otherwise:
+        /// measured on this build, resident memory stayed at 419.7 MB for minutes after
+        /// minimizing (the dashboard's 419.7 MB never moved) and dropped to 16.9 MB after the
+        /// trim. Private bytes are untouched - this trades page-file residency for physical
+        /// RAM, so nothing is lost and a restore faults back only what it touches (28.8 MB
+        /// ten seconds after restoring).
+        /// </summary>
+        private void ScheduleHiddenTrim()
+        {
+            if (_hiddenTrimTimer is null)
+            {
+                _hiddenTrimTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+                _hiddenTrimTimer.Tick += (_, _) =>
+                {
+                    _hiddenTrimTimer!.Stop();
+
+                    if (WindowState == WindowState.Minimized)
+                        TrimResidentPages();
+                };
+            }
+
+            _hiddenTrimTimer.Stop();
+            _hiddenTrimTimer.Start();
+        }
+
+        private static void TrimResidentPages()
+        {
+            try
+            {
+                // The pseudo-handle is valid for process-wide calls; -1/-1 is the
+                // documented "release what you can" pair.
+                SetProcessWorkingSetSize(GetCurrentProcess(), new IntPtr(-1), new IntPtr(-1));
+            }
+            catch (Exception ex)
+            {
+                // A failed trim is a missed comfort, never a reason to disturb the user.
+                try { Log.Debug(ex, "[MainWindow] working-set trim failed"); } catch { }
+            }
+        }
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+        private static extern IntPtr GetCurrentProcess();
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
+        [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+        private static extern bool SetProcessWorkingSetSize(IntPtr hProcess, IntPtr min, IntPtr max);
+
+        /// <summary>
+        /// Fills each category submenu with its presets, Default first, and marks the
+        /// running one (and its category). Rebuilt on every open: profiles are created,
+        /// renamed and deleted on the Presets page.
+        /// </summary>
+        private void PopulateTrayPresets()
+        {
+            string? running = PresetProfiles.Resolve(PresetProfiles.RunningKey)?.Key;
+
+            foreach (MenuItem categoryMenu in new[] { miTrayOfficePresets, miTrayGamingPresets, miTrayTurboPresets })
+            {
+                var category = Enum.Parse<PresetCategory>((string)categoryMenu.Tag);
+                categoryMenu.Items.Clear();
+                categoryMenu.FontWeight = FontWeights.Normal;
+
+                foreach (PresetSelection preset in PresetProfiles.Catalog.In(category))
+                {
+                    bool isRunning = preset.Key == running;
+                    var item = new MenuItem
+                    {
+                        Header = preset.Profile?.Name ?? LocalizationService.Get(PowerProfile.DefaultName),
+                        Tag = preset.Key,
+                        IsCheckable = true,
+                        IsChecked = isRunning,
+                    };
+                    item.Click += TrayPreset_Click;
+                    categoryMenu.Items.Add(item);
+
+                    if (isRunning)
+                        categoryMenu.FontWeight = FontWeights.SemiBold;
+                }
+            }
+        }
+
+        /// <summary>A tray pick applies at once, or when the running game ends (<see cref="PresetChoice"/>).</summary>
+        private async void TrayPreset_Click(object? sender, RoutedEventArgs e)
+        {
+            if (_isTrayPresetApplying || sender is not MenuItem { Tag: string key } || PresetProfiles.Resolve(key) is not { } preset)
+                return;
+
+            _isTrayPresetApplying = true;
+            try
+            {
+                if (App.GetService<PresetArbiter>() is not { } arbiter)
+                    return;
+
+                PresetArbiterResult result = await PresetChoice.RequestAsync(arbiter, preset.Key);
+                if (result.Applied)
+                {
+                    Settings.Default.CommandString = PresetProfileApplier.BuildCommandString(preset.Key);
+                    Settings.Default.Save();
+                }
+
+                if (PresetChoice.Message(result, preset.DisplayName) is { } message)
+                    ToastNotification.ShowToastNotification(message, accent: preset.DisplayName);
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.LogError(ex, "Failed to apply a preset from the tray menu");
+            }
+            finally
+            {
+                _isTrayPresetApplying = false;
+            }
+        }
+
+        private static async Task<PresetArbiterResult> TranslatePresetAsync(
+            string commands, string? configuredName, PresetIntentSource source, CancellationToken superseded = default)
+        {
+            string profileName = Views.Pages.Automations.ResolveProfileName(configuredName);
+            if (string.IsNullOrEmpty(profileName))
+            {
+                // Unknown profile ? fall back to raw command execution
+                await RyzenAdjCommands.TranslateAsync(commands, appliedName: configuredName, localizeAppliedName: false);
+                return new PresetArbiterResult(true, PresetArbiterAction.Apply, "raw command fallback");
+            }
+
+            // Full apply through the arbiter's single pipeline: arbitration (boot grace,
+            // Adaptive ownership, debounce) then RyzenAdj + V-F curve (Custom) + EC limits.
+            var arbiter = App.GetService<PresetArbiter>();
+            if (arbiter is not null)
+                return await arbiter.RequestAsync(source, profileName, superseded);
+
+            await PresetProfileApplier.ApplyProfileAsync(
+                profileName, PresetProfileApplier.DisplayName(profileName));
+            return new PresetArbiterResult(true, PresetArbiterAction.Apply, "applied (no arbiter)");
+        }
+
+        private void miClose_Click(object? sender, RoutedEventArgs e)
+        {
+            Application.Current.Shutdown();
+        }
+
+        private void UiWindow_Closing(object sender, System.ComponentModel.CancelEventArgs e)
+        {
+            if (Settings.Default.MinimizeClose)
+            {
+                WindowState = WindowState.Minimized;
+                e.Cancel = true;
+            }
+        }
+
+        private void mainWindow_Loaded(object sender, RoutedEventArgs e)
+        {
+            // StartMini is the user's own setting; a supervisor relaunch after a
+            // crash always opens minimized, so recovery stays out of the way.
+            if (Settings.Default.StartMini || App.GuardianRestart)
+            {
+                this.WindowState = WindowState.Minimized;
+            }
+
+            // Adjust window height based on feature toggles and live device presence.
+            // Runs here (Loaded) instead of the constructor so the window is already
+            // shown and the layout is finalized, avoiding a visible flash at 1080.
+            ApplyPreferredHeight();
+            WireDeviceConnectionWatcher();
+
+            // Keep the window inside the monitor's work area so the title bar
+            // never spills above the top screen edge. On the 2560x1600 internal
+            // panel at 150% scale, 1080 DIP = 1620 physical px â€” taller than the
+            // screen â€” so CenterScreen splits the overflow off the top.
+            // Skipped while the startup gate parks the window off-screen:
+            // Screen.FromHandle resolves a parked window to the NEAREST monitor,
+            // and the fit's re-center would drag it back on-screen - where the
+            // Mica backdrop composites a frame even at Opacity 0 (that frame is
+            // the splash-phase blip). ReleaseStartupGate applies the same fit at
+            // the landing position instead.
+            if (!_startupGateParked)
+                App.FitWindowToWorkArea(this);
+
+            _ = Task.Run(PremadePresets.SetPremadePresets);
+
+            // Create the Adaptive page now: it detects games for as long as OpenChassis runs, opened or not.
+            if (Settings.Default.EnableAdaptiveNavigation)
+                _ = App.GetService<Views.Pages.Adaptive>();
+
+            // Eagerly instantiate Hydro UI and Flydigi cooler pages to avoid a 1-2 second
+            // delay on first navigation. These pages do heavy work in Loaded (service
+            // resolution, event subscriptions, settings loading) which is noticeable
+            // when the page is created lazily on first visit.
+            _ = App.GetService<Views.Pages.HydroUI>();
+            _ = App.GetService<Views.Pages.FlydigiCooler>();
+
+            Task.Run(Garbage.Garbage_Collect);
+
+            // Watch for the laptop panel being turned back on (external-only â†’ attached)
+            // and auto-apply the OpenChassis-declared refresh rate + color profile after a settle
+            // delay when the live panel differs.
+            StartPanelWatcher();
+        }
+
+        /// <summary>
+        /// Height for the current feature/connection state: 907 when both optional
+        /// nav sections are unavailable (disabled in Settings, or their device is
+        /// not connected), otherwise the 1080 base from XAML.
+        /// </summary>
+        public static double PreferredHeight(bool hydroDisabled, bool flydigiDisabled, bool hydroConnected, bool flydigiConnected)
+        {
+            bool hydroAbsent = hydroDisabled || !hydroConnected;
+            bool flydigiAbsent = flydigiDisabled || !flydigiConnected;
+            return (hydroAbsent && flydigiAbsent) ? 907 : 1080;
+        }
+
+        /// <summary>
+        /// Applies the height rule from the current Settings and connection state.
+        /// Does not touch position: the work-area clamp stays a separate step.
+        /// </summary>
+        public void ApplyPreferredHeight()
+        {
+            Height = PreferredHeight(
+                !Settings.Default.EnableHydroUiNavigation,
+                !Settings.Default.EnableFlydigi,
+                App.GetService<HydroUIService>()?.IsConnected ?? false,
+                (App.GetService<FlydigiCoolerHidService>()?.IsConnected ?? false)
+                    || (App.GetService<FlydigiCoolerBleService>()?.IsConnected ?? false));
+        }
+
+        private EventHandler<HydroUIService.WatercoolerConnectionState>? _hydroConnectionHandler;
+        private EventHandler<bool>? _flydigiConnectionHandler;
+
+        /// <summary>
+        /// A device connecting a few seconds after startup grows the window back to
+        /// 1080; a drop shrinks it again. The services raise this from background
+        /// threads, so hop to the dispatcher before touching layout.
+        /// </summary>
+        private void OnDeviceConnectionChanged()
+        {
+            if (!Dispatcher.CheckAccess())
+            {
+                Dispatcher.InvokeAsync(OnDeviceConnectionChanged);
+                return;
+            }
+
+            double before = Height;
+            ApplyPreferredHeight();
+
+            // Growing back to 1080 on a short panel would spill the title bar
+            // above the top edge, so re-fit; a parked window is left alone (see Loaded).
+            if (Height != before && !_startupGateParked)
+                App.FitWindowToWorkArea(this);
+        }
+
+        private void WireDeviceConnectionWatcher()
+        {
+            var hydro = App.GetService<HydroUIService>();
+            if (hydro != null)
+            {
+                _hydroConnectionHandler = (_, _) => OnDeviceConnectionChanged();
+                hydro.ConnectionStateChanged += _hydroConnectionHandler;
+            }
+
+            _flydigiConnectionHandler = (_, _) => OnDeviceConnectionChanged();
+
+            var hid = App.GetService<FlydigiCoolerHidService>();
+            if (hid != null)
+                hid.ConnectionStateChanged += _flydigiConnectionHandler;
+
+            var ble = App.GetService<FlydigiCoolerBleService>();
+            if (ble != null)
+                ble.ConnectionStateChanged += _flydigiConnectionHandler;
+        }
+
+        private void UnwireDeviceConnectionWatcher()
+        {
+            var hydro = App.GetService<HydroUIService>();
+            if (hydro != null && _hydroConnectionHandler != null)
+                hydro.ConnectionStateChanged -= _hydroConnectionHandler;
+
+            var hid = App.GetService<FlydigiCoolerHidService>();
+            if (hid != null && _flydigiConnectionHandler != null)
+                hid.ConnectionStateChanged -= _flydigiConnectionHandler;
+
+            var ble = App.GetService<FlydigiCoolerBleService>();
+            if (ble != null && _flydigiConnectionHandler != null)
+                ble.ConnectionStateChanged -= _flydigiConnectionHandler;
+
+            _hydroConnectionHandler = null;
+            _flydigiConnectionHandler = null;
+        }
+
+        // Auto-reconcile the internal panel's display settings on the detachedâ†’attached
+        // transition: the watcher polls the panel's attach state; on re-enable it waits a
+        // settle delay (Windows is still finalizing the display mode) and then applies the
+        // declared values if the live panel differs. While the panel stays attached, no
+        // auto-apply happens â€” Windows-side changes are adopted by the normal syncs.
+        private const int PanelSettleDelayMs = 3000;
+        private bool _panelWasAttached = true;
+        private bool _panelReconcilePending;
+        private DispatcherTimer? _panelWatcherTimer;
+
+        private void StartPanelWatcher()
+        {
+            if (_panelWatcherTimer is not null)
+                return;
+
+            // Seed the baseline so a panel attached at startup never triggers a reconcile.
+            _panelWasAttached = !string.IsNullOrEmpty(
+                OpenChassis.Scripts.Misc.Display.InternalPanelName());
+
+            _panelWatcherTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            _panelWatcherTimer.Tick += (s, e) => CheckPanelReattach();
+            _panelWatcherTimer.Start();
+        }
+
+        private void CheckPanelReattach()
+        {
+            bool attached = !string.IsNullOrEmpty(
+                OpenChassis.Scripts.Misc.Display.InternalPanelName());
+
+            if (attached != _panelWasAttached)
+            {
+                // The ITE RGB MCU resets itself during a display (mux) switch; streaming
+                // frames into a resetting MCU repaints the keyboard key-by-key â€” the
+                // visible blink storm. Pause the stream and let the MCU settle first.
+                App.GetService<BetterRgbStreamService>()?.RestartAfterDisplaySwitch();
+            }
+
+            if (attached && !_panelWasAttached && !_panelReconcilePending)
+            {
+                _panelReconcilePending = true;
+                _ = Task.Run(async () =>
+                {
+                    // Let Windows finish settling the re-attached display before writing.
+                    await Task.Delay(PanelSettleDelayMs);
+                    AutoApplyPanelDisplaySettings();
+                    _panelReconcilePending = false;
+                });
+            }
+
+            _panelWasAttached = attached;
+        }
+
+        /// <summary>
+        /// Applies the OpenChassis-declared internal-panel refresh rate (deferred selection wins
+        /// over last known) and color profile once the panel is attached and the live
+        /// values differ. Clears the deferred settings on readback match.
+        /// </summary>
+        private void AutoApplyPanelDisplaySettings()
+        {
+            int desired = Settings.Default.DisplayRefreshRateDeferred > 0
+                ? Settings.Default.DisplayRefreshRateDeferred
+                : Settings.Default.DisplayRefreshRateLastKnown;
+            if (desired > 0)
+            {
+                int applied = OpenChassis.Scripts.Misc.Display.ReconcileInternalRefreshRate(desired);
+                if (applied == desired)
+                {
+                    Settings.Default.DisplayRefreshRateDeferred = 0;
+                    Settings.Default.DisplayRefreshRateLastKnown = applied;
+                    Settings.Default.Save();
+                    Log.Information("[Panel] Auto-applied refresh rate {Hz} Hz after panel re-enable", applied);
+                }
+            }
+
+            string desiredProfile = Settings.Default.DisplayColorProfileDeferred.Length > 0
+                ? Settings.Default.DisplayColorProfileDeferred
+                : Settings.Default.DisplayColorProfileLastKnown;
+            if (desiredProfile.Length > 0)
+            {
+                string liveProfile = OpenChassis.Scripts.Misc.Display.GetInternalColorProfile() ?? string.Empty;
+                if (liveProfile != desiredProfile)
+                {
+                    string appliedProfile = OpenChassis.Scripts.Misc.Display.ReconcileInternalColorProfile(desiredProfile);
+                    if (appliedProfile == desiredProfile)
+                    {
+                        Settings.Default.DisplayColorProfileDeferred = string.Empty;
+                        Settings.Default.DisplayColorProfileLastKnown = appliedProfile;
+                        Settings.Default.Save();
+                        Log.Information("[Panel] Auto-applied color profile {Profile} after panel re-enable", appliedProfile);
+                    }
+                }
+            }
+        }
+
+        #region Tray Menu Handlers
+
+        #region Hydro UI Tray Handlers
+
+        private async void TrayHydroPump_Click(object? sender, RoutedEventArgs e)
+        {
+            if (sender is not MenuItem item || item.Tag is not string tag)
+                return;
+
+            var wc = App.GetService<HydroUIService>();
+            if (wc == null || !wc.IsConnected)
+            {
+                ToastNotification.ShowToastNotification("Hydro UI", "HydroUI not connected", category: ToastCategory.HydroUi);
+                return;
+            }
+
+            var voltage = tag switch
+            {
+                "Off" => PumpVoltage.Off,
+                "V7" => PumpVoltage.V7,
+                "V8" => PumpVoltage.V8,
+                "V11" => PumpVoltage.V11,
+                _ => PumpVoltage.V7
+            };
+
+            // Update checkmarks
+            foreach (MenuItem mi in miHydroPump.Items)
+                mi.IsChecked = mi == item;
+
+            await wc.WritePumpModeAsync(voltage);
+            wc.SaveSettings();
+        }
+
+        private async void TrayHydroFan_Click(object? sender, RoutedEventArgs e)
+        {
+            if (sender is not MenuItem item || item.Tag is not string tag)
+                return;
+
+            var wc = App.GetService<HydroUIService>();
+            if (wc == null || !wc.IsConnected)
+            {
+                ToastNotification.ShowToastNotification("Hydro UI", "HydroUI not connected", category: ToastCategory.HydroUi);
+                return;
+            }
+
+            var speed = tag switch
+            {
+                "Off" => FanSpeed.Off,
+                "Percent25" => FanSpeed.Percent25,
+                "Percent50" => FanSpeed.Percent50,
+                "Percent75" => FanSpeed.Percent75,
+                "Percent90" => FanSpeed.Percent90,
+                "Percent95" => FanSpeed.Percent95,
+                "Percent100" => FanSpeed.Percent100,
+                _ => FanSpeed.Percent50
+            };
+
+            foreach (MenuItem mi in miHydroFan.Items)
+                mi.IsChecked = mi == item;
+
+            await wc.WriteFanModeAsync(speed);
+            wc.SaveSettings();
+        }
+
+        private async void TrayHydroRgb_Click(object? sender, RoutedEventArgs e)
+        {
+            if (sender is not MenuItem item || item.Tag is not string tag)
+                return;
+
+            var wc = App.GetService<HydroUIService>();
+            if (wc == null || !wc.IsConnected)
+            {
+                ToastNotification.ShowToastNotification("Hydro UI", "HydroUI not connected", category: ToastCategory.HydroUi);
+                return;
+            }
+
+            var mode = tag switch
+            {
+                "Off" => RgbState.Off,
+                "Static" => RgbState.Static,
+                "Breathe" => RgbState.Breathe,
+                "Colorful" => RgbState.Colorful,
+                "BreatheColor" => RgbState.BreatheColor,
+                _ => RgbState.Static
+            };
+
+            foreach (MenuItem mi in miHydroRgb.Items)
+                mi.IsChecked = mi == item;
+
+            await wc.WriteRgbModeAsync(mode);
+            wc.UpdateRgbMode(mode);
+            wc.SaveSettings();
+        }
+
+        #endregion
+
+        private void TrayHydroSmartMode_Click(object? sender, RoutedEventArgs e)
+        {
+            if (sender is not MenuItem item)
+                return;
+
+            bool enabled = item.IsChecked == true;
+            var wc = App.GetService<HydroUIService>();
+            if (wc == null)
+                return;
+
+            var settings = wc.GetSettings();
+            settings.SmartModeEnabled = enabled;
+            wc.SaveSettings();
+
+            if (enabled)
+            {
+                if (wc.IsConnected)
+                    wc.StartSmartMode();
+            }
+            else
+            {
+                wc.StopSmartMode();
+            }
+        }
+
+        #region Flydigi Tray Handlers
+
+        private async void TrayFlydigiFan_Click(object? sender, RoutedEventArgs e)
+        {
+            if (sender is not MenuItem item || item.Tag is not string tag)
+                return;
+
+            var fc = App.GetService<FlydigiCoolerHidService>();
+            if (fc == null || !fc.IsConnected)
+            {
+                ToastNotification.ShowToastNotification("Flydigi", "Cooler not connected", category: ToastCategory.Flydigi);
+                return;
+            }
+
+            // Update checkmarks - clear all Fan Mode items (Gears and Auto(Curve) children)
+            foreach (MenuItem mi in miFlydigiFan.Items)
+            {
+                if (mi == miFlydigiGears)
+                {
+                    foreach (MenuItem child in mi.Items)
+                        child.IsChecked = child == item;
+                }
+                else if (mi == miFlydigiAutoCurve)
+                {
+                    foreach (MenuItem child in mi.Items)
+                        child.IsChecked = false;
+                }
+                else
+                {
+                    mi.IsChecked = mi == item;
+                }
+            }
+
+            if (tag == "Off")
+            {
+                await fc.WriteRealtimeRpmAsync(0);
+            }
+            else
+            {
+                byte gear = tag switch
+                {
+                    "Gear1" => 1,
+                    "Gear2" => 2,
+                    "Gear3" => 3,
+                    "Gear4" => 4,
+                    _ => 1
+                };
+                var settings = fc.GetSettings();
+                settings.FanMode = 1; // Gear Presets
+                settings.ManualGear = gear;
+                await fc.WriteGearAsync(gear);
+                fc.PersistSettings();
+            }
+        }
+
+        private void TrayFlydigiCurve_SubmenuOpened(object sender, RoutedEventArgs e)
+        {
+            // Show/hide Custom item based on whether a custom curve exists
+            try
+            {
+                var fc = App.GetService<FlydigiCoolerHidService>();
+                bool hasCustom = false;
+                if (fc != null)
+                {
+                    var settings = fc.GetSettings();
+                    hasCustom = !string.IsNullOrEmpty(settings.CustomCurveJson);
+                }
+                miFlydigiCurveCustom.Visibility = hasCustom ? Visibility.Visible : Visibility.Collapsed;
+            }
+            catch { /* Non-critical: failing to read custom curve settings only affects the tray menu Custom item visibility */ }
+        }
+
+        private async void TrayFlydigiCurve_Click(object? sender, RoutedEventArgs e)
+        {
+            if (sender is not MenuItem item)
+                return;
+
+            var fc = App.GetService<FlydigiCoolerHidService>();
+            if (fc == null || !fc.IsConnected)
+            {
+                ToastNotification.ShowToastNotification("Flydigi", "Cooler not connected", category: ToastCategory.Flydigi);
+                return;
+            }
+
+            // Update checkmarks - clear all Auto(Curve) children
+            foreach (MenuItem mi in miFlydigiAutoCurve.Items)
+                mi.IsChecked = mi == item;
+
+            // Also clear Off and Gears checkmarks since we're switching to Auto(Curve)
+            foreach (MenuItem mi in miFlydigiFan.Items)
+            {
+                if (mi == miFlydigiAutoCurve) continue;
+                if (mi == miFlydigiGears)
+                {
+                    foreach (MenuItem child in mi.Items)
+                        child.IsChecked = false;
+                }
+                else
+                {
+                    mi.IsChecked = false;
+                }
+            }
+
+            try
+            {
+                string? tag = item.Tag?.ToString();
+                FlydigiFanCurveProfile profile;
+
+                if (tag == "Silent") profile = FlydigiFanCurveProfile.CreateSilent();
+                else if (tag == "Quiet") profile = FlydigiFanCurveProfile.CreateQuiet();
+                else if (tag == "Balanced") profile = FlydigiFanCurveProfile.CreateBalanced();
+                else if (tag == "Performance") profile = FlydigiFanCurveProfile.CreatePerformance();
+                else if (tag == "Freezy") profile = FlydigiFanCurveProfile.CreateFreezy();
+                else if (tag == "Custom")
+                {
+                    profile = FlydigiFanCurveProfile.FromJSON(fc.GetSettings().CustomCurveJson);
+                }
+                else profile = FlydigiFanCurveProfile.CreateBalanced();
+
+                // Save the selected curve profile
+                var fcSettings = fc.GetSettings();
+                fcSettings.FanMode = 2; // Auto Curve
+                fcSettings.SelectedCurveProfile = profile.Name;
+                fc.PersistSettings();
+
+                var sc = App.GetService<FlydigiSmartControl>();
+                if (sc != null && sc.IsActive)
+                {
+                    sc.ActiveProfile = profile;
+                }
+
+                var curveName = profile.Name.Length > 0 ? char.ToUpperInvariant(profile.Name[0]) + profile.Name[1..] : profile.Name;
+                ToastNotification.ShowToastNotification(LocalizationService.Format("Curve Profile {0} Applied", curveName), accent: curveName, category: ToastCategory.Flydigi);
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.LogError(ex, "Failed to apply Flydigi curve profile from tray");
+            }
+        }
+
+        private async void TrayFlydigiRgb_Click(object? sender, RoutedEventArgs e)
+        {
+            if (sender is not MenuItem item || item.Tag is not string tag)
+                return;
+
+            var fc = App.GetService<FlydigiCoolerHidService>();
+            if (fc == null || !fc.IsConnected)
+            {
+                ToastNotification.ShowToastNotification("Flydigi", "Cooler not connected", category: ToastCategory.Flydigi);
+                return;
+            }
+
+            foreach (MenuItem mi in miFlydigiRgb.Items)
+                mi.IsChecked = mi == item;
+
+            var settings = fc.GetSettings();
+            switch (tag)
+            {
+                case "Off":
+                    settings.RgbMode = "Off";
+                    await fc.WriteRgbOffAsync();
+                    break;
+                case "SmartTemp":
+                    settings.RgbMode = "SmartTemp";
+                    await fc.WriteRgbSmartTempAsync();
+                    break;
+                case "Static":
+                    settings.RgbMode = "Static";
+                    await fc.WriteRgbStaticAsync(settings.R, settings.G, settings.B, settings.Brightness);
+                    break;
+                case "Flowing":
+                    settings.RgbMode = "Flowing";
+                    await fc.WriteRgbFlowingAsync();
+                    break;
+                case "Breathing":
+                    settings.RgbMode = "Breathing";
+                    await fc.WriteRgbBreathingAsync(settings.R, settings.G, settings.B, settings.Brightness);
+                    break;
+            }
+
+            fc.PersistSettings();
+        }
+
+        #endregion
+
+        #region Fan Control Tray Handlers
+
+        private async void TrayFanUnified_Click(object? sender, RoutedEventArgs e)
+        {
+            if (sender is not MenuItem item)
+                return;
+
+            await ChangeFanSettingsAsync(settings =>
+            {
+                settings.UnifiedMode = item.IsChecked;
+                settings.EcSmartFanMode &= item.IsChecked; // Smart Fan Mode requires unified mode.
+            });
+
+            // Update visibility of Smart Mode + Profile/CPU/GPU submenus
+            UpdateTrayFanProfileVisibility();
+        }
+
+        private async void TrayFanSmartMode_Click(object? sender, RoutedEventArgs e)
+        {
+            if (sender is MenuItem item)
+                await ChangeFanSettingsAsync(settings => settings.EcSmartFanMode = item.IsChecked);
+        }
+
+        /// <summary>Saves a tray change to the live fan profile and runs it.</summary>
+        private static async Task ChangeFanSettingsAsync(Action<Models.FanControlSettings> change)
+        {
+            Models.FanControlSettings settings = FanControlSettingsService.Load();
+            change(settings);
+            FanControlSettingsService.Save(settings);
+
+            if (App.GetService<IFanCapability>() is { } fan && IsFanCustomizationAllowed())
+                await PresetProfileApplier.ApplyFanPageSettingsAsync(fan);
+        }
+
+        /// <summary>Lists the default and custom curves in a tray submenu, the selected one checked.</summary>
+        private static void FillFanProfileMenu(MenuItem menu, Models.FanControlSettings settings, string selected,
+            Action<Models.FanControlSettings, string> select)
+        {
+            menu.Items.Clear();
+            foreach (string name in EcFanCurve.DefaultNames.Concat(settings.CustomCurves.Select(c => c.Name)))
+            {
+                // A TextBlock, as a plain header would read an underscore as an access key.
+                string label = EcFanCurve.IsDefault(name) ? LocalizationService.Get(name) : name;
+                var item = new MenuItem { Header = new System.Windows.Controls.TextBlock { Text = label }, IsChecked = name == selected };
+                item.Click += async (_, _) => await ChangeFanSettingsAsync(s => select(s, name));
+                menu.Items.Add(item);
+            }
+        }
+
+        /// Fan Control customization (page, tray, resume) is Custom-preset-only:
+        /// stock presets leave fans to the firmware's per-mode table.
+        private static bool IsFanCustomizationAllowed() =>
+            !PresetProfileApplier.IsBuiltInProfile(PresetProfiles.RunningKey);
+
+        #endregion
+
+        #endregion
+
+        #region Tray Sync Helpers
+
+        /// <summary>
+        /// Syncs Hydro UI tray checkmarks with persisted WaterCoolerSettings.
+        /// </summary>
+        private void SyncTrayHydroChecks()
+        {
+            try
+            {
+                var wc = App.GetService<HydroUIService>();
+                if (wc == null) return;
+
+                var settings = wc.GetSettings();
+
+                // Pump
+                foreach (MenuItem mi in miHydroPump.Items)
+                {
+                    mi.IsChecked = mi.Tag?.ToString() == settings.PumpVoltage;
+                }
+
+                // Fan
+                foreach (MenuItem mi in miHydroFan.Items)
+                {
+                    mi.IsChecked = mi.Tag?.ToString() == settings.FanSpeed;
+                }
+
+                // RGB
+                foreach (MenuItem mi in miHydroRgb.Items)
+                {
+                    mi.IsChecked = mi.Tag?.ToString() == settings.RgbMode;
+                }
+
+                // Smart Mode toggle
+                miHydroSmartMode.IsChecked = settings.SmartModeEnabled;
+            }
+            catch { /* Non-critical: failing to sync Hydro tray checkmarks only affects visual state */ }
+        }
+
+        /// <summary>
+        /// Syncs Flydigi tray checkmarks with persisted Bs2ProSettings.
+        /// </summary>
+        private void SyncTrayFlydigiChecks()
+        {
+            try
+            {
+                var fc = App.GetService<FlydigiCoolerHidService>();
+                if (fc == null) return;
+
+                var settings = fc.GetSettings();
+
+                // Fan Mode - FanMode: 0=Manual, 1=Gear Presets, 2=Auto Curve
+                // Clear all Fan Mode items first
+                foreach (MenuItem mi in miFlydigiFan.Items)
+                {
+                    if (mi == miFlydigiGears || mi == miFlydigiAutoCurve)
+                    {
+                        foreach (MenuItem child in mi.Items)
+                            child.IsChecked = false;
+                    }
+                    else
+                    {
+                        mi.IsChecked = false;
+                    }
+                }
+
+                if (settings.FanMode == 1)
+                {
+                    // Gear Presets mode - check matching gear in Gears submenu
+                    string? gearTag = settings.ManualGear switch
+                    {
+                        1 => "Gear1",
+                        2 => "Gear2",
+                        3 => "Gear3",
+                        4 => "Gear4",
+                        _ => null
+                    };
+                    foreach (MenuItem mi in miFlydigiGears.Items)
+                    {
+                        if (mi.Tag?.ToString() == gearTag)
+                            mi.IsChecked = true;
+                    }
+                }
+                else if (settings.FanMode == 2)
+                {
+                    // Auto Curve mode - check matching curve profile
+                    string? curveName = settings.SelectedCurveProfile;
+                    foreach (MenuItem mi in miFlydigiAutoCurve.Items)
+                    {
+                        if (string.Equals(mi.Tag?.ToString(), curveName, StringComparison.OrdinalIgnoreCase))
+                            mi.IsChecked = true;
+                    }
+                }
+                else if (settings.FanMode == 0)
+                {
+                    // Manual mode - check Off if RPM is 0
+                    if (settings.ManualRpm == 0)
+                    {
+                        foreach (MenuItem mi in miFlydigiFan.Items)
+                        {
+                            if (mi == miFlydigiGears || mi == miFlydigiAutoCurve) continue;
+                            if (mi.Tag?.ToString() == "Off")
+                                mi.IsChecked = true;
+                        }
+                    }
+                }
+
+                // RGB
+                foreach (MenuItem mi in miFlydigiRgb.Items)
+                {
+                    string? tag = mi.Tag?.ToString();
+                    string? mode = settings.RgbMode;
+                    if (tag == "Off" && string.Equals(mode, "Off", StringComparison.OrdinalIgnoreCase))
+                        mi.IsChecked = true;
+                    else if (tag == "SmartTemp" && string.Equals(mode, "SmartTemp", StringComparison.OrdinalIgnoreCase))
+                        mi.IsChecked = true;
+                    else if (tag == "Static" && string.Equals(mode, "Static", StringComparison.OrdinalIgnoreCase))
+                        mi.IsChecked = true;
+                    else if (tag == "Flowing" && string.Equals(mode, "Flowing", StringComparison.OrdinalIgnoreCase))
+                        mi.IsChecked = true;
+                    else if (tag == "Breathing" && string.Equals(mode, "Breathing", StringComparison.OrdinalIgnoreCase))
+                        mi.IsChecked = true;
+                }
+            }
+            catch { /* Non-critical: failing to sync Flydigi tray checkmarks only affects visual state */ }
+        }
+
+        /// <summary>
+        /// Syncs Flydigi Auto(Curve) checkmarks. Called from TrayMenu_Opened.
+        /// </summary>
+        private void SyncTrayFlydigiCurveChecks()
+        {
+            // Handled in SyncTrayFlydigiChecks now
+        }
+
+        /// <summary>
+        /// Syncs Fan Control tray checkmarks with persisted FanControlSettings.
+        /// </summary>
+        private void SyncTrayFanControlChecks()
+        {
+            try
+            {
+                var settings = FanControlSettingsService.Load();
+
+                // Unified Curve toggle
+                miFanUnified.IsChecked = settings.UnifiedMode;
+
+                // Smart Fan Mode toggle (only visible in unified mode)
+                miFanSmartMode.IsChecked = settings.EcSmartFanMode;
+
+                FillFanProfileMenu(miFanCurveProfile, settings, settings.UnifiedPreset, (s, name) => s.UnifiedPreset = name);
+                FillFanProfileMenu(miFanCpuProfile, settings, settings.CpuPreset, (s, name) => s.CpuPreset = name);
+                FillFanProfileMenu(miFanGpuProfile, settings, settings.GpuPreset, (s, name) => s.GpuPreset = name);
+            }
+            catch { /* Non-critical: failing to sync Fan Control tray checkmarks only affects visual state */ }
+        }
+
+        /// <summary>
+        /// Toggles visibility of Profile vs CPU/GPU Profile based on Unified mode.
+        /// Smart Fan Mode is only available in unified mode.
+        /// </summary>
+        private void UpdateTrayFanProfileVisibility()
+        {
+            try
+            {
+                var settings = FanControlSettingsService.Load();
+                if (settings.UnifiedMode)
+                {
+                    miFanSmartMode.Visibility = Visibility.Visible;
+                    miFanCurveProfile.Visibility = Visibility.Visible;
+                    miFanCpuProfile.Visibility = Visibility.Collapsed;
+                    miFanGpuProfile.Visibility = Visibility.Collapsed;
+                }
+                else
+                {
+                    miFanSmartMode.Visibility = Visibility.Collapsed;
+                    miFanCurveProfile.Visibility = Visibility.Collapsed;
+                    miFanCpuProfile.Visibility = Visibility.Visible;
+                    miFanGpuProfile.Visibility = Visibility.Visible;
+                }
+            }
+            catch { /* Non-critical: failing to update tray fan profile visibility only affects visual state */ }
+        }
+
+        /// <summary>
+        /// Hides the Hydro UI tray section when no supported hardware or no cooler is connected.
+        /// </summary>
+        private void UpdateHydroTrayVisibility()
+        {
+            if (!ThisLaptop.Supports(LaptopFeatures.LiquidCooling))
+            {
+                miSectionHydro.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            var wc = App.GetService<HydroUIService>();
+            miSectionHydro.Visibility = wc?.IsConnected == true
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+
+        /// <summary>
+        /// Disables the tray controls of whatever the running game's Adaptive settings drive.
+        /// Fan Control is additionally disabled while a stock power preset is active,
+        /// since stock presets own their fan curves in firmware.
+        /// </summary>
+        private void UpdateTrayAdaptiveOverrideState()
+        {
+            var deviceApplier = App.GetService<DeviceApplier>();
+
+            // Hydro UI: disable if watercooler override is active
+            bool wcOverridden = deviceApplier != null && deviceApplier.IsWatercoolerOverridden;
+            miSectionHydro.IsEnabled = !wcOverridden;
+
+            // Fan Control: disable if EC fan override is active
+            bool ecFanOverridden = deviceApplier != null && deviceApplier.IsEcFanOverridden;
+            miSectionFanControl.IsEnabled = !ecFanOverridden && IsFanCustomizationAllowed();
+        }
+
+        #endregion
+    }
+}

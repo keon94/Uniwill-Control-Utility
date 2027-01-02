@@ -10,24 +10,24 @@
 │                             (FanDiagnostic, BatteryDiagnostic: read-only, run elevated)
 ├── screenshots/              README screenshots
 ├── wiki/                     Maintainer and contributor documentation
-├── UCU.Core/                 Pure domain: EC encodings, validation, GuardianPolicy,
+├── OpenChassis.Core/         Pure domain: EC encodings, validation, GuardianPolicy,
 │                             PresetArbiterPolicy, NvramWritePolicy
-├── UCU.Contracts/            Verbs, envelope, DTOs, frame codec, capability interfaces, JSON context
-├── UCU.Client/               EngineClient RPC + capability proxies (the app's only EC path)
-├── UCU.Hardware/             IEcVendor, ILaptopEc (what the engine needs from an EC) and access that
+├── OpenChassis.Contracts/    Verbs, envelope, DTOs, frame codec, capability interfaces, JSON context
+├── OpenChassis.Client/       EngineClient RPC + capability proxies (the app's only EC path)
+├── OpenChassis.Hardware/     IEcVendor, ILaptopEc (what the engine needs from an EC) and access that
 │                             fits any laptop; engine-only assembly
-├── UCU.Platform/             IVendor, and what UCU has to know about a laptop (Machine, Chassis,
+├── OpenChassis.Platform/     IVendor, and what OpenChassis has to know about a laptop (Machine, Chassis,
 │                             Devices: what the app drives itself); no vendor names
-├── Vendors/                  UCU.Vendors.Uniwill defines each laptop model; UCU.Vendors.Uniwill.Ec
+├── Vendors/                  OpenChassis.Vendors.Uniwill defines each laptop model; OpenChassis.Vendors.Uniwill.Ec
 │                             drives their EC (UniwillEc, \\.\ACPIDriver) and is engine-only;
-│                             UCU.Vendors.Uniwill.Devices has the lighting, the Performance button
+│                             OpenChassis.Vendors.Uniwill.Devices has the lighting, the Performance button
 │                             and the LCT liquid cooler
-├── UCU.Storage/              Data access layer: IConfigStore and its SQLite store (ucu.db)
-├── UCU.Engine/               The UCUEngine service (pipe server, dispatcher, queues, gate,
+├── OpenChassis.Storage/      Data access layer: IConfigStore and its SQLite store (openchassis.db)
+├── OpenChassis.Engine/       The OpenChassisEngine service (pipe server, dispatcher, queues, gate,
 │                             firmware-variable guard, watchdog, AppSupervision, AppSessionLauncher,
 │                             EngineInstaller)
-├── UCU.*.Tests/              Core/Contracts/Hardware/Engine test projects
-├── Uniwill Control Utility/  WPF UI (asInvoker)
+├── OpenChassis.*.Tests/      Core/Contracts/Hardware/Engine test projects
+├── OpenChassis/              WPF UI (asInvoker)
 │   ├── Assets/               Images, PawnIO modules, RTSS and stress-test payloads
 │   ├── Helpers/              WPF converters and behaviors
 │   ├── Localization/         22 embedded translation JSON files
@@ -38,14 +38,14 @@
 │   ├── ViewModels/           MVVM state for selected surfaces
 │   ├── Views/                WPF controls, pages, windows and overlay
 │   ├── App.xaml(.cs)         Process composition and lifecycle
-│   └── Uniwill Control Utility.csproj
-├── Uniwill Control Utility.Tests/
+│   └── OpenChassis.csproj
+├── OpenChassis.Tests/
 ├── LICENSE
 ├── README.md
-└── Uniwill Control Utility.sln
+└── OpenChassis.sln
 ```
 
-`UCU.Guardian` (the user-mode watchdog) and `UCU.Bridge` (the dev in-process EC bridge) were deleted when the engine service took over supervision and became the single EC path; the uninstall shim still cleans up their leftovers.
+`OpenChassis.Engine` supervises the app and is the single EC path.
 
 ## Entry and composition files
 
@@ -54,8 +54,8 @@
 | `App.xaml` | WPF resources, startup/exit exception wiring. |
 | `App.xaml.cs` | Logging, prerequisites, host/DI composition (RPC proxies for EC capabilities), single-instance, detection, task migration, shutdown. |
 | `app.manifest` | **asInvoker** execution level, Windows compatibility, Per-Monitor DPI, long paths. |
-| `UCU.Engine\Program.cs` | Engine entry: service host, `--console`, `--install-engine`, `--uninstall-engine`. |
-| `UCU.Engine\EngineHostFactory.cs` | Service graph shared by installed service, console runs and in-process tests. |
+| `OpenChassis.Engine\Program.cs` | Engine entry: service host, `--console`, `--install-engine`, `--uninstall-engine`. |
+| `OpenChassis.Engine\EngineHostFactory.cs` | Service graph shared by installed service, console runs and in-process tests. |
 | `ApplicationHostService.cs` | Creates and activates the main window when the Generic Host starts. |
 | `MainWindow.xaml(.cs)` | Navigation shell, tray, power/resume handling, startup application of persisted state. |
 
@@ -81,8 +81,8 @@
 | --- | --- | --- |
 | EC via engine | `EcTelemetryService`, `EngineLifecycle`, `EcPlatformResolver`, `EcDriverDetectionService`, `EcSmartFanControl` | Telemetry cache over RPC proxies, engine install/start, platform identity, driver prerequisite, smart-fan loop (writes via capabilities). |
 | Platform hardware | `HardwareMonitoringService`, `GpuInventoryService`, `ThisLaptop` | Telemetry leases and identity (app-side). |
-| Lighting | `LightingApplier`, `LightingProfiles`, `BetterRgbStreamService` | Saved settings onto the vendor's `ILaptopLighting`, profiles, and frames rendered by UCU. |
-| Peripheral sessions | `FlydigiCoolerHidService`, `FlydigiCoolerBleService`, `HydroUIService` (the link itself: `LctCooler` in `UCU.Vendors.Uniwill.Devices`) | Transport lifecycle and commands. |
+| Lighting | `LightingApplier`, `LightingProfiles`, `BetterRgbStreamService` | Saved settings onto the vendor's `ILaptopLighting`, profiles, and frames rendered by OpenChassis. |
+| Peripheral sessions | `FlydigiCoolerHidService`, `FlydigiCoolerBleService`, `HydroUIService` (the link itself: `LctCooler` in `OpenChassis.Vendors.Uniwill.Devices`) | Transport lifecycle and commands. |
 | Smart control | `EcSmartFanControl`, `FlydigiSmartControl`, `FlydigiBs1SmartControl` | Temperature-driven periodic control. |
 | Profiles | `PresetArbiter`, `PresetProfileApplier`, `AdaptivePresetManager`, `PresetBackupService`, `DeviceApplier`, `PowerContractStore`, `PowerGuardianService` | Intent arbitration (serialization, boot grace, Adaptive ownership, debounce), profile storage, translation, application, override, import/export, and the persisted applied-power contract with its opt-in drift-healing guardian. |
 | Overlay/performance | `OverlayManagerService`, `OverlayState`, `OverlaySettingsStore`, `Performance/*` | Overlay lifecycle, which overlay the app in front gets, telemetry and FPS sources. |
@@ -94,7 +94,7 @@
 - `Scripts/Intel Backend/` — PawnIO modules, MSR/MCHBAR tuning.
 - `Scripts/GPUs/NVIDIA/` — MUX detection, NVAPI/NVML, power/clock and V-F curve logic.
 - `Scripts/Misc/` — logging, cached system data, WMI discovery, display operations (mode/refresh, ICC association + imported profiles, WDDM brightness), `HardwareManagement` (elevated PnP flows), `NvramAccess` (NVRAM routes: engine-first, local fallback with the 50-series door handshake), notifications.
-- `RyzenAdj_To_UCU.cs` — shared command interpreter for AMD/Intel/NVIDIA/display/Windows-power options.
+- `RyzenAdjCommands.cs` — shared command interpreter for AMD/Intel/NVIDIA/display/Windows-power options.
 
 ## Presentation surfaces
 
@@ -128,7 +128,7 @@ The app projects contain about 60,800 C# lines and 14,500 XAML lines; the engine
 
 ## Generated and bundled content
 
-- `Properties/Settings.Designer.cs` is generated from `Settings.settings` (the legacy `GuardianEnabled` entry is kept for schema stability and cleared by `App.RetireGuardianTask`).
+- `Properties/Settings.Designer.cs` is generated from `Settings.settings`.
 - Localization JSON files are embedded resources.
 - PawnIO modules, native DLLs, the RTSS bridge and the AVX2 stress helper ship in the app root (the RyzenSmu loader resolves the `.bin` modules there).
 - The engine's payload closure is staged in `Service\` (see [Dependency inventory](dependency-inventory.md)).

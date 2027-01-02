@@ -1,0 +1,38 @@
+<UserControl x:Class="OpenChassis.Views.Controls.PresetCurvesCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:controls="clr-namespace:OpenChassis.Views.Controls">
+
+    <ui:CardExpander Margin="0,0,0,8" IsExpanded="False">
+        <ui:CardExpander.Icon>
+            <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE9CA;" FontSize="20" Margin="4,0,6,0" />
+        </ui:CardExpander.Icon>
+        <ui:CardExpander.Header>
+            <StackPanel>
+                <ui:TextBlock FontTypography="Body" Text="Fan and Cooling Curves" />
+                <ui:TextBlock Margin="0,2,0,0"
+                              FontTypography="Caption"
+                              Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                              Text="Curves this preset runs every time it applies. Off, the firmware runs the fans and the pump goes back to your own setting."
+                              TextWrapping="Wrap" />
+            </StackPanel>
+        </ui:CardExpander.Header>
+        <StackPanel>
+            <controls:ProfileRow x:Name="FanCurve"
+                                 controls:Requires.Feature="FanCurves"
+                                 Kind="Fan"
+                                 Title="Fan Curve"
+                                 Caption="Runs on both the CPU and GPU fan"
+                                 Edited="Row_Edited" />
+            <StackPanel x:Name="CoolingRow" controls:Requires.Feature="LiquidCooling">
+                <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                <controls:ProfileRow x:Name="CoolingCurve"
+                                     Kind="Cooling"
+                                     Title="Cooling Curve"
+                                     Caption="Runs on the water cooler's pump and fan, and turns Smart Mode on"
+                                     Edited="Row_Edited" />
+            </StackPanel>
+        </StackPanel>
+    </ui:CardExpander>
+</UserControl>

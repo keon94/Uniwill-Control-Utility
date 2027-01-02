@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Facts about the laptops Uniwill (TongFang) builds and other brands sell: one definition
+       per model under Models\. Facts only: both the app and the engine service may load this,
+       so nothing here touches hardware. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Platforms>AnyCPU;x64</Platforms>
+    <AssemblyName>OpenChassis.Vendors.Uniwill</AssemblyName>
+    <RootNamespace>OpenChassis.Vendors.Uniwill</RootNamespace>
+    <!-- Version: Directory.Build.props, the single source of truth. -->
+    <Copyright>© 2026 OpenChassis Team</Copyright>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\OpenChassis.Platform\OpenChassis.Platform.csproj" />
+  </ItemGroup>
+
+</Project>

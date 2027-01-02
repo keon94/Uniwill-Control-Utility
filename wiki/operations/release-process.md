@@ -7,7 +7,7 @@ The repository now owns its packaging end to end:
 - `build\pack.ps1` publishes, stages the native payload, and runs `vpk pack`
   (Velopack) to produce the per-machine MSI.
 - `vpk` is pinned in `dotnet-tools.json` (`dotnet tool restore`).
-- There is **no in-app updater**: installed builds update by downloading and running the release's `Uniwill-Control-Utility-win.msi`. The About card's `Check for updates` button only queries the GitHub latest-release API (`UpdateChecker`) and links to the release page. `VelopackUpdateService`, its two settings and `UCU.Updater.exe` were deleted on 2026-11-10; an installed build must never build Velopack's `UpdateManager` in-process.
+- There is **no in-app updater**: installed builds update by downloading and running the release's `OpenChassis-win.msi`. The About card's `Check for updates` button only queries the GitHub latest-release API (`UpdateChecker`) and links to the release page. `VelopackUpdateService`, its two settings and `OpenChassis.Updater.exe` were deleted on 2026-11-10; an installed build must never build Velopack's `UpdateManager` in-process.
 - vpk's outputs are shipped selectively: the MSI, `Setup.exe` and the **full nupkg**. The delta nupkg, `releases.win.json`, `assets.win.json`, the Squirrel-era `RELEASES` and the portable zip are deleted: only an in-app updater or vpk's deploy tool would read them.
 - Version has a single source of truth: `<Version>` in `Directory.Build.props`
   (3-part `a.b.c` — Velopack rejects 4-part versions).
@@ -18,13 +18,13 @@ The repository now owns its packaging end to end:
 1. In a pull request, bump `<Version>` in `Directory.Build.props` and write `docs/release-notes/vX.Y.Z.md`. A pull request that touches packaging also builds both installers and installs each on a clean runner.
 2. After the merge, tag that commit and push the tag: `git tag vX.Y.Z; git push origin vX.Y.Z`.
 
-The tag runs the five test suites and `pack.ps1` side by side, then installs each installer on its own clean machine (`build\test-installer.ps1`: the app is in Program Files with the right version, and `UCUEngine` is registered). The release is published only when all of that passes. A tag that differs from `<Version>`, or has no notes file, fails.
+The tag runs the five test suites and `pack.ps1` side by side, then installs each installer on its own clean machine (`build\test-installer.ps1`: the app is in Program Files with the right version, and `OpenChassisEngine` is registered). The release is published only when all of that passes. A tag that differs from `<Version>`, or has no notes file, fails.
 
 ## Version contract
 
 - `<Version>` in `Directory.Build.props` (repository root) is the only version
   field. It flows to `AssemblyVersion`/`FileVersion`/`ProductVersion` for every
-  project (app, `UCU.Client/Contracts/Core/Hardware`, the engine and the test
+  project (app, `OpenChassis.Client/Contracts/Core/Hardware`, the engine and the test
   assemblies), to the title-bar chip and the About page, and to
   `build\pack.ps1`, which reads it through the app project as the Velopack
   `packVersion`. Per-project `<Version>` fields are gone deliberately: they
@@ -39,20 +39,22 @@ The tag runs the five test suites and `pack.ps1` side by side, then installs eac
 sequenceDiagram
     participant user as User
     participant GH as GitHub Releases
-    participant MSI as Uniwill-Control-Utility-win.msi
+    participant MSI as OpenChassis-win.msi
 
     user->>GH: open the release page (from the About card's Check for updates)
-    GH-->>user: Uniwill-Control-Utility-win.msi
+    GH-->>user: OpenChassis-win.msi
     user->>MSI: run it (one consent prompt)
-    MSI->>MSI: replace C:\Program Files\Uniwill-Control-Utility\current\, re-register UCUEngine
+    MSI->>MSI: replace C:\Program Files\OpenChassis\current\, re-register OpenChassisEngine
 ```
 
 Implications:
 
 - Three assets ship. **Setup.exe** (`build\setup\Setup.cs`, compiled around the MSI) downloads and installs the .NET 10 Desktop Runtime when missing, then runs the MSI it carries. `--silent` runs it without windows. The **MSI** is the direct per-machine route for admins, msiexec automation and VELOPACK_INSTALLDIR, and needs the runtime already present (README Prerequisites links it). The **full nupkg** is the raw package, for anyone who wants to inspect it.
-- vpk's own `Setup.exe` is not shipped. It ignores `--instLocation PerMachine`: it installs into `%LOCALAPPDATA%` and never registers `UCUEngine` (seen on a clean runner, 2026-12-21). Upstream's 0.9.16 one was also empty, because `mt.exe` had dropped its package.
+- vpk's own `Setup.exe` is not shipped. It ignores `--instLocation PerMachine`: it installs into `%LOCALAPPDATA%` and never registers `OpenChassisEngine` (seen on a clean runner, 2026-12-21). Upstream's 0.9.16 one was also empty, because `mt.exe` had dropped its package.
 - No portable ZIP ships, and no deltas are built: nothing consumes a delta without an updater, so vpk pack runs without --delta, the persistent Releases\ seeding step (vpk download github) is gone, and the script deletes the delta/assets/RELEASES leftovers.
 - No in-app apply path: the About card can only report that a newer release exists and link to it.
+- `Setup.exe` refuses to install next to Uniwill Control Utility (it looks for the `UCUEngine` service), because both would write to the same embedded controller.
+
 ## Build and publish commands
 
 ```powershell
@@ -106,7 +108,7 @@ is admin-writable, and the engine service is registered from the installed
 path. Each shipped route needs its own pass.
 
 - Payload freshness: pack.ps1 step 2c' fails the pack when the staged engine
-  (`artifacts\publish\Service\Uniwill Control Utility Engine.dll/.exe`) is
+  (`artifacts\publish\Service\OpenChassis.Engine.dll/.exe`) is
   older than the app exe, or its file version is not the release version.
   Presence alone is not freshness: the staging target's copy step is the one
   place a stale engine can ride into the MSI payload (it
@@ -116,27 +118,27 @@ path. Each shipped route needs its own pass.
   publishing, because `dotnet publish` only writes what the current projects
   produce — an assembly from a deleted project survives in a reused layout,
   and the MSI template ships every file in it. The pre-engine service
-  (`Uniwill Control Utility Service.*`) rode in every payload that way after
+  (`OpenChassis Service.*`) rode in every payload that way after
   the engine migration. Step 2c'' pins the invariant: the pack fails if a
   retired service/bridge assembly name appears in the layout.
 - Install the MSI on a clean Windows account (Program Files, elevated).
   The MSI is the shipped installer (Windows Installer auto-elevates on
   double-click). `*-Setup.exe` runs the same MSI after its runtime check
   (pack.ps1 step 4d). An older vpk-built Setup can have left a per-user copy in
-  `%LOCALAPPDATA%\Uniwill-Control-Utility`; delete it.
+  `%LOCALAPPDATA%\OpenChassis`; delete it.
 - Install location: vpk's wizard has no destination page (its BrowseDlg
   is unreachable); the supported override is
-  `msiexec /i app.msi VELOPACK_INSTALLDIR="D:\UCU"`, documented in the
+  `msiexec /i app.msi VELOPACK_INSTALLDIR="D:\OpenChassis"`, documented in the
   README. Updates follow the same route: run the new release's `Setup.exe`.
 - Uninstall: Apps & Features (MSI) and the `Uninstall.exe` shim compiled
-  into the layout by pack.ps1 step 2d. Sequence: kill guardian + app in
+  into the layout by pack.ps1 step 2d. Sequence: kill the app in
   the shim itself (`Process.Kill` — `taskkill` costs ~9.5 s per call,
   which was the ~30 s stall before the wizard), run `msiexec /x {GUID} /qb`
   synchronously (the client blocks on the wizard; a `start /wait` wrapper
-  returns at hand-off and races the engine), remove the scheduled tasks,
-  the App Paths elevation-shim key and all three ARP entries, then `rd`
+  returns at hand-off and races the engine), remove the scheduled tasks
+  and all three ARP entries, then `rd`
   the install root with a 3 s retry (killed exes stay locked briefly under
-  AV scanning). Stage timestamps land in `%TEMP%\ucu_uninstall_log.txt`.
+  AV scanning). Stage timestamps land in `%TEMP%\openchassis_uninstall_log.txt`.
   Velopack writes its ARP entry under HKCU\...\Uninstall\<packId> and its
   uninstall-time removal runs in the MSI's deferred CA context, which
   misses the user's HKCU, so a pure Control Panel uninstall leaves a stale
@@ -148,7 +150,7 @@ path. Each shipped route needs its own pass.
   `Uninstall.exe` (`EngineInstaller.RepairControlPanelUninstall`), and
   the app self-heals its own HKCU entry the same way at startup.
   Acceptance: uninstall from Control Panel, then confirm `sc.exe query
-  UCUEngine` reports 1060, no `Uniwill Control Utility` entry remains in
+  OpenChassisEngine` reports 1060, no `OpenChassis for Windows` entry remains in
   the program list, and the install root is gone. Known edge: `sc delete`
   on a registration with open handles (an open `services.msc`) leaves a
   delete-pending tombstone that vanishes when the last handle closes; a
@@ -156,19 +158,19 @@ path. Each shipped route needs its own pass.
 
 - Launch the installed app from an **unelevated** account: it must start with
   no prompt and write nothing to the install root, which a per-machine layout
-  gives to Administrators only. App logs belong in `%LOCALAPPDATA%\UCU\logs`,
-  settings and presets in `%APPDATA%\UCU` / `%LOCALAPPDATA%\UCU`; a log
+  gives to Administrators only. App logs belong in `%LOCALAPPDATA%\OpenChassis\logs`,
+  settings and presets in `%APPDATA%\OpenChassis` / `%LOCALAPPDATA%\OpenChassis`; a log
   directory that cannot be created must degrade logging to the console, not
   abort the launch (the launch-level symptom of this defect is an
   "Access to the path …\current\logs is denied" popup). Also confirm prerequisites, the settings
   upgrade, preserved user data, and that the autostart task points at the new
   path (the app self-heals the task after a zip → MSI migration).
 - Test in-app update discovery against a local feed
-  (`UCU_UPDATE_FEED_PATH=<Releases dir>`) before publishing.
-- Engine service state after install: `services.msc` shows **UCU Engine**
-  (SCM name `UCUEngine`, `start= auto`, recovery restart x3/min),
-  `sc qc UCUEngine` reports a binPath inside the install root's version
-  directory, `sc sdshow UCUEngine` shows
+  (`OPENCHASSIS_UPDATE_FEED_PATH=<Releases dir>`) before publishing.
+- Engine service state after install: `services.msc` shows **OpenChassis Engine**
+  (SCM name `OpenChassisEngine`, `start= auto`, recovery restart x3/min),
+  `sc qc OpenChassisEngine` reports a binPath inside the install root's version
+  directory, `sc sdshow OpenChassisEngine` shows
   `D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;CCSWRPRC;;;AU)` - Authenticated Users with
   query-config, query-status, **start** (RP) and read-control, and no
   `LC` (change-config) - and every fan/battery/keyboard operation runs with no
@@ -186,18 +188,18 @@ path. Each shipped route needs its own pass.
   over the installed copy (same `velopack`/MSI route as a fresh install) and
   confirm the About page's Updates card says the installed build updates via
   the installer (`[Update]` no longer appears in the app log at all), the app
-  version moved, `sc qc UCUEngine` reports the new `current\Service\` binPath
-  with the "UCU Engine" label intact (the install self-heal re-applies
-  binPath and DisplayName), and no `UCU.Updater.exe` exists in the layout.
+  version moved, `sc qc OpenChassisEngine` reports the new `current\Service\` binPath
+  with the "OpenChassis Engine" label intact (the install self-heal re-applies
+  binPath and DisplayName), and no `OpenChassis.Updater.exe` exists in the layout.
 - Upgrade from the previous release: install the new MSI over the installed
-  copy (no uninstall first), then confirm the app version, `sc qc UCUEngine`
+  copy (no uninstall first), then confirm the app version, `sc qc OpenChassisEngine`
   reporting the new `current\Service\` binPath, exactly ONE visible Add/Remove
   Programs row (the pre-0.9.7 legacy key is removed by the install pass), and
   that settings/presets survived.
 - Uninstall end state (`Uninstall.exe` shim, or Apps & Features for the
-  MSI): `sc query UCUEngine` reports 1060 (gone), no "UCU" / "UCU
-  Autostart" / "UCU Guardian" tasks, no ARP entries, and the install root
-  plus `%ProgramData%\UCU` are deleted.
+  MSI): `sc query OpenChassisEngine` reports 1060 (gone), no "OCW" / "OCW
+  Autostart" / "OpenChassis Guardian" tasks, no ARP entries, and the install root
+  plus `%ProgramData%\OpenChassis` are deleted.
 - Confirm application exit releases HID/BLE sessions.
 
 ### 6. Publish and observe

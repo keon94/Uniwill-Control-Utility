@@ -10,10 +10,10 @@ sequenceDiagram
     participant App as UI app (asInvoker)
     participant UAC as UAC
     participant SCM
-    participant Eng as UCUEngine service
+    participant Eng as OpenChassisEngine service
 
     App->>App: OnStartup, deferred tasks
-    App->>SCM: EngineLifecycle.EnsureAsync — query UCUEngine
+    App->>SCM: EngineLifecycle.EnsureAsync — query OpenChassisEngine
     alt service missing (fresh install / portable zip)
         App->>UAC: runas "Service\...Engine.exe --install-engine"
         UAC-->>Eng: sc create start= auto, binPath, DACL, failure actions, sc start
@@ -27,8 +27,8 @@ sequenceDiagram
     SCM->>Eng: boot: start= auto starts the service
 ```
 
-- The install pass (`EngineInstaller` in the engine) is idempotent and re-applies binPath and DisplayName (the registration follows the exe through Velopack version directories, and re-applies the user-facing label "UCU Engine"; the SCM service name `UCUEngine` is the stable identity used by sc.exe and the app), the DACL `D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;CCSWRPRC;;;AU)` (Authenticated Users: query-config, query-status, **start**, read-control - and **not** `SERVICE_CHANGE_CONFIG`, which would let any authenticated user re-point `binPath` and execute as LocalSystem), the description, and SCM failure actions (restart ×3/min).
-- `--console` runs the identical host as a console app with logs under `%LOCALAPPDATA%\UCU\engine`; the installed service logs to `%ProgramData%\UCU\engine\`.
+- The install pass (`EngineInstaller` in the engine) is idempotent and re-applies binPath and DisplayName (the registration follows the exe through Velopack version directories, and re-applies the user-facing label "OpenChassis Engine"; the SCM service name `OpenChassisEngine` is the stable identity used by sc.exe and the app), the DACL `D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;CCSWRPRC;;;AU)` (Authenticated Users: query-config, query-status, **start**, read-control - and **not** `SERVICE_CHANGE_CONFIG`, which would let any authenticated user re-point `binPath` and execute as LocalSystem), the description, and SCM failure actions (restart ×3/min).
+- `--console` runs the identical host as a console app with logs under `%LOCALAPPDATA%\OpenChassis\engine`; the installed service logs to `%ProgramData%\OpenChassis\engine\`.
 
 ## App startup sequence
 
@@ -58,16 +58,15 @@ sequenceDiagram
     Win->>Eng: Apply persisted EC state (fan, battery, keyboard) via capability proxies
     par Deferred
         App->>Eng: EngineLifecycle.EnsureAsync (install/start engine)
-        App->>App: Autostart task migration, RetireGuardianTask
         App->>App: Device auto-connect, Adaptive flags, update/PawnIO checks
     end
 ```
 
 Detailed stages:
 
-1. **Process preparation.** Working directory set to the exe directory (native modules load from there; the autostart task and the supervisor set it too). Localization from settings. Logs go to `%LOCALAPPDATA%\UCU\logs\` — daily-rolling `ucu_log.txt` — and the file sink is non-fatal: a directory the user cannot write degrades logging to the console instead of refusing the launch. UI/AppDomain exception handlers. VC++ runtime registry probe.
-2. **Host composition.** Navigation, monitoring, overlay, peripheral sessions, pages — plus the EC capability interfaces bound to the **RPC proxies** (`UCU.Client`). There is no in-process EC path: no app assembly references `UCU.Hardware`/`UCU.Engine` (the test suite's layering guard pins it). A developer points the same proxies at a console engine: `dotnet run --project UCU.Engine -- --console`.
-3. **Settings migration and single instance.** `Upgrade()` once per version. The `UniwillControlUtility` mutex elects the active process; a second instance signals the first to show, then exits.
+1. **Process preparation.** Working directory set to the exe directory (native modules load from there; the autostart task and the supervisor set it too). Localization from settings. Logs go to `%LOCALAPPDATA%\OpenChassis\logs\` — daily-rolling `openchassis_log.txt` — and the file sink is non-fatal: a directory the user cannot write degrades logging to the console instead of refusing the launch. UI/AppDomain exception handlers. VC++ runtime registry probe.
+2. **Host composition.** Navigation, monitoring, overlay, peripheral sessions, pages — plus the EC capability interfaces bound to the **RPC proxies** (`OpenChassis.Client`). There is no in-process EC path: no app assembly references `OpenChassis.Hardware`/`OpenChassis.Engine` (the test suite's layering guard pins it). A developer points the same proxies at a console engine: `dotnet run --project OpenChassis.Engine -- --console`.
+3. **Settings migration and single instance.** `Upgrade()` once per version. The `OpenChassis` mutex elects the active process; a second instance signals the first to show, then exits.
 4. **Detection gate.** WMI/identity and LibreHardwareMonitor leases run in parallel; failures degrade, the UI still starts.
 5. **Main-window initialization.** `MainWindow.Loaded` applies persisted profile/keyboard/light-bar/EC-fan/battery state — through the capability proxies, so an engine that is missing mid-startup degrades those pages instead of crashing. When relaunched by the supervisor (`--from-guardian`) the startup overlay is suppressed and the window opens minimized to the tray.
 6. **Deferred tasks.** `EngineLifecycle.EnsureAsync`, legacy scheduled-task migration (below), device auto-connect, Adaptive override flags, update/PawnIO checks, game scan, prerequisite dialog.
@@ -81,7 +80,7 @@ If Windows went down uncleanly before this boot, the startup restore applies nei
 - skips the Adaptive Mode auto-start for this session.
 - shows a toast naming the preset it replaced.
 
-A tuned preset is the likeliest cause of a crash, and re-applying it at every boot turned one crash into a boot loop on 2026-12-10. Each crash is handled once: `crash_recovery_handled.txt` in `%LOCALAPPDATA%\UCU` holds the event's record id, so a relaunch later in the same boot keeps whatever preset the owner picked since.
+A tuned preset is the likeliest cause of a crash, and re-applying it at every boot turned one crash into a boot loop on 2026-12-10. Each crash is handled once: `crash_recovery_handled.txt` in `%LOCALAPPDATA%\OpenChassis` holds the event's record id, so a relaunch later in the same boot keeps whatever preset the owner picked since.
 
 ### Startup budgets
 
@@ -98,16 +97,14 @@ Bounded tasks report at `Warning` when they outlive their budget, so the log dis
 
 ## Autostart and scheduled tasks
 
-- The logon task is **"UCU Autostart"**, registered with **limited** privileges (`TaskRunLevel.LUA`) for the interactive user. The action's working directory is the exe folder.
-- **The engine registers it, not the app** (`engine.set_autostart` -> `UCU.Engine\AutostartTask`): the Task Scheduler refuses task creation to a medium-integrity token, so the unelevated app cannot register its own entry (field, 2026-11-06: opening Settings threw `E_ACCESSDENIED` from `RegisterTaskDefinition`; 0.9.6 only managed it because the whole app ran elevated). The request carries the toggle and the delay; the service resolves the action path from its own `Service\` layout and the account from the app's session (console session as fallback) - never from the caller, or the verb would be a "schedule any program as this user" primitive.
+- The logon task is **"OpenChassis Autostart"**, registered with **limited** privileges (`TaskRunLevel.LUA`) for the interactive user. The action's working directory is the exe folder.
+- **The engine registers it, not the app** (`engine.set_autostart` -> `OpenChassis.Engine\AutostartTask`): the Task Scheduler refuses task creation to a medium-integrity token, so the unelevated app cannot register its own entry (field, 2026-11-06: opening Settings threw `E_ACCESSDENIED` from `RegisterTaskDefinition`; 0.9.6 only managed it because the whole app ran elevated). The request carries the toggle and the delay; the service resolves the action path from its own `Service\` layout and the account from the app's session (console session as fallback) - never from the caller, or the verb would be a "schedule any program as this user" primitive.
 - The app calls the engine first from `ScheduledTaskService` and keeps the local registration as the fallback for a dev run with no service.
-- `MigrateLegacyAutostartTask` moves the pre-engine **"UCU"** task (highest privileges, for the old `requireAdministrator` manifest) to the new task once, preserving the delay setting.
-- `RetireGuardianTask` removes the retired **"UCU Guardian"** watchdog task (the supervisor in the engine replaced it) and clears the vestigial `GuardianEnabled` setting.
-- `ReconcileAutostartTask` (policy: `UCU.Core\Supervision\AutostartPolicy`) makes the task match the saved toggle on every launch, in both directions: enabled + missing or foreign path -> register; disabled + present -> remove. Intent is the settings file, never the task's existence - an uninstall deletes the task while `%LOCALAPPDATA%\UCU` survives, so inferring "the user disabled it" from a missing task leaves the Settings row reading ON with no logon entry (field 2026-11-15, a tester had to toggle the row after a reinstall). It runs after the engine ensure, because registration has to come from the service.
+- `ReconcileAutostartTask` (policy: `OpenChassis.Core\Supervision\AutostartPolicy`) makes the task match the saved toggle on every launch, in both directions: enabled + missing or foreign path -> register; disabled + present -> remove. Intent is the settings file, never the task's existence - an uninstall deletes the task while `%LOCALAPPDATA%\OpenChassis` survives, so inferring "the user disabled it" from a missing task leaves the Settings row reading ON with no logon entry (field 2026-11-15, a tester had to toggle the row after a reinstall). It runs after the engine ensure, because registration has to come from the service.
 
 ## Crash supervision (engine-side)
 
-`AppSupervision` is a hosted service in the engine: the XMG Control Center "relaunch the shell when it dies" behaviour, running the same policy (`UCU.Core\Supervision\GuardianPolicy`) the retired user-mode guardian used.
+`AppSupervision` is a hosted service in the engine: the XMG Control Center "relaunch the shell when it dies" behaviour, running the same policy (`OpenChassis.Core\Supervision\GuardianPolicy`) the retired user-mode guardian used.
 
 ```mermaid
 stateDiagram-v2
@@ -160,14 +157,14 @@ The engine service survives sleep itself; after resume, the gate's driver handle
 ## Minimize, close and shutdown
 
 - The tray icon persists while the window is hidden; `MinimizeClose` decides whether close hides or exits; tray exit terminates.
-- The tray icon survives an Explorer restart. A new Explorer starts with an empty notification area and broadcasts `TaskbarCreated`; WPF-UI's icon ignores it, so `TaskbarRestartWatcher` (a hidden top-level window of UCU's own, with the message let through the filter for an elevated UCU) has `MainWindow` register the icon again. Without it, a UCU running tray-only after a guardian relaunch had no icon and no window (2026-12-10).
+- The tray icon survives an Explorer restart. A new Explorer starts with an empty notification area and broadcasts `TaskbarCreated`; WPF-UI's icon ignores it, so `TaskbarRestartWatcher` (a hidden top-level window of OCW's own, with the message let through the filter for an elevated OCW) has `MainWindow` register the icon again. Without it, an OCW running tray-only after a guardian relaunch had no icon and no window (2026-12-10).
 - `App.OnExit` reports the intentional exit to the engine first — `engine.notify_app_exit`, best-effort with a 2 s budget so a wedged engine cannot wedge the exit — then deinitializes SMU/Intel backends, disposes peripheral services, and stops the Generic Host on a background task (dispatcher-deadlock avoidance).
 - Stopping the app never stops the engine; the service remains for the next launch and supervises this one's death as intentional.
 
 ## Updates and uninstall
 
-- **Update:** there is no in-app updater. An installed copy is updated by downloading and running the release's `Uniwill-Control-Utility-win.msi`; the About card's `Check for updates` button only asks GitHub whether a newer release exists (`UpdateChecker`, one HTTPS GET + version compare) and links to the release page — it downloads and applies nothing. The app's own check/download/apply flow, `VelopackUpdateService` and the `UCU.Updater.exe` shim were deleted on 2026-11-10 — an installed build must never build Velopack's `UpdateManager` in-process (its registration repair can `/x` the live product; see the runbook).
-- **Uninstall:** the elevated `Uninstall.exe` shim stops the engine synchronously (a force-killed app would look like a crash the supervisor resurrects), kills app and legacy guardian processes, deletes the "UCU Autostart"/legacy "UCU"/"UCU Guardian" tasks, `sc delete UCUEngine`, removes the legacy App Paths shim key and uninstall registry entries, then sweeps `%ProgramData%\UCU` and the install root.
+- **Update:** there is no in-app updater. An installed copy is updated by downloading and running the release's `OpenChassis-win.msi`; the About card's `Check for updates` button only asks GitHub whether a newer release exists (`UpdateChecker`, one HTTPS GET + version compare) and links to the release page — it downloads and applies nothing. The app's own check/download/apply flow, `VelopackUpdateService` and the `OpenChassis.Updater.exe` shim were deleted on 2026-11-10 — an installed build must never build Velopack's `UpdateManager` in-process (its registration repair can `/x` the live product; see the runbook).
+- **Uninstall:** the elevated `Uninstall.exe` shim stops the engine synchronously (a force-killed app would look like a crash the supervisor resurrects), kills the app, deletes the "OpenChassis Autostart" task, `sc delete OpenChassisEngine`, removes the uninstall registry entries, then sweeps `%ProgramData%\OpenChassis` and the install root.
 
 ## Failure behavior
 

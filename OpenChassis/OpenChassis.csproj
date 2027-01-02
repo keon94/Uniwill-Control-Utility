@@ -1,0 +1,255 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.22621.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>10.0</LangVersion>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>favicon.ico</ApplicationIcon>
+    <Platforms>AnyCPU;x64</Platforms>
+    <!-- Task Manager shows the exe file name — spaces are intentional. -->
+    <AssemblyName>OpenChassis</AssemblyName>
+    <PackageIcon>Assets/applicationIcon-256.png</PackageIcon>
+    <Title>$(AssemblyName)</Title>
+    <Authors>jgudec</Authors>
+    <UseWindowsForms>True</UseWindowsForms>
+    <SignAssembly>False</SignAssembly>
+	<Copyright>© 2020-2026 UXTU Team, 2026 OpenChassis Team</Copyright>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <SupportedOSPlatformVersion>10.0.22621.0</SupportedOSPlatformVersion>
+    <!-- Single source of truth for the version: flows to AssemblyVersion, FileVersion,
+         the About page, and build\pack.ps1 (Velopack packVersion).
+         Must be 3-part (a.b.c) - Velopack rejects 4-part versions. Bump the third
+         part for every release. -->
+    <!-- Version: Directory.Build.props, the single source of truth. -->
+    <!-- Custom Main in App.xaml.cs runs the Velopack bootstrap before WPF starts,
+         so App.xaml is compiled as a Page (not ApplicationDefinition). -->
+    <StartupObject>OpenChassis.App</StartupObject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ApplicationDefinition Remove="App.xaml" />
+    <Page Include="App.xaml" />
+  </ItemGroup>
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
+    <Optimize>True</Optimize>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <Optimize>True</Optimize>
+  </PropertyGroup>
+
+  <!-- Self-contained publish settings (use: dotnet publish -c Release -r win-x64 /p:SelfContained=true) -->
+  <PropertyGroup Condition="'$(SelfContained)'=='true'">
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeAllContentForSelfExtracting>true</IncludeAllContentForSelfExtracting>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <TrimMode>partial</TrimMode>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+    <PublishReadyToRun>false</PublishReadyToRun>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>OpenChassis.Tests</_Parameter1>
+    </AssemblyAttribute>
+    <EmbeddedResource Include="Localization\*.json" />
+    <PackageReference Include="craftersmine.SteamGridDB.Net" Version="1.1.7" />
+    <PackageReference Include="GameLib.NET" Version="1.4.1" />
+    <PackageReference Include="hidlibrary" Version="3.3.40" />
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.7-pre744" />
+    <PackageReference Include="LLT.NvAPIWrapper.Net" Version="1.1.9-pre.21" />
+    <PackageReference Include="MahApps.Metro.IconPacks" Version="6.2.1" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.1839" />
+    <PackageReference Include="MouseKeyHook" Version="5.7.1" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="Serilog.Extensions.Logging" Version="10.0.0" />
+    <PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
+    <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
+    <PackageReference Include="System.Management" Version="11.0.0-preview.7.26381.103" />
+    <PackageReference Include="TaskScheduler" Version="2.12.2" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
+    <PackageReference Include="WPF-UI" Version="4.3.0" />
+    <PackageReference Include="WPF-UI.Tray" Version="4.3.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.9" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.2.2" />
+    <PackageReference Include="PixiEditor.ColorPicker" Version="3.4.2.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Pure domain logic (EC encodings, validation, supervision policy). No I/O
+         and no Windows APIs in this reference, so the app stays testable. -->
+    <ProjectReference Include="..\OpenChassis.Core\OpenChassis.Core.csproj" />
+
+    <!-- The engine RPC client and its wire contract: the UI process drives the EC
+         only through the capability interfaces these provide (proxies to the
+         engine service). This is the app's only path to the EC. -->
+    <ProjectReference Include="..\OpenChassis.Client\OpenChassis.Client.csproj" />
+    <ProjectReference Include="..\OpenChassis.Contracts\OpenChassis.Contracts.csproj" />
+
+    <!-- Engine service: kept out of the app's compile graph on purpose (the UI
+         process must never reach the hardware assembly), the reference exists
+         only to order the build; the staging targets below drive the engine's
+         own Build/Publish with their output redirected into Service\. -->
+    <ProjectReference Include="..\OpenChassis.Engine\OpenChassis.Engine.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\OpenChassis.GpuTuners\OpenChassis.GpuTuners.csproj" />
+    <ProjectReference Include="..\OpenChassis.Storage\OpenChassis.Storage.csproj" />
+    <ProjectReference Include="..\Vendors\OpenChassis.Vendors.Uniwill.Devices\OpenChassis.Vendors.Uniwill.Devices.csproj" />
+  </ItemGroup>
+
+  <!-- Engine service: staged into Service\ by running the engine project's own
+       Build/Publish with its output redirected there. Redirecting (instead of
+       flowing the files into the app root) keeps the service's full
+       dependency closure - hosting, Serilog, OpenChassis.Core/Contracts/Hardware -
+       inside Service\ and leaves the app root's assemblies alone, which is
+       what keeps the app process free of the hardware layer. The redirect must
+       be an absolute path: a relative OutDir would resolve against the engine
+       project's directory, and the value is composed with Path.Combine
+       semantics rather than string concatenation: under `dotnet publish -o
+       <dir>` PublishDir is already absolute, and appending it to the project
+       directory yields "projectDir\C:\path", which MSBuild reports as
+       MSB3191 (unable to create directory). The MSI route failed exactly
+       there; the F5 layout, where OutDir is relative, hid it. Runs for Build
+       (VS F5) and Publish (pack.ps1 / VS
+       Publish).
+
+       IntermediateOutputPath is redirected too, and that is not cosmetic. The
+       engine's own Build (into bin\) and this staging Build share one obj\ by
+       default, and the copy-local/copy-to-output markers MSBuild uses for
+       incrementality live in obj\ - so the second OutDir is judged against the
+       first one's markers and its copy is skipped. Measured in the field: a
+       rebuilt engine left Service\ on the previous binary, so the elevated
+       install pass registered a stale exe. A staging-specific obj makes the markers
+       describe the output they actually govern, so Service\ is refreshed
+       whenever the engine changes.
+
+       The paths are computed inside each target, never in a project-level
+       PropertyGroup: OutDir and IntermediateOutputPath are assigned by the SDK
+       targets, which MSBuild imports after the project body, so an earlier
+       evaluation sees them empty and the engine's output lands next to the
+       project directory instead of in Service\. -->
+  <Target Name="StageEngineInServiceFolder" AfterTargets="Build" Condition="Exists('$(MSBuildProjectDirectory)\..\OpenChassis.Engine\OpenChassis.Engine.csproj')">
+    <PropertyGroup>
+      <_EngineStagingOutDir>$([System.IO.Path]::Combine('$(MSBuildProjectDirectory)', '$(OutDir)', 'Service\'))</_EngineStagingOutDir>
+      <_EngineStagingIntermediateDir>$([System.IO.Path]::Combine('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'engine\'))</_EngineStagingIntermediateDir>
+    </PropertyGroup>
+    <MSBuild Projects="$(MSBuildProjectDirectory)\..\OpenChassis.Engine\OpenChassis.Engine.csproj" Targets="Build" Properties="Configuration=$(Configuration);Platform=AnyCPU;OutDir=$(_EngineStagingOutDir);IntermediateOutputPath=$(_EngineStagingIntermediateDir)" />
+  </Target>
+
+  <Target Name="StageEngineInServiceFolderOnPublish" AfterTargets="Publish" Condition="Exists('$(MSBuildProjectDirectory)\..\OpenChassis.Engine\OpenChassis.Engine.csproj')">
+    <PropertyGroup>
+      <_EngineStagingPublishDir>$([System.IO.Path]::Combine('$(MSBuildProjectDirectory)', '$(PublishDir)', 'Service\'))</_EngineStagingPublishDir>
+      <_EngineStagingIntermediateDir>$([System.IO.Path]::Combine('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'engine\'))</_EngineStagingIntermediateDir>
+    </PropertyGroup>
+    <MSBuild Projects="$(MSBuildProjectDirectory)\..\OpenChassis.Engine\OpenChassis.Engine.csproj" Targets="Publish" Properties="Configuration=$(Configuration);Platform=AnyCPU;PublishDir=$(_EngineStagingPublishDir);IntermediateOutputPath=$(_EngineStagingIntermediateDir)" />
+  </Target>
+
+  <ItemGroup>
+    <None Remove="Assets\BuiltInScaleModels.json" />
+    <None Remove="Assets\config.png" />
+    <None Remove="Assets\icon.png" />
+    <None Remove="Assets\Flydigi\bs1.png" />
+    <None Remove="Assets\Flydigi\bs2.png" />
+    <None Remove="Assets\Flydigi\bs2-pro.png" />
+    <None Remove="Assets\Flydigi\bs3.png" />
+    <None Remove="Assets\Flydigi\bs3-pro.png" />
+    <None Remove="Assets\HydroUI\mk1.png" />
+    <None Remove="Assets\HydroUI\mk2.png" />
+	<None Remove="Assets\Laptops\Mechrevo\Aurora-16-Ultra.png" />
+	<None Remove="Assets\Laptops\Mechrevo\Dragon-16-Ultra.png" />
+    <None Remove="Assets\Laptops\Mifcom\16.png" />
+    <None Remove="Assets\Laptops\PCSpecialist\Recoil-3-16-AMD.png" />
+	<None Remove="Assets\Laptops\TuxedoComputers\Stellaris-16-Gen7.png" />
+    <None Remove="Assets\Laptops\PCSpecialist\Recoil-3-16-Intel.png" />
+    <None Remove="Assets\Laptops\Uniwill\IDY.png" />
+    <None Remove="Assets\Laptops\XMG\Neo-25.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Assets\AMD\PawnIO\AMDFamily0F.bin">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Assets\AMD\PawnIO\AMDFamily10.bin">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Assets\AMD\PawnIO\AMDFamily17.bin">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Assets\AMD\PawnIO\AMDReset.bin">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="favicon.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\icon.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Assets\applicationIcon-1024.png" />
+    <Resource Include="Assets\applicationIcon-256.png" />
+	  <Resource Include="Assets\applicationIcon-32.png" />
+    <Resource Include="Assets\Flydigi\bs1.png" />
+    <Resource Include="Assets\Flydigi\bs2.png" />
+    <Resource Include="Assets\Flydigi\bs2-pro.png" />
+    <Resource Include="Assets\Flydigi\bs3.png" />
+    <Resource Include="Assets\Flydigi\bs3-pro.png" />
+    <Resource Include="Assets\HydroUI\mk1.png" />
+    <Resource Include="Assets\HydroUI\mk2.png" />
+    <Resource Include="Assets\config.png" />
+	<Resource Include="Assets\Laptops\Mechrevo\Aurora-16-Ultra.png" />
+    <Resource Include="Assets\Laptops\Mechrevo\Dragon-16-Ultra.png" />
+	<Resource Include="Assets\Laptops\Mifcom\16.png" />
+    <Resource Include="Assets\Laptops\PCSpecialist\Recoil-3-16-AMD.png" />
+    <Resource Include="Assets\Laptops\PCSpecialist\Recoil-3-16-Intel.png" />
+	<Resource Include="Assets\Laptops\TuxedoComputers\Stellaris-16-Gen7.png" />
+    <Resource Include="Assets\Laptops\Uniwill\IDY.png" />
+    <Resource Include="Assets\Laptops\XMG\Neo-25.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Update="Properties\Settings.Designer.cs">
+      <DesignTimeSharedInput>True</DesignTimeSharedInput>
+      <AutoGen>True</AutoGen>
+      <DependentUpon>Settings.settings</DependentUpon>
+    </Compile>
+    <Compile Update="Views\Pages\Adaptive.xaml.cs">
+      <SubType>Code</SubType>
+    </Compile>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Assets\applicationIcon-1024.png">
+      <Pack>True</Pack>
+      <PackagePath>\</PackagePath>
+    </None>
+    <None Update="Assets\applicationIcon-256.png">
+      <Pack>True</Pack>
+      <PackagePath>\</PackagePath>
+    </None>
+    <None Update="Assets\GameImages\default.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="Assets\Intel\PawnIO\IntelMCHBAR.bin">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="Assets\Intel\PawnIO\IntelMSR.bin">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="favicon.ico">
+      <Pack>True</Pack>
+      <PackagePath>\</PackagePath>
+    </None>
+    <None Update="Properties\Settings.settings">
+      <Generator>SettingsSingleFileGenerator</Generator>
+      <LastGenOutput>Settings.Designer.cs</LastGenOutput>
+    </None>
+    <None Update="Assets\AMD\PawnIO\RyzenSMU.bin">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+</Project>

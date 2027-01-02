@@ -1,8 +1,6 @@
-# Uniwill Control Utility Documentation
+# OpenChassis for Windows Documentation
 
-This documentation describes Uniwill Control Utility (UCU) as it exists at source commit [`eea723e`](https://github.com/keon94/Uniwill-Control-Utility/commit/eea723ef555fe410bc46b390c30030086a71b0a8), dated 2026-09-26.
-
-UCU is a Windows desktop application for monitoring and tuning Uniwill-based laptops and selected peripherals. It combines laptop embedded-controller access, AMD and Intel CPU controls, NVIDIA GPU tuning, RGB and fan controls, per-game profiles, automation, and an on-screen performance overlay in one WPF process.
+OpenChassis for Windows (OCW) monitors and tunes laptops and selected peripherals: embedded-controller access, AMD and Intel CPU controls, NVIDIA GPU tuning, RGB and fan controls, per-game profiles, automation, and an on-screen performance overlay. It is a WPF app and a Windows service, the engine. The code calls it OpenChassis.
 
 Statements labelled **Current state** describe observed code and repository contents. Statements labelled **Recommendation** describe proposed changes and are not implemented behavior.
 
@@ -84,6 +82,6 @@ flowchart LR
 
 ## Source repository
 
-- Code: https://github.com/keon94/Uniwill-Control-Utility
-- License: https://github.com/keon94/Uniwill-Control-Utility/blob/master/LICENSE
-- Main README: https://github.com/keon94/Uniwill-Control-Utility/blob/master/README.md
+- Code: https://github.com/keon94/OpenChassisW
+- License: https://github.com/keon94/OpenChassisW/blob/master/LICENSE
+- Main README: https://github.com/keon94/OpenChassisW/blob/master/README.md

@@ -1,0 +1,41 @@
+namespace OpenChassis.ViewModels
+{
+    internal enum OptionalNavigationFeature
+    {
+        Adaptive,
+        HydroUi,
+        LightBar,
+        Overlay,
+        Auto
+    }
+
+    public sealed record FeatureNavigationPreferences(
+        bool Adaptive,
+        bool HydroUi,
+        bool LightBar,
+        bool Overlay,
+        bool Auto)
+    {
+        public static FeatureNavigationPreferences Default { get; } = new(
+            Adaptive: true,
+            HydroUi: true,
+            LightBar: true,
+            Overlay: true,
+            Auto: true);
+    }
+
+    internal static class FeatureNavigationPolicy
+    {
+        public static bool IsVisible(
+            OptionalNavigationFeature feature,
+            FeatureNavigationPreferences preferences) => feature switch
+            {
+                OptionalNavigationFeature.Adaptive => preferences.Adaptive,
+                OptionalNavigationFeature.HydroUi => preferences.HydroUi,
+                OptionalNavigationFeature.LightBar => preferences.LightBar,
+                OptionalNavigationFeature.Overlay => preferences.Overlay,
+                OptionalNavigationFeature.Auto => preferences.Auto,
+                _ => false
+            };
+    }
+}

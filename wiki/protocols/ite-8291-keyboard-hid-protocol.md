@@ -1,6 +1,6 @@
 # ITE 8291 Keyboard HID Protocol — Complete Reference
 
-> **Baseline and evidence:** This reference is aligned with `Ite8291Lighting` in `UCU.Vendors.Uniwill.Devices` (then `KeyboardHidService`), `KeyboardSettings`, `KeyboardSettingsService`, and the Keyboard page at `eea723e`. It documents implemented reports and sequencing; it is not a model-by-model qualification claim.
+> **Baseline and evidence:** This reference is aligned with `Ite8291Lighting` in `OpenChassis.Vendors.Uniwill.Devices` (then `KeyboardHidService`), `KeyboardSettings`, `KeyboardSettingsService`, and the Keyboard page at `eea723e`. It documents implemented reports and sequencing; it is not a model-by-model qualification claim.
 
 This document describes how to control the ITE 8291 keyboard RGB controller on XMG/TUXEDO laptops (e.g., XMG Neo 16 A25) from Windows. It covers both **global effects** (single-color, rainbow, wave, etc.) and **per-key RGB** (individual color per zone).
 

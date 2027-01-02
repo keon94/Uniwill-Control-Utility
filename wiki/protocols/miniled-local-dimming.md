@@ -73,7 +73,7 @@ The `0x5000000000X` pattern:
 
 ### Read (Verification)
 
-After sending WMI commands, verify the state in bit 1 of EC register `0x72B`. In UCU that is `device.get_mini_led_dimming` (`UniwillEc.IsLocalDimmingOn`).
+After sending WMI commands, verify the state in bit 1 of EC register `0x72B`. In OCW that is `device.get_mini_led_dimming` (`UniwillEc.IsLocalDimmingOn`).
 
 The read must match the requested state. If it doesn't, the toggle should be considered failed and the UI should revert.
 

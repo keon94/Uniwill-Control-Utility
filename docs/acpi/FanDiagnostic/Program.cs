@@ -6,10 +6,10 @@ using System.Threading;
 /// <summary>
 /// Standalone EC fan diagnostic tool.
 /// Reads fan RPM, PWM duty, fan control mode, and curve table state directly
-/// from the Uniwill EC via UWACPIDriver.sys — independent of UCU's telemetry
+/// from the Uniwill EC via UWACPIDriver.sys — independent of OpenChassis' telemetry
 /// caching layer.
 ///
-/// Use this when the UCU dashboard shows "-" for fan speeds to determine
+/// Use this when the OpenChassis dashboard shows "-" for fan speeds to determine
 /// whether the EC is still providing data or if the driver handle has failed.
 /// </summary>
 internal static class Program

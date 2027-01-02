@@ -1,0 +1,519 @@
+using System;
+using System.Diagnostics;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
+using OpenChassis.Platform.Devices;
+using OpenChassis.Models;
+using OpenChassis.Properties;
+using OpenChassis.Services;
+using OpenChassis.Views.Controls;
+
+namespace OpenChassis.Views.Pages
+{
+    /// <summary>
+    /// Front light bar control page.
+    /// </summary>
+    public partial class LightBar : Page
+    {
+        private ILaptopLighting? _lighting;
+        private DeviceApplier? _deviceApplier;
+        private bool _isFirstLoad = true;
+
+        // Set while the controls take over saved settings: they neither save nor write then.
+        private bool _syncing;
+        private Wpf.Ui.Controls.Snackbar? _adaptiveSnackbar;
+
+        // Debounce timer for color/brightness HID writes
+        private readonly DispatcherTimer _applyDebounce = new()
+        {
+            Interval = TimeSpan.FromMilliseconds(150),
+            IsEnabled = true
+        };
+        private bool _pendingApply;
+
+        // Suppresses UpdateEffectUi/SaveSettings side effects while OnCultureChanged
+        // re-populates the effect ComboBox (restoring the selection fires
+        // SelectionChanged).
+        private bool _refreshingEffects;
+
+        // BetterRGB light bar sync ownership is read live from the streamer
+        // (IsLightBarSyncActive — a cheap field read on the running loop + the
+        // live parameter snapshot), so the overlay tracks engine start/stop and
+        // a SetParams flag flip while this page is open, with no cached state.
+
+        /// <summary>The effects in the order of <see cref="LightBarEffect"/>, with the rows each one needs.</summary>
+        private static readonly (string Name, bool HasSpeed, bool HasColor)[] Effects =
+        {
+            ("Static", false, true),
+            ("Breathing", true, true),
+            ("Wave", true, false), // its own rainbow
+            ("Loading", true, true),
+            ("Marquee", true, false), // its own colours
+            ("Meteor", true, true),
+        };
+
+        /// <summary>
+        /// Whether the BetterRGB streamer currently owns the strip: the loop is
+        /// running AND the live parameter snapshot carries the sync flag. The streamer
+        /// only runs while the BetterRGB engine is active, so this implies the engine
+        /// check; a SetParams flip or an engine stop changes it within one frame.
+        /// </summary>
+        private bool IsBetterRgbSyncActive()
+        {
+            var streamer = App.GetService<BetterRgbStreamService>();
+            return streamer != null && streamer.IsLightBarSyncActive;
+        }
+
+        public LightBar()
+        {
+            InitializeComponent();
+            InitializeDebounce();
+            PopulateEffects();
+
+            // Subscribe to DeviceApplier events for override management
+            _deviceApplier = App.GetService<DeviceApplier>();
+            if (_deviceApplier != null)
+            {
+                _deviceApplier.LightBarOverrideChanged += OnLightBarOverrideChanged;
+            }
+
+            InitializeProfiles();
+
+            // Effect names are localized at population (see PopulateEffects), so a
+            // language switch must re-populate the list.
+            LocalizationService.CultureChanged += OnCultureChanged;
+
+            // Show unavailable state initially; HID opens in background
+            LightBarAvailable.Visibility = Visibility.Collapsed;
+            LightBarUnavailable.Visibility = Visibility.Visible;
+
+            // Open HID device on background thread
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    ILaptopLighting? lighting = ThisLaptop.Vendor.OpenLighting();
+                    if (lighting?.LightBar is null)
+                    {
+                        lighting?.Dispose();
+                        return;
+                    }
+
+                    Application.Current.Dispatcher.Invoke(() =>
+                    {
+                        _lighting = lighting;
+                        LightBarAvailable.Visibility = Visibility.Visible;
+                        LightBarUnavailable.Visibility = Visibility.Collapsed;
+                    });
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[LB] HID init failed: {ex.Message}");
+                    Application.Current.Dispatcher.Invoke(() =>
+                    {
+                        LightBarAvailable.Visibility = Visibility.Collapsed;
+                        LightBarUnavailable.Visibility = Visibility.Visible;
+                    });
+                }
+            });
+        }
+
+        private void PopulateEffects()
+        {
+            foreach (var (name, _, _) in Effects)
+            {
+                // Localize at population: the selected-value box is a ContentPresenter
+                // inside the ComboBox template (TemplatedParent set), so
+                // LocalizationService skips it — the item strings must already be
+                // translated. Selection logic is index-based, so the strings are
+                // display-only.
+                cbEffect.Items.Add(LocalizationService.Get(name));
+            }
+            cbEffect.SelectedIndex = 0; // Static
+        }
+
+        /// <summary>
+        /// Re-populates the effect list with the new culture's names after a language
+        /// switch, preserving the selection. The selection churn is guarded by
+        /// <see cref="_refreshingEffects"/>.
+        /// </summary>
+        private void OnCultureChanged(object? sender, EventArgs e)
+        {
+            _refreshingEffects = true;
+            try
+            {
+                int index = cbEffect.SelectedIndex;
+                cbEffect.Items.Clear();
+                PopulateEffects();
+                cbEffect.SelectedIndex = index >= 0 ? index : 0;
+            }
+            finally
+            {
+                _refreshingEffects = false;
+            }
+        }
+
+        /// <summary>What the controls ask for. An "on" of false keeps the rest, for the next time.</summary>
+        private LightBarLighting ReadControls(bool on)
+        {
+            Color color = ColorPicker.SelectedColor;
+            return new LightBarLighting
+            {
+                Power = on,
+                ColorR = color.R,
+                ColorG = color.G,
+                ColorB = color.B,
+                Brightness = (int)BrightnessSlider.Value,
+                Effect = cbEffect.SelectedIndex,
+                Speed = (int)SpeedSlider.Value,
+            };
+        }
+
+        /// <summary>
+        /// Writes the controls to the strip in the background, unless the keyboard streams to it:
+        /// then they are only saved, and run once the stream gives it back.
+        /// </summary>
+        private void Write(bool on, bool alreadyOn = false, int settleMs = 50)
+        {
+            if (_lighting?.LightBar is not { } strip)
+                return;
+
+            LightBarLighting lightBar = ReadControls(on);
+            _ = Task.Run(() =>
+            {
+                Thread.Sleep(settleMs);
+                if (!IsBetterRgbSyncActive())
+                    LightingApplier.WriteLightBar(strip, lightBar, alreadyOn);
+            });
+        }
+
+        private void Page_Loaded(object sender, RoutedEventArgs e)
+        {
+            // Re-evaluate the override overlay on navigation from both owners (Adaptive
+            // Mode and BetterRGB sync). The override event may have fired before this
+            // page was in the visual tree, leaving stale UI state.
+            // Reset the snackbar transition flag: a navigation hands us a fresh
+            // presenter, so the override must re-show once (the debounce tick then
+            // won't re-show it again).
+            _overrideSnackbarShown = false;
+            RefreshOverrideState();
+
+            // Follow the tray's switch and profiles put here while the page is open.
+            LightingApplier.PageLightBarChanged -= OnPageLightBarChanged;
+            LightingApplier.PageLightBarChanged += OnPageLightBarChanged;
+
+            // Load saved settings from disk
+            SyncControlsFromSettings();
+
+            _isFirstLoad = false;
+
+            // Update UI visibility based on power state + selected effect
+            ApplyPowerVisibility();
+
+            // Apply saved settings to HID on first load. Suppressed when the auto-power
+            // option is enabled and the laptop is currently unplugged — the lights must
+            // stay off on battery (MainWindow's auto-power policy owns the suppression)
+            // — and while BetterRGB sync owns the strip (the streamer pushes the
+            // bottom-row mirror instead; it restores these settings when sync stops).
+            bool unpluggedNow = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus
+                == System.Windows.Forms.PowerLineStatus.Offline;
+            if (Settings.Default.LightBarEnabled
+                && !(Settings.Default.LightBarAutoPowerOffOnBattery && unpluggedNow)
+                && !IsBetterRgbSyncActive())
+            {
+                Write(on: true, settleMs: 200);
+            }
+        }
+
+        private void Page_Unloaded(object sender, RoutedEventArgs e)
+        {
+            // Keep HID handle open across navigation
+            LightingApplier.PageLightBarChanged -= OnPageLightBarChanged;
+        }
+
+        /// <summary>One profile is always selected: the page shows it, and every edit goes into it.</summary>
+        private void InitializeProfiles()
+        {
+            profilePicker.ProfileSelected += (_, name) => LightingProfiles.LightBar.Select(name);
+            profilePicker.ProfileAdded += (_, name) =>
+            {
+                LightingProfiles.LightBar.Add(name);
+                ShowProfiles();
+            };
+            profilePicker.ProfileRenamed += (_, rename) =>
+            {
+                LightingProfiles.RenameLightBar(rename.From, rename.To);
+                ShowProfiles();
+            };
+            profilePicker.ProfileDeleted += (_, name) =>
+            {
+                LightingProfiles.LightBar.Remove(name);
+                ShowProfiles();
+            };
+        }
+
+        private void ShowProfiles() =>
+            profilePicker.Show(Array.Empty<string>(), LightingProfiles.LightBar.Names, LightingProfiles.LightBar.Selected);
+
+        /// <summary>
+        /// Pulls the persisted Light Bar state and its profile into the page controls.
+        /// Whoever saved it runs it too, so the controls changing here do neither.
+        /// </summary>
+        private void SyncControlsFromSettings()
+        {
+            bool enabled = Settings.Default.LightBarEnabled;
+            byte r = Settings.Default.LightBarR;
+            byte g = Settings.Default.LightBarG;
+            byte b = Settings.Default.LightBarB;
+            int brightness = Settings.Default.LightBarBrightness;
+            int effectIndex = Settings.Default.LightBarEffectIndex;
+            int speed = Settings.Default.LightBarSpeed;
+            bool autoPower = Settings.Default.LightBarAutoPowerOffOnBattery;
+
+            _syncing = true;
+            try
+            {
+                tsLightBarPower.IsChecked = enabled;
+                tsAutoPowerUnplug.IsChecked = autoPower;
+                ColorPicker.SelectedColor = Color.FromRgb(r, g, b);
+                // UI floor is 10 — a stale 0 from older versions would throw on the slider.
+                BrightnessSlider.Value = Math.Clamp(brightness, 10, 100);
+                BrightnessValueText.Text = Math.Clamp(brightness, 10, 100).ToString();
+                cbEffect.SelectedIndex = Math.Clamp(effectIndex, 0, Effects.Length - 1);
+                SpeedSlider.Value = Math.Clamp(speed, 0, 11);
+                SpeedValueText.Text = Math.Clamp(speed, 0, 11).ToString();
+                ShowProfiles();
+            }
+            finally
+            {
+                _syncing = false;
+                _pendingApply = false;
+            }
+        }
+
+        /// <summary>
+        /// The tray switched the light bar, or a profile was put on this page, while it is open.
+        /// Dispatcher-wrapped: the save may come from a non-render thread. Skipped before the
+        /// first Page_Loaded so half-built controls stay untouched.
+        /// </summary>
+        private void OnPageLightBarChanged(object? sender, EventArgs e)
+        {
+            if (_isFirstLoad)
+                return;
+            Application.Current.Dispatcher.Invoke((Action)(() =>
+            {
+                SyncControlsFromSettings();
+                ApplyPowerVisibility();
+            }));
+        }
+
+        private void InitializeDebounce()
+        {
+            _applyDebounce.Tick += (s, e) =>
+            {
+                // Keep the override overlay live while the page is open: the streamer
+                // can start/stop and the sync flag can flip via SetParams without an
+                // event on this page — IsLightBarSyncActive is a cheap field read.
+                RefreshOverrideState();
+                if (_pendingApply)
+                {
+                    _pendingApply = false;
+                    Write(on: tsLightBarPower.IsChecked == true, alreadyOn: true);
+                }
+            };
+        }
+
+        private void TsLightBarPower_Toggled(object sender, RoutedEventArgs e)
+        {
+            if (_isFirstLoad || _syncing || _lighting is null)
+                return;
+
+            Write(on: tsLightBarPower.IsChecked == true);
+            SaveSettings();
+            ApplyPowerVisibility();
+        }
+
+        /// <summary>
+        /// Power-off hides the rest of the profile's rows: color, brightness, effect
+        /// and speed. The settings for all profiles stay.
+        /// Restoring re-runs UpdateEffectUi so the speed/color cards follow the
+        /// selected effect again.
+        /// </summary>
+        private void ApplyPowerVisibility()
+        {
+            bool on = tsLightBarPower.IsChecked == true;
+            BrightnessCard.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            EffectCard.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            if (on)
+                UpdateEffectUi();
+            else
+            {
+                SpeedCard.Visibility = Visibility.Collapsed;
+                ColorCard.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        /// <summary>
+        /// "Auto off when unplugged" toggle. Persists the option and immediately applies
+        /// the effective lighting state for the current plug state: battery + enabled →
+        /// lights off; disabled or plugged in → the user's saved power intent.
+        /// </summary>
+        private void TsAutoPowerUnplug_Toggled(object sender, RoutedEventArgs e)
+        {
+            if (_isFirstLoad || _syncing || _lighting is null)
+                return;
+
+            bool autoOn = tsAutoPowerUnplug.IsChecked == true;
+            bool pluggedIn = System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus
+                != System.Windows.Forms.PowerLineStatus.Offline;
+            Write(on: tsLightBarPower.IsChecked == true && (pluggedIn || !autoOn));
+            SaveSettings();
+        }
+
+        private void ColorPicker_ColorChangedDelayed(object sender, EventArgs e)
+        {
+            if (_isFirstLoad || _syncing)
+                return;
+
+            _pendingApply = true;
+            SaveSettings();
+        }
+
+        private void BrightnessSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            BrightnessValueText.Text = ((int)BrightnessSlider.Value).ToString();
+
+            if (_isFirstLoad || _syncing)
+                return;
+
+            _pendingApply = true;
+            SaveSettings();
+        }
+
+        private void CbEffect_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_isFirstLoad || _syncing || _refreshingEffects)
+                return;
+
+            UpdateEffectUi();
+            _pendingApply = true;
+            SaveSettings();
+        }
+
+        private void SpeedSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            SpeedValueText.Text = ((int)SpeedSlider.Value).ToString();
+
+            if (_isFirstLoad || _syncing)
+                return;
+
+            _pendingApply = true;
+            SaveSettings();
+        }
+
+        /// <summary>
+        /// Shows the speed and the colour only for an effect that has them.
+        /// </summary>
+        private void UpdateEffectUi()
+        {
+            var (_, hasSpeed, hasColor) = Effects[Math.Clamp(cbEffect.SelectedIndex, 0, Effects.Length - 1)];
+            SpeedCard.Visibility = hasSpeed ? Visibility.Visible : Visibility.Collapsed;
+            ColorCard.Visibility = hasColor ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void SaveSettings()
+        {
+            Settings.Default.LightBarEnabled = tsLightBarPower.IsChecked == true;
+            Settings.Default.LightBarAutoPowerOffOnBattery = tsAutoPowerUnplug.IsChecked == true;
+            var color = ColorPicker.SelectedColor;
+            Settings.Default.LightBarR = color.R;
+            Settings.Default.LightBarG = color.G;
+            Settings.Default.LightBarB = color.B;
+            Settings.Default.LightBarBrightness = (int)BrightnessSlider.Value;
+            Settings.Default.LightBarEffectIndex = cbEffect.SelectedIndex;
+            Settings.Default.LightBarSpeed = (int)SpeedSlider.Value;
+            Settings.Default.Save();
+            LightingProfiles.LightBar.KeepPage();
+        }
+
+        // Snackbar transition tracking: the snackbar is shown only when the page
+        // TRANSITIONS into an overridden state (or the owning source changes), not
+        // on every RefreshOverrideState call — the debounce tick re-evaluates 6-7x/
+        // s, and re-showing a fresh Snackbar each tick is the visible seizure.
+        private bool _overrideSnackbarShown;
+        private bool _overrideSnackbarAdaptive;
+
+        private void OnLightBarOverrideChanged(object? sender, bool isOverridden)
+        {
+            // Recompute from both owners rather than trusting the event flag alone:
+            // BetterRGB sync may own the strip when this (adaptive) event fires.
+            RefreshOverrideState();
+        }
+
+        /// <summary>
+        /// Re-evaluates the override overlay from both owners: Adaptive Mode
+        /// (DeviceApplier) and BetterRGB light bar sync (streamer running with the
+        /// sync flag). The two are mutually exclusive \u2014 an adaptive override
+        /// suspends the streamer \u2014 so at most one snackbar message applies.
+        /// </summary>
+        private void RefreshOverrideState()
+        {
+            bool adaptive = _deviceApplier != null && _deviceApplier.IsLightBarOverridden;
+            bool sync = IsBetterRgbSyncActive();
+            bool overridden = adaptive || sync;
+
+            overlayAdaptiveWarning.Visibility = overridden ? Visibility.Visible : Visibility.Collapsed;
+
+            if (overridden)
+            {
+                LightBarAvailable.IsEnabled = false;
+                // Show only on a transition into override, or when the owning source
+                // changes (adaptive <-> sync) — not on every tick re-evaluation.
+                if (!_overrideSnackbarShown || _overrideSnackbarAdaptive != adaptive)
+                    ShowOverrideSnackbar(adaptive);
+            }
+            else
+            {
+                LightBarAvailable.IsEnabled = true;
+                HideAdaptiveSnackbar();
+            }
+        }
+
+        private void ShowOverrideSnackbar(bool adaptive)
+        {
+            if (_adaptiveSnackbar != null)
+                SnackbarPresenter.HideCurrent();
+
+            _adaptiveSnackbar = new Wpf.Ui.Controls.Snackbar(SnackbarPresenter)
+            {
+                Title = adaptive ? "Adaptive Mode Override" : "BetterRGB Light Bar Sync",
+                Content = adaptive
+                    ? "Adaptive Mode is currently controlling the light bar. Controls on this page are currently disabled."
+                    : "BetterRGB is driving the light bar in sync with the keyboard. Controls on this page are disabled while the engine streams; your saved settings are restored when it stops.",
+                Appearance = Wpf.Ui.Controls.ControlAppearance.Info,
+                Icon = new Wpf.Ui.Controls.FontIcon { FontFamily = new FontFamily("Segoe Fluent Icons"), Glyph = "\uF167", FontSize = 16, Margin = new Thickness(0, 0, 10, 0) },
+                IsCloseButtonEnabled = false,
+                Timeout = TimeSpan.FromHours(1),
+            };
+
+            if (SnackbarPresenter.IsLoaded)
+                _adaptiveSnackbar.Show(true);
+            else
+                SnackbarPresenter.Loaded += (s, e) => _adaptiveSnackbar?.Show(true);
+
+            _overrideSnackbarShown = true;
+            _overrideSnackbarAdaptive = adaptive;
+        }
+
+        private void HideAdaptiveSnackbar()
+        {
+            SnackbarPresenter.HideCurrent();
+            _adaptiveSnackbar = null;
+            _overrideSnackbarShown = false;
+        }
+    }
+}

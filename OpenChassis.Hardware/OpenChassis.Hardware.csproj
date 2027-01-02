@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Privileged hardware access that fits any laptop, and ILaptopEc, which each vendor's
+       EC implements (Vendors\). Only the engine service loads this assembly — the UI
+       process is never allowed a reference to it, which is what keeps the app
+       unelevated. Encoding rules live in OpenChassis.Core; this assembly is I/O only. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>10.0</LangVersion>
+    <Platforms>AnyCPU;x64</Platforms>
+    <AssemblyName>OpenChassis.Hardware</AssemblyName>
+    <RootNamespace>OpenChassis.Hardware</RootNamespace>
+    <!-- Version: Directory.Build.props, the single source of truth. -->
+    <Copyright>© 2020-2026 UXTU Team, 2026 OpenChassis Team</Copyright>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Serilog" Version="4.2.0" />
+    <!-- The clock-offset write (gpu.set_clocks). The app already ships this
+         wrapper and has proven it as far as the privilege check; hand-building
+         the pstate struct engine-side would be an unverifiable layout risk. -->
+    <PackageReference Include="LLT.NvAPIWrapper.Net" Version="1.1.9-pre.21" />
+    <!-- The MiniLED local-dimming WMI handshake (Devices/). Executing the OEM
+         root\WMI method is a privileged act the unelevated app cannot do, so
+         the WMI dependency rides the LocalSystem side of the boundary. -->
+    <PackageReference Include="System.Management" Version="10.0.13" />
+    <!-- The OEM takeover task scope (U-203): pausing the OEM stack disables
+         machine scheduled tasks, an enable-state write only LocalSystem
+         owns, so the Task Scheduler dependency rides the LocalSystem side
+         of the boundary (the same wrapper the app already ships for its
+         own task rows). Raw dynamic COM binding is a field-proven dead
+         end: the Schedule.Service collection answers E_NOINTERFACE to the
+         IEnumerable cast (pack #22 dev-box fault). -->
+    <PackageReference Include="TaskScheduler" Version="2.12.2" />
+    <!-- The engine-side sensor probe (Metrics/). The app keeps its own LHM copy for
+         the GPU (NVAPI decision) and never loads this assembly, so the
+         sensor-driver dependency stays on the LocalSystem side of the boundary. -->
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.7-pre744" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OpenChassis.Core\OpenChassis.Core.csproj" />
+    <!-- The gpu.* verbs answer with the engine's tuning-result DTO; the contract
+         assembly stays free of hardware, so the dependency points this way only. -->
+    <ProjectReference Include="..\OpenChassis.Contracts\OpenChassis.Contracts.csproj" />
+    <ProjectReference Include="..\OpenChassis.Platform\OpenChassis.Platform.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Fake-transport write-sequence tests. -->
+    <InternalsVisibleTo Include="OpenChassis.Hardware.Tests" />
+  </ItemGroup>
+
+</Project>
