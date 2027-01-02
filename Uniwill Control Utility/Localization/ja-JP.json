@@ -1254,6 +1254,7 @@
   "TjMax to {0} °C": "TjMax を {0} °C に",
   "CPU fan to {0} %": "CPU ファンを {0} % に",
   "Sustained power to {0} W": "持続電力を {0} W に",
+  "Next, once the CPU is below {0} °C: {1}": "CPU が {0} °C を下回った後の次の操作: {1}",
   "No room left to raise": "これ以上引き上げられません",
   "Added to the CPU fan's curve while the CPU is too hot, up to the TjMax Fan Boost curve in Fan Control. 0 leaves the fan alone.": "CPU が熱すぎる間、ファン制御の TjMax Fan Boost カーブまで CPU ファンのカーブに加えます。0 ではファンを変えません。",
   "CPU fan: up to {0} % above its curve": "CPU ファン: カーブより最大 {0} % 高速",

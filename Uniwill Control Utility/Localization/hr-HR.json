@@ -1254,6 +1254,7 @@
   "TjMax to {0} °C": "TjMax na {0} °C",
   "CPU fan to {0} %": "Ventilator CPU-a na {0} %",
   "Sustained power to {0} W": "Trajna snaga na {0} W",
+  "Next, once the CPU is below {0} °C: {1}": "Sljedeće, kad CPU padne ispod {0} °C: {1}",
   "No room left to raise": "Nema više prostora za povećanje",
   "Added to the CPU fan's curve while the CPU is too hot, up to the TjMax Fan Boost curve in Fan Control. 0 leaves the fan alone.": "Dodaje se krivulji ventilatora CPU-a dok je CPU prevruć, do krivulje TjMax Fan Boost u upravljanju ventilatorima. 0 ne dira ventilator.",
   "CPU fan: up to {0} % above its curve": "Ventilator CPU-a: do {0} % iznad svoje krivulje",

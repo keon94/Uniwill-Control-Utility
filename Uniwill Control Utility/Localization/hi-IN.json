@@ -1254,6 +1254,7 @@
   "TjMax to {0} °C": "TjMax {0} °C पर",
   "CPU fan to {0} %": "CPU फ़ैन {0} % पर",
   "Sustained power to {0} W": "निरंतर पावर {0} W पर",
+  "Next, once the CPU is below {0} °C: {1}": "अगला, जब CPU {0} °C से नीचे हो: {1}",
   "No room left to raise": "और बढ़ाने की गुंजाइश नहीं",
   "Added to the CPU fan's curve while the CPU is too hot, up to the TjMax Fan Boost curve in Fan Control. 0 leaves the fan alone.": "CPU बहुत गर्म रहने पर CPU पंखे के कर्व में जोड़ा जाता है, फ़ैन कंट्रोल के TjMax Fan Boost कर्व तक। 0 पंखे को वैसा ही छोड़ता है।",
   "CPU fan: up to {0} % above its curve": "CPU पंखा: अपने कर्व से {0} % तक ऊपर",
