@@ -15,7 +15,7 @@ public sealed class PresetsUnlockCardTests
     [Fact]
     public void TheStatementGatesTheActionsAndApplyLimitsCarriesItsOwnGate()
     {
-        string body = MethodBody(ReadPresetsPage(), "private void RenderRomOverride()");
+        string body = MethodBody(ReadCard(), "private void RenderRomOverride()");
 
         // The statement the actions need stays on the card while the unlock is applied - and it
         // shares its row with the unlock pair, so with nothing to state the row keeps Restore.
@@ -25,11 +25,11 @@ public sealed class PresetsUnlockCardTests
         Assert.Contains(
             "chkRomConsent.Visibility = statement ? Visibility.Visible : Visibility.Collapsed;",
             body, StringComparison.Ordinal);
-        Assert.DoesNotContain("brRomConsent", ReadPresetsXaml(), StringComparison.Ordinal);
+        Assert.DoesNotContain("brRomConsent", ReadCardXaml(), StringComparison.Ordinal);
         Assert.DoesNotContain("brRomConsent", body, StringComparison.Ordinal);
 
         // "Not unlocked" is said once, by the row's note under the sliders.
-        string rail = MethodBody(ReadPresetsPage(), "private void RenderRailLimits()");
+        string rail = MethodBody(ReadCard(), "private void RenderRailLimits()");
         Assert.Contains("Available once Extra GPU power is unlocked.", rail, StringComparison.Ordinal);
 
         // The action row is never dimmed as a whole: Apply limits answers to the sliders it
@@ -38,7 +38,7 @@ public sealed class PresetsUnlockCardTests
         Assert.Contains("spRailControls.IsEnabled = usable;", rail, StringComparison.Ordinal);
         Assert.Contains("RefreshRailApply();", rail, StringComparison.Ordinal);
 
-        string page = ReadPresetsPage();
+        string page = ReadCard();
         Assert.DoesNotContain("spRomActionRow.IsEnabled", page, StringComparison.Ordinal);
         Assert.DoesNotContain("spRomActionRow.Opacity", page, StringComparison.Ordinal);
     }
@@ -48,9 +48,9 @@ public sealed class PresetsUnlockCardTests
     {
         // The frozen measurement paragraph, the live target, the stock rails and the driver
         // maxima left the UI entirely; the measurements themselves are in the docs.
-        Assert.DoesNotContain("setRomInfoTooltip", ReadPresetsPage(), StringComparison.Ordinal);
-        Assert.DoesNotContain("tbRomInfo", ReadPresetsXaml(), StringComparison.Ordinal);
-        Assert.DoesNotContain("Measured on our test unit", ReadPresetsXaml(), StringComparison.Ordinal);
+        Assert.DoesNotContain("setRomInfoTooltip", ReadCard(), StringComparison.Ordinal);
+        Assert.DoesNotContain("tbRomInfo", ReadCardXaml(), StringComparison.Ordinal);
+        Assert.DoesNotContain("Measured on our test unit", ReadCardXaml(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -59,15 +59,16 @@ public sealed class PresetsUnlockCardTests
         // Field, 0.9.14: the unlock wrote the EC's cTGP offset and the TGP slider stayed at the
         // preset's 200 W, so the slider - the owner's model of the EC - was wrong about the
         // machine. Every apply with a target moves it onto that target.
-        string unlock = MethodBody(ReadPresetsPage(), "private async Task RunRomOverrideAsync(bool restore)");
+        string unlock = MethodBody(ReadCard(), "private async Task RunRomOverrideAsync(bool restore)");
         Assert.Contains("if (!restore && targetTgp is int target", unlock, StringComparison.Ordinal);
-        Assert.Contains("ShowUnlockTarget(target);", unlock, StringComparison.Ordinal);
+        Assert.Contains("UnlockedAt?.Invoke(target);", unlock, StringComparison.Ordinal);
+        Assert.Contains("cardGpuUnlock.UnlockedAt += ShowUnlockTarget;", ReadTuningEditor(), StringComparison.Ordinal);
 
         // The target is the preset's own TGP (the tuning editor's TGP slider), and only a custom
         // profile carries one.
-        Assert.Contains("int? targetTgp = IsEditingProfile", unlock, StringComparison.Ordinal);
-        Assert.Contains("GpuUnlockVerdict.UnlockTarget((int)Math.Round(tuningEditor.GpuTgp * 1000))", unlock, StringComparison.Ordinal);
-        Assert.Contains("public double GpuTgp => sdNvPower.Value;", ReadTuningEditor(), StringComparison.Ordinal);
+        Assert.Contains("int? targetTgp = PresetTgp?.Invoke() is double tgp", unlock, StringComparison.Ordinal);
+        Assert.Contains("GpuUnlockVerdict.UnlockTarget((int)Math.Round(tgp * 1000))", unlock, StringComparison.Ordinal);
+        Assert.Contains("cardGpuUnlock.PresetTgp = () => ShownHalf is null ? null : sdNvPower.Value;", ReadTuningEditor(), StringComparison.Ordinal);
 
         // The sync touches the slider only. A profile is written by SaveEditedProfile (Save,
         // Apply and leaving it) through the editor's WriteShownHalf, which this never calls, and
@@ -90,7 +91,7 @@ public sealed class PresetsUnlockCardTests
     [Fact]
     public void APostApplyVerificationReReadsAndHushesTheTransientShortfall()
     {
-        string page = ReadPresetsPage();
+        string page = ReadCard();
 
         // The EC republishes its own F7 seconds after the write, so one short pass is enough:
         // two reads, three and eight seconds in, then it is done.
@@ -129,9 +130,9 @@ public sealed class PresetsUnlockCardTests
         // watch's interval, so it reported a failure that was already being repaired. The read
         // is the ask (the state verb nudges the watch), and one short re-read renders the
         // repaired numbers.
-        string page = ReadPresetsPage();
+        string page = ReadCard();
 
-        string refresh = MethodBody(page, "private async Task RefreshRomOverrideAsync()");
+        string refresh = MethodBody(page, "public async Task RefreshRomOverrideAsync()");
         Assert.Contains("GpuUnlockVerdict.BudgetShort(", refresh, StringComparison.Ordinal);
         Assert.Contains("_budgetRepairing = true;", refresh, StringComparison.Ordinal);
         Assert.Contains("RepairBudgetAsync(", refresh, StringComparison.Ordinal);
@@ -178,8 +179,11 @@ public sealed class PresetsUnlockCardTests
     private static string ReadPresetsPage() =>
         File.ReadAllText(Path.Combine(RepositoryRoot(), "Uniwill Control Utility", "Views", "Pages", "Presets.xaml.cs"));
 
-    private static string ReadPresetsXaml() =>
-        File.ReadAllText(Path.Combine(RepositoryRoot(), "Uniwill Control Utility", "Views", "Pages", "Presets.xaml"));
+    private static string ReadCard() =>
+        File.ReadAllText(Path.Combine(RepositoryRoot(), "Uniwill Control Utility", "Views", "Controls", "GpuUnlockCard.xaml.cs"));
+
+    private static string ReadCardXaml() =>
+        File.ReadAllText(Path.Combine(RepositoryRoot(), "Uniwill Control Utility", "Views", "Controls", "GpuUnlockCard.xaml"));
 
     private static string ReadTuningEditor() =>
         File.ReadAllText(Path.Combine(RepositoryRoot(), "Uniwill Control Utility", "Views", "Controls", "PresetTuningEditor.xaml.cs"));

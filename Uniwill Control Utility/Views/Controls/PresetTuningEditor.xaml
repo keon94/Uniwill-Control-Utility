@@ -493,9 +493,11 @@
                                Visibility="Collapsed" />
                 </StackPanel>
             </ui:CardExpander.Header>
+            <StackPanel>
             <StackPanel x:Name="sdNvidiaBody">
-                <!-- GPU tuning: App-based (UCU's controls below) or External (the tool
-                     Settings names). Shown only when Settings names one. -->
+                <!-- Who tunes the GPU: off, UCU does, with the App-based settings below; on, the
+                     tool Settings names, and only its profile is left to choose. Shown only when
+                     Settings names one. -->
                 <StackPanel x:Name="GpuTuningRow" Visibility="Collapsed">
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -503,21 +505,19 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0">
-                            <ui:TextBlock FontTypography="Body" Text="GPU tuning" />
+                            <ui:TextBlock FontTypography="Body" Text="External GPU Tuner" />
                             <ui:TextBlock x:Name="tbGpuTuningCaption"
                                            Margin="0,2,0,0"
                                            FontTypography="Caption"
                                            Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                            TextWrapping="Wrap" />
                         </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                            <RadioButton x:Name="rbGpuAppBased" Content="App-based" MinWidth="0" Margin="4,0,12,0" Checked="rbGpuTuning_Checked" />
-                            <RadioButton x:Name="rbGpuExternal" Content="External" MinWidth="0" Checked="rbGpuTuning_Checked" />
-                        </StackPanel>
+                        <ui:ToggleSwitch x:Name="togGpuExternal" Grid.Column="1" Margin="4,0,0,0" LabelPosition="Left" OnContent="On" OffContent="Off" Checked="togGpuExternal_Changed" Unchecked="togGpuExternal_Changed" />
                     </Grid>
                     <!-- Divider -->
                     <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
-                </StackPanel>                                <!-- UCU's GPU power controls (App-based tuning only) -->
+                </StackPanel>
+                <!-- UCU's GPU power controls (App-based tuning only) -->
                 <StackPanel x:Name="GpuPowerControlsPanel">
                 <!-- GPU Power Limit (TGP base) -->
                 <Grid>
@@ -717,6 +717,10 @@
                         </StackPanel>
                     </Grid>
                 </StackPanel>
+            </StackPanel>
+            <!-- Extra GPU power (App-based tuning, Presets page only). Outside the body, so it can
+                 still be restored on a machine where the controls above are greyed out. -->
+            <controls:GpuUnlockCard x:Name="cardGpuUnlock" Margin="0,16,0,4" Visibility="Collapsed" />
             </StackPanel>
         </ui:CardExpander>
 
