@@ -1254,7 +1254,6 @@
   "TjMax to {0} °C": "TjMax เป็น {0} °C",
   "CPU fan to {0} %": "พัดลม CPU เป็น {0} %",
   "Sustained power to {0} W": "พลังงานต่อเนื่องเป็น {0} W",
-  "Next, once the CPU is below {0} °C: {1}": "ถัดไป เมื่อ CPU ต่ำกว่า {0} °C: {1}",
   "No room left to raise": "ไม่มีช่วงให้เพิ่มอีก",
   "Added to the CPU fan's curve while the CPU is too hot, up to the TjMax Fan Boost curve in Fan Control. 0 leaves the fan alone.": "เพิ่มให้เส้นโค้งพัดลม CPU ขณะที่ CPU ร้อนเกินไป จนถึงเส้นโค้ง TjMax Fan Boost ในการควบคุมพัดลม ค่า 0 จะไม่ยุ่งกับพัดลม",
   "CPU fan: up to {0} % above its curve": "พัดลม CPU: สูงกว่าเส้นโค้งได้ถึง {0} %",

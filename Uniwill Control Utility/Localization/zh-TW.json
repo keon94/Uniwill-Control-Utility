@@ -1254,7 +1254,6 @@
   "TjMax to {0} °C": "TjMax 調至 {0} °C",
   "CPU fan to {0} %": "CPU 風扇調至 {0} %",
   "Sustained power to {0} W": "持續功率調至 {0} W",
-  "Next, once the CPU is below {0} °C: {1}": "CPU 低於 {0} °C 後，下一步：{1}",
   "No room left to raise": "已無提升空間",
   "Added to the CPU fan's curve while the CPU is too hot, up to the TjMax Fan Boost curve in Fan Control. 0 leaves the fan alone.": "CPU 過熱時加到 CPU 風扇曲線上，最高到風扇控制中的 TjMax Fan Boost 曲線。0 表示不改變風扇。",
   "CPU fan: up to {0} % above its curve": "CPU 風扇：最多高於曲線 {0} %",
