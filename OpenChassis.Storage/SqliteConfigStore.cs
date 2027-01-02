@@ -4,13 +4,15 @@ namespace OpenChassis.Storage;
 
 /// <summary>
 /// <see cref="IConfigStore"/> in one SQLite file: a single table of (section, key, value).
-/// WAL journaling lets reads run beside a write; a write waits up to the command timeout
-/// for another to finish instead of failing. <see cref="Update"/> takes the write lock
-/// before it reads (BEGIN IMMEDIATE), so a read-modify-write can't interleave with another.
+/// WAL journaling lets reads run beside a write. This app's own writes queue for a lock: SQLite's
+/// has no queue, so on a slow disk one thread could lose every race until the command timeout.
+/// Another process's write is waited for up to that timeout. <see cref="Update"/> takes SQLite's
+/// write lock before it reads (BEGIN IMMEDIATE), so a read-modify-write can't interleave with another.
 /// </summary>
 public sealed class SqliteConfigStore : IConfigStore
 {
     private readonly string _connectionString;
+    private readonly Lock _writing = new();
 
     public SqliteConfigStore(string path)
     {
@@ -51,6 +53,7 @@ public sealed class SqliteConfigStore : IConfigStore
         if (values.Count == 0)
             return;
 
+        using Lock.Scope turn = _writing.EnterScope();
         using SqliteConnection connection = Open();
         using SqliteTransaction transaction = connection.BeginTransaction();
         foreach ((string key, string? value) in values)
@@ -60,6 +63,7 @@ public sealed class SqliteConfigStore : IConfigStore
 
     public void Replace(string section, IReadOnlyDictionary<string, string> values)
     {
+        using Lock.Scope turn = _writing.EnterScope();
         using SqliteConnection connection = Open();
         using SqliteTransaction transaction = connection.BeginTransaction();
         using (SqliteCommand clear = Command(connection, transaction, "DELETE FROM config WHERE section = $section", ("$section", section)))
@@ -71,6 +75,7 @@ public sealed class SqliteConfigStore : IConfigStore
 
     public string? Update(string section, string key, Func<string?, string?> change)
     {
+        using Lock.Scope turn = _writing.EnterScope();
         using SqliteConnection connection = Open();
         using SqliteTransaction transaction = connection.BeginTransaction(deferred: false);
         using SqliteCommand read = Command(connection, transaction,
