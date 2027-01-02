@@ -49,15 +49,11 @@ namespace Uniwill_Control_Utility.Views.Controls
             if (next.SustainedWatts != now.SustainedWatts)
                 moves.Add(LocalizationService.Format("Sustained power to {0} W", next.SustainedWatts));
 
-            string move = string.Join(", ", moves);
-            if (outlook.IsTooHot)
-                return LocalizationService.Format("Next, once the CPU is below {0} °C: {1}", next.TjMaxCelsius, move);
-
             // The next sample is a second away, so nothing happens sooner.
             int seconds = Math.Max(1, (int)Math.Round(outlook.DueIn.TotalSeconds));
             return LocalizationService.Format(
                 outlook.Phase == CpuChokePhase.Throttling ? "Next, if it goes on: {0} in {1} s" : "Next, if the clock holds: {0} in {1} s",
-                move, seconds);
+                string.Join(", ", moves), seconds);
         }
 
         private static string AboveItsCurve(int percent) => LocalizationService.Format("CPU fan: up to {0} % above its curve", percent);

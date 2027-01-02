@@ -1254,7 +1254,6 @@
   "TjMax to {0} °C": "TjMax {0} °C로",
   "CPU fan to {0} %": "CPU 팬 {0} %로",
   "Sustained power to {0} W": "지속 전력 {0} W로",
-  "Next, once the CPU is below {0} °C: {1}": "CPU가 {0} °C 아래로 내려가면 다음: {1}",
   "No room left to raise": "더 올릴 여유 없음",
   "Added to the CPU fan's curve while the CPU is too hot, up to the TjMax Fan Boost curve in Fan Control. 0 leaves the fan alone.": "CPU가 너무 뜨거운 동안 팬 제어의 TjMax Fan Boost 곡선까지 CPU 팬 곡선에 더합니다. 0이면 팬을 그대로 둡니다.",
   "CPU fan: up to {0} % above its curve": "CPU 팬: 곡선보다 최대 {0} % 높음",

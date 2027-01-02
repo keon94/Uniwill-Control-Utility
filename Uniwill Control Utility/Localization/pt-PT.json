@@ -1254,7 +1254,6 @@
   "TjMax to {0} °C": "TjMax para {0} °C",
   "CPU fan to {0} %": "Ventoinha da CPU para {0} %",
   "Sustained power to {0} W": "Potência sustentada para {0} W",
-  "Next, once the CPU is below {0} °C: {1}": "A seguir, quando a CPU estiver abaixo de {0} °C: {1}",
   "No room left to raise": "Sem margem para aumentar",
   "Added to the CPU fan's curve while the CPU is too hot, up to the TjMax Fan Boost curve in Fan Control. 0 leaves the fan alone.": "Somado à curva da ventoinha da CPU enquanto a CPU está demasiado quente, até à curva TjMax Fan Boost no Controlo de ventoinhas. 0 não mexe na ventoinha.",
   "CPU fan: up to {0} % above its curve": "Ventoinha da CPU: até {0} % acima da curva",

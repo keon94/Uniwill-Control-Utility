@@ -1254,7 +1254,6 @@
   "TjMax to {0} °C": "TjMax {0} °C",
   "CPU fan to {0} %": "CPU fanı %{0}",
   "Sustained power to {0} W": "Sürekli güç {0} W",
-  "Next, once the CPU is below {0} °C: {1}": "Sonraki, CPU {0} °C altına inince: {1}",
   "No room left to raise": "Artırılacak pay kalmadı",
   "Added to the CPU fan's curve while the CPU is too hot, up to the TjMax Fan Boost curve in Fan Control. 0 leaves the fan alone.": "CPU çok sıcakken CPU fanının eğrisine eklenir, Fan Kontrolü'ndeki TjMax Fan Boost eğrisine kadar. 0 fana dokunmaz.",
   "CPU fan: up to {0} % above its curve": "CPU fanı: eğrisinin en çok {0} % üzerinde",

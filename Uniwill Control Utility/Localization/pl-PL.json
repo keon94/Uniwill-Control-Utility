@@ -1254,7 +1254,6 @@
   "TjMax to {0} °C": "TjMax do {0} °C",
   "CPU fan to {0} %": "Wentylator CPU do {0} %",
   "Sustained power to {0} W": "Moc ciągła do {0} W",
-  "Next, once the CPU is below {0} °C: {1}": "Następnie, gdy CPU spadnie poniżej {0} °C: {1}",
   "No room left to raise": "Brak miejsca na dalsze zwiększanie",
   "Added to the CPU fan's curve while the CPU is too hot, up to the TjMax Fan Boost curve in Fan Control. 0 leaves the fan alone.": "Dodawane do krzywej wentylatora CPU, gdy CPU jest zbyt gorący, do krzywej TjMax Fan Boost w sterowaniu wentylatorami. 0 nie zmienia wentylatora.",
   "CPU fan: up to {0} % above its curve": "Wentylator CPU: do {0} % powyżej krzywej",

@@ -1254,7 +1254,6 @@
   "TjMax to {0} °C": "TjMax ke {0} °C",
   "CPU fan to {0} %": "Kipas CPU ke {0} %",
   "Sustained power to {0} W": "Kuasa berterusan ke {0} W",
-  "Next, once the CPU is below {0} °C: {1}": "Seterusnya, apabila CPU di bawah {0} °C: {1}",
   "No room left to raise": "Tiada ruang lagi untuk dinaikkan",
   "Added to the CPU fan's curve while the CPU is too hot, up to the TjMax Fan Boost curve in Fan Control. 0 leaves the fan alone.": "Ditambah pada lengkung kipas CPU semasa CPU terlalu panas, hingga lengkung TjMax Fan Boost dalam Kawalan Kipas. 0 membiarkan kipas seadanya.",
   "CPU fan: up to {0} % above its curve": "Kipas CPU: hingga {0} % di atas lengkungnya",

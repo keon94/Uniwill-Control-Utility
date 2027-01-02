@@ -80,37 +80,14 @@ public sealed class CpuChokeGuardTests
     [Fact]
     public void ShortDips_NeitherRaiseAnything_NorKeepItRaised()
     {
-        CpuLoadSample dip = OutOfPower with { PowerWatts = 200 };
-        After(3, dip);
+        After(3, TooHot);
         CpuRelief raised = _guard.Current;
         for (int i = 0; i < 12; i++) // one second in five
         {
             After(4, Fine);
-            Assert.True(After(1, dip).SustainedWatts <= raised.SustainedWatts);
+            Assert.True(After(1, TooHot).TjMaxCelsius <= raised.TjMaxCelsius);
         }
         Assert.False(_guard.IsRaised);
-    }
-
-    [Fact]
-    public void TjMax_StaysUpWhileTheCpuIsHotterThanTheNextLimit()
-    {
-        After(3, TooHot);
-        CpuLoadSample stillHot = Fine with { TemperatureCelsius = 87 };
-        Assert.Equal(new CpuRelief(95, 90), After(300, stillHot));
-        Assert.Equal((new CpuRelief(95, 85), true), (_guard.Outlook!.Next, _guard.Outlook.IsTooHot));
-
-        After(2, Fine);
-        After(1, stillHot); // a short dip in temperature is not enough
-        Assert.Equal(new CpuRelief(95, 90), After(4, Fine));
-        Assert.Equal(new CpuRelief(95, 85), After(1, Fine));
-    }
-
-    [Fact]
-    public void WithTheFanFirst_TheFanKeepsCoolingWhileTjMaxWaits()
-    {
-        CpuChokeOptions fanFirst = Options with { FanFirst = true, MaxFanPercent = 10 };
-        Assert.Equal(new CpuRelief(95, 90, 10), After(8, TooHot, fanFirst));
-        Assert.Equal(new CpuRelief(95, 90, 10), After(300, Fine with { TemperatureCelsius = 87 }, fanFirst));
     }
 
     [Theory]
@@ -122,6 +99,15 @@ public sealed class CpuChokeGuardTests
     {
         After(60, new CpuLoadSample(clock, load, temperature, power));
         Assert.False(_guard.IsRaised);
+    }
+
+    [Fact]
+    public void TjMax_ComesBackWhileTheLoadKeepsTheCpuAtIt()
+    {
+        After(3, TooHot);
+        CpuLoadSample atTheLimit = Fine with { TemperatureCelsius = 90 };
+        Assert.Equal(new CpuRelief(95, 90), After(31, atTheLimit));
+        Assert.Equal(new CpuRelief(95, 85), After(1, atTheLimit));
     }
 
     [Fact]
