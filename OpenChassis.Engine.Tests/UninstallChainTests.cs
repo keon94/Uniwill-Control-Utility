@@ -94,6 +94,29 @@ public sealed class UninstallChainTests
     }
 
     [Fact]
+    public void Uninstall_KeepsTheUsersLogsAndState_InTheFolderVelopackShares()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "openchassis-local-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(root, "packages"));
+        Directory.CreateDirectory(Path.Combine(root, "logs"));
+        File.WriteAllText(Path.Combine(root, "Update.exe"), string.Empty);
+        File.WriteAllText(Path.Combine(root, "crash_recovery_handled.txt"), "1");
+
+        try
+        {
+            EngineInstaller.DeleteVelopackFiles(root);
+
+            Assert.Equal(
+                ["crash_recovery_handled.txt", "logs"],
+                Directory.EnumerateFileSystemEntries(root).Select(Path.GetFileName).Order());
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public void MsiProductKey_IsOnlySearchedAmongGuidShapedKeys()
     {
         // The scan reads a display name out of HKLM\...\Uninstall; the shape filter is

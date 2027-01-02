@@ -68,9 +68,11 @@ Major setting groups include:
 
 ## `%LOCALAPPDATA%/OpenChassis`
 
+Velopack uses a per-user folder of the same name (`current`, `packages`, `Update.exe`). Uninstalling removes only those entries, so the files below stay.
+
 | File | Owner | Content |
 | --- | --- | --- |
-
+| `crash_recovery_handled.txt` | `Services/CrashRecovery` | The last unclean shutdown a start already handled. Without it, every start until the next clean boot falls back to Office. |
 | `oem-takeover-journal.json` | `Services/OemTakeoverService` | User-scope takeover journal (U-203): HKCU Run renames, UWP AppModel `State`, StartupApproved flag bytes - "mutations not yet undone". Merged with the engine journal for the UI. |
 | `icc/` | `Scripts/Misc/Display` | Imported ICC profiles (U-205), validated before they land here and offered next to Windows' own set. Per-user because the spool folder needs administrator rights. |
 | `logs/openchassis_log<yyyyMMdd>.txt` | `App` (Serilog file sink) | Structured diagnostic log; daily rolling, 8 MiB per file. Written per user because a per-machine install cannot write its own directory; an unwritable folder degrades logging to the console rather than failing startup. The **Logs** page (footer, below Settings) shows the same entries live: `Services/LogStream` is a third Serilog sink that keeps this session's last 5,000 entries in memory and pushes new ones to the page. The page has search and Ctrl+C copy, and it never reads the file. |
