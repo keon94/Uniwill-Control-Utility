@@ -29,7 +29,7 @@ Related project on Linux: [OpenChassis](https://github.com/keon94/OpenChassis).
 - **Copy from** another preset in the per-core Curve Optimizer.
 - **One settings database**, in place of separate config files.
 
-The release notes have the full lists, including fixes: [0.12.0](docs/release-notes/v0.12.0.md), [0.11.2](docs/release-notes/v0.11.2.md), [0.11.1](docs/release-notes/v0.11.1.md), [0.11.0](docs/release-notes/v0.11.0.md) and [0.10.0](docs/release-notes/v0.10.0.md).
+The release notes have the full lists, including fixes: [0.13.0](docs/release-notes/v0.13.0.md), [0.12.0](docs/release-notes/v0.12.0.md), [0.11.2](docs/release-notes/v0.11.2.md), [0.11.1](docs/release-notes/v0.11.1.md), [0.11.0](docs/release-notes/v0.11.0.md) and [0.10.0](docs/release-notes/v0.10.0.md).
 
 ## What it removes or changes
 
