@@ -42,8 +42,9 @@ namespace UCU.Core.Supervision
     /// waits twice as long.
     ///
     /// Being at a limit is normal under load, so it never counts on its own. Nor does one second: the
-    /// CPU is choked when it was for more than half of the last step time, so a clock that jumps
-    /// around still gets help, and a short dip undoes nothing.
+    /// CPU is choked when it was for more than half of the last step time, or of the last three
+    /// seconds if that is longer. So a clock that jumps around still gets help, and a short dip
+    /// undoes nothing.
     ///
     /// Pure: the caller samples once a second, and writes what this returns.
     /// </summary>
@@ -55,10 +56,12 @@ namespace UCU.Core.Supervision
         /// <summary>Package power swings around its limit, so this close counts as on it.</summary>
         private const int PowerMarginWatts = 3;
 
+        private static readonly TimeSpan ShortestTrend = TimeSpan.FromSeconds(3);
+
         private readonly int _maxWatts;
         private readonly int _maxTjMax;
 
-        private readonly Queue<(DateTime At, bool Choked)> _recent = new(); // the last step time
+        private readonly Queue<(DateTime At, bool Choked)> _recent = new(); // as far back as the trend
         private bool _isChoked;
         private (bool TooHot, bool AtPower) _cause; // of the last choked second
         private DateTime _lastChoked;
@@ -121,7 +124,7 @@ namespace UCU.Core.Supervision
             if (chokedNow)
                 _cause = (tooHot, atPower);
             bool wasChoked = _isChoked;
-            _isChoked = IsTrend(chokedNow, options.StepTime, now);
+            _isChoked = IsTrend(chokedNow, options.StepTime > ShortestTrend ? options.StepTime : ShortestTrend, now);
             if (_isChoked)
                 _lastChoked = now;
             if (chokedNow != _isChoked)

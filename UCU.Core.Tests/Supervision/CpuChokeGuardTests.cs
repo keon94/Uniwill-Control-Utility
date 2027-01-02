@@ -111,6 +111,19 @@ public sealed class CpuChokeGuardTests
     }
 
     [Fact]
+    public void WithAStepTimeOfOneSecond_OneSecondStillDecidesNothing()
+    {
+        CpuChokeOptions fast = Options with { StepCelsius = 1, StepTime = TimeSpan.FromSeconds(1) };
+        CpuLoadSample veryHot = TooHot with { TemperatureCelsius = 99 };
+        Assert.Equal(new CpuRelief(95, 85), After(1, veryHot, fast));
+        Assert.Equal(new CpuRelief(95, 90), After(5, veryHot, fast)); // then one step a second
+
+        Assert.Equal(new CpuRelief(95, 89), After(31, Fine, fast));
+        Assert.Equal(new CpuRelief(95, 89), After(1, veryHot, fast)); // a dip on the way down
+        Assert.Equal(new CpuRelief(95, 88), After(1, Fine, fast));
+    }
+
+    [Fact]
     public void AStepDownThatChokesAgain_IsUndone_AndTheNextTryWaitsTwiceAsLong_UpToTheLongestHold()
     {
         After(3, TooHot);
