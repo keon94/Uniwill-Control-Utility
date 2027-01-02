@@ -2,27 +2,27 @@
 
 ## Storage overview
 
-UCU persists state in four locations:
+OCW persists state in four locations:
 
 ```mermaid
 flowchart TB
-    App[UCU]
-    App --> Db[%APPDATA%/UCU/ucu.db]
-    App --> Roaming[%APPDATA%/UCU]
-    App --> Local[%LOCALAPPDATA%/UCU]
+    App[OpenChassis]
+    App --> Db[%APPDATA%/OpenChassis/openchassis.db]
+    App --> Roaming[%APPDATA%/OpenChassis]
+    App --> Local[%LOCALAPPDATA%/OpenChassis]
     App --> Install[Application directory]
 
     Db --> Prefs[Preferences, games, profiles, device settings]
-    Roaming --> Devices[Nothing but ucu.db]
+    Roaming --> Devices[Nothing but openchassis.db]
     Local --> Curves[Takeover journal, ICC profiles, logs]
     Install --> Legacy[Legacy presets]
 ```
 
 The config database holds all of the app's settings; the folders keep files that are not settings (a journal, imported ICC profiles, logs).
 
-## Config database (`ucu.db`)
+## Config database (`openchassis.db`)
 
-`%APPDATA%\UCU\ucu.db` is a SQLite file behind `UCU.Storage.IConfigStore`, the data access layer: business code uses the interface, only `SqliteConfigStore` knows SQLite. It holds one table of (section, key, value), values in each caller's own text form. Every call is one transaction; `Update` takes the write lock before it reads, so a read-modify-write never interleaves with another. WAL journaling lets reads run beside a write. The app opens it through `ConfigDatabase.Store`; the `UCU_CONFIG_DB` environment variable points it at another file (the test project and the page harnesses do, so they never touch the user's settings).
+`%APPDATA%\OpenChassis\openchassis.db` is a SQLite file behind `OpenChassis.Storage.IConfigStore`, the data access layer: business code uses the interface, only `SqliteConfigStore` knows SQLite. It holds one table of (section, key, value), values in each caller's own text form. Every call is one transaction; `Update` takes the write lock before it reads, so a read-modify-write never interleaves with another. WAL journaling lets reads run beside a write. The app opens it through `ConfigDatabase.Store`; the `OPENCHASSIS_CONFIG_DB` environment variable points it at another file (the test project and the page harnesses do, so they never touch the user's settings).
 
 | Section | Owner | Rows |
 | --- | --- | --- |
@@ -32,7 +32,7 @@ The config database holds all of the app's settings; the folders keep files that
 | `adaptive-removed-games` | `AdaptiveRemovedGames` | One per discovered game the user removed from Adaptive Mode (the name; no value). |
 | `documents` | `ConfigDocument` | One per device page's settings, keyed by name, holding the owner's own JSON (see below). Read and written whole; text that no longer reads is set aside as `<name>.unreadable`. |
 | `power-profiles` | `PowerProfileStore` | One per custom power profile, keyed by its id: its place in the list and the profile (category, name, `Air` and `Water` settings, each may name a fan curve in `FanCurveProfile`, `Water` also a pump curve in `CoolingCurveProfile`; the lighting profiles it names in `KeyboardProfile` and `LightBarProfile`, null when none). A save replaces the section in one transaction. The read-only Default profiles are not stored. |
-| `system-settings` | `SystemSettings` | What the machine runs without UCU, read once per boot: the boot it was read in, each setting's value, and what UCU last wrote to it (`.written`). See [Preset and adaptive pipelines](../architecture/preset-and-adaptive-pipelines.md). |
+| `system-settings` | `SystemSettings` | What the machine runs without OCW, read once per boot: the boot it was read in, each setting's value, and what OCW last wrote to it (`.written`). See [Preset and adaptive pipelines](../architecture/preset-and-adaptive-pipelines.md). |
 
 | Document | Owner | Content |
 | --- | --- | --- |
@@ -66,23 +66,23 @@ Major setting groups include:
 - Feature gates: Flydigi, GPU clocks, local dimming.
 
 
-## `%LOCALAPPDATA%/UCU`
+## `%LOCALAPPDATA%/OpenChassis`
 
 | File | Owner | Content |
 | --- | --- | --- |
 
 | `oem-takeover-journal.json` | `Services/OemTakeoverService` | User-scope takeover journal (U-203): HKCU Run renames, UWP AppModel `State`, StartupApproved flag bytes - "mutations not yet undone". Merged with the engine journal for the UI. |
 | `icc/` | `Scripts/Misc/Display` | Imported ICC profiles (U-205), validated before they land here and offered next to Windows' own set. Per-user because the spool folder needs administrator rights. |
-| `logs/ucu_log<yyyyMMdd>.txt` | `App` (Serilog file sink) | Structured diagnostic log; daily rolling, 8 MiB per file. Written per user because a per-machine install cannot write its own directory; an unwritable folder degrades logging to the console rather than failing startup. The **Logs** page (footer, below Settings) shows the same entries live: `Services/LogStream` is a third Serilog sink that keeps this session's last 5,000 entries in memory and pushes new ones to the page. The page has search and Ctrl+C copy, and it never reads the file. |
+| `logs/openchassis_log<yyyyMMdd>.txt` | `App` (Serilog file sink) | Structured diagnostic log; daily rolling, 8 MiB per file. Written per user because a per-machine install cannot write its own directory; an unwritable folder degrades logging to the console rather than failing startup. The **Logs** page (footer, below Settings) shows the same entries live: `Services/LogStream` is a third Serilog sink that keeps this session's last 5,000 entries in memory and pushes new ones to the page. The page has search and Ctrl+C copy, and it never reads the file. |
 
 
 
-## `%ProgramData%/UCU` (engine service)
+## `%ProgramData%/OpenChassis` (engine service)
 
 | File | Owner | Content |
 | --- | --- | --- |
 | `engine/engine<yyyyMMdd>.log` | Engine (Serilog) | Service-side log: EC init/handshake, dispatcher faults, `[Oem]` pause/resume action lines, RTSS/session routes. Written as LocalSystem because a support case may exist on a machine where the user never started the app. |
-| `engine/oem-takeover-journal.json` | `UCU.Hardware/Takeover/OemTakeoverService` | Machine-scope takeover journal (U-203): HKLM Run renames, service start-type parkings (with the `|running` flag), task disables - the reversible record the restore consumes. |
+| `engine/oem-takeover-journal.json` | `OpenChassis.Hardware/Takeover/OemTakeoverService` | Machine-scope takeover journal (U-203): HKLM Run renames, service start-type parkings (with the `|running` flag), task disables - the reversible record the restore consumes. |
 
 ## Application directory
 
@@ -95,7 +95,7 @@ The executable directory is stored in `Settings.Default.Path`. Current/legacy fi
 | `intelPresets.json` | Legacy custom Intel store retained by backup/import. |
 | `bs2pro_settings.json` | Legacy/application-directory preset data included in backup/import. |
 
-Adaptive presets used to resolve through `Settings.Default.Path` too; they live in `%APPDATA%/UCU` now, so an update replacing the version folder cannot take them, and a per-machine (MSI) install, run unelevated from Program Files, can still write them. The engine service is what makes the per-machine install viable: the privileged EC work moved out of the app.
+Adaptive presets used to resolve through `Settings.Default.Path` too; they live in `%APPDATA%/OpenChassis` now, so an update replacing the version folder cannot take them, and a per-machine (MSI) install, run unelevated from Program Files, can still write them. The engine service is what makes the per-machine install viable: the privileged EC work moved out of the app.
 
 ## Packaged read-only data
 

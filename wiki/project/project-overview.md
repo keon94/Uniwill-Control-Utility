@@ -1,62 +1,35 @@
 # Project Overview
 
-## Product purpose
+## Purpose
 
-UCU is a hardware-control and telemetry application focused on Uniwill/Tongfang laptop platforms. The implemented surfaces expose performance profiles, cooling, lighting, battery behavior, peripherals, telemetry, and game-aware automation.
+OpenChassis for Windows (OCW) replaces a laptop maker's own control center: performance presets, cooling, lighting, battery, peripherals, telemetry and per-game settings.
 
-The current product is a single Windows desktop process. It owns the UI, background monitoring loops, profile state, hardware sessions, persistence, update checks, and notification-area controls.
+Its goal is to work across makers. The app asks a vendor what a laptop can do, through typed C# interfaces, and grays out what the vendor does not provide. The vendor that exists today is Uniwill, whose designs are sold under several brands; every other laptop gets the generic vendor. See [Vendors](../architecture/hardware-integration.md#vendors) and [Supported hardware](supported-hardware-and-features.md).
 
-## Historical context
+It follows [OpenChassis for Linux](https://github.com/keon94/OpenChassis), but feature parity is not a goal. The two systems give different access to the hardware: on Windows the maker's ACPI driver, PawnIO and NVAPI, where Linux has kernel drivers and sysfs. The Linux version describes a laptop's firmware in data files; this one keeps it in code, for strong typing.
 
-The Git history begins on 2022-05-25 as the project that became Universal x86 Tuning Utility. Commit `f7b1d82` rebranded the application to Uniwill Control Utility on 2026-08-31. The present code still carries inherited UXTU abstractions and names alongside newer Uniwill-specific services.
+## Shape
 
-The repository contains work from several identities, dominated by James Craddock-Jones/JamesCJ60 and jgudec. Commit-email variants make raw author counts unsuitable as a contributor count without identity normalization.
+- **The app** (`OpenChassis`) is a WPF program without administrator rights. Its pages hold much of the interaction logic; the view models cover the main window, the dashboard, the settings and the overlay.
+- **The engine** (`OpenChassis.Engine`) is a LocalSystem service. It alone touches the embedded controller and the privileged CPU and GPU paths.
+- **Settings** are in one SQLite database.
 
-## Primary capabilities
+The [system architecture](../architecture/system-architecture.md) and the [codebase map](../architecture/codebase-map.md) have the details.
 
-- CPU profile and tuning paths for AMD Ryzen and Intel processors.
-- NVIDIA laptop-GPU power, Dynamic Boost, clock-offset, and V-F curve control.
-- Uniwill EC fan curves, direct fan modes, temperature/RPM readings, battery charge modes, keyboard and light-bar operations.
-- ITE 8291 global and per-key keyboard lighting.
-- MiniLED local-dimming control through the OEM WMI interface.
-- Flydigi BS1 over BLE and BS2/BS2 Pro/BS3/BS3 Pro over HID.
-- LCT/XMG Hydro UI watercooler control over BLE.
-- Built-in and custom performance profiles.
-- Per-game adaptive profiles spanning CPU, GPU, cooling, keyboard, and light bar.
-- AC/DC and resume automations.
-- Hardware dashboard and configurable in-game overlay.
-- Notification-area controls for common profiles and devices.
+## Names
 
-## Architectural character
+| Where | Name |
+| --- | --- |
+| Documentation | OpenChassis for Windows, OpenChassisW or OCW |
+| Code, files, folders, the service and the app itself | OpenChassis |
+| Repository | `keon94/OpenChassisW` |
 
-UCU is a layered monolith with partial MVVM adoption:
+## Origin
 
-1. WPF pages and windows provide most interaction logic.
-2. View models are used for the main window, dashboard, settings, and overlay, but many large pages retain substantial code-behind.
-3. Singleton services own long-lived hardware connections and coordination state.
-4. Static helpers and static state retain inherited tuning and system-information behavior.
-5. Hardware access is implemented through managed packages, P/Invoke, WMI, WinRT BLE, HID, and bundled native modules.
-6. User state is split across .NET application settings and several JSON stores.
+The code began in 2022 as Universal x86 Tuning Utility (UXTU), became Uniwill Control Utility (UCU) in 2026, and was forked from UCU 0.9.16. Releases up to 0.13.0 carried the UCU name; 1.0.0 is the first one as OpenChassis. Some inherited UXTU abstractions are still in the code.
 
-This structure makes the runtime straightforward to package as one application, but also makes page lifecycle, background loops, static state, and hardware teardown tightly coupled. See the [current-state assessment](current-state-assessment.md).
+Every in-app link and the update check point at this repository (`Services/ProjectRepository.cs`), and so do the Add/Remove Programs links (`build\msi-edit\MsiEdit.cs`).
 
-## Repository boundaries
-
-The solution contains one application project:
-
-```text
-Uniwill Control Utility.sln
-└── Uniwill Control Utility/Uniwill Control Utility.csproj
-```
-
-There are no separate class-library, integration-test, unit-test, installer, or packaging projects in the current solution. Native libraries and helper executables are committed inside the application directory and copied into publish output by the project file.
-
-## External context
-
-Source comments and protocol documents reference UXTU, PawnIO/ZenStates, THRM, watercooler-manager, UCC, tuxedo-drivers, MechControl, XMG Control Center, NVAPI/NVML, LibreHardwareMonitor, and RTSS. These references explain implementation lineage; they are not evidence that every referenced device path has been exercised in the current revision.
-
-## Repository identity transition
-
-This copy is keon94's fork, `keon94/Uniwill-Control-Utility`, of the `Uniwill-Control-Utility/Uniwill-Control-Utility` organization repository. Every reference points at the fork: the update check, the About links and the dashboard wiki link (all from `Services/ProjectRepository.cs`), the Add/Remove Programs project links (authored by `build\msi-edit\MsiEdit.cs`), the packaging script and the README. A fork build must never offer the upstream installer, which would replace it with a build that lacks the fork's work. With no release published, the About card says so instead of reporting a failed check. The old `jgudec/...` path survives only in git history. There is no in-app update feed any more: installed builds update by running the release's `Uniwill-Control-Utility-win.msi`.
+Source comments and the protocol documents name the projects they learned from, such as PawnIO/ZenStates, UCC, tuxedo-drivers and MechControl. That explains where code came from; it does not prove that every device path was tried in this version.
 
 [Back to documentation index](../README.md)

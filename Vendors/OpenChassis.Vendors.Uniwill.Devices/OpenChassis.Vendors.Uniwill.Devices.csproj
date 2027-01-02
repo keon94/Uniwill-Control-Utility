@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The devices in Uniwill's laptops that need no privilege, such as the keyboard's lighting
+       controller. Only the app loads it; what needs privilege is in OpenChassis.Vendors.Uniwill.Ec. -->
+  <PropertyGroup>
+    <!-- The Windows version brings the Bluetooth API, for the liquid cooler. -->
+    <TargetFramework>net10.0-windows10.0.22621.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Platforms>AnyCPU;x64</Platforms>
+    <AssemblyName>OpenChassis.Vendors.Uniwill.Devices</AssemblyName>
+    <RootNamespace>OpenChassis.Vendors.Uniwill.Devices</RootNamespace>
+    <!-- Version: Directory.Build.props, the single source of truth. -->
+    <Copyright>© 2020-2026 UXTU Team, 2026 OpenChassis Team</Copyright>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Serilog" Version="4.2.0" />
+    <PackageReference Include="System.Management" Version="11.0.0-preview.7.26381.103" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OpenChassis.Vendors.Uniwill\OpenChassis.Vendors.Uniwill.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpenChassis.Tests" />
+  </ItemGroup>
+
+</Project>

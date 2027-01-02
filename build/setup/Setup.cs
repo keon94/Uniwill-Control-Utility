@@ -1,4 +1,4 @@
-// UCU Setup.exe — compiled by build\pack.ps1 (csc.exe) with the packed MSI inside it.
+// OpenChassis Setup.exe — compiled by build\pack.ps1 (csc.exe) with the packed MSI inside it.
 // It installs the .NET 10 Desktop Runtime when it is missing, then runs that MSI, so both
 // installers produce the same per-machine install. (vpk's own Setup.exe ignores the MSI:
 // it installs per user, into %LOCALAPPDATA%, and never registers the engine service.)
@@ -15,10 +15,11 @@ using System.Net;
 using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 internal static class Setup
 {
-    private const string AppName = "Uniwill Control Utility";
+    private const string AppName = "OpenChassis";
     private const string RuntimeUrl = "https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x64.exe";
     private const int RebootRequired = 3010;
     private const int RebootStarted = 1641;
@@ -29,14 +30,15 @@ internal static class Setup
     {
         Application.EnableVisualStyles();
         bool silent = args.Contains("--silent", StringComparer.OrdinalIgnoreCase);
-        string folder = Path.Combine(Path.GetTempPath(), "UCU-Setup-" + Guid.NewGuid().ToString("N"));
+        string folder = Path.Combine(Path.GetTempPath(), "OpenChassis-Setup-" + Guid.NewGuid().ToString("N"));
         try
         {
+            RefuseNextToUcu();
             Directory.CreateDirectory(folder);
             if (!HasDesktopRuntime())
                 InstallRuntime(Path.Combine(folder, "windowsdesktop-runtime.exe"), silent);
 
-            string msi = Path.Combine(folder, "Uniwill-Control-Utility.msi");
+            string msi = Path.Combine(folder, "OpenChassis.msi");
             using (Stream packed = Assembly.GetExecutingAssembly().GetManifestResourceStream("app.msi"))
                 Write(msi, packed.CopyTo);
 
@@ -53,6 +55,16 @@ internal static class Setup
         {
             try { Directory.Delete(folder, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
+    }
+
+    /// OpenChassis began as a fork of Uniwill Control Utility, whose service writes to the same
+    /// embedded controller: with both installed, each would undo what the other set.
+    private static void RefuseNextToUcu()
+    {
+        using (RegistryKey service = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\UCUEngine"))
+            if (service != null)
+                throw new InvalidOperationException("Uniwill Control Utility is installed, and it controls the same hardware. " +
+                    "Remove it in Windows Settings > Apps, then run this setup again. Its settings stay on this PC.");
     }
 
     private static bool HasDesktopRuntime()

@@ -11,7 +11,7 @@ using System.Threading;
 /// Targets (open-revo registry facts to verify on THIS chassis family):
 ///
 ///   0x0726 AC_RECOVERY — bit 3 (mask 0x08) "turn on when AC is restored".
-///        The register's bit 7 is UCU's power-management gate: the toggle
+///        The register's bit 7 is OpenChassis' power-management gate: the toggle
 ///        must preserve every other bit (the handshake coexistence rule,
 ///        acceptance b).
 ///   0x074E FN_LOCK — bit 4 (0x10) locked / 0x01 unlocked (open-revo

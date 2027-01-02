@@ -1,6 +1,6 @@
 # BetterRGB streamer engine
 
-UCU's keyboard page can drive the backlight either through the keyboard's own firmware effects card or through a software renderer that streams frames to the ITE controller. The streamer is opt-in and is a port of the open-source [BetterRGB-ITE8291-Adaptive](https://github.com/ZavierChen/BetterRGB-ITE8291-Adaptive) engine.
+OCW's keyboard page can drive the backlight either through the keyboard's own firmware effects card or through a software renderer that streams frames to the ITE controller. The streamer is opt-in and is a port of the open-source [BetterRGB-ITE8291-Adaptive](https://github.com/ZavierChen/BetterRGB-ITE8291-Adaptive) engine.
 
 ## Transport
 
@@ -20,6 +20,6 @@ The streamer's own Effects card carries the full reference control set per effec
 - **Sleep / wake** — the streamer resumes on wake.
 - **Watchdog** — three failed attempts fall the page back to Hardware MCU.
 - **Status line** — live running FPS and frame counter.
-- **Exit handling** — on a normal UCU exit the engine hands the keyboard a static white firmware effect at the second-lowest brightness (in memory only, never persisted) so the keyboard never goes black.
+- **Exit handling** — on a normal OCW exit the engine hands the keyboard a static white firmware effect at the second-lowest brightness (in memory only, never persisted) so the keyboard never goes black.
 
 Off by default: the hardware path is byte-identical whether or not the streamer has ever been enabled.

@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Deploys a locally built UCU over the installed copy without touching the version.
+    Deploys a locally built OpenChassis over the installed copy without touching the version.
 
 .DESCRIPTION
     Test deploys must not bump <Version>: the version is a release fact, and every bump
@@ -11,7 +11,7 @@
         publish -> stop app + engine service -> mirror the payload over the installed
         layout -> start the service -> start the app
 
-    Settings, presets and logs live in %LOCALAPPDATA%\UCU and are never touched.
+    Settings, presets and logs live in %LOCALAPPDATA%\OpenChassis and are never touched.
 
     Prerequisite: a clean install of the current version (build\pack.ps1 + the MSI) has
     been done once, so the engine service exists and points at this folder. This script
@@ -28,11 +28,11 @@ param(
 $ErrorActionPreference = "Stop"
 
 $root = Split-Path -Parent $PSScriptRoot
-$proj = Join-Path $root "Uniwill Control Utility\Uniwill Control Utility.csproj"
+$proj = Join-Path $root "OpenChassis\OpenChassis.csproj"
 $publishDir = Join-Path $root "artifacts\publish"
-$targetDir = "C:\Program Files\Uniwill-Control-Utility\current"
-$serviceName = "UCUEngine"
-$appExe = Join-Path $targetDir "Uniwill Control Utility.exe"
+$targetDir = "C:\Program Files\OpenChassis\current"
+$serviceName = "OpenChassisEngine"
+$appExe = Join-Path $targetDir "OpenChassis.exe"
 
 if (-not (Test-Path $targetDir)) {
     throw "No installed copy at '$targetDir'. Install once with build\pack.ps1 + the MSI, then use this script for test deploys."
@@ -48,13 +48,13 @@ if (Test-Path $publishDir) { Remove-Item -LiteralPath $publishDir -Recurse -Forc
 dotnet publish $proj -c Release -r win-x64 --self-contained false -o $publishDir | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed" }
 
-$publishedApp = Join-Path $publishDir "Uniwill Control Utility.exe"
-$publishedEngine = Join-Path $publishDir "Service\Uniwill Control Utility Engine.exe"
+$publishedApp = Join-Path $publishDir "OpenChassis.exe"
+$publishedEngine = Join-Path $publishDir "Service\OpenChassis.Engine.exe"
 if (-not (Test-Path $publishedApp)) { throw "Publish output has no app exe" }
 if (-not (Test-Path $publishedEngine)) { throw "Publish output has no engine exe (Service\ subfolder)" }
 
 # --- 2. Stop the app and the engine ----------------------------------------
-Get-Process "Uniwill Control Utility" -ErrorAction SilentlyContinue | Stop-Process -Force
+Get-Process "OpenChassis" -ErrorAction SilentlyContinue | Stop-Process -Force
 & sc.exe stop $serviceName | Out-Null
 for ($i = 0; $i -lt 20; $i++) {
     if ((Get-Service $serviceName -ErrorAction SilentlyContinue).Status -ne "Running") { break }

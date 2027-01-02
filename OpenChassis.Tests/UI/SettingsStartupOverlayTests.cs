@@ -1,0 +1,70 @@
+namespace OpenChassis.Tests.UI;
+
+public sealed class SettingsStartupOverlayTests
+{
+    [Fact]
+    public void SettingsPage_ExposesStartupProgressToggle()
+    {
+        string xaml = File.ReadAllText(Path.Combine(
+            FindRepositoryRoot(),
+            "OpenChassis",
+            "Views",
+            "Pages",
+            "SettingsPage.xaml"));
+
+        Assert.Contains("x:Name=\"cbShowStartupProgress\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("Text=\"Show startup progress\"", xaml, StringComparison.Ordinal);
+        Assert.Contains(
+            "Text=\"Display the startup progress window while the application is loading\"",
+            xaml,
+            StringComparison.Ordinal);
+        Assert.Contains("Checked=\"cbShowStartupProgress_Checked\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("Unchecked=\"cbShowStartupProgress_Unchecked\"", xaml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AppStartup_UsesSavedPreferenceBeforeCreatingProgressWindow()
+    {
+        string source = File.ReadAllText(Path.Combine(
+            FindRepositoryRoot(),
+            "OpenChassis",
+            "App.xaml.cs"));
+
+        int guardedStartup = source.IndexOf(
+            "try",
+            source.IndexOf("private async void OnStartup", StringComparison.Ordinal),
+            StringComparison.Ordinal);
+        int preferenceRead = source.IndexOf(
+            "Settings.Default.ShowStartupProgressOverlay",
+            StringComparison.Ordinal);
+        int conditionalWindow = source.IndexOf(
+            "if (showStartupProgressOverlay)",
+            StringComparison.Ordinal);
+
+        Assert.True(guardedStartup >= 0 && guardedStartup < preferenceRead,
+            "Preference reads must be inside the startup exception boundary.");
+        Assert.True(conditionalWindow > preferenceRead);
+        Assert.Contains(
+            "StartupProgressReporter.Create(showStartupProgressOverlay",
+            source,
+            StringComparison.Ordinal);
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        DirectoryInfo? directory = new(AppContext.BaseDirectory);
+
+        while (directory is not null)
+        {
+            if (Directory.Exists(Path.Combine(directory.FullName, "OpenChassis")) &&
+                Directory.Exists(Path.Combine(directory.FullName, "OpenChassis.Tests")))
+            {
+                return directory.FullName;
+            }
+
+            directory = directory.Parent;
+        }
+
+        throw new DirectoryNotFoundException("Could not locate the repository root.");
+    }
+}

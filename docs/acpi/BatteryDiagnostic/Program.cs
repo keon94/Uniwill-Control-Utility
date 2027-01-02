@@ -10,17 +10,17 @@ using System.Threading;
 /// EC via UWACPIDriver.sys — no writes, nothing is modified:
 ///
 ///   0x07A6  BATTERY_PROTECTION_MODE — the encoding-divergence crux:
-///           UCU chassis family: mode field = bits 3-5 (mask 0x38), values
+///           OpenChassis chassis family: mode field = bits 3-5 (mask 0x38), values
 ///           0x08/0x18/0x28 = 100/80/60 %. Open-revo chassis family: mode
 ///           values 0x01/0x11/0x21 (LONGLIFE/BALANCE/STATION) with bit 3 as
 ///           TOUCHPAD_BITMASK — the two families claim the SAME bit 3 for
 ///           different things, which is why per-chassis verification is the
-///           gate for enabling anything beyond UCU's legacy mode UI.
+///           gate for enabling anything beyond OpenChassis' legacy mode UI.
 ///   0x07C9  BATTERY_LIMIT_UP    — charge-up threshold, percent (open-revo
 ///                                  reads it masked & 0x7F)
 ///   0x07D0  BATTERY_LIMIT_DOWN  — charge-down threshold, percent
 ///   0x0770  BATTERY_PLATFORM_OVERRIDE — 5 = pinned, 0xFF = reset
-///   0x0742  SUPPORT_5 / GATE_STATUS — bit 4: UCU decodes FAN_TURBO_SUPPORTED,
+///   0x0742  SUPPORT_5 / GATE_STATUS — bit 4: OpenChassis decodes FAN_TURBO_SUPPORTED,
 ///                                  open-revo registry names it GATE_ACTIVE_BIT
 ///   0x0765/0x0766  SUPPORT_1/SUPPORT_2 — capability bits (RGB bit on 0x0766)
 ///
@@ -78,16 +78,16 @@ internal static class Program
             // --- the mode register, decoded for BOTH chassis families ------------
             byte mode = ReadByte(handle, 0x07A6, "BATTERY_PROTECTION_MODE");
             Console.WriteLine($"  BATTERY_PROTECTION_MODE 0x{mode:X4} 0x{mode:X2}");
-            Console.WriteLine($"    UCU family   (field bits 3-5, mask 0x38):");
-            int ucuField = mode & 0x38;
-            string ucuMode = ucuField switch
+            Console.WriteLine($"    OpenChassis family   (field bits 3-5, mask 0x38):");
+            int ownField = mode & 0x38;
+            string ownMode = ownField switch
             {
                 0x08 => "High Capacity (100 %)",
                 0x18 => "Balanced (80 %)",
                 0x28 => "Stationary (60 %)",
-                _ => $"unrecognised field 0x{ucuField:X2} (codec falls back to 100 %)",
+                _ => $"unrecognised field 0x{ownField:X2} (codec falls back to 100 %)",
             };
-            Console.WriteLine($"      field 0x{ucuField:X2} -> {ucuMode}");
+            Console.WriteLine($"      field 0x{ownField:X2} -> {ownMode}");
             Console.WriteLine($"    open-revo family (modes 0x01/0x11/0x21, bit 3 = touchpad):");
             string orMode = mode switch
             {
@@ -111,7 +111,7 @@ internal static class Program
             Console.WriteLine($"  PLATFORM_OVERRIDE      0x0770 = {overrideVal} (0x{overrideVal:X2})  [5 = pinned, 0xFF = reset]");
 
             byte support5 = ReadByte(handle, 0x0742, "SUPPORT_5/GATE");
-            Console.WriteLine($"  SUPPORT_5/GATE_STATUS  0x0742 = 0x{support5:X2}  bit4 (UCU turbo / open-revo gate) {((support5 & 0x10) != 0 ? "SET" : "clear")}");
+            Console.WriteLine($"  SUPPORT_5/GATE_STATUS  0x0742 = 0x{support5:X2}  bit4 (OpenChassis turbo / open-revo gate) {((support5 & 0x10) != 0 ? "SET" : "clear")}");
 
             byte support1 = ReadByte(handle, 0x0765, "SUPPORT_1");
             byte support2 = ReadByte(handle, 0x0766, "SUPPORT_2");

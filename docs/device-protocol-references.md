@@ -1,6 +1,6 @@
 # Device protocol references
 
-What each upstream project documented, and which part of UCU it produced. The README keeps the short list; the detail lives here.
+What each upstream project documented, and which part of OCW it produced. The README keeps the short list; the detail lives here.
 
 ## Open-source
 
@@ -32,7 +32,7 @@ Authoritative reference for the ITE 8291 per-key RGB protocol. The Linux kernel 
 
 [GitHub](https://github.com/ZavierChen/BetterRGB-ITE8291-Adaptive).
 
-Primary reference for UCU's BetterRGB software streamer engine (see [betterrgb-streamer.md](betterrgb-streamer.md)). Its `better_rgb.c` established the RGB runtime-mode negotiation on the ITE `0xFF03` / `MI_01` HID interface, the synchronous interleaved 512-byte frame transport (one SetFeature + eight 65-byte writes per frame), the 102-entry KEYMAP frame layout, and the per-effect animation math.
+Primary reference for OCW's BetterRGB software streamer engine (see [betterrgb-streamer.md](betterrgb-streamer.md)). Its `better_rgb.c` established the RGB runtime-mode negotiation on the ITE `0xFF03` / `MI_01` HID interface, the synchronous interleaved 512-byte frame transport (one SetFeature + eight 65-byte writes per frame), the 102-entry KEYMAP frame layout, and the per-effect animation math.
 
 ## Closed-source (decompiled)
 
@@ -48,9 +48,9 @@ The official Schenker/XMG utility. Studied for HID device communication patterns
 
 ### OpenRevo — faintonce
 
-[GitHub](https://github.com/faintonce/open-revo). Mechrevo control center (Rust/Tauri), a sibling of UCU's target on the same Uniwill EC family.
+[GitHub](https://github.com/faintonce/open-revo). Mechrevo control center (Rust/Tauri), a sibling of OCW's target on the same Uniwill EC family.
 
-- **NVRAM probing** — runtime probing established the correct offset (98) within `OemMagicVariable` for BIOS-visible GPU MUX mode switching. Without it, UCU's NVRAM writes would not have been recognised by the BIOS. Its gatekeeper handshake — the `OemMagicDoor` = 0x01 unlock that must precede every `OemMagicVariable` write on the 50-series chassis generation (`driver\uefi_nvram.rs`) — is ported into UCU's NVRAM write path (U-106).
-- **EC OEM mode engine** — its mode-apply path was decompiled for the per-mode `0x0751` fan-control literals that recolour the Q-key LED, the `0x0787` commit write, the `0x0741` manual-control gate, and the fact that stock modes write **no** power registers at all. That is what UCU's stock presets assert through, and what the Performance-button intercept architecture behind UCU's own button handling is modelled on.
-- **Power-contract healing** — the `heal_gpu_power_contract` / `heal_cpu_power_contract` commands in `commands\tuning_cmd.rs` are re-implemented (Rust not copied) as UCU's opt-in Power Tuning Guardian (U-107): app-side drift detection against the EC's power-truth registers behind per-feature toggles, with the engine replaying the preset pipeline's own activation sequence.
-- **Device-switch registry** — `config\ec_registry.json` (AC-recovery bit on `0x0726`, Fn lock on `0x074E`, win-lock status/trigger pair on `0x0768`/`0x0767`, and the trigger-fire driver calls in `driver\wmi_ec.rs`) is re-implemented as UCU's Windows key lock, Fn key lock and AC power recovery rows in Settings → Hardware management (U-108). Every register's semantics was field-probed on the lab box (`docs\acpi\SwitchDiagnostic`) before a write path shipped, including the discovery that the win-lock trigger is a debounced toggle rather than a state write.
+- **NVRAM probing** — runtime probing established the correct offset (98) within `OemMagicVariable` for BIOS-visible GPU MUX mode switching. Without it, OCW's NVRAM writes would not have been recognised by the BIOS. Its gatekeeper handshake — the `OemMagicDoor` = 0x01 unlock that must precede every `OemMagicVariable` write on the 50-series chassis generation (`driver\uefi_nvram.rs`) — is ported into OCW's NVRAM write path (U-106).
+- **EC OEM mode engine** — its mode-apply path was decompiled for the per-mode `0x0751` fan-control literals that recolour the Q-key LED, the `0x0787` commit write, the `0x0741` manual-control gate, and the fact that stock modes write **no** power registers at all. That is what OCW's stock presets assert through, and what the Performance-button intercept architecture behind OCW's own button handling is modelled on.
+- **Power-contract healing** — the `heal_gpu_power_contract` / `heal_cpu_power_contract` commands in `commands\tuning_cmd.rs` are re-implemented (Rust not copied) as OCW's opt-in Power Tuning Guardian (U-107): app-side drift detection against the EC's power-truth registers behind per-feature toggles, with the engine replaying the preset pipeline's own activation sequence.
+- **Device-switch registry** — `config\ec_registry.json` (AC-recovery bit on `0x0726`, Fn lock on `0x074E`, win-lock status/trigger pair on `0x0768`/`0x0767`, and the trigger-fire driver calls in `driver\wmi_ec.rs`) is re-implemented as OCW's Windows key lock, Fn key lock and AC power recovery rows in Settings → Hardware management (U-108). Every register's semantics was field-probed on the lab box (`docs\acpi\SwitchDiagnostic`) before a write path shipped, including the discovery that the win-lock trigger is a debounced toggle rather than a state write.

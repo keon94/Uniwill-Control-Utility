@@ -14,7 +14,7 @@ No stronger claim is made without external run evidence. EC layouts, WMI instanc
 
 ## Laptop models
 
-`Vendors/UCU.Vendors.Uniwill` holds one `Chassis` definition per model: how to recognise it, its stock power limits, its picture and its driver page.
+`Vendors/OpenChassis.Vendors.Uniwill` holds one `Chassis` definition per model: how to recognise it, its stock power limits, its picture and its driver page.
 
 - Eluktronics HYDROC-16 G2, by its model name.
 - XMG NEO 16: A25 (baseboard `X6FR`), E25 (`X6AR`) and M26 (`XxAF`).
@@ -25,7 +25,7 @@ No stronger claim is made without external run evidence. EC layouts, WMI instanc
 
 Except for the HYDROC-16, a model is recognised by its maker and the mark in its baseboard name. An unlisted laptop with Uniwill's controller shows its own model name and gets the same limits and features as the listed ones, because another brand may sell the same design.
 
-A laptop without that controller is a generic one. UCU writes nothing to its EC, and grays out the options that need the maker's support: fan curves and Fan Turbo, GPU display mode, battery charge mode, keyboard and light bar, the liquid cooler and the keyboard locks. See [Vendors](../architecture/hardware-integration.md#vendors).
+A laptop without that controller is a generic one. OCW writes nothing to its EC, and grays out the options that need the maker's support: fan curves and Fan Turbo, GPU display mode, battery charge mode, keyboard and light bar, the liquid cooler and the keyboard locks. See [Vendors](../architecture/hardware-integration.md#vendors).
 
 To add a model, put its definition in `Models/` and list it in `UniwillVendor.Models`.
 

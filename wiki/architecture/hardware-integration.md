@@ -6,7 +6,7 @@ The processes split by privilege: the **engine service** owns the Embedded Contr
 
 ```mermaid
 flowchart LR
-    subgraph Engine[UCUEngine service — LocalSystem]
+    subgraph Engine[OpenChassisEngine service — LocalSystem]
         EC["ILaptopEc (UniwillEc)"] --> T[EcDriverTransport]
         T --> DRV[\\.\ACPIDriver]
         DRV --> ECHW[Uniwill embedded controller<br/>UWACPIDriver.sys on INOU0000]
@@ -32,7 +32,7 @@ flowchart LR
 
 ## Embedded controller (engine-owned)
 
-`UCU.Hardware\Ec\ILaptopEc.cs` is what the engine needs from a laptop's EC, without vendor names: a property per capability (fan curves, fan boost, performance modes, CPU power, GPU power, GPU MUX, battery, ...), null unless the vendor implements it. `UniwillEc` in `Vendors\UCU.Vendors.Uniwill.Ec` implements it for Uniwill's laptops, one file per topic: the activation handshake, fan tables and PWM, turbo/boost fields, GPU power control and Dynamic Boost fields, platform power values, keyboard/light-bar operations, battery charge mode, and telemetry reads. It talks to `UWACPIDriver.sys` through the `\\.\ACPIDriver` device IOCTLs via `EcDriverTransport` (`IEcTransport`), which the hardware test suite replaces with a fake.
+`OpenChassis.Hardware\Ec\ILaptopEc.cs` is what the engine needs from a laptop's EC, without vendor names: a property per capability (fan curves, fan boost, performance modes, CPU power, GPU power, GPU MUX, battery, ...), null unless the vendor implements it. `UniwillEc` in `Vendors\OpenChassis.Vendors.Uniwill.Ec` implements it for Uniwill's laptops, one file per topic: the activation handshake, fan tables and PWM, turbo/boost fields, GPU power control and Dynamic Boost fields, platform power values, keyboard/light-bar operations, battery charge mode, and telemetry reads. It talks to `UWACPIDriver.sys` through the `\\.\ACPIDriver` device IOCTLs via `EcDriverTransport` (`IEcTransport`), which the hardware test suite replaces with a fake.
 
 The engine exposes the EC as a **verb surface** — the domain verbs `fan`, `power`, `mux`, `keyboard`, `battery`, `telemetry` and the engine-management verbs — and the UI consumes it through the capability interfaces (`IFanCapability`, `IPowerCapability`, `IGpuMuxCapability`, `IKeyboardCapability`, `IBatteryCapability`, `IEcTelemetryCapability`, `IEngineCapability`) implemented as RPC proxies. The scope started EC-only, with SMU, Intel MSR and NVAPI left app-side; the privilege-gated rows have since moved one at a time, each for a documented reason: the sensor snapshot, the PnP device rows, NVRAM, the SMU/Intel mailboxes, MiniLED, the OEM takeover, and now the NVAPI **writes** (`gpu.apply_vf_curve`, `gpu.set_drs_preference` — an unelevated NVAPI clock/voltage write is refused with `NVAPI_INVALID_USER_PRIVILEGE`, so only the reads stay app-side, where they work unelevated and feed the curve editor).
 
@@ -44,7 +44,7 @@ Ordering and fault isolation are structural:
 
 ### Vendors
 
-A vendor is an `IVendor` (`UCU.Platform`): `Identify(Machine)` gives the laptop's `Chassis`, or null when the laptop is not one of its own. `MachineReader` reads what the computer reports about itself, and `VendorSelection.For` picks the one vendor that recognises it. When none does, or more than one, the laptop gets the generic vendor. The app and the engine each pick, with the same rule.
+A vendor is an `IVendor` (`OpenChassis.Platform`): `Identify(Machine)` gives the laptop's `Chassis`, or null when the laptop is not one of its own. `MachineReader` reads what the computer reports about itself, and `VendorSelection.For` picks the one vendor that recognises it. When none does, or more than one, the laptop gets the generic vendor. The app and the engine each pick, with the same rule.
 
 | Vendor | Recognises | Supports |
 | --- | --- | --- |
@@ -55,10 +55,10 @@ What does not need the vendor works on every laptop: monitoring, the overlay, Cu
 
 To add a vendor:
 
-1. Create `Vendors\UCU.Vendors.<Name>` with its `IVendor` and a `Chassis` per model.
-2. Create `Vendors\UCU.Vendors.<Name>.Ec` with its `IEcVendor`, whose `CreateEc` returns an `ILaptopEc`. Implement the interfaces of the capabilities the laptop has; the engine refuses the others' verbs with `NotSupported`. List it in the engine's `Laptop`.
+1. Create `Vendors\OpenChassis.Vendors.<Name>` with its `IVendor` and a `Chassis` per model.
+2. Create `Vendors\OpenChassis.Vendors.<Name>.Ec` with its `IEcVendor`, whose `CreateEc` returns an `ILaptopEc`. Implement the interfaces of the capabilities the laptop has; the engine refuses the others' verbs with `NotSupported`. List it in the engine's `Laptop`.
 
-3. Create `Vendors\UCU.Vendors.<Name>.Devices` with its `IDeviceVendor` (`UCU.Platform\Devices`): the devices the app drives itself, because they need no privilege. Implement the members for what the laptop has; the others stay null. List it in `ThisLaptop`.
+3. Create `Vendors\OpenChassis.Vendors.<Name>.Devices` with its `IDeviceVendor` (`OpenChassis.Platform\Devices`): the devices the app drives itself, because they need no privilege. Implement the members for what the laptop has; the others stay null. List it in `ThisLaptop`.
 
 They are three projects because each process may load only its own: the engine the EC code, the app the devices, and both the facts.
 
@@ -74,14 +74,14 @@ They stay visible, grayed out, with "Not supported on this laptop" as their tool
 
 The stock power limits of a generic laptop are not known, so `ThisLaptop.StockMode` is null there. A preset then leaves the limits it does not set itself to the system.
 
-Still shared, and still Uniwill's: the EC codecs, the register map and the firmware-variable allowlist in `UCU.Core\Ec`.
+Still shared, and still Uniwill's: the EC codecs, the register map and the firmware-variable allowlist in `OpenChassis.Core\Ec`.
 
 ### Write validation
 
 The engine checks every write before the hardware sees it. No verb writes a register of the caller's choice.
 
-- **Values are validated.** The `UCU.Core` codec validators (`EcDutyCodec.ValidateDutyTable`, `EcTemperatureCodec.ValidateTemperatureSteps`, `EcPowerCodec.ValidatePowerLimit/TccOffset/PerformanceMode/StockMode`, `EcBatteryCodec.ValidateMode`) are called by the `UniwillEc` setters **before** any handshake or register sequence, so a bad preset is refused with `InvalidValue` and the EC keeps its previous bytes — the engine reports, it does not clamp.
-- **Firmware variables pass an allowlist.** In `device.set_nvram_value` the caller names the variable, and the pipe admits every interactive user, so `NvramWriteGuard` allows only the `OemMagicVariable` GUID family (`UCU.Core\Ec\NvramWritePolicy.cs`). A refusal is `BadRequest`.
+- **Values are validated.** The `OpenChassis.Core` codec validators (`EcDutyCodec.ValidateDutyTable`, `EcTemperatureCodec.ValidateTemperatureSteps`, `EcPowerCodec.ValidatePowerLimit/TccOffset/PerformanceMode/StockMode`, `EcBatteryCodec.ValidateMode`) are called by the `UniwillEc` setters **before** any handshake or register sequence, so a bad preset is refused with `InvalidValue` and the EC keeps its previous bytes — the engine reports, it does not clamp.
+- **Firmware variables pass an allowlist.** In `device.set_nvram_value` the caller names the variable, and the pipe admits every interactive user, so `NvramWriteGuard` allows only the `OemMagicVariable` GUID family (`OpenChassis.Core\Ec\NvramWritePolicy.cs`). A refusal is `BadRequest`.
 
 `--gate=report-only` (engine CLI, never set by the installer) logs a refused firmware variable and writes it anyway, for finding out in the field that the allowlist is too strict. Value checks are never skipped.
 
@@ -91,7 +91,7 @@ Register and table formats are documented in [Uniwill EC fan control](../protoco
 
 The battery rows are read-mostly by evidence: the chassis' charge mode (`0x07A6`, field bits 3-5) is writable through `battery.set_mode` with the codec validator in front; the charge-gate bit (`0x0742!bit4`, multiplexed with the fan-turbo support flag) and the charge thresholds (**derived from the mode**, because the field probe refuted the sibling chassis' threshold registers on this family) surface through read verbs and the Battery page's 5 s poll. A pre-U-103 engine answers the new verbs with `UnsupportedVerb` and the rows hide; nothing writes an address whose semantics this chassis has not demonstrated.
 
-The power-contract truth path (U-107) is the guardian's drift oracle: `power.get_contract_truth` reads the GPU cTGP/DB register set (`0x0743` enable / `0x0744` cTGP / `0x0745` pool / `0x0746` DB, plus `0x0727!bit6` custom-profile) and the CPU PL pair (`0x0783`/`0x0784`) in one serialized power-domain pass. The truth is the EC's own bytes because laptop NVML answers NOT_SUPPORTED for power limits (the app substitutes the default); `power.heal_contract` replays the preset pipeline's own activation sequence (`ActivateGpuPowerControl` / `ApplyCpuPowerLimits`, validators intact) behind per-half flags — deciding **what** to heal is the app's pure policy (`UCU.Core\Supervision\PowerContractPolicy.cs`, whose expected bytes mirror the activation writes, parity pinned on both sides in `PowerContractPolicyTests` + `UniwillEcGpuPowerTruthTests`).
+The power-contract truth path (U-107) is the guardian's drift oracle: `power.get_contract_truth` reads the GPU cTGP/DB register set (`0x0743` enable / `0x0744` cTGP / `0x0745` pool / `0x0746` DB, plus `0x0727!bit6` custom-profile) and the CPU PL pair (`0x0783`/`0x0784`) in one serialized power-domain pass. The truth is the EC's own bytes because laptop NVML answers NOT_SUPPORTED for power limits (the app substitutes the default); `power.heal_contract` replays the preset pipeline's own activation sequence (`ActivateGpuPowerControl` / `ApplyCpuPowerLimits`, validators intact) behind per-half flags — deciding **what** to heal is the app's pure policy (`OpenChassis.Core\Supervision\PowerContractPolicy.cs`, whose expected bytes mirror the activation writes, parity pinned on both sides in `PowerContractPolicyTests` + `UniwillEcGpuPowerTruthTests`).
 
 The device-switch verbs (U-108) ride the shared-byte discipline. AC recovery is `0x0726!bit3` — the **same byte** the activation handshake RMWs at bit 7 (and the open-revo registry names bit 7's neighbourhood for the Q-key LED white bit, `MASK_QKEY_WHITE_1830`), so every writer on the address is bit-scoped (`EcSwitchCodec.AcRecoveryByte` returns every other bit unchanged, pinned across all 256 input bytes) and the power-domain queue serializes them; `power.set_ac_recovery` answers with the byte the EC reads back. Fn lock is the plain RMW `0x074E!bit4` (open-revo's `0x11`/`0x01` encoding, field-verified writable here). Win-lock has no state write at all: the truth is the status byte `0x0768!bit0` and the act **fires** `0x0767!bit0` (the trigger byte the lighting effects share, ordered on the keyboard domain), which TOGGLES the lock, self-consumes, and debounces re-fires (lab box 2026-10-31: flip in ~0.1 s, a re-fire seconds after the previous one swallowed). So the engine fires ONLY on truth mismatch — a fire-on-match toggles away from the target — exactly once per command, verifies by re-read, and `keyboard.set_win_lock` reports the **observed** lock state. The state is EC-owned across app restarts, so the Settings rows re-read truth at construction and never re-apply; a pre-U-108 engine answers `UnsupportedVerb` and the rows hide (`docs\acpi\SwitchDiagnostic` / `WinLockProbe` fix the semantics; report: `wiki\runtime-tests\0.9.7-u108-device-switch-probe.md`).
 
@@ -107,7 +107,7 @@ The Intel backend loads `IntelMSR.bin` and `IntelMCHBAR.bin` through PawnIO and 
 
 `NvTuning` combines the managed NvAPI wrapper, NVML P/Invoke, private NVAPI calls for V-F curve access, and — for laptop power ceilings and Dynamic Boost coordination — the EC fields, which now travel as `power`-domain RPC verbs. Application order matters: power ceilings affect whether the driver accepts a curve, so custom-profile logic sets power before and after curve changes.
 
-**Reads are app-side, writes are not.** NVAPI's clock and voltage setters are privilege-gated: an `asInvoker` caller is answered `0xFFFFFF77` = `NVAPI_INVALID_USER_PRIVILEGE` and the write never lands (field, 2026-11-10: every V-F curve apply after phase 4 returned it, so presets kept showing offsets the GPU never had — MSI Afterburner applies the same curve because it runs elevated). The V-F curve apply (`0x0733E009` clock-boost table), the core/memory pstate write (`SetPerformanceStates20`) and the DRS preference (`0x8B34C9A2`) therefore travel as `gpu.apply_vf_curve` / `gpu.set_clocks` / `gpu.set_drs_preference` through `UCU.Hardware\Gpu\NvApiGpuTuning.cs`, whose LocalSystem token the driver accepts; the preset pipeline (startup, tray, Adaptive, Automations) and the Presets page reach them through `IGpuTuningCapability`. The pstate write keeps its honesty rule engine-side: a driver that declares `PerformanceStatesInfo.IsReadOnly` is reported as a refusal, never as success. The app's local NVAPI writes stay as the fallback for a machine whose engine is not answering (and are what an elevated dev run uses), and a refusal is logged at Warning naming the privilege answer instead of a bare hex status. Curve *reads* (`TryGetVfCurve`) stay in the app process — they answer unelevated, and the editor polls them live.
+**Reads are app-side, writes are not.** NVAPI's clock and voltage setters are privilege-gated: an `asInvoker` caller is answered `0xFFFFFF77` = `NVAPI_INVALID_USER_PRIVILEGE` and the write never lands (field, 2026-11-10: every V-F curve apply after phase 4 returned it, so presets kept showing offsets the GPU never had — MSI Afterburner applies the same curve because it runs elevated). The V-F curve apply (`0x0733E009` clock-boost table), the core/memory pstate write (`SetPerformanceStates20`) and the DRS preference (`0x8B34C9A2`) therefore travel as `gpu.apply_vf_curve` / `gpu.set_clocks` / `gpu.set_drs_preference` through `OpenChassis.Hardware\Gpu\NvApiGpuTuning.cs`, whose LocalSystem token the driver accepts; the preset pipeline (startup, tray, Adaptive, Automations) and the Presets page reach them through `IGpuTuningCapability`. The pstate write keeps its honesty rule engine-side: a driver that declares `PerformanceStatesInfo.IsReadOnly` is reported as a refusal, never as success. The app's local NVAPI writes stay as the fallback for a machine whose engine is not answering (and are what an elevated dev run uses), and a refusal is logged at Warning naming the privilege answer instead of a bare hex status. Curve *reads* (`TryGetVfCurve`) stay in the app process — they answer unelevated, and the editor polls them live.
 
 Per-operation admin flows (dGPU PnP hotswap, webcam PnP) elevate through `Scripts/Misc\ElevatedProcess` (`runas`, hidden, exit-code verified) rather than running the whole app elevated.
 
@@ -122,27 +122,27 @@ Uniwill's laptops have an ITE 8291 for the lighting (`Ite8291Lighting`, HID; see
 
 ## Flydigi HID devices (app-side)
 
-`FlydigiCoolerHidService` supports the BS2-family USB protocol: enumeration, input-report parsing, fan gear/direct RPM/curve/RGB writes, power and arrival notifications, health checks with reconnect backoff, and settings at `%APPDATA%/UCU/bs2pro_settings.json`. Realtime RPM commands need a keepalive re-send every ≤5 s (firmware leaves realtime mode otherwise).
+`FlydigiCoolerHidService` supports the BS2-family USB protocol: enumeration, input-report parsing, fan gear/direct RPM/curve/RGB writes, power and arrival notifications, health checks with reconnect backoff, and settings at `%APPDATA%/OpenChassis/bs2pro_settings.json`. Realtime RPM commands need a keepalive re-send every ≤5 s (firmware leaves realtime mode otherwise).
 
 ## Flydigi BS1 BLE (app-side)
 
-`FlydigiCoolerBleService` uses WinRT enumeration and GATT: discovery, characteristic discovery, session state, heartbeat writes (~2.5 s, the device expects traffic near every 3 s), notification parsing, OS arrival/removal monitoring. Settings: `%APPDATA%/UCU/bs1_settings.json`.
+`FlydigiCoolerBleService` uses WinRT enumeration and GATT: discovery, characteristic discovery, session state, heartbeat writes (~2.5 s, the device expects traffic near every 3 s), notification parsing, OS arrival/removal monitoring. Settings: `%APPDATA%/OpenChassis/bs1_settings.json`.
 
 ## Hydro UI / LCT BLE (app-side)
 
 | Part | Where | Has |
 | --- | --- | --- |
-| Driver | `LctCooler` in `UCU.Vendors.Uniwill.Devices\Lct`, behind `ILaptopCooler` | The Bluetooth link (Nordic UART over GATT) and bringing it back, the commands (`LctProtocol`), flow meter and firmware version |
-| Service | `HydroUIService` in the app | What the user set, putting it back after a reconnect, Smart Mode, standby. The config document `hydro-ui` in `ucu.db` |
+| Driver | `LctCooler` in `OpenChassis.Vendors.Uniwill.Devices\Lct`, behind `ILaptopCooler` | The Bluetooth link (Nordic UART over GATT) and bringing it back, the commands (`LctProtocol`), flow meter and firmware version |
+| Service | `HydroUIService` in the app | What the user set, putting it back after a reconnect, Smart Mode, standby. The config document `hydro-ui` in `openchassis.db` |
 
 `IDeviceVendor.CreateCooler` gives the service the driver, or null on a laptop whose vendor has no cooler; then nothing ever connects. The driver asks its owner (`ILaptopCoolerOwner`) for the last cooler's address and whether to connect on its own.
 
-**How UCU gets the cooler link back.** A connected BLE peripheral stops advertising, so waiting for advertisements alone misses a cooler whose link Windows already holds. Three paths, all event-driven:
+**How OCW gets the cooler link back.** A connected BLE peripheral stops advertising, so waiting for advertisements alone misses a cooler whose link Windows already holds. Three paths, all event-driven:
 
 | Cooler state | Seen by | Action |
 | --- | --- | --- |
 | Advertising (link down) | Pending-device watcher (`BluetoothLEAdvertisementWatcher`) | Connect, with a 30 s cooldown after a failed try. |
-| Link up in Windows, no UCU session | `CoolerLinkWatch` (`BluetoothLEDevice.ConnectionStatusChanged` for the saved address) | Attach to the held link: up to 3 tries per link-up episode, the next one 5 s after a failed connect; the count resets when the link drops. |
+| Link up in Windows, no OCW session | `CoolerLinkWatch` (`BluetoothLEDevice.ConnectionStatusChanged` for the saved address) | Attach to the held link: up to 3 tries per link-up episode, the next one 5 s after a failed connect; the count resets when the link drops. |
 | Session dropped (`GattSession` Closed) | `OnGattSessionStatusChanged` | `DisconnectAsync`, then the bounded reconnect loop plus both watchers. |
 
 Rules that keep a connect from stranding the link (field case 2026-12-10, below):
@@ -152,7 +152,7 @@ Rules that keep a connect from stranding the link (field case 2026-12-10, below)
 - **One connect at a time** (`_connectGate`). A caller that waited and finds the same cooler connected returns true without reconnecting.
 - **`DisconnectAsync` always re-arms**: its in-progress flag is cleared in a `finally`, and a throwing `ConnectionChanged` subscriber cannot skip the reconnect start.
 
-Field case (2026-12-10, before this fix): six times in two days, after a UCU relaunch, Windows reported the cooler's link up while UCU held no session (EC flag 0x07C7 bit 1 clear for more than 120 s), and UCU logged no connect failure at all. Killing that UCU dropped the link at once, so the stuck process itself held it: a connect step that never returned kept the session open, and the cooler, being connected, never advertised for the watcher. The retired `uniwill-lpp-listener` worked around it by closing UCU and restarting Bluetooth; UCU now recovers by itself.
+Field case (2026-12-10, before this fix): six times in two days, after an OCW relaunch, Windows reported the cooler's link up while OCW held no session (EC flag 0x07C7 bit 1 clear for more than 120 s), and OCW logged no connect failure at all. Killing that OCW dropped the link at once, so the stuck process itself held it: a connect step that never returned kept the session open, and the cooler, being connected, never advertised for the watcher. The retired `uniwill-lpp-listener` worked around it by closing OCW and restarting Bluetooth; OCW now recovers by itself.
 
 ## Hardware monitoring (app-side)
 

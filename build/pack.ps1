@@ -1,14 +1,14 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Packages Uniwill Control Utility for release: publish, stage native payload,
+    Packages OpenChassis for release: publish, stage native payload,
     Velopack pack (per-machine MSI installer).
 
 .DESCRIPTION
-    Produces the GitHub release assets for keon94/Uniwill-Control-Utility in Releases\:
-      Uniwill-Control-Utility-win.msi          per-machine installer (Program Files)
-      Uniwill-Control-Utility-win-Setup.exe    installs the .NET runtime if missing, then that MSI
-      Uniwill-Control-Utility-<v>-full.nupkg   the raw Velopack package
+    Produces the GitHub release assets for keon94/OpenChassisW in Releases\:
+      OpenChassis-win.msi          per-machine installer (Program Files)
+      OpenChassis-win-Setup.exe    installs the .NET runtime if missing, then that MSI
+      OpenChassis-<v>-full.nupkg   the raw Velopack package
 
     vpk's other outputs (delta nupkg, feed index, deploy assets file, Squirrel-era
     RELEASES) are deleted: only an in-app updater would read them, and there is none.
@@ -27,23 +27,21 @@
 $ErrorActionPreference = "Stop"
 
 $root = Split-Path -Parent $PSScriptRoot
-$projDir = Join-Path $root "Uniwill Control Utility"
-$proj = Join-Path $projDir "Uniwill Control Utility.csproj"
+$projDir = Join-Path $root "OpenChassis"
+$proj = Join-Path $projDir "OpenChassis.csproj"
 $publishDir = Join-Path $root "artifacts\publish"
 $releasesDir = Join-Path $root "Releases"
 
 # --- 1. Version from the csproj (single source of truth) ---
 $version = (dotnet msbuild $proj -getProperty:Version | Select-Object -Last 1).Trim()
 if (-not $version) { throw "Could not read <Version> from $proj" }
-Write-Host "Packaging UCU v$version" -ForegroundColor Cyan
+Write-Host "Packaging OpenChassis v$version" -ForegroundColor Cyan
 
 # --- 2a. Clean the publish layout ---
 # The publish dir is reused across runs, and `dotnet publish` only writes the files its
 # projects produce: an assembly from a *deleted* project stays in the layout forever, and
-# the MSI/ZIP templates ship every file in the directory. That is how the pre-engine service
-# ("Uniwill Control Utility Service.*", deleted with the engine migration) kept riding into
-# every payload afterwards - privileged code no service entry refers to. Publish into an
-# empty directory so the payload is exactly what the current projects produce.
+# the MSI/ZIP templates ship every file in the directory. Publish into an empty directory
+# so the payload is exactly what the current projects produce.
 if (Test-Path $publishDir) { Remove-Item -LiteralPath $publishDir -Recurse -Force }
 
 # --- 2b. Publish (framework-dependent, NOT single-file) ---
@@ -58,12 +56,12 @@ if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed" }
 # engine project is built/published with its output redirected there), so the
 # install root shows a single app exe and the service's full dependency
 # closure (Core/Contracts/Hardware, hosting, Serilog) is self-contained. The
-# app ensures the "UCUEngine" service at startup.
+# app ensures the "OpenChassisEngine" service at startup.
 foreach ($file in @(
-    "Service\Uniwill Control Utility Engine.exe", "Service\Uniwill Control Utility Engine.dll",
-    "Service\Uniwill Control Utility Engine.deps.json", "Service\Uniwill Control Utility Engine.runtimeconfig.json",
-    "Service\UCU.Core.dll", "Service\UCU.Contracts.dll", "Service\UCU.Hardware.dll", "Service\UCU.Vendors.Uniwill.Ec.dll",
-    "Service\UCU.Platform.dll", "Service\UCU.Vendors.Uniwill.dll",
+    "Service\OpenChassis.Engine.exe", "Service\OpenChassis.Engine.dll",
+    "Service\OpenChassis.Engine.deps.json", "Service\OpenChassis.Engine.runtimeconfig.json",
+    "Service\OpenChassis.Core.dll", "Service\OpenChassis.Contracts.dll", "Service\OpenChassis.Hardware.dll", "Service\OpenChassis.Vendors.Uniwill.Ec.dll",
+    "Service\OpenChassis.Platform.dll", "Service\OpenChassis.Vendors.Uniwill.dll",
     "Service\Microsoft.Extensions.Hosting.dll", "Service\Serilog.Extensions.Hosting.dll"
 )) {
     if (-not (Test-Path (Join-Path $publishDir $file))) { throw "Service payload '$file' missing from publish dir (staging target broken?)" }
@@ -79,10 +77,10 @@ foreach ($file in @(
 # means exactly that skip. The version check catches the other drift: Version
 # lives in Directory.Build.props for every project, so a mismatched engine file
 # version can only be a stale payload.
-$appExe = Get-Item (Join-Path $publishDir "Uniwill Control Utility.exe")
+$appExe = Get-Item (Join-Path $publishDir "OpenChassis.exe")
 foreach ($engineFile in @(
-    "Service\Uniwill Control Utility Engine.dll",
-    "Service\Uniwill Control Utility Engine.exe"
+    "Service\OpenChassis.Engine.dll",
+    "Service\OpenChassis.Engine.exe"
 )) {
     $engine = Get-Item (Join-Path $publishDir $engineFile)
     if ($engine.LastWriteTime -lt $appExe.LastWriteTime) {
@@ -91,24 +89,6 @@ foreach ($engineFile in @(
     if ($engine.VersionInfo.FileVersion -notlike "$version*") {
         throw "Engine payload version drift: '$engineFile' file version '$($engine.VersionInfo.FileVersion)' does not match release version $version"
     }
-}
-
-# --- 2c''. No retired assembly may ride into the payload ---
-# Belt to 2a, so the invariant is pinned rather than assumed: the base names below are the
-# service/bridge assemblies the project layout has retired. Any of them in the layout means
-# stale files (or a revived name), and the installer would ship privileged code that nothing
-# starts. Matched on base name so .dll/.exe/.pdb/.deps.json/.runtimeconfig.json all count.
-$retiredBaseNames = @(
-    "Uniwill Control Utility Service", "Uniwill Control Utility Guardian", "Uniwill Control Utility Bridge",
-    "UCU.Service", "UCU.Guardian", "UCU.Bridge"
-)
-$leaked = @(
-    Get-ChildItem $publishDir -Recurse -File |
-        Where-Object { $retiredBaseNames -contains [IO.Path]::GetFileNameWithoutExtension($_.Name) } |
-        ForEach-Object { $_.FullName.Substring($publishDir.Length + 1) }
-)
-if ($leaked.Count -gt 0) {
-    throw "Retired service assemblies in the publish payload: $($leaked -join ', ') - the layout is stale (step 2a) or a retired name came back"
 }
 
 # --- 2d. Compile the Uninstall.exe shim into the layout ---
@@ -148,9 +128,9 @@ foreach ($file in $payload) {
 
 # --- 4. Velopack pack: the per-machine MSI ---
 dotnet tool restore | Out-Null
-dotnet vpk pack -u Uniwill-Control-Utility -v $version -p $publishDir -o $releasesDir `
-    -e "Uniwill Control Utility.exe" `
-    --packTitle "Uniwill Control Utility" `
+dotnet vpk pack -u OpenChassis -v $version -p $publishDir -o $releasesDir `
+    -e "OpenChassis.exe" `
+    --packTitle "OpenChassis" `
     --icon (Join-Path $projDir "favicon.ico") `
     -f net10-x64-desktop `
     --msi --instLocation PerMachine
@@ -159,7 +139,7 @@ if ($LASTEXITCODE -ne 0) { throw "vpk pack failed" }
 # vpk always emits its own portable zip (there is no --noPortable in 1.2.161).
 # We do not ship one: the engine runs as a machine-wide service created on first
 # launch, so an unpacked copy has no update or removal story of its own.
-$vpkPortable = Join-Path $releasesDir "Uniwill-Control-Utility-win-Portable.zip"
+$vpkPortable = Join-Path $releasesDir "OpenChassis-win-Portable.zip"
 if (Test-Path $vpkPortable) {
     Remove-Item $vpkPortable -Force
     Write-Host "Removed vpk's portable zip (not a shipped asset)" -ForegroundColor DarkGray
@@ -179,7 +159,7 @@ Get-ChildItem $releasesDir -File |
 # entry itself (ARPSYSTEMCOMPONENT=1 suppresses the Windows Installer engine's
 # GUID-keyed entry - the one carrying WindowsInstaller=1, i.e. the entry the
 # Control Panel routes by product code straight into msiexec), under
-#   HKLM\...\Uninstall\MSI:Uniwill-Control-Utility
+#   HKLM\...\Uninstall\MSI:OpenChassis
 # with UninstallString "msiexec.exe /x [ProductCode]": the entry is
 # component-clean (installed and deleted with `ArpRegistration`), but the
 # command is thin - the engine service is registered by the app, not the MSI,
@@ -252,7 +232,7 @@ Write-Host "Rebound $($packedMsi.Name): the single Control Panel entry now runs 
 
 # --- 4b. U-111 (MSI registers the engine service) is a proven dead end ----
 # The goal was real: a fresh install paid one UAC because the app's
-# unelevated chain registered UCUEngine. The mechanism Windows Installer
+# unelevated chain registered OpenChassisEngine. The mechanism Windows Installer
 # prescribes - ServiceInstall/ServiceControl/MsiLockPermissionsEx rows +
 # InstallServices/StartServices/StopServices/DeleteServices - cannot be
 # authored into THIS package on current Windows, field-probed 2026-10-31
@@ -294,7 +274,7 @@ Write-Host "Rebound $($packedMsi.Name): the single Control Panel entry now runs 
 & $msiEdit addca $packedMsi.FullName
 if ($LASTEXITCODE -ne 0) { throw "msi-edit addca failed: engine service CustomActions not authored" }
 $caEcho = & $msiEdit inspect $packedMsi.FullName 2>&1 | Out-String
-foreach ($want in @('UcuEngineInstallDeferred\s*\|\s*3090', 'UcuEngineInstallRollback\s*\|\s*3346', 'UcuEngineRemoveDeferred\s*\|\s*3090', 'UcuCloseApp\s*\|\s*114', 'UcuStopEngine\s*\|\s*114')) {
+foreach ($want in @('OpenChassisEngineInstallDeferred\s*\|\s*3090', 'OpenChassisEngineInstallRollback\s*\|\s*3346', 'OpenChassisEngineRemoveDeferred\s*\|\s*3090', 'OpenChassisCloseApp\s*\|\s*114', 'OpenChassisStopEngine\s*\|\s*114')) {
     if ($caEcho -notmatch $want) { throw "post-edit verification: CustomAction row missing in the packed MSI ($want)" }
 }
 
@@ -309,7 +289,7 @@ if ($caEcho -notmatch "--uninstall-engine") {
 # vpk's own Setup.exe cannot be shipped: it ignores --instLocation PerMachine, installs into
 # %LOCALAPPDATA% and never registers the engine service. Ours carries the MSI edited above,
 # so it must be built last.
-$setupExe = Join-Path $releasesDir "Uniwill-Control-Utility-win-Setup.exe"
+$setupExe = Join-Path $releasesDir "OpenChassis-win-Setup.exe"
 & $csc /nologo /target:winexe /platform:x64 `
     "/win32icon:$(Join-Path $projDir 'favicon.ico')" `
     "/win32manifest:$(Join-Path $PSScriptRoot 'uninstall-shim\admin.manifest')" `

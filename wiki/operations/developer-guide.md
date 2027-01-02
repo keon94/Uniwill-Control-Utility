@@ -34,32 +34,32 @@ The repository pins no SDK with `global.json`. Record the exact SDK version when
 ### 1. Clone and restore
 
 ```powershell
-git clone https://github.com/keon94/Uniwill-Control-Utility.git
-Set-Location 'Uniwill-Control-Utility'
-dotnet restore '.\Uniwill Control Utility.sln'
+git clone https://github.com/keon94/OpenChassisW.git
+Set-Location 'OpenChassisW'
+dotnet restore '.\OpenChassis.sln'
 ```
 
 ### 2. Build
 
 ```powershell
-dotnet build '.\Uniwill Control Utility.sln' -c Release
+dotnet build '.\OpenChassis.sln' -c Release
 ```
 
-This builds the app, the engine service (`UCU.Engine`), the shared libraries (`UCU.Client`, `UCU.Contracts`, `UCU.Core`, `UCU.Hardware`), the vendor projects and the test projects. The tree builds with 0 errors and about 125 existing warnings; a change should not add warnings.
+This builds the app, the engine service (`OpenChassis.Engine`), the shared libraries (`OpenChassis.Client`, `OpenChassis.Contracts`, `OpenChassis.Core`, `OpenChassis.Hardware`), the vendor projects and the test projects. The tree builds with 0 errors and about 125 existing warnings; a change should not add warnings.
 
 ### 3. Test
 
 ```powershell
-dotnet test '.\Uniwill Control Utility.sln' -c Release
+dotnet test '.\OpenChassis.sln' -c Release
 ```
 
 | Suite | Covers | Time |
 | --- | --- | --- |
-| `Uniwill Control Utility.Tests` | The app: presets, pages' logic, localization parity | seconds |
-| `UCU.Core.Tests` | Pure logic: power policy, EC codecs, supervision | seconds |
-| `UCU.Contracts.Tests` | The app–engine pipe contract | seconds |
-| `UCU.Hardware.Tests` | Hardware layer against fakes | about 2 min |
-| `UCU.Engine.Tests` | The engine host end to end over a real pipe | about 2.5 min |
+| `OpenChassis.Tests` | The app: presets, pages' logic, localization parity | seconds |
+| `OpenChassis.Core.Tests` | Pure logic: power policy, EC codecs, supervision | seconds |
+| `OpenChassis.Contracts.Tests` | The app–engine pipe contract | seconds |
+| `OpenChassis.Hardware.Tests` | Hardware layer against fakes | about 2 min |
+| `OpenChassis.Engine.Tests` | The engine host end to end over a real pipe | about 2.5 min |
 
 To run one suite while working, pass its project, and `--filter "FullyQualifiedName~Presets"` to narrow it further. `TelemetryDumpVerbTests.DumpState_IsReadOnly` in the engine suite is timing-sensitive under a loaded machine; if it alone fails, run it again on its own before treating it as a regression.
 
@@ -67,16 +67,16 @@ To run one suite while working, pass its project, and `--filter "FullyQualifiedN
 
 ### 4. Try a build on the laptop
 
-Hardware paths need the installed layout: the `UCUEngine` service is registered against the install folder, so test a change by deploying it over an installed copy rather than running it from `bin`.
+Hardware paths need the installed layout: the `OpenChassisEngine` service is registered against the install folder, so test a change by deploying it over an installed copy rather than running it from `bin`.
 
 ```powershell
 .\build\deploy-local.ps1             # publish, replace the installed copy, restart, launch
 .\build\deploy-local.ps1 -NoLaunch   # same, without starting the app
 ```
 
-The script publishes into `artifacts\publish`, stops the app and the `UCUEngine` service, copies the build over `C:\Program Files\Uniwill-Control-Utility\current`, then starts the service and the app. It keeps the version number and never touches settings, presets or logs (`%LOCALAPPDATA%\UCU`, `%APPDATA%\UCU`). It needs one install from an MSI of the same version first (step 5), so the service exists.
+The script publishes into `artifacts\publish`, stops the app and the `OpenChassisEngine` service, copies the build over `C:\Program Files\OpenChassis\current`, then starts the service and the app. It keeps the version number and never touches settings, presets or logs (`%LOCALAPPDATA%\OpenChassis`, `%APPDATA%\OpenChassis`). It needs one install from an MSI of the same version first (step 5), so the service exists.
 
-To edit UCU's settings files by hand, stop the service first (`sc.exe stop UCUEngine`), then the app. The engine's guardian relaunches a killed app within seconds, and the relaunched app writes what it loaded back over your edits.
+To edit OCW's settings files by hand, stop the service first (`sc.exe stop OpenChassisEngine`), then the app. The engine's guardian relaunches a killed app within seconds, and the relaunched app writes what it loaded back over your edits.
 
 ### 5. Package a release
 
@@ -96,8 +96,8 @@ The output lands in `Releases\`:
 
 | File | What it is |
 | --- | --- |
-| `Uniwill-Control-Utility-win.msi` | The installer. Double-click it, or `msiexec /i Uniwill-Control-Utility-win.msi`; add `VELOPACK_INSTALLDIR="D:\UCU"` for another folder |
-| `Uniwill-Control-Utility-win-Setup.exe` | Adds the .NET 10 Desktop Runtime when missing, then runs the MSI it carries |
+| `OpenChassis-win.msi` | The installer. Double-click it, or `msiexec /i OpenChassis-win.msi`; add `VELOPACK_INSTALLDIR="D:\OpenChassis"` for another folder |
+| `OpenChassis-win-Setup.exe` | Adds the .NET 10 Desktop Runtime when missing, then runs the MSI it carries |
 | `*-full.nupkg` | The raw Velopack package, for inspection |
 
 Installing the MSI over an older version upgrades it in place and keeps settings. To publish a release, push a tag `vX.Y.Z`; the workflow does the packaging. See [Release Process](release-process.md).
@@ -131,9 +131,9 @@ Installing the MSI over an older version upgrades it in place and keeps settings
 | Built-in/custom presets | `Presets.xaml.cs`, `PresetProfileApplier.cs`, `CustomPreset.cs`, `ThisLaptop.cs` |
 | Adaptive Mode | `Adaptive.xaml.cs`, `AdaptivePresetManager.cs`, `DeviceApplier.cs` |
 | EC fan/battery/power | `UniwillECService.cs`, `FanControl.xaml.cs`, protocol docs |
-| Keyboard, light bar | `LightingApplier.cs`, `Keyboard.xaml.cs`, `LightBar.xaml.cs`; the driver in `UCU.Vendors.Uniwill.Devices/Ite8291`, keyboard protocol doc |
+| Keyboard, light bar | `LightingApplier.cs`, `Keyboard.xaml.cs`, `LightBar.xaml.cs`; the driver in `OpenChassis.Vendors.Uniwill.Devices/Ite8291`, keyboard protocol doc |
 | Flydigi | HID/BLE services, protocol models, `FlydigiCooler.xaml.cs` |
-| Hydro UI | `HydroUIService.cs`, `HydroUI.xaml.cs`; the driver in `UCU.Vendors.Uniwill.Devices/Lct` |
+| Hydro UI | `HydroUIService.cs`, `HydroUI.xaml.cs`; the driver in `OpenChassis.Vendors.Uniwill.Devices/Lct` |
 | Monitoring/overlay | `HardwareMonitoringService.cs`, `Performance/*`, overlay view model/window |
 | Localization | `LocalizationService.cs`, all 26 localization JSON files |
 

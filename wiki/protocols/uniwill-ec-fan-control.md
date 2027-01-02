@@ -356,7 +356,7 @@ Writing directly to `0x075B`/`0x075C` (PWM registers) only works when `FAN_MODE_
 
 ## Reference Implementation
 
-`UniwillEc` in `Vendors/UCU.Vendors.Uniwill.Ec` implements what UCU uses of this document. Key entry points:
+`UniwillEc` in `Vendors/OpenChassis.Vendors.Uniwill.Ec` implements what OCW uses of this document. Key entry points:
 
 | Method | Description |
 |--------|-------------|

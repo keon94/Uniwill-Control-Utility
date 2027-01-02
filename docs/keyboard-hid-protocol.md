@@ -397,7 +397,7 @@ Or turn the keyboard off entirely using the global off sequence.
 
 ## 3. BetterRGB Streamer Engine (Software Effects)
 
-The **BetterRGB** engine (UCU's `BetterRgbStreamService` + `BetterRgbFrameRenderer` + `BetterRgbFrameState`) is a byte-level port of the open-source BetterRGB-ITE8291-Adaptive engine (`better_rgb.c`): instead of delegating animation to the keyboard MCU's firmware effects, UCU renders one 512-byte interleaved frame per tick in software and streams it over the **dedicated RGB runtime interface** (Section 3.0) at an adaptive 15–60 FPS (default 30). The wire bytes follow the reference's `enter_custom_mode` / `send_frame` framing exactly.
+The **BetterRGB** engine (OCW's `BetterRgbStreamService` + `BetterRgbFrameRenderer` + `BetterRgbFrameState`) is a byte-level port of the open-source BetterRGB-ITE8291-Adaptive engine (`better_rgb.c`): instead of delegating animation to the keyboard MCU's firmware effects, OCW renders one 512-byte interleaved frame per tick in software and streams it over the **dedicated RGB runtime interface** (Section 3.0) at an adaptive 15–60 FPS (default 30). The wire bytes follow the reference's `enter_custom_mode` / `send_frame` framing exactly.
 
 ### 3.0 The 0xFF03 RGB data interface (interface selection)
 
@@ -410,7 +410,7 @@ The ITE device exposes several SetupAPI collection paths; the RGB runtime mode l
 | PID `0x600B` in the path | +1 |
 | `MI_00` | never selectable |
 
-UCU's `Ite8291Lighting.Open()` scores every candidate (it logs each as `[ITE8291]` with its score) and opens the best one as the keyboard's `Stream`, which is null without one. If no path scores, the streamer refuses to start and the watchdog falls back to the Hardware MCU engine. The firmware usage-1/usage-2 mapping (Sections 1–2) is untouched. **On the XMG NEO A25 the best-scoring path is the SAME HID endpoint as the firmware usage-1 handle** (`hid#vid_048d&pid_600b&mi_01`, usage `0x0001`, usage page `0xFF03`, score 4) — so when both paths are the same, `Open()` uses the single keyboard handle for both instead of opening a second one on the same path (one live consumer per HID endpoint; two handles on one path would fight over the runtime mode).
+OCW's `Ite8291Lighting.Open()` scores every candidate (it logs each as `[ITE8291]` with its score) and opens the best one as the keyboard's `Stream`, which is null without one. If no path scores, the streamer refuses to start and the watchdog falls back to the Hardware MCU engine. The firmware usage-1/usage-2 mapping (Sections 1–2) is untouched. **On the XMG NEO A25 the best-scoring path is the SAME HID endpoint as the firmware usage-1 handle** (`hid#vid_048d&pid_600b&mi_01`, usage `0x0001`, usage page `0xFF03`, score 4) — so when both paths are the same, `Open()` uses the single keyboard handle for both instead of opening a second one on the same path (one live consumer per HID endpoint; two handles on one path would fight over the runtime mode).
 
 ### Handshake (before the first frame) — `enter_custom_mode`, verbatim
 
@@ -426,7 +426,7 @@ Per frame, `send_frame` (better_rgb.c:1708–1745) ships NINE synchronous HID ca
 
 - `periodMs = 1000/fps`; the loop targets a monotonic deadline (`DateTime.UtcNow.Ticks / 10_000L`), never wall-clock drift. If the deadline falls behind by more than two periods it resyncs to `now` (the C pacer's catch-up guard) instead of firing a burst of backlogged frames — that burst was what made 30/60 FPS "reset visually".
 - **Adaptive effective FPS** (port of the C pacer's `set_effective_fps` / `record_transport_result`): the loop paces at `effectiveFps`, not the target.
-- **Timeline is WALL CLOCK** — C computes `seconds = (GetTickCount64() - startedAt)/1000` fresh every frame inside each effect loop; UCU passes `(monotonic now - streamStartMs)/1000` per frame. Animation speed is therefore constant real-time and the frame rate only changes sampling density. An accumulated `Σ 1/fps` timeline drifts slow/fast exactly when the pacer degrades/recovers — that drift was the residual smoothness gap; a multiplicative `frameIndex/fps` timeline additionally jumps on every pacer step. `frameIndex` stays as the frame-count timeline for stochastic effects and the noise seed.
+- **Timeline is WALL CLOCK** — C computes `seconds = (GetTickCount64() - startedAt)/1000` fresh every frame inside each effect loop; OCW passes `(monotonic now - streamStartMs)/1000` per frame. Animation speed is therefore constant real-time and the frame rate only changes sampling density. An accumulated `Σ 1/fps` timeline drifts slow/fast exactly when the pacer degrades/recovers — that drift was the residual smoothness gap; a multiplicative `frameIndex/fps` timeline additionally jumps on every pacer step. `frameIndex` stays as the frame-count timeline for stochastic effects and the noise seed.
 - A failed send or a send call taking ≥90 % of the frame budget for 3 consecutive frames drops `effectiveFps` by 5 (floor: the static keepalive cap); `effectiveFps × 10` consecutive healthy frames raise it back by 1 toward the target. Clamped to `[15, target]`. A user FPS change snaps it (`set_effective_fps(value, "target changed by user")`).
 - **FPS is a set of four UI buttons — 15/30/45/60, default 30** (`btnFps15/30/45/60`; the reference's `TARGET_FPS_MIN`/`MAX`/`DEFAULT` still bounds the range), persisted as `BetterRgbFps` (snapped to the nearest 15 on apply). The pacing artifacts that forced the old 15-FPS hardcode were on the WRONG interface (announce framing on the per-key collection); on the 0xFF03/MI_01 RGB interface the reference's framing paces cleanly at 30/60. The pacer self-degrades (−5 steps) if the device cannot sustain the target, so exposing 60 is safe.
 - **Brightness** is a dedicated **2–100 continuous slider** (`BrightnessPercentSlider`, `Minimum="2"`; the C engine's `g_brightness` range is 0–100, the UI floor is raised to 2) — applied as a `BrightnessPercent/100` multiplier on every final pixel of the frame (HSV effects included), exactly like the C engine, not baked into the palette. The firmware `Brightness` field (1–7 levels) stays for the hardware path only. The UserMode ctrl report still caps at 50 (`ITE_MAX_PERKEY_BRIGHTNESS`).
@@ -436,7 +436,7 @@ Per frame, `send_frame` (better_rgb.c:1708–1745) ships NINE synchronous HID ca
 
 ### Effect model (1:1 with the BetterRGB C engine)
 
-All **14 shipped effects** are ported 1:1 (`BetterRgbEffect` enum in reference `MODE_*` order — the reference's Touch Current and Screen Ambient were dropped from UCU), each with the reference's per-effect globals and slider semantics:
+All **14 shipped effects** are ported 1:1 (`BetterRgbEffect` enum in reference `MODE_*` order — the reference's Touch Current and Screen Ambient were dropped from OCW), each with the reference's per-effect globals and slider semantics:
 
 | Effect | C function | Notes |
 |--------|-----------|-------|
@@ -474,7 +474,7 @@ Animation state lives in an explicit **`BetterRgbFrameState`** (the C effect thr
 
 ### Shutdown fallback (normal app exit)
 
-On a normal UCU exit (`App.xaml` `Exit="OnExit"`), `OnExit` synchronously calls
+On a normal OCW exit (`App.xaml` `Exit="OnExit"`), `OnExit` synchronously calls
 `BetterRgbStreamService.StopEngine("shutdown")` **before** the fire-and-forget host
 `StopAsync`, so the push happens while the process is still alive:
 
@@ -508,7 +508,7 @@ The front strip is a **single HID zone** (zone 2, mask `0x22`) with no slots in 
 
 ### OpenRevo concept mapping
 
-| OpenRevo (Rust/Tauri) | UCU (C#) |
+| OpenRevo (Rust/Tauri) | OCW (C#) |
 |----------------------|----------|
 | `src/driver/streamer/effects.rs` (ports BetterRGB's `source/better_rgb.c`) | `Models/BetterRgbFrameRenderer.cs` |
 | streamer loop + watchdog + reconnect tracker | `Services/BetterRgbStreamService.cs` |

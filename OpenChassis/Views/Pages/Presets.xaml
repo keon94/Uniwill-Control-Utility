@@ -1,0 +1,358 @@
+<Page x:Class="OpenChassis.Views.Pages.Presets"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+      xmlns:local="clr-namespace:OpenChassis.Views.Pages"
+      xmlns:controls="clr-namespace:OpenChassis.Views.Controls"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      d:DataContext="{d:DesignInstance local:Presets, IsDesignTimeCreatable=False}"
+      d:Background="{DynamicResource ApplicationBackgroundBrush}"
+      Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+      mc:Ignorable="d"
+      d:DesignHeight="1200"
+      d:DesignWidth="900"
+      Title="Presets"
+      Loaded="Page_Loaded"
+      SnapsToDevicePixels="True"
+      UseLayoutRounding="True"
+      ScrollViewer.CanContentScroll="False">
+
+    <!-- Root Grid with two rows: scrollable content + bottom bar -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Row 0: Full-width, full-height ScrollViewer -->
+        <ScrollViewer Grid.Row="0"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      CanContentScroll="False"
+                      PanningMode="VerticalOnly"
+                      IsDeferredScrollingEnabled="False">
+            <ScrollViewer.Style>
+                <Style TargetType="{x:Type ScrollViewer}" BasedOn="{StaticResource {x:Type ScrollViewer}}">
+                    <Setter Property="Padding" Value="0" />
+                </Style>
+            </ScrollViewer.Style>
+
+            <!-- Centered max-width layout container -->
+            <Grid MaxWidth="1080" HorizontalAlignment="Stretch">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Row 0: Page title block -->
+                <StackPanel Orientation="Vertical" Grid.Row="0" Margin="0,16,0,0">
+                    <TextBlock FontSize="26"
+                               FontWeight="Medium"
+                               Margin="14,0,16,0"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                               Text="Power Presets" />
+                    <TextBlock Margin="14,8,16,12"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Text="Select one of the default power presets or create your own one."
+                               TextWrapping="Wrap" />
+
+                    <!-- A running game's settings are in the preset's place -->
+                    <ui:InfoBar x:Name="GameNote"
+                                Margin="12,0,16,0"
+                                IsOpen="False"
+                                IsClosable="False"
+                                Severity="Informational">
+                        <ui:InfoBar.Resources>
+                            <Style TargetType="ui:SymbolIcon">
+                                <Setter Property="Margin" Value="4,0,6,0" />
+                                <Setter Property="VerticalAlignment" Value="Center" />
+                            </Style>
+                        </ui:InfoBar.Resources>
+                    </ui:InfoBar>
+                </StackPanel>
+
+                <!-- Row 1: Content cards -->
+                <StackPanel Grid.Row="1" Margin="12,16,16,18">
+
+                    <!-- Profile Selector Card -->
+                    <ui:Card Margin="0,0,0,8"
+                             Padding="8"
+                             SnapsToDevicePixels="True">
+                        <UniformGrid Columns="3" Rows="1">
+                            <Button x:Name="btnOffice" Style="{StaticResource ProfileButtonStyle}" Click="btnOffice_Click">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8BE;" FontSize="20" Margin="0,0,8,0" />
+                                    <TextBlock VerticalAlignment="Center" Text="Office" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="btnGaming" Style="{StaticResource ProfileButtonStyle}" Click="btnGaming_Click">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE967;" FontSize="20" Margin="0,0,8,0" />
+                                    <TextBlock VerticalAlignment="Center" Text="Gaming" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="btnTurbo" Style="{StaticResource ProfileButtonStyle}" Click="btnTurbo_Click">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE945;" FontSize="20" Margin="0,0,8,0" />
+                                    <TextBlock VerticalAlignment="Center" Text="Turbo" />
+                                </StackPanel>
+                            </Button>
+
+                        </UniformGrid>
+                    </ui:Card>
+
+                    <!-- Status Card: the live CPU/GPU contract, and — on its own row, under the
+                         same full-width rule the other cards use between sections — the
+                         unlock's numbers while it is applied. -->
+                    <ui:Card Margin="12,8,0,16"
+                             Padding="15"
+                             HorizontalAlignment="Center">
+                        <StackPanel>
+                            <Grid HorizontalAlignment="Center" Margin="12,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="180" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0" HorizontalAlignment="Center" Margin="24,0,0,0">
+                                    <ui:TextBlock FontTypography="BodyStrong" Text="CPU" Margin="0,0,0,8" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+
+                                        <TextBlock x:Name="tbPl1Label" Grid.Row="0" Grid.Column="0" Width="120" FontSize="13" Text="Sustained (SPL)" />
+                                        <TextBlock Grid.Row="0" Grid.Column="1" x:Name="tbPl1" FontSize="13" FontWeight="SemiBold" Text="-- W" />
+
+                                        <TextBlock x:Name="tbPl2Label" Grid.Row="1" Grid.Column="0" FontSize="13" Text="Boost (FPL)" Margin="0,4,0,0" />
+                                        <TextBlock Grid.Row="1" Grid.Column="1" x:Name="tbPl2" FontSize="13" FontWeight="SemiBold" Text="-- W" Margin="0,4,0,0" />
+
+                                        <TextBlock x:Name="tbTjMaxLabel" Grid.Row="2" Grid.Column="0" Width="120" FontSize="13" Text="TjMax" Margin="0,4,0,0" />
+                                        <TextBlock Grid.Row="2" Grid.Column="1" x:Name="tbTjMax" FontSize="13" FontWeight="SemiBold" Text="-- °C" Margin="0,4,0,0" />
+
+                                        <TextBlock x:Name="tbCoLabel" Grid.Row="3" Grid.Column="0" Width="120" FontSize="13" Text="CO Offset" Margin="0,4,0,0" />
+                                        <TextBlock Grid.Row="3" Grid.Column="1" x:Name="tbCoOffset" FontSize="13" FontWeight="SemiBold" Text="-- | --" Margin="0,4,0,0" />
+                                    </Grid>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2" HorizontalAlignment="Center" Margin="0,0,24,0">
+                                    <ui:TextBlock FontTypography="BodyStrong" Text="GPU" Margin="0,0,0,8" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+
+                                        <TextBlock Grid.Row="0" Grid.Column="0" Width="120" FontSize="13" Text="GPU TGP" HorizontalAlignment="Left" />
+                                        <TextBlock Grid.Row="0" Grid.Column="1" x:Name="tbGpuTgp" FontSize="13" FontWeight="SemiBold" Text="-- W" />
+
+                                        <TextBlock x:Name="tbDbLabel" Grid.Row="1" Grid.Column="0" FontSize="13" Text="Dynamic Boost" Margin="0,4,0,0" HorizontalAlignment="Left" />
+                                        <TextBlock x:Name="tbGpuDb" Grid.Row="1" Grid.Column="1" FontSize="13" FontWeight="SemiBold" Text="Off" Margin="0,4,0,0" />
+
+                                        <TextBlock x:Name="tbCoreLabel" Grid.Row="2" Grid.Column="0" FontSize="13" Text="Core Offset" Margin="0,4,0,0" HorizontalAlignment="Left" />
+                                        <TextBlock x:Name="tbCoreClock" Grid.Row="2" Grid.Column="1" FontSize="13" FontWeight="SemiBold" Text="--" Margin="0,4,0,0" />
+
+                                        <TextBlock x:Name="tbMemLabel" Grid.Row="3" Grid.Column="0" FontSize="13" Text="Memory Offset" Margin="0,4,0,0" HorizontalAlignment="Left" />
+                                        <TextBlock x:Name="tbMemClock" Grid.Row="3" Grid.Column="1" FontSize="13" FontWeight="SemiBold" Text="--" Margin="0,4,0,0" />
+                                    </Grid>
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- The unlock's numbers, read back from the driver. It exists only
+                                 while the unlock is applied; with it off the card already says
+                                 what the GPU is running on. The values carry no verdict colour:
+                                 a number the driver could not be asked for stays a dash pair,
+                                 and the card's reason line and shortfall line carry the words. -->
+                            <StackPanel x:Name="spRomStatusRow" Visibility="Collapsed">
+                                <Border Height="1"
+                                        Margin="0,12,0,10"
+                                        Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                                <StackPanel Orientation="Horizontal" Margin="24,0,24,0" VerticalAlignment="Center">
+                                    <ui:TextBlock FontTypography="BodyStrong"
+                                                  VerticalAlignment="Center"
+                                                  Text="Extra GPU power" />
+
+                                    <StackPanel Orientation="Horizontal" Margin="24,0,0,0">
+                                        <StackPanel Margin="0,0,16,0">
+                                            <TextBlock FontSize="12" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Text="Request" />
+                                            <TextBlock x:Name="tbRomStatRequest" Margin="0,2,0,0" FontSize="13" FontWeight="SemiBold" Text="-- W" />
+                                        </StackPanel>
+                                        <StackPanel Margin="0,0,16,0">
+                                            <TextBlock FontSize="12" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Text="Laptop budget" />
+                                            <TextBlock x:Name="tbRomStatBudget" Margin="0,2,0,0" FontSize="13" FontWeight="SemiBold" Text="-- W" />
+                                        </StackPanel>
+                                        <StackPanel Margin="0,0,16,0">
+                                            <TextBlock FontSize="12" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Text="NVVDD" />
+                                            <TextBlock x:Name="tbRomStatNvvdd" Margin="0,2,0,0" FontSize="13" FontWeight="SemiBold" Text="-- A" />
+                                        </StackPanel>
+                                        <StackPanel Margin="0,0,16,0">
+                                            <TextBlock FontSize="12" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Text="MSVDD" />
+                                            <TextBlock x:Name="tbRomStatMsvdd" Margin="0,2,0,0" FontSize="13" FontWeight="SemiBold" Text="-- A" />
+                                        </StackPanel>
+                                        <StackPanel>
+                                            <TextBlock FontSize="12" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Text="Board input" />
+                                            <TextBlock x:Name="tbRomStatBoard" Margin="0,2,0,0" FontSize="13" FontWeight="SemiBold" Text="-- A" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <!-- The envelope, said once: the EC's own cTGP ceiling and what the
+                                     machine actually enforces. The row above carries the two
+                                     driver-side figures (the request and the laptop budget); this
+                                     line is what they cannot exceed. Set in code, so it is localised
+                                     at render time. -->
+                                <ui:TextBlock x:Name="tbRomStatEnvelope"
+                                              Margin="24,6,24,0"
+                                              FontTypography="Caption"
+                                              Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                              TextWrapping="Wrap" />
+                            </StackPanel>
+                        </StackPanel>
+                    </ui:Card>
+
+                    <!-- The category's profiles (Default first, gray: read-only), and the cooling half the editor shows -->
+                    <ui:Card Margin="0,0,0,8" Padding="12,8">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="16" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <controls:CurveProfilePicker x:Name="profilePicker"
+                                                             Grid.Column="0"
+                                                             VerticalAlignment="Center"
+                                                             NewNameStem="Profile"
+                                                             ProfileSelected="profilePicker_ProfileSelected"
+                                                             ProfileAdded="profilePicker_ProfileAdded"
+                                                             ProfileRenamed="profilePicker_ProfileRenamed"
+                                                             ProfileDeleted="profilePicker_ProfileDeleted" />
+                                <controls:CoolingVariantTabs x:Name="variantTabs" Grid.Column="2" ShownChanged="variantTabs_ShownChanged" CopyRequested="variantTabs_CopyRequested" />
+                            </Grid>
+                            <TextBlock x:Name="tbVariantNote"
+                                       Margin="4,6,4,0"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       Text="Water applies while the liquid cooler is connected, Air otherwise."
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </ui:Card>
+
+                    <!-- ===== PROFILE EDITOR (a custom profile only; a Default is read-only) ===== -->
+                    <StackPanel x:Name="customScroll" Visibility="Collapsed">
+
+                        <!-- CPU (AMD or Intel) and NVIDIA GPU tuning: the shown half of the profile -->
+                        <controls:PresetTuningEditor x:Name="tuningEditor" ShowCurves="True" ShowGpuUnlock="True" ShowSectionSwitches="True"
+                                                     Edited="tuningEditor_Edited"
+                                                     VfCurveSaved="tuningEditor_VfCurveSaved" />
+
+                        <!-- One keyboard and one light bar profile for the preset, the same on Air and Water -->
+                        <ui:CardExpander x:Name="cardLighting" Margin="0,0,0,8" IsExpanded="False" controls:Requires.Feature="Lighting">
+                            <ui:CardExpander.Icon>
+                                <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE92E;" FontSize="20" Margin="4,0,6,0" />
+                            </ui:CardExpander.Icon>
+                            <ui:CardExpander.Header>
+                                <StackPanel>
+                                    <ui:TextBlock FontTypography="Body" Text="Lighting" />
+                                    <ui:TextBlock Margin="0,2,0,0"
+                                                  FontTypography="Caption"
+                                                  Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                  Text="Lighting profiles this preset runs every time it applies, on Air and Water alike. Off, your own profile runs."
+                                                  TextWrapping="Wrap" />
+                                </StackPanel>
+                            </ui:CardExpander.Header>
+                            <StackPanel>
+                                <controls:ProfileRow x:Name="keyboardRow"
+                                                     Kind="Keyboard"
+                                                     Title="Keyboard RGB"
+                                                     Caption="Profiles are made and edited on the Keyboard page"
+                                                     Edited="lightingRow_Edited" />
+                                <StackPanel x:Name="spLightBar" Visibility="Collapsed">
+                                    <Border Height="1" Margin="-58,12,-46,12" Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
+                                    <controls:ProfileRow x:Name="lightBarRow"
+                                                         Kind="LightBar"
+                                                         Title="Light Bar"
+                                                         Caption="Profiles are made and edited on the Light Bar page"
+                                                         Edited="lightingRow_Edited" />
+                                </StackPanel>
+                            </StackPanel>
+                        </ui:CardExpander>
+                    </StackPanel>
+                    <!-- end customScroll StackPanel -->                </StackPanel>
+                <!-- end Row 1 content StackPanel -->
+            </Grid>
+        </ScrollViewer>
+
+        <!-- Row 1: Bottom bar: Undo, Save and Apply -->
+        <ui:Card Grid.Row="1"
+              x:Name="bottomBar"
+              Margin="12,8,16,12"
+              Padding="12,8"
+              MaxWidth="1052"
+              >
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Right: Undo and Save (a custom profile only), and Apply. The running preset is in the title bar. -->
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <ui:Button x:Name="btnUndo"
+                           Appearance="Secondary"
+                           Click="btnUndo_Click"
+                           Margin="0,0,8,0"
+                           Height="36"
+                           Padding="16,0">
+                    <StackPanel Orientation="Horizontal">
+                            <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE7A7;" FontSize="16" Margin="0,0,12,0" />
+                        <TextBlock Text="Undo" />
+                    </StackPanel>
+                </ui:Button>
+                <ui:Button x:Name="btnSave"
+                           Appearance="Secondary"
+                           Click="btnSave_Click"
+                           Margin="0,0,8,0"
+                           Height="36"
+                           Padding="16,0">
+                    <StackPanel Orientation="Horizontal">
+                            <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE74E;" FontSize="16" Margin="0,0,12,0" />
+                        <TextBlock Text="Save" />
+                    </StackPanel>
+                </ui:Button>
+                <ui:Button x:Name="btnApply"
+                           Appearance="Primary"
+                           Click="btnApply_Click"
+                           Height="36"
+                           Padding="16,0">
+                    <StackPanel Orientation="Horizontal">
+                            <ui:FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE73E;" FontSize="16" Margin="0,0,12,0" />
+                        <TextBlock Text="Apply" />
+                    </StackPanel>
+                </ui:Button>
+            </StackPanel>
+            </Grid>
+        </ui:Card>
+
+        <!-- SnackbarPresenter for preset save/clear feedback -->
+        <ui:SnackbarPresenter x:Name="SnackbarPresenter" Grid.Row="0" Grid.RowSpan="2" Panel.ZIndex="11" MaxWidth="1080"
+                              HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Margin="0,0,0,0"/>
+    </Grid>
+</Page>

@@ -1,11 +1,10 @@
-// UCU Uninstall.exe shim — compiled by build\pack.ps1 (csc.exe) into the
+// OpenChassis Uninstall.exe shim — compiled by build\pack.ps1 (csc.exe) into the
 // install layout, so the install directory gets a familiar uninstall entry
 // point next to the app. It:
-//   1. stops the UCUEngine service (before killing the app: a force-killed
+//   1. stops the OpenChassisEngine service (before killing the app: a force-killed
 //      app is a crash the engine's supervisor would relaunch), kills running
-//      app + legacy guardian (Process.Kill in-proc — milliseconds, taskkill
-//      cost ~9.5s per call), then deletes the "UCU Autostart" task, the legacy
-//      "UCU" / "UCU Guardian" tasks, and the UCUEngine service registration
+//      app (Process.Kill in-proc — milliseconds, taskkill cost ~9.5s per call),
+//      then deletes the "OpenChassis Autostart" task and the OpenChassisEngine service registration
 //      (all console children run hidden — no flashing terminal windows),
 //   2. launches a hidden detached helper that waits for this shim to exit,
 //      runs the Apps & Features uninstaller synchronously (blocking
@@ -31,23 +30,18 @@ internal static class UninstallShim
         string root = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
 
         DialogResult answer = MessageBox.Show(
-            "Remove Uniwill Control Utility and all of its program files?\n\n" +
+            "Remove OpenChassis and all of its program files?\n\n" +
             "Your settings are kept in your user profile.",
-            "Uninstall Uniwill Control Utility",
+            "Uninstall OpenChassis",
             MessageBoxButtons.YesNo, MessageBoxIcon.Question);
         if (answer != DialogResult.Yes)
             return 0;
 
-        // The app's legacy App Paths auto-elevation shim key: registration was
-        // retired with the requireAdministrator manifest (phase 4), this
-        // deletes the key on machines that ran the old builds. Best-effort.
-        string shimKey = "\"HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\Uniwill Control Utility.exe\"";
+        string productKey = FindMsiProductCode("OpenChassis", root.TrimEnd('\\'));
 
-        string productKey = FindMsiProductCode("Uniwill Control Utility", root.TrimEnd('\\'));
-
-        const string hkcuUninstall = "\"HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Uniwill-Control-Utility\"";
-        const string hklmUninstall = "\"HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\MSI:Uniwill-Control-Utility\"";
-        const string hklmShimEntry = "\"HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Uniwill-Control-Utility\"";
+        const string hkcuUninstall = "\"HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\OpenChassis\"";
+        const string hklmUninstall = "\"HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\MSI:OpenChassis\"";
+        const string hklmShimEntry = "\"HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\OpenChassis\"";
 
         // The hidden helper's command list, joined with " & " — a strict
         // sequence, one command per element (string concatenation of the
@@ -56,7 +50,7 @@ internal static class UninstallShim
         // is the system dir (Windows refuses to delete a process CWD).
         // Flow: msiexec /x (the client blocks until the wizard completes —
         // a start /wait wrapper returns as soon as the client hands off to
-        // the Installer service and races the engine), then tasks/shim-key/
+        // the Installer service and races the engine), then tasks/
         // ARP deletions (the ARP entries survive the MSI's own removal:
         // Velopack writes HKCU\...\Uninstall\<packId> and removes it in a
         // deferred CA context that misses the user's HKCU; the MSI
@@ -66,7 +60,7 @@ internal static class UninstallShim
         // single rd leaves them behind.
         // !date!/!time! breadcrumbs (delayed expansion, /V:ON — %time%
         // expands at cmd parse time, not per-command) land in
-        // %TEMP%\ucu_uninstall_log.txt to time every stage.
+        // %TEMP%\openchassis_uninstall_log.txt to time every stage.
         var cmds = new List<string>
         {
             Echo("stage1-helper-alive"),
@@ -91,10 +85,10 @@ internal static class UninstallShim
         // current\Service\). Take whichever exists; with neither, the
         // elevated helper's own task/sc/rd sweep below is the path
         // (idempotent - just not the System-IL-strong one on guarded boxes).
-        string verbExe = root + "\\Service\\Uniwill Control Utility Engine.exe";
+        string verbExe = root + "\\Service\\OpenChassis.Engine.exe";
         if (!File.Exists(verbExe))
-            verbExe = root + "\\current\\Service\\Uniwill Control Utility Engine.exe";
-        string verbScript = "%TEMP%\\ucu-verb-task.cmd";
+            verbExe = root + "\\current\\Service\\OpenChassis.Engine.exe";
+        string verbScript = "%TEMP%\\openchassis-verb-task.cmd";
         if (File.Exists(verbExe))
         {
             cmds.Add("echo @echo off> \"" + verbScript + "\"");
@@ -103,15 +97,12 @@ internal static class UninstallShim
             // exe on a plain machine (only a System-IL layout keeps it alive), and a
             // task whose target is already gone never reaches the sweep - it just sits
             // in Task Scheduler forever (field 2026-11-15: a tester deleted it by hand).
-            cmds.Add("if exist \"" + verbExe + "\" schtasks /create /tn \"UCU Uninstall Verb\" /tr \"cmd.exe /c " +
+            cmds.Add("if exist \"" + verbExe + "\" schtasks /create /tn \"OpenChassis Uninstall Verb\" /tr \"cmd.exe /c " +
                 verbScript + "\" /sc once /st 23:59 /ru SYSTEM /f");
-            cmds.Add("if exist \"" + verbExe + "\" schtasks /run /tn \"UCU Uninstall Verb\"");
+            cmds.Add("if exist \"" + verbExe + "\" schtasks /run /tn \"OpenChassis Uninstall Verb\"");
         }
-        cmds.Add("schtasks /delete /tn UCU /f");
-        cmds.Add("schtasks /delete /tn \"UCU Autostart\" /f");
-        cmds.Add("schtasks /delete /tn \"UCU Guardian\" /f");
-        cmds.Add("sc delete UCUEngine");
-        cmds.Add("reg delete " + shimKey + " /f");
+        cmds.Add("schtasks /delete /tn \"OpenChassis Autostart\" /f");
+        cmds.Add("sc delete OpenChassisEngine");
         cmds.Add("reg delete " + hkcuUninstall + " /f");
         cmds.Add("reg delete " + hklmUninstall + " /f");
         cmds.Add("reg delete " + hklmShimEntry + " /f");
@@ -125,14 +116,14 @@ internal static class UninstallShim
             cmds.Add("reg delete \"HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\" + productKey + "\" /f");
         }
         cmds.Add(Echo("stage4-cleanup-done"));
-        cmds.Add("rd /s /q \"%ProgramData%\\UCU\"");
+        cmds.Add("rd /s /q \"%ProgramData%\\OpenChassis\"");
         cmds.Add("rd /s /q \"" + root + "\"");
         cmds.Add("ping -n 4 127.0.0.1 >nul");
         cmds.Add("rd /s /q \"" + root + "\"");
         // The verb deletes its own task, but only when it actually ran; this is the
         // unconditional sweep. Idempotent, and harmless while the verb is still
         // running (deleting a running task's definition leaves the instance alive).
-        cmds.Add("schtasks /delete /tn \"UCU Uninstall Verb\" /f");
+        cmds.Add("schtasks /delete /tn \"OpenChassis Uninstall Verb\" /f");
         cmds.Add(Echo("stage5-done"));
 
         // Stop the engine service first, synchronously: a force-killed app
@@ -141,18 +132,15 @@ internal static class UninstallShim
         // delete. sc stop is the clean path (no SCM failure-recovery restart).
         // 1062/1060 (already stopped / absent, e.g. pre-engine installs) are
         // benign; the helper's "sc delete" removes the registration.
-        RunHidden("sc.exe", "stop UCUEngine", 15000);
+        RunHidden("sc.exe", "stop OpenChassisEngine", 15000);
         Thread.Sleep(2000); // let the service's file handles close
 
-        // Kill running app + legacy guardian directly from this elevated
-        // process (the guardian shipped in older builds; killing it here
-        // sweeps installs where its task outlived App.RetireGuardianTask).
+        // Kill the running app directly from this elevated process.
         // taskkill was the ~30s stall: the stage log timed each
         // "taskkill /f /im" at ~9.5s (process enumeration as admin) — two
         // of them plus ping equaled the entire delay before the wizard.
         // Process.Kill is milliseconds.
-        KillProcess("Uniwill Control Utility Service");
-        KillProcess("Uniwill Control Utility");
+        KillProcess("OpenChassis");
 
         AppendLog("stage0-shim-spawning");
         var psi = new ProcessStartInfo("cmd.exe", "/V:ON /c " + string.Join(" & ", cmds.ToArray()));
@@ -221,7 +209,7 @@ internal static class UninstallShim
     // same instant.
     private static string Echo(string name)
     {
-        return "echo " + name + " !date! !time! >> \"%TEMP%\\ucu_uninstall_log.txt\"";
+        return "echo " + name + " !date! !time! >> \"%TEMP%\\openchassis_uninstall_log.txt\"";
     }
 
     private static void AppendLog(string name)
@@ -229,7 +217,7 @@ internal static class UninstallShim
         try
         {
             System.IO.File.AppendAllText(
-                Path.Combine(Path.GetTempPath(), "ucu_uninstall_log.txt"),
+                Path.Combine(Path.GetTempPath(), "openchassis_uninstall_log.txt"),
                 name + " " + DateTime.Now + Environment.NewLine);
         }
         catch
@@ -239,7 +227,7 @@ internal static class UninstallShim
 
     // The MSI product code (a GUID) for this product. Three sources, in
     // order of trustworthiness on a guarded machine:
-    //   1. the UCUProductCode value of the product's published ARP entry
+    //   1. the OpenChassisProductCode value of the product's published ARP entry
     //      (the packed MSI ships the code INSIDE the Add/Remove Programs
     //      row: build\msi-edit inserts the row, Windows Installer expands
     //      [ProductCode] at install and deletes the row with the product),
@@ -298,9 +286,9 @@ internal static class UninstallShim
     // both hive views (the entry is machine-scope on installed machines,
     // and reading the user hive costs nothing). Identity is content, not
     // the key name: the packed entry publishes under vpk's chosen key
-    // (currently the plain "Uniwill-Control-Utility"; packs from the
-    // transitional window use "MSI:Uniwill-Control-Utility"), and only a
-    // row with our DisplayName and a GUID-shaped UCUProductCode is the
+    // (currently the plain "OpenChassis"; packs from the
+    // transitional window use "MSI:OpenChassis"), and only a
+    // row with our DisplayName and a GUID-shaped OpenChassisProductCode is the
     // live registration - Velopack's per-user shim husks carry no such
     // row, so they never answer here.
     private static string ReadPublishedProductCode()
@@ -336,10 +324,10 @@ internal static class UninstallShim
                                 continue;
 
                             string dn = entry.GetValue("DisplayName") as string;
-                            if (dn != "Uniwill Control Utility")
+                            if (dn != "OpenChassis")
                                 continue;
 
-                            string code = entry.GetValue("UCUProductCode") as string;
+                            string code = entry.GetValue("OpenChassisProductCode") as string;
                             if (code == null)
                                 continue;
 

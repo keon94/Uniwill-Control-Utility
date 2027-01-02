@@ -12,11 +12,11 @@ encode the mode at **different bits**, and the two claims collide at bit 3:
 
 | Family | Mode encoding | Bit 3 means |
 |---|---|---|
-| **UCU / MechControl IDY_7Y** (this product's chassis) | field at bits 3-5 (`mask 0x38`): `0x08` = High Capacity (100 %), `0x18` = Balanced (80 %), `0x28` = Stationary (60 %) | part of the mode field |
+| **OCW / MechControl IDY_7Y** (this product's chassis) | field at bits 3-5 (`mask 0x38`): `0x08` = High Capacity (100 %), `0x18` = Balanced (80 %), `0x28` = Stationary (60 %) | part of the mode field |
 | **OpenRevo registry chassis** (`ec_registry.json`) | mode bytes `0x01` LONGLIFE / `0x11` BALANCE / `0x21` STATION, written read-modify-write preserving `TOUCHPAD_BITMASK 0x08` | touchpad state |
 
-Lab evidence: `0x07A6 = 0x28` decodes cleanly as Stationary in the UCU family and matches
-no OpenRevo mode byte. `UCU.Core\Ec\EcBatteryCodec.cs` implements the UCU family:
+Lab evidence: `0x07A6 = 0x28` decodes cleanly as Stationary in the OCW family and matches
+no OpenRevo mode byte. `OpenChassis.Core\Ec\EcBatteryCodec.cs` implements the OCW family:
 `EncodeMode` writes the field literal (the OEM tool's literal write, not read-modify-write),
 `DecodeMode` masks the field and falls back to High Capacity on an unrecognised value so
 the UI always shows a mode. The collision is why nothing from the sibling family is
@@ -38,7 +38,7 @@ The OpenRevo registry exposes `ADDR_BATTERY_LIMIT_UP = 0x07C9` and
 `ADDR_BATTERY_LIMIT_DOWN = 0x07D0` (percent; its driver writes `limit` and `limit-5`, and
 reads up masked `& 0x7F`). On the lab box those bytes read **`0x07C9 = 0`, `0x07D0 = 95`** —
 not a percent pair, failing the registry's own `60..100 / down<up` sanity contract. They are
-**not** thresholds here, and UCU writes neither address (the constants exist in `EcVault`
+**not** thresholds here, and OCW writes neither address (the constants exist in `EcVault`
 for the next probe, with no write path).
 
 What this chassis does expose is the mode's capacity ceiling, so the threshold pair the UI
@@ -63,13 +63,13 @@ existing 5 s poll (`battery.get_gate_status`).
 The OpenRevo registry calls this byte a platform override, with `0xFF` as its reset value. Do not
 show it as one: the Linux driver names the address `EC_ADDR_ROMID_START` (the ROM and variant ID
 block), and a clean X6FR5xxY reads `0x0C`, so "not `0xFF`" says nothing. The Battery page's notice
-was removed on 2026-11-11 after it appeared on a machine running only UCU. UCU neither reads nor
+was removed on 2026-11-11 after it appeared on a machine running only OpenChassis. OCW neither reads nor
 writes the register.
 
 ## Power source and USB-C
 
 Bit 0 of `0x0490` is AC (any charger); the other bits changed with charge state, not the
-charger. UCU takes the line from Windows and treats every charger as AC: it does not tell
+charger. OCW takes the line from Windows and treats every charger as AC: it does not tell
 USB-C from the barrel adapter. (#47–#54 did, from the low bits of `0x07CC`; they were removed
 because the feature went unused. The probe notes stay in those PRs.)
 

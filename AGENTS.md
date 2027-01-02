@@ -19,7 +19,7 @@ the code string and the catalogs disagree is a regression.
 - The English string **is the lookup key**: `LocalizationService.Get(text)` /
   XAML text walked by `LocalizationService.RefreshElement`. There are no
   resource IDs.
-- Shipped catalogs: `Uniwill Control Utility\Localization\*.json` (26
+- Shipped catalogs: `OpenChassis\Localization\*.json` (26
   cultures), embedded via `<EmbeddedResource Include="Localization\*.json" />`.
   The English files (`en-US`, `en-GB`) map keys to themselves.
 - Translator work queue: `Localization\todo\*.json` — same key, value =
@@ -70,5 +70,5 @@ profile (`~/.config/opencode/skills/`) instead.
 Release/field procedure, staging mechanics, the field-verified hardware
 findings (PnP/CM/WMI, engine service), and the acceptance checklist:
 `wiki\operations\operations-runbook.md`. Gates per change: clean
-`dotnet build "Uniwill Control Utility.sln" -c Release` with 0 errors at the
+`dotnet build "OpenChassis.sln" -c Release` with 0 errors at the
 known-warning baseline, and all five test suites green.

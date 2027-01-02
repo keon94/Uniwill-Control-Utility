@@ -4,7 +4,7 @@
 
 The repository contains bug and feature request templates, but no `CONTRIBUTING.md`, pull-request template, code owners, continuous-integration workflow, release workflow, or automated test project.
 
-Both issue templates still assign `JamesCJ60`; point them at a maintainer in the `Uniwill-Control-Utility` organization. Repository links all reference the fork, `keon94/Uniwill-Control-Utility`: the update check, the About and dashboard links (all from `Services/ProjectRepository.cs`), the Add/Remove Programs project links and the README.
+Repository links all reference `keon94/OpenChassisW`: the update check, the About and dashboard links (all from `Services/ProjectRepository.cs`), the Add/Remove Programs project links and the README.
 
 ## Recommended branch flow
 
@@ -25,7 +25,7 @@ Use focused changes. Protocol modifications, large page refactors, new hardware 
 
 A useful bug report includes:
 
-- Exact UCU version or commit.
+- Exact OCW version or commit.
 - Windows build.
 - Laptop brand/model plus manufacturer, product and baseboard strings.
 - CPU, GPU, BIOS/EC firmware, and display type.

@@ -1,6 +1,6 @@
 # OEM Control Center Profiles & Fan Curves
 
-> **Baseline and evidence:** This page preserves the repository's extracted OEM comparison data and relates it to current UCU profile/fan implementations at `eea723e`. Extracted values are reference inputs, not proof that current code has been run on every listed configuration.
+> **Baseline and evidence:** This page preserves the repository's extracted OEM comparison data and relates it to current OCW profile/fan implementations at `eea723e`. Extracted values are reference inputs, not proof that current code has been run on every listed configuration.
 
 > Extracted from `C:\Program Files\OEM\Control Center\AiStoneService\MyControlCenter`
 > Control Center v5.57.51.60 (XMG-branded, AiStone/GCUBridge service)

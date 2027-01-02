@@ -6,13 +6,13 @@ The solution ships five xUnit test projects, run with `dotnet test` (Release, pe
 
 | Project | What it covers |
 | --- | --- |
-| `UCU.Core.Tests` | Pure codecs (EC encodings) and pure supervision policies (guardian, preset arbiter). No Windows, no hardware. |
-| `UCU.Contracts.Tests` | Frame codec, envelope, verb-table contract pins, serializer. |
-| `UCU.Hardware.Tests` | EC engine addressing, register sequencing against fakes, driver-boundary guards (the app must never reference the hardware layer). |
-| `UCU.Engine.Tests` | Dispatcher, domain queues, verb handlers, pipe transport against in-process hosts. |
-| `Uniwill Control Utility.Tests` | App-layer services and stores: arbiter runtime, profile applier logic, SKU resolution, migrations, localization parse gates, layering guards. Source-shape assertions lock a few compositing/startup orders that cannot be unit-tested. |
+| `OpenChassis.Core.Tests` | Pure codecs (EC encodings) and pure supervision policies (guardian, preset arbiter). No Windows, no hardware. |
+| `OpenChassis.Contracts.Tests` | Frame codec, envelope, verb-table contract pins, serializer. |
+| `OpenChassis.Hardware.Tests` | EC engine addressing, register sequencing against fakes, driver-boundary guards (the app must never reference the hardware layer). |
+| `OpenChassis.Engine.Tests` | Dispatcher, domain queues, verb handlers, pipe transport against in-process hosts. |
+| `OpenChassis.Tests` | App-layer services and stores: arbiter runtime, profile applier logic, SKU resolution, migrations, localization parse gates, layering guards. Source-shape assertions lock a few compositing/startup orders that cannot be unit-tested. |
 
-The determinism rule the projects follow: decision cores live in `UCU.Core` as pure functions (policy), the runtime that consumes them injects seams (clock, applier, capability fakes). `coverlet.collector` is referenced for coverage capture; coverage is not yet a gate.
+The determinism rule the projects follow: decision cores live in `OpenChassis.Core` as pure functions (policy), the runtime that consumes them injects seams (clock, applier, capability fakes). `coverlet.collector` is referenced for coverage capture; coverage is not yet a gate.
 
 ## Qualification model
 
@@ -33,14 +33,14 @@ Each level answers a different question. A physical device run cannot replace de
 The projects sit beside their subjects (one directory per product project), not under a central `tests/` tree:
 
 ```text
-UCU.Core.Tests/               Pure models, parsers, codecs, policies
-UCU.Contracts.Tests/          Protocol contract pins
-UCU.Hardware.Tests/           EC/engine hardware-adapter contract tests
-UCU.Engine.Tests/             Service host, dispatcher, verb tests
-Uniwill Control Utility.Tests/ App services, stores, coordination, layering guards
+OpenChassis.Core.Tests/               Pure models, parsers, codecs, policies
+OpenChassis.Contracts.Tests/          Protocol contract pins
+OpenChassis.Hardware.Tests/           EC/engine hardware-adapter contract tests
+OpenChassis.Engine.Tests/             Service host, dispatcher, verb tests
+OpenChassis.Tests/ App services, stores, coordination, layering guards
 ```
 
-The application project remains large; new deterministic logic keeps moving into `UCU.Core` (policy) and the capability/verb boundaries without changing behavior, and the app suite tests the runtime shells around them.
+The application project remains large; new deterministic logic keeps moving into `OpenChassis.Core` (policy) and the capability/verb boundaries without changing behavior, and the app suite tests the runtime shells around them.
 
 ## First deterministic test set
 
@@ -55,7 +55,7 @@ The application project remains large; new deterministic logic keeps moving into
 
 ### Takeover, shortcuts and diagnostics
 
-- OEM takeover eligibility gate: catalog name/keyword, existing path, signature, publisher allowlist, UCU-root self-guard, package/system identity exemptions; restore planner (kills drop, dedup newest, service starts last); state decider; journal text round-trip with the `|running` flag.
+- OEM takeover eligibility gate: catalog name/keyword, existing path, signature, publisher allowlist, OCW-root self-guard, package/system identity exemptions; restore planner (kills drop, dedup newest, service starts last); state decider; journal text round-trip with the `|running` flag.
 - Shortcut chord grammar, shortcut sanitiser (invalid chord, duplicate first-wins, missing payload, cap) and setting aside unreadable bindings.
 - Diagnostics report composition (sections, `unknown` fallbacks, attachment listing) plus a real zip round-trip against fake capabilities.
 
@@ -119,7 +119,7 @@ Run on a Windows runner with no physical control hardware required:
 
 Store results as versioned data, for example `qualification/hardware-matrix.json`, with:
 
-- UCU commit/version.
+- OCW commit/version.
 - Windows build.
 - Manufacturer, system product, baseboard product.
 - BIOS and EC firmware.

@@ -5,9 +5,9 @@ using Microsoft.Win32;
 
 /// <summary>
 /// Read-first EC probe for the bench questions in
-/// artifacts/notes/ucu-mechcontrol-adoption-user-stories.md.
+/// artifacts/notes/openchassis-mechcontrol-adoption-user-stories.md.
 ///
-/// Reads go straight to UWACPIDriver.sys, independent of UCU's engine, so the tool
+/// Reads go straight to UWACPIDriver.sys, independent of OpenChassis' engine, so the tool
 /// can run while the app is closed. The only write path is `ramp`, it needs
 /// --allow-write, and it touches nothing but 0x0787.
 ///
@@ -534,7 +534,7 @@ internal static class Program
             return 0;
         }
 
-        foreach (string proc in new[] { "Uniwill Control Utility", "Uniwill Control Utility Engine" })
+        foreach (string proc in new[] { "OpenChassis", "OpenChassis.Engine" })
             if (Process.GetProcessesByName(proc).Length > 0)
                 Console.WriteLine($"warning: {proc} is running; close it so the EC is quiet.\n");
 
