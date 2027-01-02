@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace UCU.Core.Supervision
 {
@@ -25,12 +27,15 @@ namespace UCU.Core.Supervision
     /// fraction of its base clock (0.6 GHz on a 9955HX3D) instead of slowing a little. While the
     /// clock is collapsed at a limit, that limit goes up step by step, no further than its maximum.
     /// Against heat there are two means, TjMax and the CPU fan: the second starts when the first is
-    /// used up. Once the clock has held, everything goes back down step by step, the second means
-    /// first. A step down that brings the collapse back is undone, and the next try waits twice as
-    /// long.
+    /// used up. Once the clock has held for the hold time, everything goes back down step by step,
+    /// the second means first. A step down that brings the collapse back is undone, and the next try
+    /// waits twice as long.
     ///
-    /// Being at a limit is normal under load, so it never counts on its own. Pure: the caller
-    /// samples, and writes what this returns.
+    /// Being at a limit is normal under load, so it never counts on its own. Nor does one second: the
+    /// CPU is choked when it was for more than half of the last step time, so a clock that jumps
+    /// around still gets help, and a short dip undoes nothing.
+    ///
+    /// Pure: the caller samples once a second, and writes what this returns.
     /// </summary>
     public sealed class CpuChokeGuard
     {
@@ -45,7 +50,9 @@ namespace UCU.Core.Supervision
         private readonly int _maxWatts;
         private readonly int _maxTjMax;
 
-        private DateTime? _chokedSince;
+        private readonly Queue<(DateTime At, bool Choked)> _recent = new(); // the last step time
+        private bool _isChoked;
+        private DateTime _lastChoked;
         private DateTime _lastStep;
         private bool _lastStepWasDown;
         private TimeSpan _hold;
@@ -80,23 +87,29 @@ namespace UCU.Core.Supervision
             bool tooHot = collapsed && sample.TemperatureCelsius >= Current.TjMaxCelsius;
             bool atPower = collapsed && sample.PowerWatts >= Current.SustainedWatts - PowerMarginWatts;
 
-            if (!tooHot && !atPower)
-            {
-                _chokedSince = null;
+            bool chokedNow = tooHot || atPower;
+            bool wasChoked = _isChoked;
+            _isChoked = IsTrend(chokedNow, options.StepTime, now);
+            if (_isChoked)
+                _lastChoked = now;
+            if (chokedNow != _isChoked)
+                return false; // one second against the trend
+            if (!_isChoked)
                 return StepDown(options, now);
-            }
 
-            if (_chokedSince is null)
-            {
-                _chokedSince = now;
-                bool stepDownFailed = _lastStepWasDown && now - _lastStep < _hold;
+            bool stepDownFailed = !wasChoked && _lastStepWasDown && now - _lastStep < _hold;
+            if (!wasChoked)
                 _hold = stepDownFailed ? Shorter(_hold * 2, LongestHold) : options.HoldTime;
-                if (stepDownFailed)
-                    return StepUp(tooHot, atPower, options, now);
-            }
+            return (stepDownFailed || now - _lastStep >= options.StepTime) && StepUp(tooHot, atPower, options, now);
+        }
 
-            DateTime waitingSince = _lastStep > _chokedSince ? _lastStep : _chokedSince.Value;
-            return now - waitingSince >= options.StepTime && StepUp(tooHot, atPower, options, now);
+        /// <summary>Whether more than half of the last <paramref name="window"/> was choked, at one sample a second.</summary>
+        private bool IsTrend(bool chokedNow, TimeSpan window, DateTime now)
+        {
+            _recent.Enqueue((now, chokedNow));
+            while (now - _recent.Peek().At >= window && _recent.Count > 1)
+                _recent.Dequeue();
+            return _recent.Count(sample => sample.Choked) > window.TotalSeconds / 2;
         }
 
         private bool StepUp(bool tooHot, bool atPower, CpuChokeOptions options, DateTime now)
@@ -117,8 +130,11 @@ namespace UCU.Core.Supervision
 
         private bool StepDown(CpuChokeOptions options, DateTime now)
         {
-            TimeSpan wait = _lastStepWasDown ? options.StepTime : _hold;
-            if (!IsRaised || now - _lastStep < wait)
+            bool onTheWayDown = _lastStepWasDown && _lastChoked <= _lastStep;
+            bool isDue = onTheWayDown
+                ? now - _lastStep >= options.StepTime
+                : now - _lastStep >= _hold && now - _lastChoked >= _hold;
+            if (!IsRaised || !isDue)
                 return false;
 
             CpuRelief next = Current with { SustainedWatts = Math.Max(Current.SustainedWatts - options.StepWatts, Normal.SustainedWatts) };
