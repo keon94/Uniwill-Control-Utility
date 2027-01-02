@@ -19,13 +19,14 @@ namespace Uniwill_Control_Utility.Services
     /// and against heat runs the CPU fan faster too, and takes it all back once the clock holds.
     /// <see cref="CpuChokeGuard"/> decides; this samples and writes. Off by default, AMD only.
     ///
-    /// It samples each second, but only while it can act: switched on, on charger power, and with a
-    /// preset's own limits in force. The first look is a Windows counter. The engine is asked for
+    /// It samples each second, but only while it can act: switched on (for battery too, if on it), and
+    /// with a preset's own limits in force. The first look is a Windows counter. The engine is asked for
     /// temperature and power only while the clock is low.
     ///
     /// Whoever writes CPU limits owns them: the preset pipeline takes them back first
     /// (<see cref="ReleaseAsync"/>) and hands over the new ones (<see cref="Watch"/>). The
-    /// thermal failsafe pauses it.
+    /// thermal failsafe pauses it. Plugging in or out puts them back too: on battery the power
+    /// limit is never raised.
     /// </summary>
     public sealed class CpuThrottlingPreventionService : BackgroundService
     {
@@ -43,6 +44,7 @@ namespace Uniwill_Control_Utility.Services
 
         private CpuLimitsInForce? _limits;
         private CpuChokeGuard? _guard;
+        private bool _guardIsForBattery;
         private volatile bool _paused;
 
         public CpuThrottlingPreventionService(
@@ -55,6 +57,9 @@ namespace Uniwill_Control_Utility.Services
         {
             (_smu, _power, _fan, _temperature, _metrics, _powerSource) = (smu, power, fan, temperature, metrics, powerSource);
         }
+
+        /// <summary>A test's way to unplug the laptop.</summary>
+        internal Func<bool> IsOnBattery { get; set; } = PowerSource.IsOnBattery;
 
         /// <summary>What runs in place of the preset's own limits; null while those run.</summary>
         public (CpuRelief Normal, CpuRelief Now)? Raised { get; private set; }
@@ -116,7 +121,8 @@ namespace Uniwill_Control_Utility.Services
             Wake();
         }
 
-        private bool CanAct => Settings.Default.CpuThrottlingPrevention && !_paused && _guard is not null && !PowerSource.IsOnBattery();
+        private bool CanAct => Settings.Default.CpuThrottlingPrevention && !_paused && _guard is not null
+            && (Settings.Default.CpuThrottlingOnBattery || !IsOnBattery());
 
         private static CpuChokeOptions Options
         {
@@ -190,6 +196,7 @@ namespace Uniwill_Control_Utility.Services
             await _gate.WaitAsync().ConfigureAwait(false);
             try
             {
+                await FollowPowerSourceAsync().ConfigureAwait(false);
                 if (!CanAct || _guard is not { } guard)
                     return;
 
@@ -206,6 +213,16 @@ namespace Uniwill_Control_Utility.Services
             {
                 _gate.Release();
             }
+        }
+
+        /// <summary>Starts over from the preset's own limits when the charger came or went.</summary>
+        private async Task FollowPowerSourceAsync()
+        {
+            if (_limits is not { } limits || _guardIsForBattery == IsOnBattery())
+                return;
+
+            await GoBackToNormalAsync("the power source changed").ConfigureAwait(false);
+            _guard = GuardFor(limits);
         }
 
         private async Task GoBackToNormalGatedAsync()
@@ -230,8 +247,12 @@ namespace Uniwill_Control_Utility.Services
             await WriteAsync(raised.Current, _guard, why).ConfigureAwait(false);
         }
 
-        private static CpuChokeGuard GuardFor(CpuLimitsInForce limits) =>
-            new(limits.SustainedWatts, limits.TjMaxCelsius, limits.MaxSustainedWatts, limits.MaxTjMaxCelsius);
+        private CpuChokeGuard GuardFor(CpuLimitsInForce limits)
+        {
+            _guardIsForBattery = IsOnBattery();
+            int maxWatts = _guardIsForBattery ? limits.SustainedWatts : limits.MaxSustainedWatts;
+            return new CpuChokeGuard(limits.SustainedWatts, limits.TjMaxCelsius, maxWatts, limits.MaxTjMaxCelsius);
+        }
 
         /// <summary>Writes what differs. One part that fails does not keep the others from being written.</summary>
         private async Task WriteAsync(CpuRelief before, CpuChokeGuard guard, string why)
@@ -293,7 +314,7 @@ namespace Uniwill_Control_Utility.Services
 
         private void OnSettingChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(Settings.CpuThrottlingPrevention))
+            if (e.PropertyName is nameof(Settings.CpuThrottlingPrevention) or nameof(Settings.CpuThrottlingOnBattery))
                 Wake();
         }
 

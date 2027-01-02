@@ -21,6 +21,7 @@ namespace Uniwill_Control_Utility.Views.Controls
         private void ShowSetting()
         {
             togEnabled.IsChecked = Settings.Default.CpuThrottlingPrevention;
+            togOnBattery.IsChecked = Settings.Default.CpuThrottlingOnBattery;
             cbxOrder.SelectedIndex = Settings.Default.CpuThrottlingFanFirst ? FanFirst : TjMaxFirst;
             panelNumbers.EnableOrGrey(Settings.Default.CpuThrottlingPrevention);
         }
@@ -30,6 +31,12 @@ namespace Uniwill_Control_Utility.Views.Controls
             Settings.Default.CpuThrottlingPrevention = togEnabled.IsChecked == true;
             Settings.Default.Save();
             ShowSetting();
+        }
+
+        private void togOnBattery_Click(object sender, RoutedEventArgs e)
+        {
+            Settings.Default.CpuThrottlingOnBattery = togOnBattery.IsChecked == true;
+            Settings.Default.Save();
         }
 
         private void cbxOrder_SelectionChanged(object sender, SelectionChangedEventArgs e)

@@ -1247,7 +1247,6 @@
   "Sustained power: {0} W instead of {1} W": "Sustained power: {0} W sa halip na {1} W",
   "TjMax: {0} °C instead of {1} °C": "TjMax: {0} °C sa halip na {1} °C",
   "CPU Throttling Prevention is at work": "Gumagana ang Pag-iwas sa CPU Throttling",
-  "For AMD processors on charger power, in presets that set their own power limits.": "Para sa mga AMD processor na naka-charger, sa mga preset na may sariling power limit.",
   "Added to the CPU fan's curve while the CPU is too hot, up to the temporary maximum drawn in Fan Control. 0 leaves the fan alone.": "Idinaragdag sa curve ng CPU fan habang masyadong mainit ang CPU, hanggang sa pansamantalang maximum na iginuhit sa Fan Control. Hindi ginagalaw ng 0 ang fan.",
   "CPU fan: up to {0} % above its curve": "CPU fan: hanggang {0} % na mas mataas sa curve nito",
   "Order against heat": "Pagkakasunod laban sa init",
@@ -1255,5 +1254,8 @@
   "TjMax, then CPU fan": "TjMax, pagkatapos ay CPU fan",
   "CPU fan, then TjMax": "CPU fan, pagkatapos ay TjMax",
   "Edit the temporary maximum": "I-edit ang pansamantalang maximum",
-  "How fast the CPU fan may run for a while at each temperature, when CPU Throttling Prevention needs it. The dashed line.": "Gaano kabilis puwedeng umikot pansamantala ang CPU fan sa bawat temperatura, kapag kailangan ito ng Pag-iwas sa CPU Throttling. Ang putol-putol na linya."
+  "How fast the CPU fan may run for a while at each temperature, when CPU Throttling Prevention needs it. The dashed line.": "Gaano kabilis puwedeng umikot pansamantala ang CPU fan sa bawat temperatura, kapag kailangan ito ng Pag-iwas sa CPU Throttling. Ang putol-putol na linya.",
+  "For AMD processors, in presets that set their own power limits.": "Para sa mga AMD processor, sa mga preset na may sariling power limit.",
+  "Also on battery": "Pati sa baterya",
+  "TjMax and the CPU fan only. The power limit stays as it is.": "TjMax at CPU fan lang. Mananatili ang power limit."
 }

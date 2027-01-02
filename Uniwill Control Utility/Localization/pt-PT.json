@@ -1247,7 +1247,6 @@
   "Sustained power: {0} W instead of {1} W": "Energia sustentada: {0} W em vez de {1} W",
   "TjMax: {0} °C instead of {1} °C": "TjMax: {0} °C em vez de {1} °C",
   "CPU Throttling Prevention is at work": "A prevenção de throttling da CPU está a atuar",
-  "For AMD processors on charger power, in presets that set their own power limits.": "Para processadores AMD ligados ao carregador, em predefinições que definem os seus próprios limites de energia.",
   "Added to the CPU fan's curve while the CPU is too hot, up to the temporary maximum drawn in Fan Control. 0 leaves the fan alone.": "Somado à curva da ventoinha da CPU enquanto a CPU está demasiado quente, até ao máximo temporário desenhado no Controlo de ventoinhas. 0 não mexe na ventoinha.",
   "CPU fan: up to {0} % above its curve": "Ventoinha da CPU: até {0} % acima da curva",
   "Order against heat": "Ordem contra o calor",
@@ -1255,5 +1254,8 @@
   "TjMax, then CPU fan": "TjMax, depois ventoinha da CPU",
   "CPU fan, then TjMax": "Ventoinha da CPU, depois TjMax",
   "Edit the temporary maximum": "Editar o máximo temporário",
-  "How fast the CPU fan may run for a while at each temperature, when CPU Throttling Prevention needs it. The dashed line.": "A velocidade que a ventoinha da CPU pode atingir durante algum tempo a cada temperatura, quando a prevenção de throttling precisa. A linha tracejada."
+  "How fast the CPU fan may run for a while at each temperature, when CPU Throttling Prevention needs it. The dashed line.": "A velocidade que a ventoinha da CPU pode atingir durante algum tempo a cada temperatura, quando a prevenção de throttling precisa. A linha tracejada.",
+  "For AMD processors, in presets that set their own power limits.": "Para processadores AMD, em predefinições que definem os seus próprios limites de energia.",
+  "Also on battery": "Também com a bateria",
+  "TjMax and the CPU fan only. The power limit stays as it is.": "Apenas TjMax e a ventoinha da CPU. O limite de energia fica como está."
 }

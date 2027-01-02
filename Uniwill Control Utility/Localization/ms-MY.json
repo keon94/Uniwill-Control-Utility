@@ -1247,7 +1247,6 @@
   "Sustained power: {0} W instead of {1} W": "Kuasa berterusan: {0} W, bukan {1} W",
   "TjMax: {0} °C instead of {1} °C": "TjMax: {0} °C, bukan {1} °C",
   "CPU Throttling Prevention is at work": "Pencegahan Pendikitan CPU sedang bertindak",
-  "For AMD processors on charger power, in presets that set their own power limits.": "Untuk pemproses AMD dengan kuasa pengecas, dalam pratetap yang menetapkan had kuasanya sendiri.",
   "Added to the CPU fan's curve while the CPU is too hot, up to the temporary maximum drawn in Fan Control. 0 leaves the fan alone.": "Ditambah pada lengkung kipas CPU semasa CPU terlalu panas, hingga maksimum sementara yang dilukis dalam Kawalan Kipas. 0 membiarkan kipas seadanya.",
   "CPU fan: up to {0} % above its curve": "Kipas CPU: hingga {0} % di atas lengkungnya",
   "Order against heat": "Urutan menentang haba",
@@ -1255,5 +1254,8 @@
   "TjMax, then CPU fan": "TjMax, kemudian kipas CPU",
   "CPU fan, then TjMax": "Kipas CPU, kemudian TjMax",
   "Edit the temporary maximum": "Edit maksimum sementara",
-  "How fast the CPU fan may run for a while at each temperature, when CPU Throttling Prevention needs it. The dashed line.": "Selaju mana kipas CPU boleh berputar buat sementara pada setiap suhu, apabila Pencegahan Pendikitan CPU memerlukannya. Garis putus-putus."
+  "How fast the CPU fan may run for a while at each temperature, when CPU Throttling Prevention needs it. The dashed line.": "Selaju mana kipas CPU boleh berputar buat sementara pada setiap suhu, apabila Pencegahan Pendikitan CPU memerlukannya. Garis putus-putus.",
+  "For AMD processors, in presets that set their own power limits.": "Untuk pemproses AMD, dalam pratetap yang menetapkan had kuasanya sendiri.",
+  "Also on battery": "Juga semasa menggunakan bateri",
+  "TjMax and the CPU fan only. The power limit stays as it is.": "TjMax dan kipas CPU sahaja. Had kuasa kekal seperti sedia ada."
 }

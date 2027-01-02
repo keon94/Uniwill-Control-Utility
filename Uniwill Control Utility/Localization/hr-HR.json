@@ -1247,7 +1247,6 @@
   "Sustained power: {0} W instead of {1} W": "Trajna snaga: {0} W umjesto {1} W",
   "TjMax: {0} °C instead of {1} °C": "TjMax: {0} °C umjesto {1} °C",
   "CPU Throttling Prevention is at work": "Sprječavanje prigušivanja CPU-a je na djelu",
-  "For AMD processors on charger power, in presets that set their own power limits.": "Za AMD procesore na punjaču, u predlošcima koji postavljaju vlastita ograničenja snage.",
   "Added to the CPU fan's curve while the CPU is too hot, up to the temporary maximum drawn in Fan Control. 0 leaves the fan alone.": "Dodaje se krivulji ventilatora CPU-a dok je CPU prevruć, do privremenog maksimuma nacrtanog u upravljanju ventilatorima. 0 ne dira ventilator.",
   "CPU fan: up to {0} % above its curve": "Ventilator CPU-a: do {0} % iznad svoje krivulje",
   "Order against heat": "Redoslijed protiv topline",
@@ -1255,5 +1254,8 @@
   "TjMax, then CPU fan": "TjMax, zatim ventilator CPU-a",
   "CPU fan, then TjMax": "Ventilator CPU-a, zatim TjMax",
   "Edit the temporary maximum": "Uredi privremeni maksimum",
-  "How fast the CPU fan may run for a while at each temperature, when CPU Throttling Prevention needs it. The dashed line.": "Koliko brzo ventilator CPU-a smije privremeno raditi na svakoj temperaturi, kad to treba sprječavanju prigušivanja CPU-a. Isprekidana crta."
+  "How fast the CPU fan may run for a while at each temperature, when CPU Throttling Prevention needs it. The dashed line.": "Koliko brzo ventilator CPU-a smije privremeno raditi na svakoj temperaturi, kad to treba sprječavanju prigušivanja CPU-a. Isprekidana crta.",
+  "For AMD processors, in presets that set their own power limits.": "Za AMD procesore, u predlošcima koji postavljaju vlastita ograničenja snage.",
+  "Also on battery": "I na bateriji",
+  "TjMax and the CPU fan only. The power limit stays as it is.": "Samo TjMax i ventilator CPU-a. Ograničenje snage ostaje kakvo jest."
 }

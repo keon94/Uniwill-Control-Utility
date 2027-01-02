@@ -1247,7 +1247,6 @@
   "Sustained power: {0} W instead of {1} W": "지속 전력: {1} W 대신 {0} W",
   "TjMax: {0} °C instead of {1} °C": "TjMax: {1} °C 대신 {0} °C",
   "CPU Throttling Prevention is at work": "CPU 스로틀링 방지가 작동 중입니다",
-  "For AMD processors on charger power, in presets that set their own power limits.": "충전기 전원을 쓰는 AMD 프로세서에서, 자체 전력 제한을 설정한 프리셋에 작동합니다.",
   "Added to the CPU fan's curve while the CPU is too hot, up to the temporary maximum drawn in Fan Control. 0 leaves the fan alone.": "CPU가 너무 뜨거운 동안 팬 제어에 그린 임시 최댓값까지 CPU 팬 곡선에 더합니다. 0이면 팬을 그대로 둡니다.",
   "CPU fan: up to {0} % above its curve": "CPU 팬: 곡선보다 최대 {0} % 높음",
   "Order against heat": "발열 대응 순서",
@@ -1255,5 +1254,8 @@
   "TjMax, then CPU fan": "TjMax, 그다음 CPU 팬",
   "CPU fan, then TjMax": "CPU 팬, 그다음 TjMax",
   "Edit the temporary maximum": "임시 최댓값 편집",
-  "How fast the CPU fan may run for a while at each temperature, when CPU Throttling Prevention needs it. The dashed line.": "CPU 스로틀링 방지에 필요할 때 각 온도에서 CPU 팬이 잠시 낼 수 있는 속도입니다. 점선으로 표시됩니다."
+  "How fast the CPU fan may run for a while at each temperature, when CPU Throttling Prevention needs it. The dashed line.": "CPU 스로틀링 방지에 필요할 때 각 온도에서 CPU 팬이 잠시 낼 수 있는 속도입니다. 점선으로 표시됩니다.",
+  "For AMD processors, in presets that set their own power limits.": "AMD 프로세서에서, 자체 전력 제한을 설정한 프리셋에 작동합니다.",
+  "Also on battery": "배터리 사용 중에도",
+  "TjMax and the CPU fan only. The power limit stays as it is.": "TjMax와 CPU 팬에만 적용됩니다. 전력 제한은 그대로 유지됩니다."
 }

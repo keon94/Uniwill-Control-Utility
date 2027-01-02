@@ -1247,7 +1247,6 @@
   "Sustained power: {0} W instead of {1} W": "พลังงานต่อเนื่อง: {0} W แทน {1} W",
   "TjMax: {0} °C instead of {1} °C": "TjMax: {0} °C แทน {1} °C",
   "CPU Throttling Prevention is at work": "การป้องกัน CPU ถูกบีบความเร็วกำลังทำงาน",
-  "For AMD processors on charger power, in presets that set their own power limits.": "สำหรับโปรเซสเซอร์ AMD ขณะเสียบที่ชาร์จ ในพรีเซ็ตที่ตั้งขีดจำกัดพลังงานเอง",
   "Added to the CPU fan's curve while the CPU is too hot, up to the temporary maximum drawn in Fan Control. 0 leaves the fan alone.": "เพิ่มให้เส้นโค้งพัดลม CPU ขณะที่ CPU ร้อนเกินไป จนถึงค่าสูงสุดชั่วคราวที่วาดไว้ในการควบคุมพัดลม ค่า 0 จะไม่ยุ่งกับพัดลม",
   "CPU fan: up to {0} % above its curve": "พัดลม CPU: สูงกว่าเส้นโค้งได้ถึง {0} %",
   "Order against heat": "ลำดับการรับมือความร้อน",
@@ -1255,5 +1254,8 @@
   "TjMax, then CPU fan": "TjMax แล้วพัดลม CPU",
   "CPU fan, then TjMax": "พัดลม CPU แล้ว TjMax",
   "Edit the temporary maximum": "แก้ไขค่าสูงสุดชั่วคราว",
-  "How fast the CPU fan may run for a while at each temperature, when CPU Throttling Prevention needs it. The dashed line.": "ความเร็วที่พัดลม CPU หมุนได้ชั่วคราวในแต่ละอุณหภูมิ เมื่อการป้องกัน CPU ถูกบีบความเร็วต้องใช้ แสดงเป็นเส้นประ"
+  "How fast the CPU fan may run for a while at each temperature, when CPU Throttling Prevention needs it. The dashed line.": "ความเร็วที่พัดลม CPU หมุนได้ชั่วคราวในแต่ละอุณหภูมิ เมื่อการป้องกัน CPU ถูกบีบความเร็วต้องใช้ แสดงเป็นเส้นประ",
+  "For AMD processors, in presets that set their own power limits.": "สำหรับโปรเซสเซอร์ AMD ในพรีเซ็ตที่ตั้งขีดจำกัดพลังงานเอง",
+  "Also on battery": "ใช้ขณะใช้แบตเตอรี่ด้วย",
+  "TjMax and the CPU fan only. The power limit stays as it is.": "เฉพาะ TjMax และพัดลม CPU ขีดจำกัดพลังงานคงเดิม"
 }

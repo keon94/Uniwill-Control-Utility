@@ -481,6 +481,14 @@ namespace Uniwill_Control_Utility.Properties {
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool CpuThrottlingOnBattery {
+            get { return ((bool)(this["CpuThrottlingOnBattery"])); }
+            set { this["CpuThrottlingOnBattery"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("5")]
         public int CpuThrottlingStepSeconds {
             get { return ((int)(this["CpuThrottlingStepSeconds"])); }
