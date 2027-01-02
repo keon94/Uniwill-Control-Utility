@@ -20,6 +20,10 @@ namespace Uniwill_Control_Utility.Views.Controls
     /// Zones 1-10 map to temperature thresholds from the XMG Control Center UserFanTables.
     /// The sliders are templated down to a single dot; the curve and the 25% grid
     /// lines are drawn on a canvas behind them.
+    ///
+    /// The CPU fan's graph holds a second curve while CPU Throttling Prevention is on: how fast the
+    /// fan may run for a while. Both are drawn, and a switch says which of the two the dots move, as
+    /// two dots per zone would cover each other where the curves meet.
     /// </summary>
     public partial class EcFanCurveEditor : UserControl
     {
@@ -42,6 +46,8 @@ namespace Uniwill_Control_Utility.Views.Controls
         private readonly List<Slider> _sliders = new();
         private int[] _temperatures = EcFanCurve.CpuTemperatures;
         private bool _isReadOnly;
+        private int[] _duties = new int[EcFanCurve.ZoneCount];
+        private int[]? _maxDuties; // null: no higher than the curve
         private DispatcherOperation? _pendingFallbackRedraw;
 
         /// <summary>
@@ -71,9 +77,26 @@ namespace Uniwill_Control_Utility.Views.Controls
                 _isReadOnly = value;
                 foreach (var slider in _sliders)
                     slider.Focusable = !value;
-                UpdateDotBrushes();
+                ShowMaximumPanel();
             }
         }
+
+        /// <summary>Whether this graph is the CPU fan's, which can have a temporary maximum.</summary>
+        public bool IsForCpuFan { get; set; }
+
+        private bool HasMaximum => IsForCpuFan && !_isReadOnly && RaisableLimit.IsRaisable;
+
+        private bool EditsMaximum => HasMaximum && _maximumSwitch.IsChecked == true;
+
+        private int MaximumOf(int zone) => Math.Max(_duties[zone], _maxDuties?[zone] ?? 0);
+
+        private void ShowMaximumPanel()
+        {
+            _maximumPanel.Visibility = HasMaximum ? Visibility.Visible : Visibility.Collapsed;
+            ShowEditedCurve();
+        }
+
+        private void MaximumSwitch_Click(object sender, RoutedEventArgs e) => ShowEditedCurve();
 
         private void Slider_PreviewMouseDown(object sender, MouseButtonEventArgs e)
         {
@@ -95,7 +118,11 @@ namespace Uniwill_Control_Utility.Views.Controls
 
             // A theme switch swaps the resource dictionaries, so the cached dot fills
             // and the brushes baked into the drawing have to be resolved again.
-            Loaded += (_, _) => ApplicationThemeManager.Changed += OnThemeChanged;
+            Loaded += (_, _) =>
+            {
+                ApplicationThemeManager.Changed += OnThemeChanged;
+                ShowMaximumPanel(); // the setting may have changed meanwhile
+            };
             Unloaded += (_, _) => ApplicationThemeManager.Changed -= OnThemeChanged;
         }
 
@@ -151,7 +178,7 @@ namespace Uniwill_Control_Utility.Views.Controls
         /// <summary>Dot fill per zone: disabled for OFF, dimmed while read-only, accent when editable.</summary>
         private void UpdateDotBrushes()
         {
-            var accent = FindBrush("AccentFillColorDefaultBrush", Brushes.Gray);
+            var accent = EditsMaximum ? MaximumBrush : FindBrush("AccentFillColorDefaultBrush", Brushes.Gray);
             var secondary = FindBrush("TextFillColorSecondaryBrush", Brushes.Gray);
             var disabled = FindBrush("TextFillColorDisabledBrush", Brushes.Gray);
 
@@ -200,12 +227,19 @@ namespace Uniwill_Control_Utility.Views.Controls
         /// <summary>Populate the editor from an EcFanCurve profile.</summary>
         public void SetCurve(EcFanCurve curve)
         {
-            for (int i = 0; i < _sliders.Count && i < curve.Duties.Count; i++)
-            {
-                // A saved curve can predate the 25 % EC floor; those duties are raised
-                // to the slider minimum on load (zone 0 keeps its own minimum of 0).
-                _sliders[i].Value = Math.Clamp(curve.Duties[i], (int)_sliders[i].Minimum, 100);
-            }
+            // A saved curve can predate the 25 % EC floor; those duties are raised
+            // to the slider minimum on load (zone 0 keeps its own minimum of 0).
+            _duties = curve.Duties.Select((duty, zone) => Math.Clamp(duty, (int)_sliders[zone].Minimum, 100)).ToArray();
+            _maxDuties = curve.MaxDuties?.ToArray();
+            ShowEditedCurve();
+        }
+
+        /// <summary>Puts the dots on the curve they move now.</summary>
+        private void ShowEditedCurve()
+        {
+            for (int i = 0; i < _sliders.Count; i++)
+                _sliders[i].Value = EditsMaximum ? MaximumOf(i) : _duties[i];
+            UpdateDotBrushes();
 
             // Clear the old curve line immediately so it doesn't persist while
             // slider thumbs animate to their new positions. Then defer the redraw
@@ -218,14 +252,20 @@ namespace Uniwill_Control_Utility.Views.Controls
             Dispatcher.InvokeAsync(() => InvalidateArrange(), DispatcherPriority.Background);
         }
 
-        /// <summary>Read the current slider values into an EcFanCurve.</summary>
+        /// <summary>The curve as edited, with its maximum.</summary>
         public EcFanCurve GetCurve()
         {
-            var curve = new EcFanCurve();
-            curve.Duties.Clear();
-            foreach (var slider in _sliders)
-                curve.Duties.Add((int)slider.Value);
-            return curve;
+            return EcFanCurve.FromDuties(string.Empty, _duties, _maxDuties);
+        }
+
+        /// <summary>Takes the dots over into the curve they move.</summary>
+        private void TakeEditedCurve()
+        {
+            int[] edited = _sliders.Select(slider => (int)slider.Value).ToArray();
+            if (!EditsMaximum)
+                _duties = edited;
+            else
+                _maxDuties = edited.SequenceEqual(_duties) ? null : edited;
         }
 
         private void Slider_MouseMove(object sender, MouseEventArgs e)
@@ -287,7 +327,16 @@ namespace Uniwill_Control_Utility.Views.Controls
             if (currentSlider is { IsKeyboardFocusWithin: false, IsMouseCaptureWithin: false })
                 return;
 
+            // The maximum never goes below the curve; the corrected value comes back here.
+            int duty = _duties[_sliders.IndexOf(currentSlider)];
+            if (EditsMaximum && currentSlider.Value < duty)
+            {
+                currentSlider.Value = duty;
+                return;
+            }
+
             VerifyMonotonicity(currentSlider);
+            TakeEditedCurve();
             InvalidateArrange();
             CurveChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -322,6 +371,8 @@ namespace Uniwill_Control_Utility.Views.Controls
             UpdateDotBrushes();
             DrawGraph();
         }
+
+        private Brush MaximumBrush => FindBrush("SystemFillColorCautionBrush", Brushes.Orange);
 
         /// <summary>Resolves a WPF-UI theme brush right now (so a theme switch can recolour a redraw).</summary>
         private Brush FindBrush(string key, Brush fallback) =>
@@ -370,9 +421,10 @@ namespace Uniwill_Control_Utility.Views.Controls
 
             var guidelineBrush = FindBrush("DividerStrokeColorDefaultBrush", GuidelineFallbackBrush);
 
-            var points = sliders
-                .Select(s => new Point(GetPointX(s), DutyToY((int)Math.Round(s.Value), height)))
+            Point[] PointsOf(Func<int, int> dutyOf) => sliders
+                .Select(s => new Point(GetPointX(s), DutyToY(dutyOf((int)s.Tag), height)))
                 .ToArray();
+            Point[] points = PointsOf(zone => _duties[zone]);
 
             if (points.Length < 2) return;
 
@@ -408,6 +460,18 @@ namespace Uniwill_Control_Utility.Views.Controls
                     Stroke = guidelineBrush,
                     StrokeThickness = 1,
                     Opacity = 0.6
+                });
+            }
+
+            if (HasMaximum)
+            {
+                _canvas.Children.Add(new Polyline
+                {
+                    StrokeThickness = 2,
+                    Stroke = MaximumBrush,
+                    StrokeDashArray = new DoubleCollection { 3, 2 },
+                    StrokeLineJoin = PenLineJoin.Round,
+                    Points = new PointCollection(PointsOf(MaximumOf))
                 });
             }
 

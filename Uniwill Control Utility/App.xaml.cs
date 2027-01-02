@@ -474,7 +474,9 @@ namespace Uniwill_Control_Utility
                         // app assembly references the hardware layer (the test suite's
                         // layering guard pins that).
                         services.AddSingleton<EngineClient>();
-                        services.AddSingleton<IFanCapability, FanCapability>();
+                        services.AddSingleton(provider =>
+                            new RaisedFanCapability(new FanCapability(provider.GetRequiredService<EngineClient>())));
+                        services.AddSingleton<IFanCapability>(provider => provider.GetRequiredService<RaisedFanCapability>());
                         services.AddSingleton<IPowerCapability, PowerCapability>();
                         services.AddSingleton<IGpuMuxCapability, GpuMuxCapability>();
                         services.AddSingleton<IKeyboardCapability, KeyboardCapability>();
@@ -580,6 +582,11 @@ namespace Uniwill_Control_Utility
                         // tuner reset it. Per-feature opt-in, off by default; the
                         // hosted loop is gated, throttled, and never queues onto
                         // a saturated engine domain.
+                        // Lifts a CPU choke: raises the limit that holds the clock down, for a
+                        // while. Off by default. The failsafe pauses it, so it comes first.
+                        services.AddSingleton<CpuThrottlingPreventionService>();
+                        services.AddHostedService(provider => provider.GetRequiredService<CpuThrottlingPreventionService>());
+
                         services.AddSingleton<PowerGuardianService>();
                         services.AddSingleton<ThermalFailsafeService>();
                         services.AddHostedService(provider => provider.GetRequiredService<ThermalFailsafeService>());
@@ -2031,6 +2038,15 @@ namespace Uniwill_Control_Utility
                 App._host?.Services.GetService<BetterRgbStreamService>()?.StopEngine("shutdown");
             }
             catch { /* best-effort during teardown */ }
+
+            // Raised CPU limits outlive the app, so the preset's own go back first. Waited on for
+            // as long as the engine may reasonably take.
+            try
+            {
+                if (App._host?.Services.GetService<CpuThrottlingPreventionService>() is { } prevention)
+                    Task.Run(prevention.ReleaseAsync).Wait(TimeSpan.FromSeconds(3));
+            }
+            catch { /* best-effort during teardown; the next preset apply writes them */ }
 
             // Stop the host on a background thread to avoid deadlock with Dispatcher.Invoke
             // calls from hosted services' StopAsync. The host's cancellation token ensures

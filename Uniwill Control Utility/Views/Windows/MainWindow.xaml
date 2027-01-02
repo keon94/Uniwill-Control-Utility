@@ -211,7 +211,7 @@ VerticalAlignment="Center"/>
             </ui:TitleBar.TrailingContent>
         </ui:TitleBar>
 
-        <!-- Active Preset: centred over the title bar. Only the warning sign is hit-testable, so
+        <!-- Active Preset: centred over the title bar. Only the signs are hit-testable, so
              the title bar still drags the window through the rest. Filled by MainWindow.ActivePreset.cs. -->
         <Grid Grid.Row="0"
               HorizontalAlignment="Center"
@@ -229,6 +229,7 @@ VerticalAlignment="Center"/>
                            IsHitTestVisible="False"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                 <controls:RunningPresetLabel FontSize="12" IsHitTestVisible="False" />
+                <controls:CpuRaisedSign />
                 <controls:PresetWarningSign />
             </StackPanel>
         </Grid>

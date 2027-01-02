@@ -109,6 +109,8 @@ namespace Uniwill_Control_Utility.Services
             CustomPreset applied = JsonSerializer.Deserialize<CustomPreset>(JsonSerializer.Serialize(WithStockPower(half, preset.Category, cooling)))!;
             if (!half.CpuFrequencyEnabled)
                 applied.CpuMinFrequencyMhz = applied.CpuMaxFrequencyMhz = 0;
+            if (!half.CpuPowerEnabled)
+                applied.CpuSustainedCeiling = applied.CpuTjMaxCeiling = 0;
             applied.CpuPowerEnabled = applied.CpuFrequencyEnabled = true;
             return applied;
         }
@@ -263,6 +265,9 @@ namespace Uniwill_Control_Utility.Services
             bool cpu = parts.HasFlag(TuningParts.Cpu);
             bool gpu = parts.HasFlag(TuningParts.Gpu);
 
+            if (cpu)
+                await ReleaseCpuLimitsAsync().ConfigureAwait(false);
+
             // 1b. One power state for the whole apply (AMD APU: the parts with a Curve
             // Optimizer and EC CPU limits). On battery past the envelope it carries the
             // clamped limits and the stock curve instead of the profile's CO.
@@ -300,7 +305,15 @@ namespace Uniwill_Control_Utility.Services
             //    off, leave them to the firmware mode.
             if (plan is not null && preset.CpuPowerEnabled && ThisLaptop.Supports(LaptopFeatures.CpuPower))
                 await ApplyEcCpuLimitsAsync(plan).ConfigureAwait(false);
+
+            if (plan is not null && preset.CpuPowerEnabled)
+                App.GetService<CpuThrottlingPreventionService>()?.Watch(new CpuLimitsInForce(
+                    plan.Limits.Pl1, plan.Limits.Pl2, (int)preset.CpuTjMax, (int)preset.CpuSustainedCeiling, (int)preset.CpuTjMaxCeiling));
         }
+
+        /// <summary>The CPU limits are about to be written: CPU Throttling Prevention lets go of them.</summary>
+        private static Task ReleaseCpuLimitsAsync() =>
+            App.GetService<CpuThrottlingPreventionService>()?.ReleaseAsync() ?? Task.CompletedTask;
 
         /// <summary>
         /// Asserts the category's OEM mode engine the OpenRevo way (mode index + trigger +
@@ -312,6 +325,8 @@ namespace Uniwill_Control_Utility.Services
         /// </summary>
         public static async Task ApplyFirmwareModeAsync(PresetCategory category)
         {
+            await ReleaseCpuLimitsAsync().ConfigureAwait(false);
+
             var ec = RyzenAdj_To_UCU.EcService;
             if (ec is null)
                 return;

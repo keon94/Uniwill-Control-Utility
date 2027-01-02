@@ -76,6 +76,7 @@ namespace Uniwill_Control_Utility.Views.Controls
             ConfigureFrequency();
             _ready = true;
             Loaded += OnLoaded;
+            Loaded += (_, _) => tbTwoThumbs.Visibility = RaisableLimit.IsRaisable ? Visibility.Visible : Visibility.Collapsed;
             Unloaded += OnUnloaded;
         }
 
@@ -476,9 +477,9 @@ namespace Uniwill_Control_Utility.Views.Controls
             _profileGpuDbOffset = gpuDbOffset;
 
             // SMU values
-            sdSustained.Value = sustained;
+            sdSustained.Show(sustained, 0);
             sdBoost.Value = boost;
-            sdTjMax.Value = tjMax;
+            sdTjMax.Show(tjMax, 0);
             frequencyWindow.Show(0, 0); // a Default lifts the floor and the cap
 
             // Curve Optimizer: a Default runs the stock curve
@@ -532,9 +533,9 @@ namespace Uniwill_Control_Utility.Views.Controls
 
         private void LoadCpu(CustomPreset preset)
         {
-            sdSustained.Value = preset.CpuSustained;
+            sdSustained.Show(preset.CpuSustained, preset.CpuSustainedCeiling);
             sdBoost.Value = preset.CpuBoost;
-            sdTjMax.Value = preset.CpuTjMax;
+            sdTjMax.Show(preset.CpuTjMax, preset.CpuTjMaxCeiling);
             sdIntelPl1.Value = preset.IntelPl1;
             sdIntelPl2.Value = preset.IntelPl2;
             sdIntelVolt.Value = preset.IntelVolt;
@@ -599,9 +600,11 @@ namespace Uniwill_Control_Utility.Views.Controls
         private void WriteCpuTo(CustomPreset preset)
         {
             preset.CpuPowerEnabled = !ShowSectionSwitches || togCpuPower.IsChecked == true;
-            preset.CpuSustained = sdSustained.Value;
+            preset.CpuSustained = sdSustained.Limit;
+            preset.CpuSustainedCeiling = sdSustained.Ceiling;
             preset.CpuBoost = sdBoost.Value;
-            preset.CpuTjMax = sdTjMax.Value;
+            preset.CpuTjMax = sdTjMax.Limit;
+            preset.CpuTjMaxCeiling = sdTjMax.Ceiling;
             preset.IntelPl1 = sdIntelPl1.Value;
             preset.IntelPl2 = sdIntelPl2.Value;
             preset.IntelVolt = sdIntelVolt.Value;
@@ -637,9 +640,9 @@ namespace Uniwill_Control_Utility.Views.Controls
         /// <summary>The summary reports what the user set or saved: take the controls' values.</summary>
         private void HoldValuesForSummary()
         {
-            _profileSustained = sdSustained.Value;
+            _profileSustained = sdSustained.Limit;
             _profileBoost = sdBoost.Value;
-            _profileTjMax = (int)sdTjMax.Value;
+            _profileTjMax = (int)sdTjMax.Limit;
             _profileCoCcd0 = (int)sdCoCcd0.Value;
             _profileCoCcd1 = (int)sdCoCcd1.Value;
             _profileIntelPl1 = sdIntelPl1.Value;
@@ -661,6 +664,12 @@ namespace Uniwill_Control_Utility.Views.Controls
         {
             if (sender == sdNvCore)
                 _userTouchedCoreSlider = true;
+            updateAllLabels();
+            RaiseEdited();
+        }
+
+        private void RaisableLimit_Edited(object? sender, EventArgs e)
+        {
             updateAllLabels();
             RaiseEdited();
         }
@@ -694,9 +703,7 @@ namespace Uniwill_Control_Utility.Views.Controls
             if (!_ready)
                 return;
 
-            lblSustained.Text = $"{sdSustained.Value:F0} W";
             lblBoost.Text = $"{sdBoost.Value:F0} W";
-            lblTjMax.Text = $"{sdTjMax.Value:F0} °C";
 
             lblIntelPl1.Text = $"{sdIntelPl1.Value:F0} W";
             lblIntelPl2.Text = $"{sdIntelPl2.Value:F0} W";
@@ -1054,15 +1061,15 @@ namespace Uniwill_Control_Utility.Views.Controls
             if (ThisLaptop.CeilingFor(ShownCooling) is not { } stock)
                 return; // nothing to compare with
 
-            Mark(noteSustained, sdSustained, stock.CpuSustained);
-            Mark(noteBoost, sdBoost, stock.CpuBoost);
-            Mark(noteIntelPl1, sdIntelPl1, stock.CpuSustained);
-            Mark(noteIntelPl2, sdIntelPl2, stock.CpuBoost);
-            Mark(noteNvPower, sdNvPower, stock.GpuTgp);
+            Mark(noteSustained, sdSustained.Highest, stock.CpuSustained);
+            Mark(noteBoost, sdBoost.Value, stock.CpuBoost);
+            Mark(noteIntelPl1, sdIntelPl1.Value, stock.CpuSustained);
+            Mark(noteIntelPl2, sdIntelPl2.Value, stock.CpuBoost);
+            Mark(noteNvPower, sdNvPower.Value, stock.GpuTgp);
 
-            static void Mark(TextBlock note, Slider limit, int stockWatts)
+            static void Mark(TextBlock note, double watts, int stockWatts)
             {
-                bool above = limit.Value > stockWatts;
+                bool above = watts > stockWatts;
                 note.Visibility = above ? Visibility.Visible : Visibility.Collapsed;
                 if (above)
                     note.Text = LocalizationService.Format("Above the stock limit of {0} W", stockWatts);

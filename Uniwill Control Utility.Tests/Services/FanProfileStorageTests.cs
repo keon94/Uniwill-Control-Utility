@@ -51,6 +51,18 @@ public sealed class FanProfileStorageTests
     }
 
     [Fact]
+    public void ACurvesMaximum_IsStoredWithIt_AndNeverReadsBelowTheCurve()
+    {
+        FanControlSettings air = FanControlSettingsService.Parse(AirOnly, CoolingVariant.Air);
+        Assert.Null(air.CurveOf("Custom").MaxDuties);
+
+        air.StoreCustomCurve("Custom", EcFanCurve.FromDuties("", air.CurveOf("Custom").Duties, [0, 0, 0, 0, 0, 0, 80, 90, 100, 100, 100]));
+        air = FanControlSettingsService.Parse(FanControlSettingsService.Merge(AirOnly, air), CoolingVariant.Air);
+
+        Assert.Equal([0, 25, 30, 35, 42, 50, 80, 94, 100, 100, 100], air.CurveOf("Custom").MaxDuties!);
+    }
+
+    [Fact]
     public void DeletingACurve_ReturnsThePickersThatHadItToBalanced()
     {
         FanControlSettings air = FanControlSettingsService.Parse(AirOnly, CoolingVariant.Air);

@@ -39,6 +39,7 @@ flowchart TB
 | `OverlayManagerService` | Overlay visibility, hooks, view model | Hosted-service start | Hosted-service stop |
 | `FpsMonitoringService` | RTSS reads or ETW session | Acquired by overlay | Lease release |
 | Flydigi HID / BLE, Watercooler | Input loops, heartbeats, reconnect, smart mode | Connection | Suspend/disconnect/disposal |
+| `CpuThrottlingPreventionService` | CPU clock each second (a Windows counter); temperature and power from the engine only while the clock is low | Switched on, on charger power, and a preset's own limits in force | Any of these ends; app exit puts the limits back |
 | `EngineLifecycle` | One-shot engine install/start at startup | Deferred at launch | Completes; the service outlives the app |
 
 `ShortcutService` (U-204) is not its own loop: chord matching runs inside `OverlayManagerService`'s global hook thread (one hook, one set of field lessons), and the matched action is queued on the UI dispatcher. The hook is installed when the overlay is enabled, the running game has its own overlay on, **or** at least one shortcut exists - a shortcut set does not die with the overlay toggle.

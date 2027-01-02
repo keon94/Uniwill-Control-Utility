@@ -67,7 +67,7 @@ public sealed class PresetApplyReportTests
             PresetApplyReport.Fail(PresetPart.Gpu, "mVolt+: voltage refused");
             return Task.CompletedTask;
         });
-        PresetWarningSign.Warning? warning = PresetWarningSign.For(PresetApplyReport.Latest);
+        TitleBarSign.Notice? warning = PresetWarningSign.For(PresetApplyReport.Latest);
 
         Assert.Equal("Turbo (Locked OC): not everything was applied", warning?.Heading);
         Assert.Equal("GPU: mVolt+: voltage refused", warning?.Lines.Single());

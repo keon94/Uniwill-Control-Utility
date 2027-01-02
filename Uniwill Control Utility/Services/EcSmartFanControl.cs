@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading;
@@ -304,7 +305,9 @@ namespace Uniwill_Control_Utility.Services
                 double filtered = ApplyEwmaFilter(rawTemp.Value);
 
                 // 3. Critical temperature overrides (always evaluate, even through hysteresis)
-                int targetDuty = EvaluateCurve(filtered);
+                int targetDuty = EvaluateCurve(filtered, _curve.Duties);
+                if (_ec is RaisedFanCapability raised)
+                    raised.SmartFanCeiling = EvaluateCurve(filtered, _curve.MaxDuties ?? _curve.Duties);
                 targetDuty = ApplyCriticalTempOverride(targetDuty, filtered);
 
                 // 4. Hysteresis deadzone check. A failed write clears the filter state,
@@ -520,21 +523,20 @@ namespace Uniwill_Control_Utility.Services
         /// <summary>
         /// Evaluates the fan curve at the given temperature and returns the duty (0-200).
         /// Uses linear interpolation between the nearest temperature thresholds.
-        /// Note: GetDuty() returns 0-100%, so we multiply by 2 to get the EC's 0-200 scale.
+        /// Note: the duties are 0-100%, so we multiply by 2 to get the EC's 0-200 scale.
         /// </summary>
-        private int EvaluateCurve(double temp)
+        private int EvaluateCurve(double temp, IReadOnlyList<int> duties)
         {
             if (_temperatures.Length < 2)
-                return _curve.GetDuty(0) * 2;
+                return duties[0] * 2;
 
             // Find the zone this temperature falls into
             int zoneIndex = FindZoneIndex(temp);
 
             // Get duties for this zone and the next (for interpolation).
-            // GetDuty() returns 0-100%, so convert to 0-200 scale.
-            int dutyLow = _curve.GetDuty(zoneIndex) * 2;
-            int dutyHigh = zoneIndex + 1 < _curve.Duties.Count
-                ? _curve.GetDuty(zoneIndex + 1) * 2
+            int dutyLow = duties[zoneIndex] * 2;
+            int dutyHigh = zoneIndex + 1 < duties.Count
+                ? duties[zoneIndex + 1] * 2
                 : dutyLow;
 
             // Get temperature bounds for interpolation

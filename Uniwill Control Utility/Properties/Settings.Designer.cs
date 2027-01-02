@@ -434,6 +434,70 @@ namespace Uniwill_Control_Utility.Properties {
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool CpuThrottlingPrevention {
+            get { return ((bool)(this["CpuThrottlingPrevention"])); }
+            set { this["CpuThrottlingPrevention"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("1500")]
+        public int CpuThrottlingClockMhz {
+            get { return ((int)(this["CpuThrottlingClockMhz"])); }
+            set { this["CpuThrottlingClockMhz"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("5")]
+        public int CpuThrottlingStepWatts {
+            get { return ((int)(this["CpuThrottlingStepWatts"])); }
+            set { this["CpuThrottlingStepWatts"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("5")]
+        public int CpuThrottlingStepCelsius {
+            get { return ((int)(this["CpuThrottlingStepCelsius"])); }
+            set { this["CpuThrottlingStepCelsius"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("10")]
+        public int CpuThrottlingStepFanPercent {
+            get { return ((int)(this["CpuThrottlingStepFanPercent"])); }
+            set { this["CpuThrottlingStepFanPercent"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool CpuThrottlingFanFirst {
+            get { return ((bool)(this["CpuThrottlingFanFirst"])); }
+            set { this["CpuThrottlingFanFirst"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("5")]
+        public int CpuThrottlingStepSeconds {
+            get { return ((int)(this["CpuThrottlingStepSeconds"])); }
+            set { this["CpuThrottlingStepSeconds"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("30")]
+        public int CpuThrottlingHoldSeconds {
+            get { return ((int)(this["CpuThrottlingHoldSeconds"])); }
+            set { this["CpuThrottlingHoldSeconds"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
         public bool ThermalFailsafeEnabled {
             get { return ((bool)(this["ThermalFailsafeEnabled"])); }
             set { this["ThermalFailsafeEnabled"] = value; }

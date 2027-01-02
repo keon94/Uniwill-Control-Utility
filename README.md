@@ -15,6 +15,7 @@ Related project on Linux: [OpenChassis](https://github.com/keon94/OpenChassis).
 - **Adaptive Mode, rebuilt.** A game gets its own settings only while it runs, whichever page is open. Add any `.exe` or folder, and remove the games you don't want handled.
 - **External GPU tuning.** mVolt+ can own the GPU, with each preset applying one of its profiles.
 - **Recovery.** After a crash, UCU starts in Office (Default) instead of the tuning that may have caused it. GPU tuning lost to a driver reset is applied again. A warning sign in the title bar lists what failed in the last preset switch, and **Reset dGPU** and **Reset iGPU** in Settings restart a stuck GPU.
+- **CPU Throttling Prevention.** A CPU held at its power or temperature limit can fall to 0.6 GHz. When that happens, UCU raises the limit step by step, up to a maximum you set in the preset, or runs the CPU fan faster, up to a second curve you draw over its fan curve. Once the clock holds, it all goes back. AMD only, off by default.
 - **A live Logs page**, with search.
 - **Base preset and overrides per game.** A game runs over a preset you choose. Each section has an **Override** switch: off, it shows the preset's values; on, the game has its own.
 - **Parent Mode.** Instead of a preset, a game can run over the settings of a folder entry that holds it: with "Games" set up for `C:\Games`, every game in it can inherit from "Games" and override only what differs.

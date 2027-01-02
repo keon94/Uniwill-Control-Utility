@@ -200,7 +200,7 @@
                                 </Grid>
                                 <Border Height="1" Margin="-58,12,-46,12"
         Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
-                                <controls:EcFanCurveEditor x:Name="FanCurveEditor" Margin="0,8,4,0" />
+                                <controls:EcFanCurveEditor x:Name="FanCurveEditor" IsForCpuFan="True" Margin="0,8,4,0" />
                         </StackPanel>
                     </ui:CardExpander>
 
@@ -361,7 +361,7 @@
                                                     Grid.Row="1"
                                                     Margin="-14,12,-14,12"
                                                     Background="{DynamicResource CardStrokeColorDefaultSolidBrush}" />
-                                            <controls:EcFanCurveEditor x:Name="CpuFanCurveEditor"
+                                            <controls:EcFanCurveEditor x:Name="CpuFanCurveEditor" IsForCpuFan="True"
                                                                Grid.Row="2" />
                                 </Grid>
                             </ui:CardControl.Header>

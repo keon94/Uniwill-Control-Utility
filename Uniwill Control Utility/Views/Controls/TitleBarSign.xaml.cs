@@ -6,67 +6,53 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Threading;
-using Uniwill_Control_Utility.Services;
 
 namespace Uniwill_Control_Utility.Views.Controls
 {
-    /// <summary>
-    /// The title bar's warning sign: shown while the last preset switch left something not applied
-    /// (<see cref="PresetApplyReport"/>), with the errors in its tooltip.
-    /// </summary>
-    public partial class PresetWarningSign : UserControl
+    /// <summary>A sign beside the title bar's Active Preset, with its reason in the tooltip. Hidden while it has none.</summary>
+    public abstract partial class TitleBarSign : UserControl
     {
         private HwndSource? _window;
 
-        public PresetWarningSign()
+        protected TitleBarSign(string glyph, string brush)
         {
             InitializeComponent();
+            icon.Glyph = glyph;
+            icon.SetResourceReference(ForegroundProperty, brush);
             Loaded += OnLoaded;
-            Unloaded += (_, _) => PresetApplyReport.LatestChanged -= OnReportChanged;
+            Unloaded += (_, _) => Unfollow(OnChange);
 
             // Only while it shows. The newest hook is asked first, and the title bar adds its own
             // once the window is drawn, so this waits for that.
             IsVisibleChanged += (_, _) => Dispatcher.BeginInvoke(HookWindow, DispatcherPriority.ContextIdle);
         }
 
-        public sealed record Warning(string Heading, IReadOnlyList<string> Lines);
+        public sealed record Notice(string Heading, IReadOnlyList<string> Lines);
 
-        /// <summary>What the tooltip says about a switch; null when all of it applied.</summary>
-        public static Warning? For(PresetApplyReport report)
-        {
-            IReadOnlyList<PresetProblem> problems = report.Problems;
-            return problems.Count == 0
-                ? null
-                : new Warning(
-                    LocalizationService.Format("{0}: not everything was applied", report.PresetName),
-                    problems.Select(p => $"{NameOf(p.Part)}: {p.Message}").ToArray());
-        }
+        /// <summary>What the sign has to say now; null hides it.</summary>
+        protected abstract Notice? Current { get; }
 
-        private static string NameOf(PresetPart part) => LocalizationService.Get(part switch
-        {
-            PresetPart.Cpu => "CPU",
-            PresetPart.Gpu => "GPU",
-            PresetPart.Fans => "Fans",
-            PresetPart.Lighting => "Lighting",
-            _ => "Preset",
-        });
+        /// <summary>Subscribes to whatever changes <see cref="Current"/>. Any thread may raise it.</summary>
+        protected abstract void Follow(EventHandler onChange);
+
+        protected abstract void Unfollow(EventHandler onChange);
 
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
-            PresetApplyReport.LatestChanged -= OnReportChanged; // Loaded can come twice
-            PresetApplyReport.LatestChanged += OnReportChanged;
+            Unfollow(OnChange); // Loaded can come twice
+            Follow(OnChange);
             Show();
         }
 
-        private void OnReportChanged(object? sender, EventArgs e) =>
+        private void OnChange(object? sender, EventArgs e) =>
             Dispatcher.BeginInvoke(Show, DispatcherPriority.Background);
 
         private void Show()
         {
-            Warning? warning = For(PresetApplyReport.Latest);
-            tip.DataContext = warning;
-            AutomationProperties.SetName(this, warning is null ? "" : string.Join(Environment.NewLine, warning.Lines.Prepend(warning.Heading)));
-            Visibility = warning is null ? Visibility.Collapsed : Visibility.Visible;
+            Notice? notice = Current;
+            tip.DataContext = notice;
+            AutomationProperties.SetName(this, notice is null ? "" : string.Join(Environment.NewLine, notice.Lines.Prepend(notice.Heading)));
+            Visibility = notice is null ? Visibility.Collapsed : Visibility.Visible;
         }
 
         private void HookWindow()

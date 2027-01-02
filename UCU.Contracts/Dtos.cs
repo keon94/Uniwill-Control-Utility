@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using UCU.Core.Ec;
 
 namespace UCU.Contracts
@@ -45,6 +46,13 @@ namespace UCU.Contracts
 
         /// <summary>Per-zone duty as a UI percentage (0-100); index 0 is the OFF zone.</summary>
         public IReadOnlyList<int> DutyPercentByZone { get; init; } = Array.Empty<int>();
+
+        /// <summary>
+        /// How fast each zone may run for a while on top of its duty; empty for no faster. The app
+        /// keeps to it, so it never goes to the engine.
+        /// </summary>
+        [JsonIgnore]
+        public IReadOnlyList<int> MaxDutyPercentByZone { get; init; } = Array.Empty<int>();
     }
 
     public sealed record ApplyCurveDto
