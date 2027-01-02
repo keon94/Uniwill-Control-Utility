@@ -1242,6 +1242,8 @@
   "Step time (seconds)": "Staptijd (seconden)",
   "Time between two steps, up or down": "Tijd tussen twee stappen, omhoog of omlaag",
   "Hold time (seconds)": "Wachttijd (seconden)",
+  "Longest hold time (× hold time)": "Langste wachttijd (× wachttijd)",
+  "The doubling stops at this many times the hold time. 1 means it never doubles.": "Het verdubbelen stopt bij dit veelvoud van de wachttijd. 1 betekent dat die nooit verdubbelt.",
   "How long the clock must hold before the steps are taken back. Doubles each time that chokes the CPU again.": "Hoe lang de klok moet standhouden voordat de stappen worden teruggedraaid. Verdubbelt telkens als dat de CPU weer verstikt.",
   "Sustained power and TjMax have two thumbs: the limit itself, and how far CPU Throttling Prevention may raise it for a while.": "Aanhoudend vermogen en TjMax hebben twee schuiven: de limiet zelf, en hoe ver CPU-throttling voorkomen die tijdelijk mag verhogen.",
   "Sustained power: {0} W instead of {1} W": "Aanhoudend vermogen: {0} W in plaats van {1} W",

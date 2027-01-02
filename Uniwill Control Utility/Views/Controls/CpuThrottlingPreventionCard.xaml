@@ -105,6 +105,9 @@
                 <controls:SettingNumberRow Setting="CpuThrottlingHoldSeconds" Minimum="5" Maximum="600" Step="5"
                                            Header="Hold time (seconds)"
                                            Message="How long the clock must hold before the steps are taken back. Doubles each time that chokes the CPU again." />
+                <controls:SettingNumberRow Setting="CpuThrottlingLongestHoldFactor" Minimum="1" Maximum="20"
+                                           Header="Longest hold time (× hold time)"
+                                           Message="The doubling stops at this many times the hold time. 1 means it never doubles." />
             </StackPanel>
         </StackPanel>
     </ui:CardExpander>

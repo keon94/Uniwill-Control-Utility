@@ -16,11 +16,12 @@ namespace UCU.Core.Supervision
     /// <summary>
     /// When the CPU counts as choked, and how the relief moves. <paramref name="MaxFanPercent"/> is
     /// the room the fan has at the temperature of the sample; <paramref name="FanFirst"/> uses it
-    /// before TjMax goes up, instead of after.
+    /// before TjMax goes up, instead of after. The hold time doubles with each step down that fails,
+    /// up to <paramref name="LongestHoldFactor"/> times itself.
     /// </summary>
     public sealed record CpuChokeOptions(
         int ClockMhz, int StepWatts, int StepCelsius, int StepFanPercent, int MaxFanPercent, bool FanFirst,
-        TimeSpan StepTime, TimeSpan HoldTime);
+        TimeSpan StepTime, TimeSpan HoldTime, int LongestHoldFactor);
 
     /// <summary>Choked; healthy, but the hold time still runs; or on the way back to normal.</summary>
     public enum CpuChokePhase { Throttling, Stabilizing, CoolingOff }
@@ -53,8 +54,6 @@ namespace UCU.Core.Supervision
 
         /// <summary>Package power swings around its limit, so this close counts as on it.</summary>
         private const int PowerMarginWatts = 3;
-
-        private static readonly TimeSpan LongestHold = TimeSpan.FromMinutes(10);
 
         private readonly int _maxWatts;
         private readonly int _maxTjMax;
@@ -132,7 +131,7 @@ namespace UCU.Core.Supervision
 
             bool stepDownFailed = !wasChoked && _lastStepWasDown && now - _lastStep < _hold;
             if (!wasChoked)
-                _hold = stepDownFailed ? Shorter(_hold * 2, LongestHold) : options.HoldTime;
+                _hold = stepDownFailed ? Shorter(_hold * 2, options.HoldTime * options.LongestHoldFactor) : options.HoldTime;
             return (stepDownFailed || now - _lastStep >= options.StepTime) && MoveTo(StepUp(options), down: false, now);
         }
 

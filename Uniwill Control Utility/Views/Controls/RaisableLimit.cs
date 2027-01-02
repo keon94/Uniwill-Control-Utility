@@ -13,10 +13,10 @@ namespace Uniwill_Control_Utility.Views.Controls;
 /// </summary>
 public sealed class RaisableLimit : StackPanel
 {
-    private const double Step = 5;
+    private const double Step = 1; // the limits are whole watts and degrees
 
     private readonly TextBlock _label = new() { Width = 92, Margin = new Thickness(0, 0, 8, 0), TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Slider _single = new() { Width = 140, TickFrequency = Step, IsSnapToTickEnabled = true, TickPlacement = TickPlacement.Both, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Slider _single = new() { Width = 140, TickFrequency = Step, IsSnapToTickEnabled = true, VerticalAlignment = VerticalAlignment.Center };
     private readonly RangeSlider _both = new() { Width = 140, VerticalAlignment = VerticalAlignment.Center };
     private double _ceiling;
     private bool _showing;

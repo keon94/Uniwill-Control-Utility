@@ -1242,6 +1242,8 @@
   "Step time (seconds)": "เวลาต่อขั้น (วินาที)",
   "Time between two steps, up or down": "เวลาระหว่างสองขั้น ขึ้นหรือลง",
   "Hold time (seconds)": "เวลาคงตัว (วินาที)",
+  "Longest hold time (× hold time)": "เวลาคงที่นานที่สุด (× เวลาคงที่)",
+  "The doubling stops at this many times the hold time. 1 means it never doubles.": "การเพิ่มเป็นสองเท่าจะหยุดที่จำนวนเท่านี้ของเวลาคงที่ 1 หมายถึงไม่เพิ่มเลย",
   "How long the clock must hold before the steps are taken back. Doubles each time that chokes the CPU again.": "ความเร็วต้องคงอยู่นานเท่าใดก่อนถอยขั้นกลับ จะเพิ่มเป็นสองเท่าทุกครั้งที่ทำให้ CPU ถูกบีบอีก",
   "Sustained power and TjMax have two thumbs: the limit itself, and how far CPU Throttling Prevention may raise it for a while.": "พลังงานต่อเนื่องและ TjMax มีตัวเลื่อนสองตัว: ขีดจำกัดเอง และระดับที่การป้องกัน CPU ถูกบีบความเร็วเพิ่มให้ได้ชั่วคราว",
   "Sustained power: {0} W instead of {1} W": "พลังงานต่อเนื่อง: {0} W แทน {1} W",

@@ -1242,6 +1242,8 @@
   "Step time (seconds)": "步进时间（秒）",
   "Time between two steps, up or down": "两步之间的时间，上调或下调",
   "Hold time (seconds)": "保持时间（秒）",
+  "Longest hold time (× hold time)": "最长保持时间（× 保持时间）",
+  "The doubling stops at this many times the hold time. 1 means it never doubles.": "加倍到保持时间的此倍数为止。1 表示从不加倍。",
   "How long the clock must hold before the steps are taken back. Doubles each time that chokes the CPU again.": "频率须保持多久才撤回这些步进。每次撤回后 CPU 再次被压制，时间加倍。",
   "Sustained power and TjMax have two thumbs: the limit itself, and how far CPU Throttling Prevention may raise it for a while.": "持续功率和 TjMax 有两个滑块：限制本身，以及 CPU 降频防护可暂时将其提高到的位置。",
   "Sustained power: {0} W instead of {1} W": "持续功率：{0} W，而非 {1} W",

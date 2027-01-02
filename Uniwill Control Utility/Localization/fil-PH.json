@@ -1242,6 +1242,8 @@
   "Step time (seconds)": "Oras ng hakbang (segundo)",
   "Time between two steps, up or down": "Oras sa pagitan ng dalawang hakbang, pataas o pababa",
   "Hold time (seconds)": "Oras ng paghawak (segundo)",
+  "Longest hold time (× hold time)": "Pinakamahabang hold time (× hold time)",
+  "The doubling stops at this many times the hold time. 1 means it never doubles.": "Humihinto ang pagdodoble sa ganitong dami ng beses ng hold time. Ang 1 ay nangangahulugang hindi ito kailanman dumodoble.",
   "How long the clock must hold before the steps are taken back. Doubles each time that chokes the CPU again.": "Gaano katagal dapat manatili ang clock bago bawiin ang mga hakbang. Dumodoble tuwing masasakal muli ang CPU dahil dito.",
   "Sustained power and TjMax have two thumbs: the limit itself, and how far CPU Throttling Prevention may raise it for a while.": "May dalawang thumb ang sustained power at TjMax: ang limit mismo, at kung hanggang saan ito maitataas nang pansamantala ng Pag-iwas sa CPU Throttling.",
   "Sustained power: {0} W instead of {1} W": "Sustained power: {0} W sa halip na {1} W",

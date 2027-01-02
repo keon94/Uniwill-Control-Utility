@@ -1242,6 +1242,8 @@
   "Step time (seconds)": "زمن الخطوة (بالثواني)",
   "Time between two steps, up or down": "الوقت بين خطوتين، صعودًا أو نزولًا",
   "Hold time (seconds)": "زمن الثبات (بالثواني)",
+  "Longest hold time (× hold time)": "أطول مدة ثبات (× مدة الثبات)",
+  "The doubling stops at this many times the hold time. 1 means it never doubles.": "تتوقف المضاعفة عند هذا العدد من أمثال مدة الثبات. 1 يعني عدم المضاعفة أبدًا.",
   "How long the clock must hold before the steps are taken back. Doubles each time that chokes the CPU again.": "المدة التي يجب أن يثبت فيها التردد قبل التراجع عن الخطوات. تتضاعف كلما اختنق المعالج من جديد بسبب ذلك.",
   "Sustained power and TjMax have two thumbs: the limit itself, and how far CPU Throttling Prevention may raise it for a while.": "للطاقة المستدامة وTjMax مقبضان: الحد نفسه، والمدى الذي يمكن لمنع خنق المعالج رفعه إليه لفترة.",
   "Sustained power: {0} W instead of {1} W": "الطاقة المستدامة: {0} W بدلًا من {1} W",

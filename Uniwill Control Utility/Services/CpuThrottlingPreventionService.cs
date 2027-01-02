@@ -138,7 +138,7 @@ namespace Uniwill_Control_Utility.Services
                 return new CpuChokeOptions(
                     s.CpuThrottlingClockMhz, s.CpuThrottlingStepWatts, s.CpuThrottlingStepCelsius,
                     s.CpuThrottlingStepFanPercent, MaxFanPercent: 0, s.CpuThrottlingFanFirst,
-                    TimeSpan.FromSeconds(s.CpuThrottlingStepSeconds), TimeSpan.FromSeconds(s.CpuThrottlingHoldSeconds));
+                    TimeSpan.FromSeconds(s.CpuThrottlingStepSeconds), TimeSpan.FromSeconds(s.CpuThrottlingHoldSeconds), s.CpuThrottlingLongestHoldFactor);
             }
         }
 

@@ -1242,6 +1242,8 @@
   "Step time (seconds)": "Час кроку (секунди)",
   "Time between two steps, up or down": "Час між двома кроками, вгору чи вниз",
   "Hold time (seconds)": "Час утримання (секунди)",
+  "Longest hold time (× hold time)": "Найдовший час утримання (× час утримання)",
+  "The doubling stops at this many times the hold time. 1 means it never doubles.": "Подвоєння припиняється на цьому кратному часу утримання. 1 означає, що він ніколи не подвоюється.",
   "How long the clock must hold before the steps are taken back. Doubles each time that chokes the CPU again.": "Скільки частота має протриматися, перш ніж кроки скасовуються. Подвоюється щоразу, коли це знову душить CPU.",
   "Sustained power and TjMax have two thumbs: the limit itself, and how far CPU Throttling Prevention may raise it for a while.": "Тривала потужність і TjMax мають два повзунки: сам ліміт і те, наскільки захист від тротлінгу CPU може підняти його на деякий час.",
   "Sustained power: {0} W instead of {1} W": "Тривала потужність: {0} Вт замість {1} Вт",

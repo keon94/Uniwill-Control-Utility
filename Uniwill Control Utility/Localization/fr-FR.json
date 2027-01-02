@@ -1242,6 +1242,8 @@
   "Step time (seconds)": "Durée d'un pas (secondes)",
   "Time between two steps, up or down": "Temps entre deux pas, vers le haut ou vers le bas",
   "Hold time (seconds)": "Durée de maintien (secondes)",
+  "Longest hold time (× hold time)": "Durée de maintien maximale (× durée de maintien)",
+  "The doubling stops at this many times the hold time. 1 means it never doubles.": "Le doublement s'arrête à ce multiple de la durée de maintien. 1 signifie qu'elle ne double jamais.",
   "How long the clock must hold before the steps are taken back. Doubles each time that chokes the CPU again.": "Combien de temps la fréquence doit tenir avant d'annuler les pas. Double chaque fois que cela étouffe de nouveau le CPU.",
   "Sustained power and TjMax have two thumbs: the limit itself, and how far CPU Throttling Prevention may raise it for a while.": "La puissance soutenue et TjMax ont deux curseurs : la limite elle-même, et jusqu'où la prévention du bridage CPU peut la relever pour un temps.",
   "Sustained power: {0} W instead of {1} W": "Puissance soutenue : {0} W au lieu de {1} W",
