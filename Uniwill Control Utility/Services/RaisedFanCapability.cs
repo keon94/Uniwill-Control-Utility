@@ -26,13 +26,16 @@ namespace Uniwill_Control_Utility.Services
         /// <summary>Writes the running curve with the increase of that moment; null while the firmware runs the fans.</summary>
         private Func<CancellationToken, Task>? _writeCurve;
 
-        /// <summary>The running curve's <see cref="CpuHeadroomAt"/>.</summary>
-        private Func<int, int> _headroomAt = _ => 0;
+        /// <summary>The running curve's duty and maximum at a temperature, in percent; null when not known.</summary>
+        private Func<int, (int Duty, int Max)?> _curveAt = _ => null;
 
         public RaisedFanCapability(IFanCapability fan) => _fan = fan;
 
         /// <summary>How far the CPU fan's running curve is below its maximum at a temperature, in points of duty.</summary>
-        public int CpuHeadroomAt(int celsius) => _headroomAt(celsius);
+        public int CpuHeadroomAt(int celsius) => _curveAt(celsius) is { } at ? at.Max - at.Duty : 0;
+
+        /// <summary>The CPU fan's duty at a temperature with an increase, in percent; null while no curve of ours runs.</summary>
+        public int? CpuDutyAt(int celsius, int increase) => _curveAt(celsius) is { } at ? Math.Min(at.Duty + increase, at.Max) : null;
 
         /// <summary>
         /// The Smart Fan loop's maximum duty at the temperature it reads now, 0-200. Its tables hold
@@ -61,13 +64,13 @@ namespace Uniwill_Control_Utility.Services
 
         public Task ApplyCurveAsync(FanCurveDto cpu, FanCurveDto gpu, int[]? cpuTemps = null, int[]? gpuTemps = null,
             CancellationToken cancellationToken = default) =>
-            WriteAsync(ct => _fan.ApplyCurveAsync(Raise(cpu), gpu, cpuTemps, gpuTemps, ct), celsius => HeadroomOf(cpu, cpuTemps ?? EcFanCurve.CpuTemperatures, celsius), cancellationToken);
+            WriteAsync(ct => _fan.ApplyCurveAsync(Raise(cpu), gpu, cpuTemps, gpuTemps, ct), celsius => At(cpu, cpuTemps ?? EcFanCurve.CpuTemperatures, celsius), cancellationToken);
 
         public Task ApplySmartFanCurveAsync(SmartFanCurveDto curve, CancellationToken cancellationToken = default) =>
-            WriteAsync(ct => _fan.ApplySmartFanCurveAsync(curve with { CpuDuty = Raise(curve.CpuDuty) }, ct), _ => HeadroomOf(curve.CpuDuty), cancellationToken);
+            WriteAsync(ct => _fan.ApplySmartFanCurveAsync(curve with { CpuDuty = Raise(curve.CpuDuty) }, ct), _ => At(curve.CpuDuty), cancellationToken);
 
         public Task ApplySmartFanDutyAsync(byte[] cpuDuty, byte[] gpuDuty, CancellationToken cancellationToken = default) =>
-            WriteAsync(ct => _fan.ApplySmartFanDutyAsync(Raise(cpuDuty), gpuDuty, ct), _ => HeadroomOf(cpuDuty), cancellationToken);
+            WriteAsync(ct => _fan.ApplySmartFanDutyAsync(Raise(cpuDuty), gpuDuty, ct), _ => At(cpuDuty), cancellationToken);
 
         public Task RestoreAutoControlAsync(CancellationToken cancellationToken = default) =>
             LeaveCurveAsync(_fan.RestoreAutoControlAsync, cancellationToken);
@@ -83,12 +86,12 @@ namespace Uniwill_Control_Utility.Services
 
         public Task UnlockManualModeAsync(CancellationToken cancellationToken = default) => _fan.UnlockManualModeAsync(cancellationToken);
 
-        private async Task WriteAsync(Func<CancellationToken, Task> write, Func<int, int> headroomAt, CancellationToken cancellationToken)
+        private async Task WriteAsync(Func<CancellationToken, Task> write, Func<int, (int Duty, int Max)?> curveAt, CancellationToken cancellationToken)
         {
             await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                (_writeCurve, _headroomAt) = (write, headroomAt);
+                (_writeCurve, _curveAt) = (write, curveAt);
                 await write(cancellationToken).ConfigureAwait(false);
             }
             finally
@@ -102,7 +105,7 @@ namespace Uniwill_Control_Utility.Services
             await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                (_writeCurve, _headroomAt) = (null, _ => 0);
+                (_writeCurve, _curveAt) = (null, _ => null);
                 await leave(cancellationToken).ConfigureAwait(false);
             }
             finally
@@ -111,15 +114,18 @@ namespace Uniwill_Control_Utility.Services
             }
         }
 
-        private static int HeadroomOf(FanCurveDto curve, int[] temps, int celsius)
+        private static (int Duty, int Max)? At(FanCurveDto curve, int[] temps, int celsius)
         {
             int zone = Array.FindLastIndex(temps, from => celsius >= from);
-            return zone > 0 && zone < curve.MaxDutyPercentByZone.Count
-                ? Math.Max(0, curve.MaxDutyPercentByZone[zone] - curve.DutyPercentByZone[zone])
-                : 0;
+            if (zone < 0 || zone >= curve.DutyPercentByZone.Count)
+                return null;
+
+            int duty = curve.DutyPercentByZone[zone];
+            bool hasMaximum = zone > 0 && zone < curve.MaxDutyPercentByZone.Count;
+            return (duty, hasMaximum ? Math.Max(duty, curve.MaxDutyPercentByZone[zone]) : duty);
         }
 
-        private int HeadroomOf(byte[] duty) => Math.Max(0, (SmartFanCeiling - duty[1]) / DutyPerPercent);
+        private (int Duty, int Max)? At(byte[] duty) => (duty[1] / DutyPerPercent, Math.Max(duty[1], SmartFanCeiling) / DutyPerPercent);
 
         private FanCurveDto Raise(FanCurveDto curve) => _percent == 0 || curve.MaxDutyPercentByZone.Count == 0
             ? curve

@@ -22,6 +22,15 @@ namespace UCU.Core.Supervision
         int ClockMhz, int StepWatts, int StepCelsius, int StepFanPercent, int MaxFanPercent, bool FanFirst,
         TimeSpan StepTime, TimeSpan HoldTime);
 
+    /// <summary>Choked; healthy, but the hold time still runs; or on the way back to normal.</summary>
+    public enum CpuChokePhase { Throttling, Stabilizing, CoolingOff }
+
+    /// <summary>
+    /// The next move if the phase lasts: to <paramref name="Next"/>, which is the relief of now when
+    /// there is no room left, in <paramref name="DueIn"/>.
+    /// </summary>
+    public sealed record CpuChokeOutlook(CpuChokePhase Phase, CpuRelief Next, TimeSpan DueIn);
+
     /// <summary>
     /// Lifts a CPU choke. A CPU held above its TjMax, or on too small a power limit, falls to a
     /// fraction of its base clock (0.6 GHz on a 9955HX3D) instead of slowing a little. While the
@@ -52,6 +61,7 @@ namespace UCU.Core.Supervision
 
         private readonly Queue<(DateTime At, bool Choked)> _recent = new(); // the last step time
         private bool _isChoked;
+        private (bool TooHot, bool AtPower) _cause; // of the last choked second
         private DateTime _lastChoked;
         private DateTime _lastStep;
         private bool _lastStepWasDown;
@@ -73,6 +83,9 @@ namespace UCU.Core.Supervision
 
         public bool IsRaised => Current != Normal;
 
+        /// <summary>What comes next, as of the last sample; null while there is nothing to do.</summary>
+        public CpuChokeOutlook? Outlook { get; private set; }
+
         /// <summary>Whether a clock this low, at this load, can be a choke at all.</summary>
         public static bool IsCollapsed(int clockMhz, int loadPercent, CpuChokeOptions options) =>
             clockMhz > 0 && clockMhz < options.ClockMhz && loadPercent >= MinLoadPercent;
@@ -83,11 +96,31 @@ namespace UCU.Core.Supervision
         /// </summary>
         public bool Advance(CpuLoadSample sample, CpuChokeOptions options, DateTime now)
         {
+            bool moved = MoveIfDue(sample, options, now);
+            Outlook = LookAhead(options, now);
+            return moved;
+        }
+
+        private CpuChokeOutlook? LookAhead(CpuChokeOptions options, DateTime now)
+        {
+            if (_isChoked)
+                return new CpuChokeOutlook(CpuChokePhase.Throttling, StepUp(options), _lastStep + options.StepTime - now);
+            if (!IsRaised)
+                return null;
+
+            CpuChokePhase phase = IsOnTheWayDown ? CpuChokePhase.CoolingOff : CpuChokePhase.Stabilizing;
+            return new CpuChokeOutlook(phase, StepDown(options), NextStepDown(options) - now);
+        }
+
+        private bool MoveIfDue(CpuLoadSample sample, CpuChokeOptions options, DateTime now)
+        {
             bool collapsed = IsCollapsed(sample.ClockMhz, sample.LoadPercent, options);
             bool tooHot = collapsed && sample.TemperatureCelsius >= Current.TjMaxCelsius;
             bool atPower = collapsed && sample.PowerWatts >= Current.SustainedWatts - PowerMarginWatts;
 
             bool chokedNow = tooHot || atPower;
+            if (chokedNow)
+                _cause = (tooHot, atPower);
             bool wasChoked = _isChoked;
             _isChoked = IsTrend(chokedNow, options.StepTime, now);
             if (_isChoked)
@@ -95,12 +128,12 @@ namespace UCU.Core.Supervision
             if (chokedNow != _isChoked)
                 return false; // one second against the trend
             if (!_isChoked)
-                return StepDown(options, now);
+                return IsRaised && now >= NextStepDown(options) && MoveTo(StepDown(options), down: true, now);
 
             bool stepDownFailed = !wasChoked && _lastStepWasDown && now - _lastStep < _hold;
             if (!wasChoked)
                 _hold = stepDownFailed ? Shorter(_hold * 2, LongestHold) : options.HoldTime;
-            return (stepDownFailed || now - _lastStep >= options.StepTime) && StepUp(tooHot, atPower, options, now);
+            return (stepDownFailed || now - _lastStep >= options.StepTime) && MoveTo(StepUp(options), down: false, now);
         }
 
         /// <summary>Whether more than half of the last <paramref name="window"/> was choked, at one sample a second.</summary>
@@ -112,38 +145,33 @@ namespace UCU.Core.Supervision
             return _recent.Count(sample => sample.Choked) > window.TotalSeconds / 2;
         }
 
-        private bool StepUp(bool tooHot, bool atPower, CpuChokeOptions options, DateTime now)
+        private bool IsOnTheWayDown => _lastStepWasDown && _lastChoked <= _lastStep;
+
+        private DateTime NextStepDown(CpuChokeOptions options) => IsOnTheWayDown
+            ? _lastStep + options.StepTime
+            : (_lastStep > _lastChoked ? _lastStep : _lastChoked) + _hold;
+
+        private CpuRelief StepUp(CpuChokeOptions options)
         {
             CpuRelief next = Current;
-            if (atPower)
+            if (_cause.AtPower)
                 next = next with { SustainedWatts = Math.Min(next.SustainedWatts + options.StepWatts, _maxWatts) };
-            if (tooHot)
-            {
-                int tjMax = Math.Min(next.TjMaxCelsius + options.StepCelsius, _maxTjMax);
-                int fan = Math.Max(next.FanPercent, Math.Min(next.FanPercent + options.StepFanPercent, options.MaxFanPercent));
-                bool useFan = fan > next.FanPercent && (options.FanFirst || tjMax == next.TjMaxCelsius);
-                next = useFan ? next with { FanPercent = fan } : next with { TjMaxCelsius = tjMax };
-            }
+            if (!_cause.TooHot)
+                return next;
 
-            return MoveTo(next, down: false, now);
+            int tjMax = Math.Min(next.TjMaxCelsius + options.StepCelsius, _maxTjMax);
+            int fan = Math.Max(next.FanPercent, Math.Min(next.FanPercent + options.StepFanPercent, options.MaxFanPercent));
+            bool useFan = fan > next.FanPercent && (options.FanFirst || tjMax == next.TjMaxCelsius);
+            return useFan ? next with { FanPercent = fan } : next with { TjMaxCelsius = tjMax };
         }
 
-        private bool StepDown(CpuChokeOptions options, DateTime now)
+        private CpuRelief StepDown(CpuChokeOptions options)
         {
-            bool onTheWayDown = _lastStepWasDown && _lastChoked <= _lastStep;
-            bool isDue = onTheWayDown
-                ? now - _lastStep >= options.StepTime
-                : now - _lastStep >= _hold && now - _lastChoked >= _hold;
-            if (!IsRaised || !isDue)
-                return false;
-
             CpuRelief next = Current with { SustainedWatts = Math.Max(Current.SustainedWatts - options.StepWatts, Normal.SustainedWatts) };
             bool tjMaxIsRaised = Current.TjMaxCelsius > Normal.TjMaxCelsius;
-            if (Current.FanPercent > 0 && !(options.FanFirst && tjMaxIsRaised))
-                next = next with { FanPercent = options.StepFanPercent > 0 ? Math.Max(Current.FanPercent - options.StepFanPercent, 0) : 0 };
-            else
-                next = next with { TjMaxCelsius = Math.Max(Current.TjMaxCelsius - options.StepCelsius, Normal.TjMaxCelsius) };
-            return MoveTo(next, down: true, now);
+            return Current.FanPercent > 0 && !(options.FanFirst && tjMaxIsRaised)
+                ? next with { FanPercent = options.StepFanPercent > 0 ? Math.Max(Current.FanPercent - options.StepFanPercent, 0) : 0 }
+                : next with { TjMaxCelsius = Math.Max(Current.TjMaxCelsius - options.StepCelsius, Normal.TjMaxCelsius) };
         }
 
         private bool MoveTo(CpuRelief next, bool down, DateTime now)

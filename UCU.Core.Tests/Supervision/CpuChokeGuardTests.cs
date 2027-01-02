@@ -113,6 +113,32 @@ public sealed class CpuChokeGuardTests
     }
 
     [Fact]
+    public void EveryMove_IsWhatTheOutlookSaidASecondBefore()
+    {
+        var phases = new List<CpuChokePhase?>();
+        After(3, TooHot); // the first raise, which nothing can announce
+        for (int second = 0; second < 90; second++)
+        {
+            (CpuRelief before, CpuChokeOutlook? outlook) = (_guard.Current, _guard.Outlook);
+            if (phases.LastOrDefault() != outlook?.Phase)
+                phases.Add(outlook?.Phase);
+
+            CpuRelief after = After(1, second < 30 ? TooHot with { TemperatureCelsius = 99 } : Fine);
+            if (after != before)
+                Assert.Equal((after, TimeSpan.FromSeconds(1)), (outlook!.Next, outlook.DueIn));
+        }
+
+        Assert.Equal([CpuChokePhase.Throttling, CpuChokePhase.Stabilizing, CpuChokePhase.CoolingOff, null], phases);
+    }
+
+    [Fact]
+    public void WithNoRoomLeft_TheOutlookStaysWhereItIs()
+    {
+        After(60, TooHot with { TemperatureCelsius = 99 });
+        Assert.Equal(_guard.Current, _guard.Outlook?.Next);
+    }
+
+    [Fact]
     public void WithoutRoomAboveTheLimits_OnlyTheFanHelps()
     {
         var guard = new CpuChokeGuard(95, 85, maxSustainedWatts: 0, maxTjMaxCelsius: 0);
