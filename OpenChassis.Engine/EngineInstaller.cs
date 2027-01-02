@@ -974,17 +974,11 @@ namespace OpenChassis.Engine
         }
 
         /// <summary>
-        /// Remove the per-user Velopack root (AppData\Local\OpenChassis)
-        /// from every profile on the machine. The ghost root is the fuel of
-        /// Velopack's registration-repair /x storm (field-proven: a GUI install
-        /// recreated it, the app's UpdateManager /x-ed the live registrations
-        /// four minutes later, and the uninstall sentinel - contractually
-        /// trusting vanished registrations plus genuine removal events - ran
-        /// the sweep under a running app). An uninstall that leaves the roots
-        /// behind re-poisons the next install for every user of this machine,
-        /// so the sweep enumerates ProfileList and deletes each profile's root;
-        /// SYSTEM reaches every hive. Best effort: a locked profile directory
-        /// is a cosmetic leftover, never a sweep failure.
+        /// Removes what Velopack left in every user's AppData\Local\OpenChassis. Velopack
+        /// takes such a per-user copy as a reason to "repair" the machine-wide install with
+        /// msiexec /x, so a leftover would break the next install. The app keeps its own
+        /// logs and state in the same folder; those stay, as the settings do. Best effort:
+        /// a locked profile is a cosmetic leftover, never a failed uninstall.
         /// </summary>
         private static void DeleteUserVelopackRoots()
         {
@@ -1016,12 +1010,12 @@ namespace OpenChassis.Engine
                         if (!Directory.Exists(root))
                             continue;
 
-                        Directory.Delete(root, recursive: true);
-                        Log.Debug("[EngineInstaller] per-user Velopack root removed: {Root}", root);
+                        DeleteVelopackFiles(root);
+                        Log.Debug("[EngineInstaller] per-user Velopack files removed: {Root}", root);
                     }
                     catch (Exception ex)
                     {
-                        Log.Debug(ex, "[EngineInstaller] per-user Velopack root not removed for {Sid}", sid);
+                        Log.Debug(ex, "[EngineInstaller] per-user Velopack files not removed for {Sid}", sid);
                     }
                 }
             }
@@ -1029,6 +1023,21 @@ namespace OpenChassis.Engine
             {
                 Log.Debug(ex, "[EngineInstaller] ProfileList not opened for the Velopack root sweep");
             }
+        }
+
+        /// <summary>Deletes Velopack's own entries in a folder, and the folder if nothing else is in it.</summary>
+        internal static void DeleteVelopackFiles(string root)
+        {
+            foreach (string folder in new[] { "current", "packages" })
+            {
+                string path = Path.Combine(root, folder);
+                if (Directory.Exists(path))
+                    Directory.Delete(path, recursive: true);
+            }
+
+            File.Delete(Path.Combine(root, "Update.exe"));
+            if (!Directory.EnumerateFileSystemEntries(root).Any())
+                Directory.Delete(root);
         }
 
         /// <summary>

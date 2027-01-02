@@ -124,8 +124,7 @@ path. Each shipped route needs its own pass.
 - Install the MSI on a clean Windows account (Program Files, elevated).
   The MSI is the shipped installer (Windows Installer auto-elevates on
   double-click). `*-Setup.exe` runs the same MSI after its runtime check
-  (pack.ps1 step 4d). An older vpk-built Setup can have left a per-user copy in
-  `%LOCALAPPDATA%\OpenChassis`; delete it.
+  (pack.ps1 step 4d).
 - Install location: vpk's wizard has no destination page (its BrowseDlg
   is unreachable); the supported override is
   `msiexec /i app.msi VELOPACK_INSTALLDIR="D:\OpenChassis"`, documented in the
