@@ -96,7 +96,7 @@
                 <controls:SettingNumberRow Setting="CpuThrottlingStepCelsius" Minimum="1" Maximum="15"
                                            Header="TjMax step (°C)"
                                            Message="Added to TjMax while the CPU is too hot for it" />
-                <controls:SettingNumberRow Setting="CpuThrottlingStepFanPercent" Minimum="0" Maximum="50" Step="5"
+                <controls:SettingNumberRow Setting="CpuThrottlingStepFanPercent" Minimum="0" Maximum="50"
                                            Header="CPU fan step (%)"
                                            Message="Added to the CPU fan's curve while the CPU is too hot, up to the TjMax Fan Boost curve in Fan Control. 0 leaves the fan alone." />
                 <controls:SettingNumberRow Setting="CpuThrottlingStepSeconds" Minimum="1" Maximum="60"

@@ -127,7 +127,7 @@
       <Value Profile="(Default)">1</Value>
     </Setting>
     <Setting Name="CpuThrottlingStepFanPercent" Type="System.Int32" Scope="User">
-      <Value Profile="(Default)">10</Value>
+      <Value Profile="(Default)">1</Value>
     </Setting>
     <Setting Name="CpuThrottlingOnBattery" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">False</Value>
@@ -136,7 +136,7 @@
       <Value Profile="(Default)">False</Value>
     </Setting>
     <Setting Name="CpuThrottlingStepSeconds" Type="System.Int32" Scope="User">
-      <Value Profile="(Default)">5</Value>
+      <Value Profile="(Default)">1</Value>
     </Setting>
     <Setting Name="CpuThrottlingHoldSeconds" Type="System.Int32" Scope="User">
       <Value Profile="(Default)">30</Value>
