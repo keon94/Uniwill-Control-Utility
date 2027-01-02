@@ -96,7 +96,7 @@ An AMD CPU above its TjMax, or on a power limit far too small for its load, does
 - **On battery** only TjMax and the fan are raised, never the power limit: the firmware has its own ceiling there and answers a higher request with less (`BatteryPowerPolicy`).
 - **Ownership:** whoever writes CPU limits owns them. The preset pipeline calls `ReleaseAsync` before it writes, which puts the preset's own limits back, and `Watch` with the new ones after. Plugging the charger in or out, switching the feature off, closing UCU and the thermal failsafe (`PauseAsync`) put them back too. After a crash of UCU they stay raised until the next preset apply.
 - The rule is `CpuChokeGuard` in `UCU.Core`, without hardware or clock. The binding temperature limit is `cHTC-temp`; `tctl-temp` alone changes nothing on a 9955HX3D, so both are written.
-- While something is raised, `CpuRaisedSign` shows in the title bar, with the values in its tooltip. The log lines start with `[CpuChoke]`.
+- While something is raised, `CpuRaisedSign` shows in the title bar. Its tooltip has the state (throttling, stabilizing during the hold time, cooling off), what is raised, and the next move with its countdown. Both come from the rule itself (`CpuChokeGuard.Outlook`), and follow each sample. The log lines start with `[CpuChoke]`.
 
 ### Command translation
 

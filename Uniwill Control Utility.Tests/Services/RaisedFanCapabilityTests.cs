@@ -44,14 +44,15 @@ public sealed class RaisedFanCapabilityTests
     }
 
     [Theory]
-    [InlineData(20, 0)]
-    [InlineData(59, 0)]
-    [InlineData(70, 15)]
-    [InlineData(95, 20)]
-    public async Task TheRoomLeft_IsTheGapAtThatTemperature(int celsius, int room)
+    [InlineData(20, 0, 0)]
+    [InlineData(59, 0, 30)]
+    [InlineData(70, 15, 70)]
+    [InlineData(95, 20, 90)]
+    public async Task TheRoomLeft_AndTheDuty_AreThoseAtThatTemperature(int celsius, int room, int dutyWithTenMore)
     {
         await _raised.ApplyCurveAsync(Curve, Curve, Temps, Temps);
         Assert.Equal(room, _raised.CpuHeadroomAt(celsius));
+        Assert.Equal(dutyWithTenMore, _raised.CpuDutyAt(celsius, 10));
     }
 
     [Fact]
@@ -62,6 +63,7 @@ public sealed class RaisedFanCapabilityTests
         await _raised.SetCpuIncreaseAsync(10);
 
         Assert.Equal(0, _raised.CpuHeadroomAt(95));
+        Assert.Null(_raised.CpuDutyAt(95, 10));
         Assert.Equal(["0,30,60,80 / 0,30,60,80", "firmware"], _fan.Writes);
     }
 

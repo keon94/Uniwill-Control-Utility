@@ -15,13 +15,19 @@ namespace Uniwill_Control_Utility.Services
     internal sealed record CpuLimitsInForce(int SustainedWatts, int BoostWatts, int TjMaxCelsius, int MaxSustainedWatts, int MaxTjMaxCelsius);
 
     /// <summary>
+    /// What runs in place of the preset's own limits, and what comes next. <paramref name="NextFanDuty"/>
+    /// is the CPU fan's speed after that move, in percent; null when not known.
+    /// </summary>
+    public sealed record CpuRaisedStatus(CpuRelief Normal, CpuRelief Now, CpuChokeOutlook? Outlook = null, int? NextFanDuty = null);
+
+    /// <summary>
     /// CPU Throttling Prevention: while the CPU is choked at a limit, raises that limit step by step,
     /// and against heat runs the CPU fan faster too, and takes it all back once the clock holds.
     /// <see cref="CpuChokeGuard"/> decides; this samples and writes. Off by default, AMD only.
     ///
     /// It samples each second, but only while it can act: switched on (for battery too, if on it), and
-    /// with a preset's own limits in force. The first look is a Windows counter. The engine is asked for
-    /// temperature and power only while the clock is low.
+    /// with a preset's own limits in force. The first look is a Windows counter. Temperature and power
+    /// are read only while the clock is low or something is raised.
     ///
     /// Whoever writes CPU limits owns them: the preset pipeline takes them back first
     /// (<see cref="ReleaseAsync"/>) and hands over the new ones (<see cref="Watch"/>). The
@@ -61,10 +67,10 @@ namespace Uniwill_Control_Utility.Services
         /// <summary>A test's way to unplug the laptop.</summary>
         internal Func<bool> IsOnBattery { get; set; } = PowerSource.IsOnBattery;
 
-        /// <summary>What runs in place of the preset's own limits; null while those run.</summary>
-        public (CpuRelief Normal, CpuRelief Now)? Raised { get; private set; }
+        /// <summary>Null while the preset's own limits run.</summary>
+        public CpuRaisedStatus? Raised { get; private set; }
 
-        /// <summary>Raised on a pool thread when <see cref="Raised"/> changes.</summary>
+        /// <summary>Raised on a pool thread when <see cref="Raised"/> changes: each second while it is not null.</summary>
         public event EventHandler? RaisedChanged;
 
         /// <summary>Puts the preset's own limits back and stops watching them, before others are written.</summary>
@@ -187,7 +193,7 @@ namespace Uniwill_Control_Utility.Services
             CpuChokeOptions options = Options;
             (int clock, int load) = counter.Read();
             var sample = new CpuLoadSample(clock, load, 0, 0);
-            if (CpuChokeGuard.IsCollapsed(clock, load, options))
+            if (Raised is not null || CpuChokeGuard.IsCollapsed(clock, load, options))
             {
                 sample = sample with { TemperatureCelsius = _temperature.ReadCpuTemperature(), PowerWatts = _metrics.ReadEngineMetrics().CpuPowerWatts };
                 options = options with { MaxFanPercent = _fan.CpuHeadroomAt(sample.TemperatureCelsius) };
@@ -201,13 +207,15 @@ namespace Uniwill_Control_Utility.Services
                     return;
 
                 CpuRelief before = guard.Current;
-                if (!guard.Advance(sample, options, DateTime.UtcNow))
-                    return;
+                if (guard.Advance(sample, options, DateTime.UtcNow))
+                {
+                    string why = CpuChokeGuard.IsCollapsed(clock, load, options)
+                        ? $"{clock} MHz at {load} % load, {sample.TemperatureCelsius} °C, {sample.PowerWatts} W"
+                        : $"{clock} MHz, the clock holds";
+                    await WriteAsync(before, guard, why).ConfigureAwait(false);
+                }
 
-                string why = CpuChokeGuard.IsCollapsed(clock, load, options)
-                    ? $"{clock} MHz at {load} % load, {sample.TemperatureCelsius} °C, {sample.PowerWatts} W"
-                    : $"{clock} MHz, the clock holds";
-                await WriteAsync(before, guard, why).ConfigureAwait(false);
+                Report(guard, sample.TemperatureCelsius);
             }
             finally
             {
@@ -245,6 +253,7 @@ namespace Uniwill_Control_Utility.Services
 
             _guard = GuardFor(limits);
             await WriteAsync(raised.Current, _guard, why).ConfigureAwait(false);
+            Report(_guard, celsius: 0);
         }
 
         private CpuChokeGuard GuardFor(CpuLimitsInForce limits)
@@ -267,8 +276,15 @@ namespace Uniwill_Control_Utility.Services
                 await TryAsync("power limits", () => WritePowerAsync(now.SustainedWatts)).ConfigureAwait(false);
             if (now.FanPercent != before.FanPercent)
                 await TryAsync("CPU fan", () => _fan.SetCpuIncreaseAsync(now.FanPercent)).ConfigureAwait(false);
+        }
 
-            Raised = guard.IsRaised ? (guard.Normal, now) : null;
+        private void Report(CpuChokeGuard guard, int celsius)
+        {
+            if (!guard.IsRaised && Raised is null)
+                return;
+
+            int? nextFanDuty = guard.Outlook is { } outlook && celsius > 0 ? _fan.CpuDutyAt(celsius, outlook.Next.FanPercent) : null;
+            Raised = guard.IsRaised ? new CpuRaisedStatus(guard.Normal, guard.Current, guard.Outlook, nextFanDuty) : null;
             RaisedChanged?.Invoke(this, EventArgs.Empty);
         }
 
